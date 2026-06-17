@@ -70,7 +70,7 @@ if [ "$CREATE_SECRETS" = true ] || [ ! -f "$DBCONN_FILE" ]; then
     echo "db_connection creado desde .env.dev"
   else
     if [ ! -f "$DBCONN_FILE" ]; then
-      printf "%s" "Host=prestamos-db;Port=5432;Database=PrestamosDb;Username=postgres;Password=change_me" > "$DBCONN_FILE"
+      printf "%s" "Host=postgres;Port=5432;Database=PrestamosDb;Username=postgres;Password=change_me" > "$DBCONN_FILE"
     fi
     echo "db_connection creado con placeholder en ./secrets/db_connection"
   fi

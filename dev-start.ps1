@@ -83,7 +83,7 @@ if ($CreateSecrets -or -not (Test-Path $dbConnFile)) {
         Write-Host "db_connection creado desde .env.dev"
     }
     else {
-        if (-not (Test-Path $dbConnFile)) { Set-Content -Path $dbConnFile -Value "Host=prestamos-db;Port=5432;Database=PrestamosDb;Username=postgres;Password=change_me" -NoNewline }
+        if (-not (Test-Path $dbConnFile)) {         Set-Content -Path $dbConnFile -Value "Host=postgres;Port=5432;Database=PrestamosDb;Username=postgres;Password=change_me" -NoNewline }
         Write-Host "db_connection creado con placeholder. Edítalo en ./secrets/db_connection"
     }
 }
