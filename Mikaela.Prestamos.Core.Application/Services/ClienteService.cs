@@ -49,6 +49,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 Telefono = request.Telefono,
                 Direccion = request.Direccion,
                 Ubicacion = request.Latitud.ToPoint(request.Longitud),
+                EsNacional = request.EsNacional,
                 ClasificacionId = request.ClasificacionId,
             };
 
@@ -81,6 +82,8 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 cliente.Ubicacion = request.Latitud.ToPoint(request.Longitud);
             if (request.ClasificacionId is not null)
                 cliente.ClasificacionId = request.ClasificacionId;
+            if (request.EsNacional.HasValue)
+                cliente.EsNacional = request.EsNacional.Value;
 
             cliente.UpdatedAt = DateTime.UtcNow;
             _clienteRepository.Update(cliente);
@@ -119,6 +122,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 Longitud = cliente.Ubicacion.GetLongitud(),
                 ClasificacionId = cliente.ClasificacionId,
                 ClasificacionNombre = cliente.Clasificacion?.Nombre,
+                EsNacional = cliente.EsNacional,
                 IsActive = cliente.IsActive,
                 CreatedAt = cliente.CreatedAt,
             };

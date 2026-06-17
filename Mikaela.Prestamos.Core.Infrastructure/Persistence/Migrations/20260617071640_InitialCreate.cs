@@ -19,7 +19,7 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                 .Annotation("Npgsql:PostgresExtension:postgis", ",,");
 
             migrationBuilder.CreateTable(
-                name: "BitacoraCambios",
+                name: "bitacora_cambios",
                 schema: "prestamos",
                 columns: table => new
                 {
@@ -43,7 +43,7 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                 });
 
             migrationBuilder.CreateTable(
-                name: "ClasificacionesCliente",
+                name: "clasificaciones_cliente",
                 schema: "prestamos",
                 columns: table => new
                 {
@@ -62,7 +62,7 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                 });
 
             migrationBuilder.CreateTable(
-                name: "CondicionesFiscales",
+                name: "condiciones_fiscales",
                 schema: "prestamos",
                 columns: table => new
                 {
@@ -84,7 +84,7 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                 });
 
             migrationBuilder.CreateTable(
-                name: "EstadosAgenda",
+                name: "estados_agenda",
                 schema: "prestamos",
                 columns: table => new
                 {
@@ -103,7 +103,7 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                 });
 
             migrationBuilder.CreateTable(
-                name: "EstadosCuota",
+                name: "estados_cuota",
                 schema: "prestamos",
                 columns: table => new
                 {
@@ -122,7 +122,7 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                 });
 
             migrationBuilder.CreateTable(
-                name: "EstadosGestionCobranza",
+                name: "estados_gestion_cobranza",
                 schema: "prestamos",
                 columns: table => new
                 {
@@ -141,7 +141,7 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                 });
 
             migrationBuilder.CreateTable(
-                name: "EstadosPrestamo",
+                name: "estados_prestamo",
                 schema: "prestamos",
                 columns: table => new
                 {
@@ -160,7 +160,7 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                 });
 
             migrationBuilder.CreateTable(
-                name: "EstadosRuta",
+                name: "estados_ruta",
                 schema: "prestamos",
                 columns: table => new
                 {
@@ -179,7 +179,7 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                 });
 
             migrationBuilder.CreateTable(
-                name: "EstadosSolicitud",
+                name: "estados_solicitud",
                 schema: "prestamos",
                 columns: table => new
                 {
@@ -198,7 +198,7 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                 });
 
             migrationBuilder.CreateTable(
-                name: "GestoresCobranza",
+                name: "gestores_cobranza",
                 schema: "prestamos",
                 columns: table => new
                 {
@@ -220,7 +220,7 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                 });
 
             migrationBuilder.CreateTable(
-                name: "MetodosPago",
+                name: "metodos_pago",
                 schema: "prestamos",
                 columns: table => new
                 {
@@ -239,7 +239,7 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                 });
 
             migrationBuilder.CreateTable(
-                name: "Monedas",
+                name: "monedas",
                 schema: "prestamos",
                 columns: table => new
                 {
@@ -260,7 +260,7 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                 });
 
             migrationBuilder.CreateTable(
-                name: "ParametrosGenerales",
+                name: "parametros_generales",
                 schema: "prestamos",
                 columns: table => new
                 {
@@ -282,7 +282,7 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                 });
 
             migrationBuilder.CreateTable(
-                name: "TiposAcceso",
+                name: "tipos_acceso",
                 schema: "prestamos",
                 columns: table => new
                 {
@@ -301,7 +301,7 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                 });
 
             migrationBuilder.CreateTable(
-                name: "TiposDocumento",
+                name: "tipos_documento",
                 schema: "prestamos",
                 columns: table => new
                 {
@@ -320,7 +320,7 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                 });
 
             migrationBuilder.CreateTable(
-                name: "TiposGestion",
+                name: "tipos_gestion",
                 schema: "prestamos",
                 columns: table => new
                 {
@@ -339,7 +339,7 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                 });
 
             migrationBuilder.CreateTable(
-                name: "TiposPersona",
+                name: "tipos_persona",
                 schema: "prestamos",
                 columns: table => new
                 {
@@ -358,7 +358,7 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                 });
 
             migrationBuilder.CreateTable(
-                name: "TiposPrestamo",
+                name: "tipos_prestamo",
                 schema: "prestamos",
                 columns: table => new
                 {
@@ -379,7 +379,7 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                 });
 
             migrationBuilder.CreateTable(
-                name: "TiposVisita",
+                name: "tipos_visita",
                 schema: "prestamos",
                 columns: table => new
                 {
@@ -398,7 +398,7 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                 });
 
             migrationBuilder.CreateTable(
-                name: "RutasVisita",
+                name: "rutas_visita",
                 schema: "prestamos",
                 columns: table => new
                 {
@@ -422,19 +422,19 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                         name: "fk_rutas_visita_estados_ruta_estado_ruta_id",
                         column: x => x.estado_ruta_id,
                         principalSchema: "prestamos",
-                        principalTable: "EstadosRuta",
+                        principalTable: "estados_ruta",
                         principalColumn: "id",
                         onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
                         name: "fk_rutas_visita_gestores_cobranza_gestor_cobranza_id",
                         column: x => x.gestor_cobranza_id,
                         principalSchema: "prestamos",
-                        principalTable: "GestoresCobranza",
+                        principalTable: "gestores_cobranza",
                         principalColumn: "id");
                 });
 
             migrationBuilder.CreateTable(
-                name: "TiposCambio",
+                name: "tipos_cambio",
                 schema: "prestamos",
                 columns: table => new
                 {
@@ -458,20 +458,20 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                         name: "fk_tipos_cambio_monedas_moneda_destino_id",
                         column: x => x.moneda_destino_id,
                         principalSchema: "prestamos",
-                        principalTable: "Monedas",
+                        principalTable: "monedas",
                         principalColumn: "id",
                         onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
                         name: "fk_tipos_cambio_monedas_moneda_origen_id",
                         column: x => x.moneda_origen_id,
                         principalSchema: "prestamos",
-                        principalTable: "Monedas",
+                        principalTable: "monedas",
                         principalColumn: "id",
                         onDelete: ReferentialAction.Restrict);
                 });
 
             migrationBuilder.CreateTable(
-                name: "RegistrosAcceso",
+                name: "registros_acceso",
                 schema: "prestamos",
                 columns: table => new
                 {
@@ -494,13 +494,13 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                         name: "fk_registros_acceso_tipos_acceso_tipo_acceso_id",
                         column: x => x.tipo_acceso_id,
                         principalSchema: "prestamos",
-                        principalTable: "TiposAcceso",
+                        principalTable: "tipos_acceso",
                         principalColumn: "id",
                         onDelete: ReferentialAction.Restrict);
                 });
 
             migrationBuilder.CreateTable(
-                name: "Clientes",
+                name: "clientes",
                 schema: "prestamos",
                 columns: table => new
                 {
@@ -528,27 +528,27 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                         name: "fk_clientes_clasificaciones_cliente_clasificacion_id",
                         column: x => x.clasificacion_id,
                         principalSchema: "prestamos",
-                        principalTable: "ClasificacionesCliente",
+                        principalTable: "clasificaciones_cliente",
                         principalColumn: "id",
                         onDelete: ReferentialAction.SetNull);
                     table.ForeignKey(
                         name: "fk_clientes_tipos_documento_tipo_documento_id",
                         column: x => x.tipo_documento_id,
                         principalSchema: "prestamos",
-                        principalTable: "TiposDocumento",
+                        principalTable: "tipos_documento",
                         principalColumn: "id",
                         onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
                         name: "fk_clientes_tipos_persona_tipo_persona_id",
                         column: x => x.tipo_persona_id,
                         principalSchema: "prestamos",
-                        principalTable: "TiposPersona",
+                        principalTable: "tipos_persona",
                         principalColumn: "id",
                         onDelete: ReferentialAction.Restrict);
                 });
 
             migrationBuilder.CreateTable(
-                name: "SolicitudesPrestamo",
+                name: "solicitudes_prestamo",
                 schema: "prestamos",
                 columns: table => new
                 {
@@ -576,34 +576,34 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                         name: "fk_solicitudes_prestamo_clientes_cliente_id",
                         column: x => x.cliente_id,
                         principalSchema: "prestamos",
-                        principalTable: "Clientes",
+                        principalTable: "clientes",
                         principalColumn: "id",
                         onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
                         name: "fk_solicitudes_prestamo_estados_solicitud_estado_id",
                         column: x => x.estado_id,
                         principalSchema: "prestamos",
-                        principalTable: "EstadosSolicitud",
+                        principalTable: "estados_solicitud",
                         principalColumn: "id",
                         onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
                         name: "fk_solicitudes_prestamo_monedas_moneda_id",
                         column: x => x.moneda_id,
                         principalSchema: "prestamos",
-                        principalTable: "Monedas",
+                        principalTable: "monedas",
                         principalColumn: "id",
                         onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
                         name: "fk_solicitudes_prestamo_tipos_prestamo_tipo_prestamo_id",
                         column: x => x.tipo_prestamo_id,
                         principalSchema: "prestamos",
-                        principalTable: "TiposPrestamo",
+                        principalTable: "tipos_prestamo",
                         principalColumn: "id",
                         onDelete: ReferentialAction.Restrict);
                 });
 
             migrationBuilder.CreateTable(
-                name: "Prestamos",
+                name: "prestamos",
                 schema: "prestamos",
                 columns: table => new
                 {
@@ -634,41 +634,41 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                         name: "fk_prestamos_clientes_cliente_id",
                         column: x => x.cliente_id,
                         principalSchema: "prestamos",
-                        principalTable: "Clientes",
+                        principalTable: "clientes",
                         principalColumn: "id",
                         onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
                         name: "fk_prestamos_estados_prestamo_estado_id",
                         column: x => x.estado_id,
                         principalSchema: "prestamos",
-                        principalTable: "EstadosPrestamo",
+                        principalTable: "estados_prestamo",
                         principalColumn: "id",
                         onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
                         name: "fk_prestamos_monedas_moneda_id",
                         column: x => x.moneda_id,
                         principalSchema: "prestamos",
-                        principalTable: "Monedas",
+                        principalTable: "monedas",
                         principalColumn: "id",
                         onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
                         name: "fk_prestamos_solicitudes_prestamo_solicitud_id",
                         column: x => x.solicitud_id,
                         principalSchema: "prestamos",
-                        principalTable: "SolicitudesPrestamo",
+                        principalTable: "solicitudes_prestamo",
                         principalColumn: "id",
                         onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
                         name: "fk_prestamos_tipos_prestamo_tipo_prestamo_id",
                         column: x => x.tipo_prestamo_id,
                         principalSchema: "prestamos",
-                        principalTable: "TiposPrestamo",
+                        principalTable: "tipos_prestamo",
                         principalColumn: "id",
                         onDelete: ReferentialAction.Restrict);
                 });
 
             migrationBuilder.CreateTable(
-                name: "Contratos",
+                name: "contratos",
                 schema: "prestamos",
                 columns: table => new
                 {
@@ -691,13 +691,13 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                         name: "fk_contratos_prestamos_prestamo_id",
                         column: x => x.prestamo_id,
                         principalSchema: "prestamos",
-                        principalTable: "Prestamos",
+                        principalTable: "prestamos",
                         principalColumn: "id",
                         onDelete: ReferentialAction.Cascade);
                 });
 
             migrationBuilder.CreateTable(
-                name: "GestionesCobranza",
+                name: "gestiones_cobranza",
                 schema: "prestamos",
                 columns: table => new
                 {
@@ -723,27 +723,27 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                         name: "fk_gestiones_cobranza_estados_gestion_cobranza_estado_id",
                         column: x => x.estado_id,
                         principalSchema: "prestamos",
-                        principalTable: "EstadosGestionCobranza",
+                        principalTable: "estados_gestion_cobranza",
                         principalColumn: "id",
                         onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
                         name: "fk_gestiones_cobranza_gestores_cobranza_gestor_cobranza_id",
                         column: x => x.gestor_cobranza_id,
                         principalSchema: "prestamos",
-                        principalTable: "GestoresCobranza",
+                        principalTable: "gestores_cobranza",
                         principalColumn: "id",
                         onDelete: ReferentialAction.SetNull);
                     table.ForeignKey(
                         name: "fk_gestiones_cobranza_prestamos_prestamo_id",
                         column: x => x.prestamo_id,
                         principalSchema: "prestamos",
-                        principalTable: "Prestamos",
+                        principalTable: "prestamos",
                         principalColumn: "id",
                         onDelete: ReferentialAction.Cascade);
                 });
 
             migrationBuilder.CreateTable(
-                name: "PlanesPago",
+                name: "planes_pago",
                 schema: "prestamos",
                 columns: table => new
                 {
@@ -770,20 +770,20 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                         name: "fk_planes_pago_estados_cuota_estado_cuota_id",
                         column: x => x.estado_cuota_id,
                         principalSchema: "prestamos",
-                        principalTable: "EstadosCuota",
+                        principalTable: "estados_cuota",
                         principalColumn: "id",
                         onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
                         name: "fk_planes_pago_prestamos_prestamo_id",
                         column: x => x.prestamo_id,
                         principalSchema: "prestamos",
-                        principalTable: "Prestamos",
+                        principalTable: "prestamos",
                         principalColumn: "id",
                         onDelete: ReferentialAction.Cascade);
                 });
 
             migrationBuilder.CreateTable(
-                name: "FirmasDigitales",
+                name: "firmas_digitales",
                 schema: "prestamos",
                 columns: table => new
                 {
@@ -807,13 +807,13 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                         name: "fk_firmas_digitales_contratos_contrato_id",
                         column: x => x.contrato_id,
                         principalSchema: "prestamos",
-                        principalTable: "Contratos",
+                        principalTable: "contratos",
                         principalColumn: "id",
                         onDelete: ReferentialAction.Cascade);
                 });
 
             migrationBuilder.CreateTable(
-                name: "AgendasGestion",
+                name: "agendas_gestion",
                 schema: "prestamos",
                 columns: table => new
                 {
@@ -846,34 +846,34 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                         name: "fk_agendas_gestion_estados_agenda_estado_agenda_id",
                         column: x => x.estado_agenda_id,
                         principalSchema: "prestamos",
-                        principalTable: "EstadosAgenda",
+                        principalTable: "estados_agenda",
                         principalColumn: "id",
                         onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
                         name: "fk_agendas_gestion_gestiones_cobranza_gestion_cobranza_id",
                         column: x => x.gestion_cobranza_id,
                         principalSchema: "prestamos",
-                        principalTable: "GestionesCobranza",
+                        principalTable: "gestiones_cobranza",
                         principalColumn: "id",
                         onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
                         name: "fk_agendas_gestion_rutas_visita_ruta_visita_id",
                         column: x => x.ruta_visita_id,
                         principalSchema: "prestamos",
-                        principalTable: "RutasVisita",
+                        principalTable: "rutas_visita",
                         principalColumn: "id",
                         onDelete: ReferentialAction.SetNull);
                     table.ForeignKey(
                         name: "fk_agendas_gestion_tipos_visita_tipo_visita_id",
                         column: x => x.tipo_visita_id,
                         principalSchema: "prestamos",
-                        principalTable: "TiposVisita",
+                        principalTable: "tipos_visita",
                         principalColumn: "id",
                         onDelete: ReferentialAction.Restrict);
                 });
 
             migrationBuilder.CreateTable(
-                name: "RegistrosGestion",
+                name: "registros_gestion",
                 schema: "prestamos",
                 columns: table => new
                 {
@@ -901,20 +901,20 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                         name: "fk_registros_gestion_gestiones_cobranza_gestion_cobranza_id",
                         column: x => x.gestion_cobranza_id,
                         principalSchema: "prestamos",
-                        principalTable: "GestionesCobranza",
+                        principalTable: "gestiones_cobranza",
                         principalColumn: "id",
                         onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
                         name: "fk_registros_gestion_tipos_gestion_tipo_gestion_id",
                         column: x => x.tipo_gestion_id,
                         principalSchema: "prestamos",
-                        principalTable: "TiposGestion",
+                        principalTable: "tipos_gestion",
                         principalColumn: "id",
                         onDelete: ReferentialAction.Restrict);
                 });
 
             migrationBuilder.CreateTable(
-                name: "Pagos",
+                name: "pagos",
                 schema: "prestamos",
                 columns: table => new
                 {
@@ -944,28 +944,28 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                         name: "fk_pagos_metodos_pago_metodo_pago_id",
                         column: x => x.metodo_pago_id,
                         principalSchema: "prestamos",
-                        principalTable: "MetodosPago",
+                        principalTable: "metodos_pago",
                         principalColumn: "id",
                         onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
                         name: "fk_pagos_monedas_moneda_id",
                         column: x => x.moneda_id,
                         principalSchema: "prestamos",
-                        principalTable: "Monedas",
+                        principalTable: "monedas",
                         principalColumn: "id",
                         onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
                         name: "fk_pagos_planes_pago_plan_pago_id",
                         column: x => x.plan_pago_id,
                         principalSchema: "prestamos",
-                        principalTable: "PlanesPago",
+                        principalTable: "planes_pago",
                         principalColumn: "id",
                         onDelete: ReferentialAction.SetNull);
                     table.ForeignKey(
                         name: "fk_pagos_prestamos_prestamo_id",
                         column: x => x.prestamo_id,
                         principalSchema: "prestamos",
-                        principalTable: "Prestamos",
+                        principalTable: "prestamos",
                         principalColumn: "id",
                         onDelete: ReferentialAction.Restrict);
                 });
@@ -973,429 +973,429 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
             migrationBuilder.CreateIndex(
                 name: "ix_agendas_gestion_estado_agenda_id",
                 schema: "prestamos",
-                table: "AgendasGestion",
+                table: "agendas_gestion",
                 column: "estado_agenda_id");
 
             migrationBuilder.CreateIndex(
                 name: "ix_agendas_gestion_gestion_cobranza_id",
                 schema: "prestamos",
-                table: "AgendasGestion",
+                table: "agendas_gestion",
                 column: "gestion_cobranza_id");
 
             migrationBuilder.CreateIndex(
                 name: "ix_agendas_gestion_ruta_visita_id",
                 schema: "prestamos",
-                table: "AgendasGestion",
+                table: "agendas_gestion",
                 column: "ruta_visita_id");
+
+            migrationBuilder.CreateIndex(
+                name: "ix_agendas_gestion_tenant_id",
+                schema: "prestamos",
+                table: "agendas_gestion",
+                column: "tenant_id");
 
             migrationBuilder.CreateIndex(
                 name: "ix_agendas_gestion_tipo_visita_id",
                 schema: "prestamos",
-                table: "AgendasGestion",
+                table: "agendas_gestion",
                 column: "tipo_visita_id");
 
             migrationBuilder.CreateIndex(
-                name: "IX_AgendasGestion_TenantId",
+                name: "ix_bitacora_cambios_tenant_id",
                 schema: "prestamos",
-                table: "AgendasGestion",
-                column: "tenant_id");
-
-            migrationBuilder.CreateIndex(
-                name: "IX_BitacoraCambios_TenantId",
-                schema: "prestamos",
-                table: "BitacoraCambios",
+                table: "bitacora_cambios",
                 column: "tenant_id");
 
             migrationBuilder.CreateIndex(
                 name: "ix_clasificaciones_cliente_nombre",
                 schema: "prestamos",
-                table: "ClasificacionesCliente",
+                table: "clasificaciones_cliente",
                 column: "nombre",
                 unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "ix_clientes_clasificacion_id",
                 schema: "prestamos",
-                table: "Clientes",
+                table: "clientes",
                 column: "clasificacion_id");
 
             migrationBuilder.CreateIndex(
-                name: "IX_Clientes_TenantId",
+                name: "ix_clientes_tenant_id",
                 schema: "prestamos",
-                table: "Clientes",
+                table: "clientes",
                 column: "tenant_id");
 
             migrationBuilder.CreateIndex(
                 name: "ix_clientes_tipo_documento_id_numero_documento",
                 schema: "prestamos",
-                table: "Clientes",
+                table: "clientes",
                 columns: new[] { "tipo_documento_id", "numero_documento" },
                 unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "ix_clientes_tipo_persona_id",
                 schema: "prestamos",
-                table: "Clientes",
+                table: "clientes",
                 column: "tipo_persona_id");
 
             migrationBuilder.CreateIndex(
-                name: "IX_CondicionesFiscales_TenantId",
+                name: "ix_condiciones_fiscales_tenant_id",
                 schema: "prestamos",
-                table: "CondicionesFiscales",
+                table: "condiciones_fiscales",
                 column: "tenant_id");
 
             migrationBuilder.CreateIndex(
                 name: "ix_contratos_prestamo_id",
                 schema: "prestamos",
-                table: "Contratos",
+                table: "contratos",
                 column: "prestamo_id",
                 unique: true);
 
             migrationBuilder.CreateIndex(
-                name: "IX_Contratos_TenantId",
+                name: "ix_contratos_tenant_id",
                 schema: "prestamos",
-                table: "Contratos",
+                table: "contratos",
                 column: "tenant_id");
 
             migrationBuilder.CreateIndex(
                 name: "ix_estados_agenda_nombre",
                 schema: "prestamos",
-                table: "EstadosAgenda",
+                table: "estados_agenda",
                 column: "nombre",
                 unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "ix_estados_cuota_nombre",
                 schema: "prestamos",
-                table: "EstadosCuota",
+                table: "estados_cuota",
                 column: "nombre",
                 unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "ix_estados_gestion_cobranza_nombre",
                 schema: "prestamos",
-                table: "EstadosGestionCobranza",
+                table: "estados_gestion_cobranza",
                 column: "nombre",
                 unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "ix_estados_prestamo_nombre",
                 schema: "prestamos",
-                table: "EstadosPrestamo",
+                table: "estados_prestamo",
                 column: "nombre",
                 unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "ix_estados_ruta_nombre",
                 schema: "prestamos",
-                table: "EstadosRuta",
+                table: "estados_ruta",
                 column: "nombre",
                 unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "ix_estados_solicitud_nombre",
                 schema: "prestamos",
-                table: "EstadosSolicitud",
+                table: "estados_solicitud",
                 column: "nombre",
                 unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "ix_firmas_digitales_contrato_id",
                 schema: "prestamos",
-                table: "FirmasDigitales",
+                table: "firmas_digitales",
                 column: "contrato_id");
 
             migrationBuilder.CreateIndex(
-                name: "IX_FirmasDigitales_TenantId",
+                name: "ix_firmas_digitales_tenant_id",
                 schema: "prestamos",
-                table: "FirmasDigitales",
+                table: "firmas_digitales",
                 column: "tenant_id");
 
             migrationBuilder.CreateIndex(
                 name: "ix_gestiones_cobranza_estado_id",
                 schema: "prestamos",
-                table: "GestionesCobranza",
+                table: "gestiones_cobranza",
                 column: "estado_id");
 
             migrationBuilder.CreateIndex(
                 name: "ix_gestiones_cobranza_gestor_cobranza_id",
                 schema: "prestamos",
-                table: "GestionesCobranza",
+                table: "gestiones_cobranza",
                 column: "gestor_cobranza_id");
 
             migrationBuilder.CreateIndex(
                 name: "ix_gestiones_cobranza_prestamo_id",
                 schema: "prestamos",
-                table: "GestionesCobranza",
+                table: "gestiones_cobranza",
                 column: "prestamo_id",
                 unique: true);
 
             migrationBuilder.CreateIndex(
-                name: "IX_GestionesCobranza_TenantId",
+                name: "ix_gestiones_cobranza_tenant_id",
                 schema: "prestamos",
-                table: "GestionesCobranza",
+                table: "gestiones_cobranza",
                 column: "tenant_id");
 
             migrationBuilder.CreateIndex(
                 name: "ix_gestores_cobranza_auth_user_id",
                 schema: "prestamos",
-                table: "GestoresCobranza",
+                table: "gestores_cobranza",
                 column: "auth_user_id",
                 unique: true);
 
             migrationBuilder.CreateIndex(
-                name: "IX_GestoresCobranza_TenantId",
+                name: "ix_gestores_cobranza_tenant_id",
                 schema: "prestamos",
-                table: "GestoresCobranza",
+                table: "gestores_cobranza",
                 column: "tenant_id");
 
             migrationBuilder.CreateIndex(
                 name: "ix_metodos_pago_nombre",
                 schema: "prestamos",
-                table: "MetodosPago",
+                table: "metodos_pago",
                 column: "nombre",
                 unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "ix_monedas_codigo",
                 schema: "prestamos",
-                table: "Monedas",
+                table: "monedas",
                 column: "codigo",
                 unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "ix_pagos_metodo_pago_id",
                 schema: "prestamos",
-                table: "Pagos",
+                table: "pagos",
                 column: "metodo_pago_id");
 
             migrationBuilder.CreateIndex(
                 name: "ix_pagos_moneda_id",
                 schema: "prestamos",
-                table: "Pagos",
+                table: "pagos",
                 column: "moneda_id");
 
             migrationBuilder.CreateIndex(
                 name: "ix_pagos_plan_pago_id",
                 schema: "prestamos",
-                table: "Pagos",
+                table: "pagos",
                 column: "plan_pago_id");
 
             migrationBuilder.CreateIndex(
                 name: "ix_pagos_prestamo_id",
                 schema: "prestamos",
-                table: "Pagos",
+                table: "pagos",
                 column: "prestamo_id");
 
             migrationBuilder.CreateIndex(
-                name: "IX_Pagos_TenantId",
+                name: "ix_pagos_tenant_id",
                 schema: "prestamos",
-                table: "Pagos",
+                table: "pagos",
                 column: "tenant_id");
 
             migrationBuilder.CreateIndex(
                 name: "ix_parametros_generales_clave",
                 schema: "prestamos",
-                table: "ParametrosGenerales",
+                table: "parametros_generales",
                 column: "clave",
                 unique: true);
 
             migrationBuilder.CreateIndex(
-                name: "IX_ParametrosGenerales_TenantId",
+                name: "ix_parametros_generales_tenant_id",
                 schema: "prestamos",
-                table: "ParametrosGenerales",
+                table: "parametros_generales",
                 column: "tenant_id");
 
             migrationBuilder.CreateIndex(
                 name: "ix_planes_pago_estado_cuota_id",
                 schema: "prestamos",
-                table: "PlanesPago",
+                table: "planes_pago",
                 column: "estado_cuota_id");
 
             migrationBuilder.CreateIndex(
                 name: "ix_planes_pago_prestamo_id",
                 schema: "prestamos",
-                table: "PlanesPago",
+                table: "planes_pago",
                 column: "prestamo_id");
 
             migrationBuilder.CreateIndex(
-                name: "IX_PlanesPago_TenantId",
+                name: "ix_planes_pago_tenant_id",
                 schema: "prestamos",
-                table: "PlanesPago",
+                table: "planes_pago",
                 column: "tenant_id");
 
             migrationBuilder.CreateIndex(
                 name: "ix_prestamos_cliente_id",
                 schema: "prestamos",
-                table: "Prestamos",
+                table: "prestamos",
                 column: "cliente_id");
 
             migrationBuilder.CreateIndex(
                 name: "ix_prestamos_estado_id",
                 schema: "prestamos",
-                table: "Prestamos",
+                table: "prestamos",
                 column: "estado_id");
 
             migrationBuilder.CreateIndex(
                 name: "ix_prestamos_moneda_id",
                 schema: "prestamos",
-                table: "Prestamos",
+                table: "prestamos",
                 column: "moneda_id");
 
             migrationBuilder.CreateIndex(
                 name: "ix_prestamos_solicitud_id",
                 schema: "prestamos",
-                table: "Prestamos",
+                table: "prestamos",
                 column: "solicitud_id",
                 unique: true);
 
             migrationBuilder.CreateIndex(
-                name: "IX_Prestamos_TenantId",
+                name: "ix_prestamos_tenant_id",
                 schema: "prestamos",
-                table: "Prestamos",
+                table: "prestamos",
                 column: "tenant_id");
 
             migrationBuilder.CreateIndex(
                 name: "ix_prestamos_tipo_prestamo_id",
                 schema: "prestamos",
-                table: "Prestamos",
+                table: "prestamos",
                 column: "tipo_prestamo_id");
+
+            migrationBuilder.CreateIndex(
+                name: "ix_registros_acceso_tenant_id",
+                schema: "prestamos",
+                table: "registros_acceso",
+                column: "tenant_id");
 
             migrationBuilder.CreateIndex(
                 name: "ix_registros_acceso_tipo_acceso_id",
                 schema: "prestamos",
-                table: "RegistrosAcceso",
+                table: "registros_acceso",
                 column: "tipo_acceso_id");
-
-            migrationBuilder.CreateIndex(
-                name: "IX_RegistrosAcceso_TenantId",
-                schema: "prestamos",
-                table: "RegistrosAcceso",
-                column: "tenant_id");
 
             migrationBuilder.CreateIndex(
                 name: "ix_registros_gestion_gestion_cobranza_id",
                 schema: "prestamos",
-                table: "RegistrosGestion",
+                table: "registros_gestion",
                 column: "gestion_cobranza_id");
+
+            migrationBuilder.CreateIndex(
+                name: "ix_registros_gestion_tenant_id",
+                schema: "prestamos",
+                table: "registros_gestion",
+                column: "tenant_id");
 
             migrationBuilder.CreateIndex(
                 name: "ix_registros_gestion_tipo_gestion_id",
                 schema: "prestamos",
-                table: "RegistrosGestion",
+                table: "registros_gestion",
                 column: "tipo_gestion_id");
-
-            migrationBuilder.CreateIndex(
-                name: "IX_RegistrosGestion_TenantId",
-                schema: "prestamos",
-                table: "RegistrosGestion",
-                column: "tenant_id");
 
             migrationBuilder.CreateIndex(
                 name: "ix_rutas_visita_estado_ruta_id",
                 schema: "prestamos",
-                table: "RutasVisita",
+                table: "rutas_visita",
                 column: "estado_ruta_id");
 
             migrationBuilder.CreateIndex(
                 name: "ix_rutas_visita_gestor_cobranza_id",
                 schema: "prestamos",
-                table: "RutasVisita",
+                table: "rutas_visita",
                 column: "gestor_cobranza_id");
 
             migrationBuilder.CreateIndex(
-                name: "IX_RutasVisita_TenantId",
+                name: "ix_rutas_visita_tenant_id",
                 schema: "prestamos",
-                table: "RutasVisita",
+                table: "rutas_visita",
                 column: "tenant_id");
 
             migrationBuilder.CreateIndex(
                 name: "ix_solicitudes_prestamo_cliente_id",
                 schema: "prestamos",
-                table: "SolicitudesPrestamo",
+                table: "solicitudes_prestamo",
                 column: "cliente_id");
 
             migrationBuilder.CreateIndex(
                 name: "ix_solicitudes_prestamo_estado_id",
                 schema: "prestamos",
-                table: "SolicitudesPrestamo",
+                table: "solicitudes_prestamo",
                 column: "estado_id");
 
             migrationBuilder.CreateIndex(
                 name: "ix_solicitudes_prestamo_moneda_id",
                 schema: "prestamos",
-                table: "SolicitudesPrestamo",
+                table: "solicitudes_prestamo",
                 column: "moneda_id");
+
+            migrationBuilder.CreateIndex(
+                name: "ix_solicitudes_prestamo_tenant_id",
+                schema: "prestamos",
+                table: "solicitudes_prestamo",
+                column: "tenant_id");
 
             migrationBuilder.CreateIndex(
                 name: "ix_solicitudes_prestamo_tipo_prestamo_id",
                 schema: "prestamos",
-                table: "SolicitudesPrestamo",
+                table: "solicitudes_prestamo",
                 column: "tipo_prestamo_id");
-
-            migrationBuilder.CreateIndex(
-                name: "IX_SolicitudesPrestamo_TenantId",
-                schema: "prestamos",
-                table: "SolicitudesPrestamo",
-                column: "tenant_id");
 
             migrationBuilder.CreateIndex(
                 name: "ix_tipos_acceso_nombre",
                 schema: "prestamos",
-                table: "TiposAcceso",
+                table: "tipos_acceso",
                 column: "nombre",
                 unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "ix_tipos_cambio_moneda_destino_id",
                 schema: "prestamos",
-                table: "TiposCambio",
+                table: "tipos_cambio",
                 column: "moneda_destino_id");
 
             migrationBuilder.CreateIndex(
                 name: "ix_tipos_cambio_moneda_origen_id",
                 schema: "prestamos",
-                table: "TiposCambio",
+                table: "tipos_cambio",
                 column: "moneda_origen_id");
 
             migrationBuilder.CreateIndex(
-                name: "IX_TiposCambio_TenantId",
+                name: "ix_tipos_cambio_tenant_id",
                 schema: "prestamos",
-                table: "TiposCambio",
+                table: "tipos_cambio",
                 column: "tenant_id");
 
             migrationBuilder.CreateIndex(
                 name: "ix_tipos_documento_nombre",
                 schema: "prestamos",
-                table: "TiposDocumento",
+                table: "tipos_documento",
                 column: "nombre",
                 unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "ix_tipos_gestion_nombre",
                 schema: "prestamos",
-                table: "TiposGestion",
+                table: "tipos_gestion",
                 column: "nombre",
                 unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "ix_tipos_persona_nombre",
                 schema: "prestamos",
-                table: "TiposPersona",
+                table: "tipos_persona",
                 column: "nombre",
                 unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "ix_tipos_prestamo_nombre",
                 schema: "prestamos",
-                table: "TiposPrestamo",
+                table: "tipos_prestamo",
                 column: "nombre",
                 unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "ix_tipos_visita_nombre",
                 schema: "prestamos",
-                table: "TiposVisita",
+                table: "tipos_visita",
                 column: "nombre",
                 unique: true);
         }
@@ -1404,131 +1404,131 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
         protected override void Down(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.DropTable(
-                name: "AgendasGestion",
+                name: "agendas_gestion",
                 schema: "prestamos");
 
             migrationBuilder.DropTable(
-                name: "BitacoraCambios",
+                name: "bitacora_cambios",
                 schema: "prestamos");
 
             migrationBuilder.DropTable(
-                name: "CondicionesFiscales",
+                name: "condiciones_fiscales",
                 schema: "prestamos");
 
             migrationBuilder.DropTable(
-                name: "FirmasDigitales",
+                name: "firmas_digitales",
                 schema: "prestamos");
 
             migrationBuilder.DropTable(
-                name: "Pagos",
+                name: "pagos",
                 schema: "prestamos");
 
             migrationBuilder.DropTable(
-                name: "ParametrosGenerales",
+                name: "parametros_generales",
                 schema: "prestamos");
 
             migrationBuilder.DropTable(
-                name: "RegistrosAcceso",
+                name: "registros_acceso",
                 schema: "prestamos");
 
             migrationBuilder.DropTable(
-                name: "RegistrosGestion",
+                name: "registros_gestion",
                 schema: "prestamos");
 
             migrationBuilder.DropTable(
-                name: "TiposCambio",
+                name: "tipos_cambio",
                 schema: "prestamos");
 
             migrationBuilder.DropTable(
-                name: "EstadosAgenda",
+                name: "estados_agenda",
                 schema: "prestamos");
 
             migrationBuilder.DropTable(
-                name: "RutasVisita",
+                name: "rutas_visita",
                 schema: "prestamos");
 
             migrationBuilder.DropTable(
-                name: "TiposVisita",
+                name: "tipos_visita",
                 schema: "prestamos");
 
             migrationBuilder.DropTable(
-                name: "Contratos",
+                name: "contratos",
                 schema: "prestamos");
 
             migrationBuilder.DropTable(
-                name: "MetodosPago",
+                name: "metodos_pago",
                 schema: "prestamos");
 
             migrationBuilder.DropTable(
-                name: "PlanesPago",
+                name: "planes_pago",
                 schema: "prestamos");
 
             migrationBuilder.DropTable(
-                name: "TiposAcceso",
+                name: "tipos_acceso",
                 schema: "prestamos");
 
             migrationBuilder.DropTable(
-                name: "GestionesCobranza",
+                name: "gestiones_cobranza",
                 schema: "prestamos");
 
             migrationBuilder.DropTable(
-                name: "TiposGestion",
+                name: "tipos_gestion",
                 schema: "prestamos");
 
             migrationBuilder.DropTable(
-                name: "EstadosRuta",
+                name: "estados_ruta",
                 schema: "prestamos");
 
             migrationBuilder.DropTable(
-                name: "EstadosCuota",
+                name: "estados_cuota",
                 schema: "prestamos");
 
             migrationBuilder.DropTable(
-                name: "EstadosGestionCobranza",
+                name: "estados_gestion_cobranza",
                 schema: "prestamos");
 
             migrationBuilder.DropTable(
-                name: "GestoresCobranza",
+                name: "gestores_cobranza",
                 schema: "prestamos");
 
             migrationBuilder.DropTable(
-                name: "Prestamos",
+                name: "prestamos",
                 schema: "prestamos");
 
             migrationBuilder.DropTable(
-                name: "EstadosPrestamo",
+                name: "estados_prestamo",
                 schema: "prestamos");
 
             migrationBuilder.DropTable(
-                name: "SolicitudesPrestamo",
+                name: "solicitudes_prestamo",
                 schema: "prestamos");
 
             migrationBuilder.DropTable(
-                name: "Clientes",
+                name: "clientes",
                 schema: "prestamos");
 
             migrationBuilder.DropTable(
-                name: "EstadosSolicitud",
+                name: "estados_solicitud",
                 schema: "prestamos");
 
             migrationBuilder.DropTable(
-                name: "Monedas",
+                name: "monedas",
                 schema: "prestamos");
 
             migrationBuilder.DropTable(
-                name: "TiposPrestamo",
+                name: "tipos_prestamo",
                 schema: "prestamos");
 
             migrationBuilder.DropTable(
-                name: "ClasificacionesCliente",
+                name: "clasificaciones_cliente",
                 schema: "prestamos");
 
             migrationBuilder.DropTable(
-                name: "TiposDocumento",
+                name: "tipos_documento",
                 schema: "prestamos");
 
             migrationBuilder.DropTable(
-                name: "TiposPersona",
+                name: "tipos_persona",
                 schema: "prestamos");
         }
     }

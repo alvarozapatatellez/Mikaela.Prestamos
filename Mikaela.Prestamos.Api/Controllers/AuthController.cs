@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Merakodesoft.Auth.ApiClient;
 using Merakodesoft.Auth.Contracts.DTOs;
 using Microsoft.AspNetCore.Authorization;
@@ -31,6 +32,33 @@ namespace Mikaela.Prestamos.Api.Controllers
             {
                 return StatusCode(503, ApiResponse.Failure("Servicio de autenticación no disponible", ex.Message));
             }
+        }
+
+        [HttpGet("me")]
+        public IActionResult GetCurrentUser()
+        {
+            var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            var tenantIdClaim = User.FindFirst("tenant_id")?.Value;
+            var emailClaim = User.FindFirst(ClaimTypes.Email)?.Value;
+
+            if (userIdClaim is null || !Guid.TryParse(userIdClaim, out var userId))
+                return Unauthorized(ApiResponse.Failure("Usuario no autenticado"));
+
+            var tenantId = tenantIdClaim is not null && Guid.TryParse(tenantIdClaim, out var tid) ? tid : Guid.Empty;
+
+            var roles = User.FindAll(ClaimTypes.Role).Select(c => c.Value).ToList();
+            var permissions = User.FindAll("permission").Select(c => c.Value).ToList();
+
+            var userInfo = new
+            {
+                UserId = userId,
+                TenantId = tenantId,
+                Email = emailClaim ?? "",
+                Roles = roles,
+                Permissions = permissions
+            };
+
+            return Ok(ApiResponse<object>.Ok(userInfo));
         }
     }
 }

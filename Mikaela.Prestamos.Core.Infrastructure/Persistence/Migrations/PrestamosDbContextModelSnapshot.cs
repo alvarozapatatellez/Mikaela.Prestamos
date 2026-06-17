@@ -70,7 +70,7 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_estados_agenda_nombre");
 
-                    b.ToTable("EstadosAgenda", "prestamos");
+                    b.ToTable("estados_agenda", "prestamos");
                 });
 
             modelBuilder.Entity("Mikaela.Prestamos.Core.Domain.Catalogos.EstadoCuota", b =>
@@ -118,7 +118,7 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_estados_cuota_nombre");
 
-                    b.ToTable("EstadosCuota", "prestamos");
+                    b.ToTable("estados_cuota", "prestamos");
                 });
 
             modelBuilder.Entity("Mikaela.Prestamos.Core.Domain.Catalogos.EstadoGestionCobranza", b =>
@@ -166,7 +166,7 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_estados_gestion_cobranza_nombre");
 
-                    b.ToTable("EstadosGestionCobranza", "prestamos");
+                    b.ToTable("estados_gestion_cobranza", "prestamos");
                 });
 
             modelBuilder.Entity("Mikaela.Prestamos.Core.Domain.Catalogos.EstadoPrestamo", b =>
@@ -214,7 +214,7 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_estados_prestamo_nombre");
 
-                    b.ToTable("EstadosPrestamo", "prestamos");
+                    b.ToTable("estados_prestamo", "prestamos");
                 });
 
             modelBuilder.Entity("Mikaela.Prestamos.Core.Domain.Catalogos.EstadoRuta", b =>
@@ -262,7 +262,7 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_estados_ruta_nombre");
 
-                    b.ToTable("EstadosRuta", "prestamos");
+                    b.ToTable("estados_ruta", "prestamos");
                 });
 
             modelBuilder.Entity("Mikaela.Prestamos.Core.Domain.Catalogos.EstadoSolicitud", b =>
@@ -310,7 +310,7 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_estados_solicitud_nombre");
 
-                    b.ToTable("EstadosSolicitud", "prestamos");
+                    b.ToTable("estados_solicitud", "prestamos");
                 });
 
             modelBuilder.Entity("Mikaela.Prestamos.Core.Domain.Catalogos.MetodoPago", b =>
@@ -358,7 +358,7 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_metodos_pago_nombre");
 
-                    b.ToTable("MetodosPago", "prestamos");
+                    b.ToTable("metodos_pago", "prestamos");
                 });
 
             modelBuilder.Entity("Mikaela.Prestamos.Core.Domain.Catalogos.TipoAcceso", b =>
@@ -406,7 +406,7 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_tipos_acceso_nombre");
 
-                    b.ToTable("TiposAcceso", "prestamos");
+                    b.ToTable("tipos_acceso", "prestamos");
                 });
 
             modelBuilder.Entity("Mikaela.Prestamos.Core.Domain.Catalogos.TipoDocumento", b =>
@@ -454,7 +454,7 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_tipos_documento_nombre");
 
-                    b.ToTable("TiposDocumento", "prestamos");
+                    b.ToTable("tipos_documento", "prestamos");
                 });
 
             modelBuilder.Entity("Mikaela.Prestamos.Core.Domain.Catalogos.TipoGestion", b =>
@@ -502,7 +502,7 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_tipos_gestion_nombre");
 
-                    b.ToTable("TiposGestion", "prestamos");
+                    b.ToTable("tipos_gestion", "prestamos");
                 });
 
             modelBuilder.Entity("Mikaela.Prestamos.Core.Domain.Catalogos.TipoPersona", b =>
@@ -550,7 +550,7 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_tipos_persona_nombre");
 
-                    b.ToTable("TiposPersona", "prestamos");
+                    b.ToTable("tipos_persona", "prestamos");
                 });
 
             modelBuilder.Entity("Mikaela.Prestamos.Core.Domain.Catalogos.TipoVisita", b =>
@@ -598,7 +598,7 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_tipos_visita_nombre");
 
-                    b.ToTable("TiposVisita", "prestamos");
+                    b.ToTable("tipos_visita", "prestamos");
                 });
 
             modelBuilder.Entity("Mikaela.Prestamos.Core.Domain.Entities.AgendaGestion", b =>
@@ -705,12 +705,12 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_agendas_gestion_ruta_visita_id");
 
                     b.HasIndex("TenantId")
-                        .HasDatabaseName("IX_AgendasGestion_TenantId");
+                        .HasDatabaseName("ix_agendas_gestion_tenant_id");
 
                     b.HasIndex("TipoVisitaId")
                         .HasDatabaseName("ix_agendas_gestion_tipo_visita_id");
 
-                    b.ToTable("AgendasGestion", "prestamos");
+                    b.ToTable("agendas_gestion", "prestamos");
                 });
 
             modelBuilder.Entity("Mikaela.Prestamos.Core.Domain.Entities.BitacoraCambio", b =>
@@ -780,9 +780,9 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                         .HasName("pk_bitacora_cambios");
 
                     b.HasIndex("TenantId")
-                        .HasDatabaseName("IX_BitacoraCambios_TenantId");
+                        .HasDatabaseName("ix_bitacora_cambios_tenant_id");
 
-                    b.ToTable("BitacoraCambios", "prestamos");
+                    b.ToTable("bitacora_cambios", "prestamos");
                 });
 
             modelBuilder.Entity("Mikaela.Prestamos.Core.Domain.Entities.ClasificacionCliente", b =>
@@ -830,7 +830,7 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_clasificaciones_cliente_nombre");
 
-                    b.ToTable("ClasificacionesCliente", "prestamos");
+                    b.ToTable("clasificaciones_cliente", "prestamos");
                 });
 
             modelBuilder.Entity("Mikaela.Prestamos.Core.Domain.Entities.Cliente", b =>
@@ -862,6 +862,10 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)")
                         .HasColumnName("email");
+
+                    b.Property<bool>("EsNacional")
+                        .HasColumnType("boolean")
+                        .HasColumnName("es_nacional");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean")
@@ -915,7 +919,7 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_clientes_clasificacion_id");
 
                     b.HasIndex("TenantId")
-                        .HasDatabaseName("IX_Clientes_TenantId");
+                        .HasDatabaseName("ix_clientes_tenant_id");
 
                     b.HasIndex("TipoPersonaId")
                         .HasDatabaseName("ix_clientes_tipo_persona_id");
@@ -924,7 +928,7 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_clientes_tipo_documento_id_numero_documento");
 
-                    b.ToTable("Clientes", "prestamos");
+                    b.ToTable("clientes", "prestamos");
                 });
 
             modelBuilder.Entity("Mikaela.Prestamos.Core.Domain.Entities.CondicionFiscal", b =>
@@ -982,9 +986,9 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                         .HasName("pk_condiciones_fiscales");
 
                     b.HasIndex("TenantId")
-                        .HasDatabaseName("IX_CondicionesFiscales_TenantId");
+                        .HasDatabaseName("ix_condiciones_fiscales_tenant_id");
 
-                    b.ToTable("CondicionesFiscales", "prestamos");
+                    b.ToTable("condiciones_fiscales", "prestamos");
                 });
 
             modelBuilder.Entity("Mikaela.Prestamos.Core.Domain.Entities.Contrato", b =>
@@ -1045,9 +1049,9 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_contratos_prestamo_id");
 
                     b.HasIndex("TenantId")
-                        .HasDatabaseName("IX_Contratos_TenantId");
+                        .HasDatabaseName("ix_contratos_tenant_id");
 
-                    b.ToTable("Contratos", "prestamos");
+                    b.ToTable("contratos", "prestamos");
                 });
 
             modelBuilder.Entity("Mikaela.Prestamos.Core.Domain.Entities.FirmaDigital", b =>
@@ -1112,9 +1116,9 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_firmas_digitales_contrato_id");
 
                     b.HasIndex("TenantId")
-                        .HasDatabaseName("IX_FirmasDigitales_TenantId");
+                        .HasDatabaseName("ix_firmas_digitales_tenant_id");
 
-                    b.ToTable("FirmasDigitales", "prestamos");
+                    b.ToTable("firmas_digitales", "prestamos");
                 });
 
             modelBuilder.Entity("Mikaela.Prestamos.Core.Domain.Entities.GestionCobranza", b =>
@@ -1193,9 +1197,9 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_gestiones_cobranza_prestamo_id");
 
                     b.HasIndex("TenantId")
-                        .HasDatabaseName("IX_GestionesCobranza_TenantId");
+                        .HasDatabaseName("ix_gestiones_cobranza_tenant_id");
 
-                    b.ToTable("GestionesCobranza", "prestamos");
+                    b.ToTable("gestiones_cobranza", "prestamos");
                 });
 
             modelBuilder.Entity("Mikaela.Prestamos.Core.Domain.Entities.GestorCobranza", b =>
@@ -1260,9 +1264,9 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_gestores_cobranza_auth_user_id");
 
                     b.HasIndex("TenantId")
-                        .HasDatabaseName("IX_GestoresCobranza_TenantId");
+                        .HasDatabaseName("ix_gestores_cobranza_tenant_id");
 
-                    b.ToTable("GestoresCobranza", "prestamos");
+                    b.ToTable("gestores_cobranza", "prestamos");
                 });
 
             modelBuilder.Entity("Mikaela.Prestamos.Core.Domain.Entities.Moneda", b =>
@@ -1322,7 +1326,7 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_monedas_codigo");
 
-                    b.ToTable("Monedas", "prestamos");
+                    b.ToTable("monedas", "prestamos");
                 });
 
             modelBuilder.Entity("Mikaela.Prestamos.Core.Domain.Entities.Pago", b =>
@@ -1421,9 +1425,9 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_pagos_prestamo_id");
 
                     b.HasIndex("TenantId")
-                        .HasDatabaseName("IX_Pagos_TenantId");
+                        .HasDatabaseName("ix_pagos_tenant_id");
 
-                    b.ToTable("Pagos", "prestamos");
+                    b.ToTable("pagos", "prestamos");
                 });
 
             modelBuilder.Entity("Mikaela.Prestamos.Core.Domain.Entities.ParametroGeneral", b =>
@@ -1485,9 +1489,9 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_parametros_generales_clave");
 
                     b.HasIndex("TenantId")
-                        .HasDatabaseName("IX_ParametrosGenerales_TenantId");
+                        .HasDatabaseName("ix_parametros_generales_tenant_id");
 
-                    b.ToTable("ParametrosGenerales", "prestamos");
+                    b.ToTable("parametros_generales", "prestamos");
                 });
 
             modelBuilder.Entity("Mikaela.Prestamos.Core.Domain.Entities.PlanPago", b =>
@@ -1568,9 +1572,9 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_planes_pago_prestamo_id");
 
                     b.HasIndex("TenantId")
-                        .HasDatabaseName("IX_PlanesPago_TenantId");
+                        .HasDatabaseName("ix_planes_pago_tenant_id");
 
-                    b.ToTable("PlanesPago", "prestamos");
+                    b.ToTable("planes_pago", "prestamos");
                 });
 
             modelBuilder.Entity("Mikaela.Prestamos.Core.Domain.Entities.Prestamo", b =>
@@ -1674,12 +1678,12 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_prestamos_solicitud_id");
 
                     b.HasIndex("TenantId")
-                        .HasDatabaseName("IX_Prestamos_TenantId");
+                        .HasDatabaseName("ix_prestamos_tenant_id");
 
                     b.HasIndex("TipoPrestamoId")
                         .HasDatabaseName("ix_prestamos_tipo_prestamo_id");
 
-                    b.ToTable("Prestamos", "prestamos");
+                    b.ToTable("prestamos", "prestamos");
                 });
 
             modelBuilder.Entity("Mikaela.Prestamos.Core.Domain.Entities.RegistroAcceso", b =>
@@ -1736,12 +1740,12 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                         .HasName("pk_registros_acceso");
 
                     b.HasIndex("TenantId")
-                        .HasDatabaseName("IX_RegistrosAcceso_TenantId");
+                        .HasDatabaseName("ix_registros_acceso_tenant_id");
 
                     b.HasIndex("TipoAccesoId")
                         .HasDatabaseName("ix_registros_acceso_tipo_acceso_id");
 
-                    b.ToTable("RegistrosAcceso", "prestamos");
+                    b.ToTable("registros_acceso", "prestamos");
                 });
 
             modelBuilder.Entity("Mikaela.Prestamos.Core.Domain.Entities.RegistroGestion", b =>
@@ -1820,12 +1824,12 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_registros_gestion_gestion_cobranza_id");
 
                     b.HasIndex("TenantId")
-                        .HasDatabaseName("IX_RegistrosGestion_TenantId");
+                        .HasDatabaseName("ix_registros_gestion_tenant_id");
 
                     b.HasIndex("TipoGestionId")
                         .HasDatabaseName("ix_registros_gestion_tipo_gestion_id");
 
-                    b.ToTable("RegistrosGestion", "prestamos");
+                    b.ToTable("registros_gestion", "prestamos");
                 });
 
             modelBuilder.Entity("Mikaela.Prestamos.Core.Domain.Entities.RutaVisita", b =>
@@ -1893,9 +1897,9 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_rutas_visita_gestor_cobranza_id");
 
                     b.HasIndex("TenantId")
-                        .HasDatabaseName("IX_RutasVisita_TenantId");
+                        .HasDatabaseName("ix_rutas_visita_tenant_id");
 
-                    b.ToTable("RutasVisita", "prestamos");
+                    b.ToTable("rutas_visita", "prestamos");
                 });
 
             modelBuilder.Entity("Mikaela.Prestamos.Core.Domain.Entities.SolicitudPrestamo", b =>
@@ -1981,12 +1985,12 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_solicitudes_prestamo_moneda_id");
 
                     b.HasIndex("TenantId")
-                        .HasDatabaseName("IX_SolicitudesPrestamo_TenantId");
+                        .HasDatabaseName("ix_solicitudes_prestamo_tenant_id");
 
                     b.HasIndex("TipoPrestamoId")
                         .HasDatabaseName("ix_solicitudes_prestamo_tipo_prestamo_id");
 
-                    b.ToTable("SolicitudesPrestamo", "prestamos");
+                    b.ToTable("solicitudes_prestamo", "prestamos");
                 });
 
             modelBuilder.Entity("Mikaela.Prestamos.Core.Domain.Entities.TipoCambio", b =>
@@ -2052,9 +2056,9 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_tipos_cambio_moneda_origen_id");
 
                     b.HasIndex("TenantId")
-                        .HasDatabaseName("IX_TiposCambio_TenantId");
+                        .HasDatabaseName("ix_tipos_cambio_tenant_id");
 
-                    b.ToTable("TiposCambio", "prestamos");
+                    b.ToTable("tipos_cambio", "prestamos");
                 });
 
             modelBuilder.Entity("Mikaela.Prestamos.Core.Domain.Entities.TipoPrestamo", b =>
@@ -2111,7 +2115,7 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_tipos_prestamo_nombre");
 
-                    b.ToTable("TiposPrestamo", "prestamos");
+                    b.ToTable("tipos_prestamo", "prestamos");
                 });
 
             modelBuilder.Entity("Mikaela.Prestamos.Core.Domain.Entities.AgendaGestion", b =>

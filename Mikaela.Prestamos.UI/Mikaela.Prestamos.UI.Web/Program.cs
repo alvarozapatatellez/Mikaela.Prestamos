@@ -73,6 +73,7 @@ builder.Services.AddScoped<IAdminUserService, Mikaela.Prestamos.UI.Web.Client.Se
 builder.Services.AddScoped<IAdminRoleService, Mikaela.Prestamos.UI.Web.Client.Services.AdminRoleService>();
 builder.Services.AddScoped<IAdminPermissionService, Mikaela.Prestamos.UI.Web.Client.Services.AdminPermissionService>();
 builder.Services.AddScoped<IAdminTenantService, Mikaela.Prestamos.UI.Web.Client.Services.AdminTenantService>();
+builder.Services.AddScoped<IAdminClasificacionService, Mikaela.Prestamos.UI.Web.Client.Services.AdminClasificacionService>();
 
 builder.Services.AddMudServices();
 

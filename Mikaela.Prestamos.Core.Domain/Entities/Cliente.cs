@@ -19,6 +19,8 @@ namespace Mikaela.Prestamos.Core.Domain.Entities
         public Guid TipoPersonaId { get; set; }
         public TipoPersona TipoPersona { get; set; } = null!;
 
+        public bool EsNacional { get; set; } = true;
+
         public Guid? ClasificacionId { get; set; }
         public ClasificacionCliente? Clasificacion { get; set; }
 

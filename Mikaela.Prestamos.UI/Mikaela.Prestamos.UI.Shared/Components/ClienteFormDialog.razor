@@ -37,13 +37,13 @@
                 </MudItem>
 
                 <MudItem xs="12" sm="6">
-                    <MudRadioGroup @bind-SelectedOption="_esNacional"
-                                   T="bool"
+                    <MudRadioGroup @bind-SelectedOption="_esNacionalRadio"
+                                   T="bool?"
                                    Color="Color.Primary">
                         <MudText Typo="Typo.body2" Class="mb-1">Nacionalidad</MudText>
                         <MudStack Row="true" Spacing="3">
-                            <MudRadio T="bool" Color="Color.Primary" Value="true">Nacional</MudRadio>
-                            <MudRadio T="bool" Color="Color.Primary" Value="false">Extranjero</MudRadio>
+                            <MudRadio T="bool?" Color="Color.Primary" Value="@((bool?)true)">Nacional</MudRadio>
+                            <MudRadio T="bool?" Color="Color.Primary" Value="@((bool?)false)">Extranjero</MudRadio>
                         </MudStack>
                     </MudRadioGroup>
                 </MudItem>
@@ -74,8 +74,26 @@
                                   Variant="Variant.Outlined"
                                   Required="true"
                                   RequiredError="El documento de identidad es requerido"
-                                  Mask="@_documentMask"
                                   HelperText="@GetDocHelperText()" />
+                </MudItem>
+
+                <MudItem xs="12" sm="6">
+                    <MudSelect @bind-Value="_clasificacionId"
+                               Label="Clasificación"
+                               Variant="Variant.Outlined"
+                               FullWidth="true"
+                               T="Guid?">
+                        <MudSelectItem Value="@((Guid?)null)">
+                            <MudText Class="text-muted">Seleccione una clasificación...</MudText>
+                        </MudSelectItem>
+                        @if (_clasificaciones is not null)
+                        {
+                            @foreach (var c in _clasificaciones)
+                            {
+                                <MudSelectItem Value="@((Guid?)c.Id)">@c.Nombre</MudSelectItem>
+                            }
+                        }
+                    </MudSelect>
                 </MudItem>
 
                 <MudItem xs="12" sm="6">
@@ -147,9 +165,11 @@
     private bool _isEdit;
     private string _name = "";
     private Guid _tipoPersonaId;
-    private bool _esNacional = true;
+    private bool? _esNacionalRadio = true;
+    private bool _esNacionalRadioValue => _esNacionalRadio ?? true;
     private string _documentNumber = "";
     private Guid _tipoDocumentoId;
+    private Guid? _clasificacionId;
     private string _email = "";
     private string _phone = "";
     private string _address = "";
@@ -157,21 +177,9 @@
     private double? _longitud;
     private List<CatalogoItemDto>? _tiposDocumento;
     private List<CatalogoItemDto>? _tiposPersona;
+    private List<CatalogoItemDto>? _clasificaciones;
 
     [Parameter] public ClienteDto? Item { get; set; }
-
-    private IMask? _documentMask
-    {
-        get
-        {
-            if (!_esNacional || _tipoDocumentoId == Guid.Empty)
-                return null;
-            var selected = _tiposDocumento?.FirstOrDefault(t => t.Id == _tipoDocumentoId);
-            if (selected is not null && EsCedula(selected))
-                return new PatternMask("000-000000-000A") { Placeholder = '_' };
-            return null;
-        }
-    }
 
     private static bool EsCedula(CatalogoItemDto item) =>
         item.Nombre.Contains("Cédula", StringComparison.OrdinalIgnoreCase) ||
@@ -180,13 +188,13 @@
 
     private string GetDocHelperText()
     {
-        if (!_esNacional)
+        if (!_esNacionalRadioValue)
             return "Formato libre para extranjeros";
         if (_tipoDocumentoId == Guid.Empty)
             return "Seleccione un tipo de documento primero";
         var selected = _tiposDocumento?.FirstOrDefault(t => t.Id == _tipoDocumentoId);
         if (selected is not null && EsCedula(selected))
-            return "Formato: 000-000000-000X (X = cualquier letra)";
+            return "Formato: 000-000000-0000X (X = cualquier letra)";
         return "Formato libre";
     }
 
@@ -194,14 +202,17 @@
     {
         _tiposDocumento = await CatalogoService.GetTiposDocumentoAsync();
         _tiposPersona = await CatalogoService.GetTiposPersonaAsync();
+        _clasificaciones = await CatalogoService.GetClasificacionesClienteAsync();
 
         if (Item is not null)
         {
             _isEdit = true;
             _name = Item.NombreCompleto;
             _tipoPersonaId = Item.TipoPersonaId;
+            _esNacionalRadio = Item.EsNacional;
             _tipoDocumentoId = Item.TipoDocumentoId;
             _documentNumber = Item.NumeroDocumento;
+            _clasificacionId = Item.ClasificacionId;
             _phone = Item.Telefono ?? "";
             _email = Item.Email ?? "";
             _address = Item.Direccion ?? "";
@@ -242,8 +253,10 @@
             {
                 NombreCompleto = _name,
                 TipoPersonaId = _tipoPersonaId,
+                EsNacional = _esNacionalRadioValue,
                 TipoDocumentoId = _tipoDocumentoId,
                 NumeroDocumento = _documentNumber,
+                ClasificacionId = _clasificacionId,
                 Telefono = _phone,
                 Email = _email,
                 Direccion = _address,
@@ -257,8 +270,10 @@
             {
                 NombreCompleto = _name,
                 TipoPersonaId = _tipoPersonaId,
+                EsNacional = _esNacionalRadioValue,
                 TipoDocumentoId = _tipoDocumentoId,
                 NumeroDocumento = _documentNumber,
+                ClasificacionId = _clasificacionId,
                 Telefono = _phone,
                 Email = _email,
                 Direccion = _address,

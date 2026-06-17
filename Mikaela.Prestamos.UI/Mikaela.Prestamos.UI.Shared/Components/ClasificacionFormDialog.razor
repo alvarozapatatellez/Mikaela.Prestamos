@@ -1,0 +1,72 @@
+@using Mikaela.Prestamos.UI.Shared.Models.DTOs
+
+<MudDialog>
+    <TitleContent>
+        <MudText Typo="Typo.h5">@(_isEdit ? "Editar Clasificación" : "Nueva Clasificación")</MudText>
+    </TitleContent>
+    <DialogContent>
+        <MudForm @ref="_form" @bind-IsValid="_formValid">
+            <MudTextField @bind-Value="_nombre"
+                          Label="Nombre *"
+                          Variant="Variant.Outlined"
+                          Required="true"
+                          RequiredError="El nombre es requerido"
+                          FullWidth="true" />
+            <MudTextField @bind-Value="_descripcion"
+                          Label="Descripción"
+                          Variant="Variant.Outlined"
+                          FullWidth="true"
+                          Lines="2" />
+        </MudForm>
+    </DialogContent>
+    <DialogActions>
+        <MudButton Variant="Variant.Text" Color="Color.Default" OnClick="Cancel">Cancelar</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(!_formValid)" OnClick="Save">
+            @(_isEdit ? "Guardar" : "Crear")
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    private MudForm? _form;
+    private bool _formValid;
+    private bool _isEdit;
+    private string _nombre = "";
+    private string? _descripcion;
+
+    [Parameter] public ClasificacionDto? Item { get; set; }
+
+    protected override void OnInitialized()
+    {
+        if (Item is not null)
+        {
+            _isEdit = true;
+            _nombre = Item.Nombre;
+            _descripcion = Item.Descripcion;
+        }
+    }
+
+    private void Cancel() => MudDialog.Cancel();
+
+    private void Save()
+    {
+        if (_isEdit)
+        {
+            MudDialog.Close(DialogResult.Ok(new UpdateClasificacionRequest
+            {
+                Nombre = _nombre,
+                Descripcion = _descripcion
+            }));
+        }
+        else
+        {
+            MudDialog.Close(DialogResult.Ok(new CreateClasificacionRequest
+            {
+                Nombre = _nombre,
+                Descripcion = _descripcion
+            }));
+        }
+    }
+}

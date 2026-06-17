@@ -1,0 +1,76 @@
+@page "/clasificaciones"
+@attribute [Authorize]
+@using Mikaela.Prestamos.UI.Shared.Models.DTOs
+@inject IAdminClasificacionService ClasificacionService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<PageTitle>Clasificaciones de Clientes</PageTitle>
+
+<MudText Typo="Typo.h4" Class="mb-4">Clasificaciones de Clientes</MudText>
+
+<MudButton Variant="Variant.Filled" Color="Color.Primary" Class="mb-4" OnClick="OpenCreateDialog">
+    Nueva Clasificación
+</MudButton>
+
+<MudDataGrid ServerData="@(async (GridState<ClasificacionDto> state, CancellationToken ct) => await LoadData())" Elevation="1" Hover="true">
+    <Columns>
+        <PropertyColumn Property="x => x.Nombre" Title="Nombre" />
+        <PropertyColumn Property="x => x.Descripcion" Title="Descripción" />
+        <TemplateColumn Title="Activo">
+            <CellTemplate>
+                <MudChip Size="Size.Small" Color="@(context.Item.IsActive ? Color.Success : Color.Error)">
+                    @(context.Item.IsActive ? "Sí" : "No")
+                </MudChip>
+            </CellTemplate>
+        </TemplateColumn>
+        <TemplateColumn Title="Acciones">
+            <CellTemplate>
+                <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" Color="Color.Primary" OnClick="() => OpenEditDialog(context.Item)" Title="Editar" />
+                <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" OnClick="() => ConfirmDelete(context.Item)" Title="Eliminar" />
+            </CellTemplate>
+        </TemplateColumn>
+    </Columns>
+</MudDataGrid>
+
+@code {
+    private List<ClasificacionDto> _items = new();
+
+    private async Task<GridData<ClasificacionDto>> LoadData()
+    {
+        var items = await ClasificacionService.GetAllAsync();
+        _items = items.ToList();
+        return new GridData<ClasificacionDto> { Items = _items, TotalItems = _items.Count };
+    }
+
+    private async Task OpenCreateDialog()
+    {
+        var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true };
+        var dialog = await DialogService.ShowAsync<ClasificacionFormDialog>("Nueva Clasificación", options);
+        var result = await dialog.Result;
+        if (!result.Canceled && result.Data is CreateClasificacionRequest request)
+        {
+            await ClasificacionService.CreateAsync(request);
+            Snackbar.Add("Clasificación creada exitosamente", Severity.Success);
+        }
+    }
+
+    private async Task OpenEditDialog(ClasificacionDto item)
+    {
+        var parameters = new DialogParameters { ["Item"] = item };
+        var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true };
+        var dialog = await DialogService.ShowAsync<ClasificacionFormDialog>("Editar Clasificación", parameters, options);
+        var result = await dialog.Result;
+        if (!result.Canceled && result.Data is UpdateClasificacionRequest request)
+        {
+            await ClasificacionService.UpdateAsync(item.Id, request);
+            Snackbar.Add("Clasificación actualizada exitosamente", Severity.Success);
+        }
+    }
+
+    private async Task ConfirmDelete(ClasificacionDto item)
+    {
+        await ClasificacionService.DeleteAsync(item.Id);
+        Snackbar.Add("Clasificación desactivada exitosamente", Severity.Success);
+    }
+}

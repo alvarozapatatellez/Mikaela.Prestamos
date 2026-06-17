@@ -16,6 +16,7 @@ namespace Mikaela.Prestamos.UI.Shared.Models.DTOs
         public double? Longitud { get; set; }
         public Guid? ClasificacionId { get; set; }
         public string? ClasificacionNombre { get; set; }
+        public bool EsNacional { get; set; }
         public bool IsActive { get; set; }
         public DateTime CreatedAt { get; set; }
     }
@@ -32,6 +33,7 @@ namespace Mikaela.Prestamos.UI.Shared.Models.DTOs
         public double? Latitud { get; set; }
         public double? Longitud { get; set; }
         public Guid? ClasificacionId { get; set; }
+        public bool EsNacional { get; set; } = true;
     }
 
     public class UpdateClienteRequest
@@ -46,5 +48,6 @@ namespace Mikaela.Prestamos.UI.Shared.Models.DTOs
         public double? Latitud { get; set; }
         public double? Longitud { get; set; }
         public Guid? ClasificacionId { get; set; }
+        public bool? EsNacional { get; set; }
     }
 }

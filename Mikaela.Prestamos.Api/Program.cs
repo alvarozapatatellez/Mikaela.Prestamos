@@ -27,6 +27,9 @@ var jwtIssuer = Environment.GetEnvironmentVariable("JWT_ISSUER");
 var jwtAudience = Environment.GetEnvironmentVariable("JWT_AUDIENCE");
 var dbConnection = Environment.GetEnvironmentVariable("DB_CONNECTION");
 
+Console.WriteLine($"[JWT] Issuer: {jwtIssuer}");
+Console.WriteLine($"[JWT] Audience: {jwtAudience}");
+
 builder.Services.AddInfrastructure(dbConnection!);
 builder.Services.AddApplicationServices();
 
