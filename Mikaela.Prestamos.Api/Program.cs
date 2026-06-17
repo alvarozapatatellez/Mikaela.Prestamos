@@ -120,17 +120,48 @@ builder.Services.AddSwaggerGen(options =>
     options.DocumentFilter<Mikaela.Prestamos.Api.Swagger.SecurityDocumentFilter>();
 });
 
-var corsOrigins = Environment.GetEnvironmentVariable("CORS_ORIGINS")?.Split(',', StringSplitOptions.RemoveEmptyEntries);
-if (corsOrigins?.Length > 0)
+var corsOriginsEnv = Environment.GetEnvironmentVariable("CORS_ORIGINS") ?? string.Empty;
+var corsOrigins = corsOriginsEnv
+    .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+    .Where(s => !string.IsNullOrWhiteSpace(s))
+    .ToArray();
+
+var allowCredentials = (Environment.GetEnvironmentVariable("CORS_ALLOW_CREDENTIALS") ?? "false").ToLowerInvariant() == "true";
+
+builder.Services.AddCors(options =>
 {
-    builder.Services.AddCors(options =>
+    options.AddPolicy("AllowBlazor", policy =>
     {
-        options.AddPolicy("AllowOrigins", policy =>
+        if (corsOrigins.Length == 0)
         {
-            policy.WithOrigins(corsOrigins).AllowAnyHeader().AllowAnyMethod();
-        });
+            policy.AllowAnyOrigin().AllowAnyHeader().AllowAnyMethod();
+        }
+        else
+        {
+            policy.SetIsOriginAllowed(origin =>
+            {
+                if (string.IsNullOrWhiteSpace(origin)) return false;
+                if (corsOrigins.Contains(origin, StringComparer.OrdinalIgnoreCase)) return true;
+                try
+                {
+                    var uri = new Uri(origin);
+                    if (uri.IsLoopback) return true;
+                }
+                catch { }
+                return false;
+            })
+            .AllowAnyHeader()
+            .AllowAnyMethod();
+
+            if (allowCredentials) policy.AllowCredentials();
+        }
     });
-}
+
+    options.AddPolicy("AllowPublic", policy =>
+    {
+        policy.AllowAnyOrigin().AllowAnyHeader().AllowAnyMethod();
+    });
+});
 
 var app = builder.Build();
 
@@ -142,10 +173,7 @@ app.UseSwaggerUI(options =>
     options.EnablePersistAuthorization();
 });
 
-if (corsOrigins?.Length > 0)
-{
-    app.UseCors("AllowOrigins");
-}
+app.UseCors("AllowBlazor");
 
 app.UseMiddleware<GlobalExceptionMiddleware>();
 app.UseHttpsRedirection();

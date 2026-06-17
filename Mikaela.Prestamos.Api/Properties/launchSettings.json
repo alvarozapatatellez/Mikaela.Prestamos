@@ -8,7 +8,7 @@
         "JWT_ISSUER": "MerakodeSoft.Company",
         "JWT_AUDIENCE": "merakodesoft.prestamos.api",
         "DB_CONNECTION": "Host=localhost;Port=5433;Database=PrestamosDb;Username=postgres;Password=Dev_02060605",
-        "CORS_ORIGINS": "http://localhost:5080,https://localhost:7127",
+        "CORS_ORIGINS": "http://localhost:5216,https://localhost:7150,http://localhost:5036,https://localhost:7127",
         "DB_RECREATION": "true",
         "RUN_SEED": "false"
       },
@@ -23,7 +23,7 @@
         "JWT_ISSUER": "MerakodeSoft.Company",
         "JWT_AUDIENCE": "merakodesoft.prestamos.api",
         "DB_CONNECTION": "Host=localhost;Port=5433;Database=PrestamosDb;Username=postgres;Password=Dev_02060605",
-        "CORS_ORIGINS": "http://localhost:5080,https://localhost:7127",
+        "CORS_ORIGINS": "http://localhost:5216,https://localhost:7150,http://localhost:5036,https://localhost:7127",
         "DB_RECREATION": "true",
         "RUN_SEED": "false"
       },
