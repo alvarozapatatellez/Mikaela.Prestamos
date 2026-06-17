@@ -1,0 +1,58 @@
+@using Mikaela.Prestamos.UI.Shared.Models.DTOs
+@inject IPrestamoService PrestamoService
+
+<MudDialog>
+    <TitleContent>
+        <MudText Typo="Typo.h5">Registrar Pago</MudText>
+    </TitleContent>
+    <DialogContent>
+        <MudForm @ref="_form" @bind-IsValid="_formValid">
+            <MudStack Spacing="3">
+                <MudSelect @bind-Value="_selectedPrestamoId"
+                           Label="Préstamo"
+                           Variant="Variant.Outlined"
+                           Required="true"
+                           RequiredError="Debe seleccionar un préstamo"
+                           ToStringFunc="@(c => _prestamos?.FirstOrDefault(x => x.Id == c)?.ClienteNombre ?? "")">
+                    @foreach (var p in _prestamos ?? new())
+                    {
+                        <MudSelectItem Value="p.Id">@p.ClienteNombre - @p.MontoAprobado.ToString("N2")</MudSelectItem>
+                    }
+                </MudSelect>
+                <MudNumericField @bind-Value="_model.MontoPagado"
+                                 Label="Monto del Pago"
+                                 Variant="Variant.Outlined"
+                                 Required="true"
+                                 RequiredError="El monto es requerido"
+                                 Min="1" />
+            </MudStack>
+        </MudForm>
+    </DialogContent>
+    <DialogActions>
+        <MudButton Variant="Variant.Text" Color="Color.Default" OnClick="Cancel">Cancelar</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(!_formValid)" OnClick="Save">Registrar Pago</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    private MudForm? _form;
+    private bool _formValid;
+    private List<PrestamoListDto>? _prestamos;
+    private Guid? _selectedPrestamoId;
+    private CreatePagoRequest _model = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        _prestamos = await PrestamoService.GetAllAsync();
+    }
+
+    private void Cancel() => MudDialog.Cancel();
+
+    private async Task Save()
+    {
+        _model.PrestamoId = _selectedPrestamoId ?? Guid.Empty;
+        MudDialog.Close(DialogResult.Ok(_model));
+    }
+}

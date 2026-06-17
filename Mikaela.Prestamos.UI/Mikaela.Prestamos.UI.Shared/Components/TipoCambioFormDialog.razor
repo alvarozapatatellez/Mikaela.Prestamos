@@ -1,0 +1,110 @@
+@using Mikaela.Prestamos.UI.Shared.Models.DTOs
+@inject ICatalogoService CatalogoService
+
+<MudDialog>
+    <TitleContent>
+        <MudText Typo="Typo.h5">@(_isEdit ? "Editar Tipo de Cambio" : "Nuevo Tipo de Cambio")</MudText>
+    </TitleContent>
+    <DialogContent>
+        <MudForm @ref="_form" @bind-IsValid="_formValid">
+            <MudStack Spacing="3">
+                <MudSelect @bind-Value="_origenId"
+                           Label="Moneda Origen"
+                           Variant="Variant.Outlined"
+                           Required="true"
+                           RequiredError="Seleccione moneda origen"
+                           ToStringFunc="@(c => _monedas?.FirstOrDefault(x => x.Id == c)?.Nombre ?? "")">
+                    @foreach (var m in _monedas ?? new())
+                    {
+                        <MudSelectItem Value="m.Id">@m.Nombre (@m.Codigo)</MudSelectItem>
+                    }
+                </MudSelect>
+                <MudSelect @bind-Value="_destinoId"
+                           Label="Moneda Destino"
+                           Variant="Variant.Outlined"
+                           Required="true"
+                           RequiredError="Seleccione moneda destino"
+                           ToStringFunc="@(c => _monedas?.FirstOrDefault(x => x.Id == c)?.Nombre ?? "")">
+                    @foreach (var m in _monedas ?? new())
+                    {
+                        <MudSelectItem Value="m.Id">@m.Nombre (@m.Codigo)</MudSelectItem>
+                    }
+                </MudSelect>
+                <MudNumericField @bind-Value="_tasa"
+                                 Label="Tasa"
+                                 Variant="Variant.Outlined"
+                                 Required="true"
+                                 RequiredError="La tasa es requerida" />
+                <MudDatePicker @bind-Value="_fechaInicio"
+                               Label="Fecha Inicio"
+                               Variant="Variant.Outlined"
+                               Required="true" />
+                <MudDatePicker @bind-Value="_fechaFin"
+                               Label="Fecha Fin"
+                               Variant="Variant.Outlined" />
+            </MudStack>
+        </MudForm>
+    </DialogContent>
+    <DialogActions>
+        <MudButton Variant="Variant.Text" Color="Color.Default" OnClick="Cancel">Cancelar</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(!_formValid)" OnClick="Save">
+            @(_isEdit ? "Guardar" : "Crear")
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    private MudForm? _form;
+    private bool _formValid;
+    private bool _isEdit;
+    private List<CatalogoItemDto>? _monedas;
+    private Guid _origenId;
+    private Guid _destinoId;
+    private decimal _tasa;
+    private DateOnly? _fechaInicio;
+    private DateOnly? _fechaFin;
+
+    [Parameter] public TipoCambioDto? Item { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _monedas = await CatalogoService.GetMonedasAsync();
+        if (Item is not null)
+        {
+            _isEdit = true;
+            _origenId = Item.MonedaOrigenId;
+            _destinoId = Item.MonedaDestinoId;
+            _tasa = Item.Tasa;
+            _fechaInicio = Item.FechaInicio;
+            _fechaFin = Item.FechaFin;
+        }
+    }
+
+    private void Cancel() => MudDialog.Cancel();
+
+    private void Save()
+    {
+        if (_isEdit)
+        {
+            MudDialog.Close(DialogResult.Ok(new UpdateTipoCambioRequest
+            {
+                Tasa = _tasa,
+                FechaInicio = _fechaInicio ?? DateOnly.FromDateTime(DateTime.Now),
+                FechaFin = _fechaFin
+            }));
+        }
+        else
+        {
+            MudDialog.Close(DialogResult.Ok(new CreateTipoCambioRequest
+            {
+                MonedaOrigenId = _origenId,
+                MonedaDestinoId = _destinoId,
+                Tasa = _tasa,
+                FechaInicio = _fechaInicio ?? DateOnly.FromDateTime(DateTime.Now),
+                FechaFin = _fechaFin
+            }));
+        }
+    }
+}

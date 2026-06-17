@@ -1,0 +1,70 @@
+@using Mikaela.Prestamos.UI.Shared.Models.DTOs
+
+<MudDialog>
+    <TitleContent>
+        <MudText Typo="Typo.h5">Aprobar Solicitud</MudText>
+    </TitleContent>
+    <DialogContent>
+        <MudText Typo="Typo.body1" Class="mb-4">
+            Solicitud de <strong>@Item?.ClienteNombre</strong> por <strong>@Item?.MontoSolicitado.ToString("N2")</strong>
+        </MudText>
+        <MudForm @ref="_form" @bind-IsValid="_formValid">
+            <MudStack Spacing="3">
+                <MudNumericField @bind-Value="_model.MontoAprobado"
+                                 Label="Monto Aprobado"
+                                 Variant="Variant.Outlined"
+                                 Required="true"
+                                 RequiredError="El monto aprobado es requerido"
+                                 Min="1" />
+                <MudNumericField @bind-Value="_model.TasaInteres"
+                                 Label="Tasa de Interés (%)"
+                                 Variant="Variant.Outlined"
+                                 Required="true"
+                                 RequiredError="La tasa es requerida" />
+                <MudNumericField @bind-Value="_model.PlazoMeses"
+                                 Label="Plazo (Meses)"
+                                 Variant="Variant.Outlined"
+                                 Required="true"
+                                 RequiredError="El plazo es requerido"
+                                 Min="1" />
+                <MudDatePicker @bind-Value="_model.FechaDesembolso"
+                               Label="Fecha de Desembolso"
+                               Variant="Variant.Outlined"
+                               Required="true"
+                               RequiredError="La fecha de desembolso es requerida" />
+                <MudTextField @bind-Value="_model.NumeroContrato"
+                              Label="Número de Contrato"
+                              Variant="Variant.Outlined" />
+            </MudStack>
+        </MudForm>
+    </DialogContent>
+    <DialogActions>
+        <MudButton Variant="Variant.Text" Color="Color.Default" OnClick="Cancel">Cancelar</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(!_formValid)" OnClick="Save">Aprobar</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    private MudForm? _form;
+    private bool _formValid;
+
+    [Parameter] public SolicitudPrestamoDto? Item { get; set; }
+
+    private AprobarSolicitudRequest _model = new();
+
+    protected override void OnInitialized()
+    {
+        if (Item is not null)
+        {
+            _model.MontoAprobado = Item.MontoSolicitado;
+            _model.TasaInteres = Item.TasaInteres;
+            _model.PlazoMeses = Item.PlazoMeses;
+            _model.MonedaId = Item.MonedaId;
+        }
+    }
+
+    private void Cancel() => MudDialog.Cancel();
+    private void Save() => MudDialog.Close(DialogResult.Ok(_model));
+}

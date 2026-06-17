@@ -1,0 +1,70 @@
+@using Merakodesoft.Auth.Contracts.DTOs
+<MudDialog>
+    <TitleContent>
+        <MudText Typo="Typo.h5">Asignar Permisos - @Role?.Name</MudText>
+    </TitleContent>
+    <DialogContent>
+        <MudTextField @bind-Value="_filter"
+                      Label="Buscar permiso..."
+                      Variant="Variant.Outlined"
+                      Immediate="true"
+                      Class="mb-3" />
+        @if (Permissions is not null)
+        {
+            <MudText Typo="Typo.body2" Class="mb-2">@_filteredPermissions.Count() permisos disponibles</MudText>
+            <MudContainer Style="max-height: 400px; overflow-y: auto;">
+                @foreach (var perm in _filteredPermissions)
+                {
+                    <MudItem>
+                        <MudSwitch T="bool" @bind-Checked="_selectedPermissionIds[perm.PermissionId]"
+                                   Color="Color.Primary"
+                                   Label="@perm.Name" />
+                        @if (!string.IsNullOrEmpty(perm.Description))
+                        {
+                            <MudText Typo="Typo.caption" Class="ml-8 text-muted">@perm.Description</MudText>
+                        }
+                    </MudItem>
+                }
+            </MudContainer>
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton Variant="Variant.Text" Color="Color.Default" OnClick="Cancel">Cancelar</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="Save">Guardar</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    private string _filter = "";
+    private Dictionary<Guid, bool> _selectedPermissionIds = new();
+
+    [Parameter] public RoleDto? Role { get; set; }
+    [Parameter] public List<PermissionDto>? Permissions { get; set; }
+
+    private IEnumerable<PermissionDto> _filteredPermissions =>
+        Permissions?.Where(p => string.IsNullOrWhiteSpace(_filter) ||
+            p.Name.Contains(_filter, StringComparison.OrdinalIgnoreCase) ||
+            (p.Description?.Contains(_filter, StringComparison.OrdinalIgnoreCase) ?? false))
+        ?? Enumerable.Empty<PermissionDto>();
+
+    protected override void OnInitialized()
+    {
+        if (Permissions is not null)
+        {
+            foreach (var perm in Permissions)
+            {
+                _selectedPermissionIds[perm.PermissionId] = Role?.PermissionIds.Contains(perm.PermissionId) ?? false;
+            }
+        }
+    }
+
+    private void Cancel() => MudDialog.Cancel();
+
+    private void Save()
+    {
+        var selectedIds = _selectedPermissionIds.Where(kv => kv.Value).Select(kv => kv.Key).ToList();
+        MudDialog.Close(DialogResult.Ok(selectedIds));
+    }
+}

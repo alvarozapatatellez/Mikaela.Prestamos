@@ -1,0 +1,60 @@
+@using Mikaela.Prestamos.UI.Shared.Models.DTOs
+@inject IGestorCobranzaService GestorService
+
+<MudDialog>
+    <TitleContent>
+        <MudText Typo="Typo.h5">Nueva Ruta de Visita</MudText>
+    </TitleContent>
+    <DialogContent>
+        <MudForm @ref="_form" @bind-IsValid="_formValid">
+            <MudStack Spacing="3">
+                <MudSelect @bind-Value="_selectedGestorId"
+                           Label="Gestor"
+                           Variant="Variant.Outlined"
+                           Required="true"
+                           RequiredError="Debe seleccionar un gestor"
+                           ToStringFunc="@(c => _gestores?.FirstOrDefault(x => x.Id.ToString() == c)?.NombreCompleto ?? "")">
+                    @foreach (var g in _gestores ?? new())
+                    {
+                        <MudSelectItem Value="g.Id.ToString()">@g.NombreCompleto</MudSelectItem>
+                    }
+                </MudSelect>
+                <MudTextField @bind-Value="_model.Nombre"
+                              Label="Nombre de la Ruta"
+                              Variant="Variant.Outlined"
+                              Required="true"
+                              RequiredError="El nombre es requerido" />
+                <MudDatePicker @bind-Value="_model.Fecha"
+                               Label="Fecha"
+                               Variant="Variant.Outlined" />
+            </MudStack>
+        </MudForm>
+    </DialogContent>
+    <DialogActions>
+        <MudButton Variant="Variant.Text" Color="Color.Default" OnClick="Cancel">Cancelar</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(!_formValid)" OnClick="Save">Crear</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    private MudForm? _form;
+    private bool _formValid;
+    private List<GestorCobranzaDto>? _gestores;
+    private string? _selectedGestorId;
+    private CreateRutaVisitaRequest _model = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        _gestores = await GestorService.GetAllAsync();
+    }
+
+    private void Cancel() => MudDialog.Cancel();
+
+    private void Save()
+    {
+        _model.GestorId = _selectedGestorId ?? "";
+        MudDialog.Close(DialogResult.Ok(_model));
+    }
+}

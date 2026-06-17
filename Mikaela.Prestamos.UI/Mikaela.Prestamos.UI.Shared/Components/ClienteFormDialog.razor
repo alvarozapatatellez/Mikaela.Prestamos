@@ -1,0 +1,276 @@
+@using Mikaela.Prestamos.UI.Shared.Models.DTOs
+@inject ICatalogoService CatalogoService
+
+<MudDialog>
+    <TitleContent>
+        <MudText Typo="Typo.h5">@(_isEdit ? "Editar Cliente" : "Nuevo Cliente")</MudText>
+    </TitleContent>
+    <DialogContent>
+        <MudForm @ref="_form" @bind-IsValid="_formValid">
+            <MudGrid Spacing="2">
+                <MudItem xs="12">
+                    <MudTextField @bind-Value="_name"
+                                  Label="Nombre Completo"
+                                  Variant="Variant.Outlined"
+                                  Required="true"
+                                  RequiredError="El nombre completo es requerido" />
+                </MudItem>
+
+                <MudItem xs="12" sm="6">
+                    <MudSelect @bind-Value="_tipoPersonaId"
+                               Label="Tipo de Persona *"
+                               Variant="Variant.Outlined"
+                               Required="true"
+                               RequiredError="Seleccione el tipo de persona"
+                               FullWidth="true">
+                        <MudSelectItem Value="Guid.Empty">
+                            <MudText Class="text-muted">Seleccione un tipo de persona...</MudText>
+                        </MudSelectItem>
+                        @if (_tiposPersona is not null)
+                        {
+                            @foreach (var tp in _tiposPersona)
+                            {
+                                <MudSelectItem Value="tp.Id">@tp.Nombre</MudSelectItem>
+                            }
+                        }
+                    </MudSelect>
+                </MudItem>
+
+                <MudItem xs="12" sm="6">
+                    <MudRadioGroup @bind-SelectedOption="_esNacional"
+                                   T="bool"
+                                   Color="Color.Primary">
+                        <MudText Typo="Typo.body2" Class="mb-1">Nacionalidad</MudText>
+                        <MudStack Row="true" Spacing="3">
+                            <MudRadio T="bool" Color="Color.Primary" Value="true">Nacional</MudRadio>
+                            <MudRadio T="bool" Color="Color.Primary" Value="false">Extranjero</MudRadio>
+                        </MudStack>
+                    </MudRadioGroup>
+                </MudItem>
+
+                <MudItem xs="12" sm="6">
+                    <MudSelect @bind-Value="_tipoDocumentoId"
+                               Label="Tipo de Documento *"
+                               Variant="Variant.Outlined"
+                               Required="true"
+                               RequiredError="Seleccione un tipo de documento"
+                               FullWidth="true">
+                        <MudSelectItem Value="Guid.Empty">
+                            <MudText Class="text-muted">Seleccione un tipo de documento...</MudText>
+                        </MudSelectItem>
+                        @if (_tiposDocumento is not null)
+                        {
+                            @foreach (var td in _tiposDocumento)
+                            {
+                                <MudSelectItem Value="td.Id">@td.Nombre</MudSelectItem>
+                            }
+                        }
+                    </MudSelect>
+                </MudItem>
+
+                <MudItem xs="12" sm="6">
+                    <MudTextField @bind-Value="_documentNumber"
+                                  Label="Documento de Identidad *"
+                                  Variant="Variant.Outlined"
+                                  Required="true"
+                                  RequiredError="El documento de identidad es requerido"
+                                  Mask="@_documentMask"
+                                  HelperText="@GetDocHelperText()" />
+                </MudItem>
+
+                <MudItem xs="12" sm="6">
+                    <MudTextField @bind-Value="_email"
+                                  Label="Correo Electrónico"
+                                  Variant="Variant.Outlined"
+                                  Required="true"
+                                  RequiredError="El correo electrónico es requerido"
+                                  Validation="@(new Func<string?, string?>(ValidateEmail))" />
+                </MudItem>
+
+                <MudItem xs="12" sm="6">
+                    <MudTextField @bind-Value="_phone"
+                                  Label="Teléfono"
+                                  Variant="Variant.Outlined"
+                                  Required="true"
+                                  RequiredError="El teléfono es requerido" />
+                </MudItem>
+
+                <MudItem xs="12">
+                    <MudTextField @bind-Value="_address"
+                                  Label="Dirección"
+                                  Variant="Variant.Outlined"
+                                  Required="true"
+                                  RequiredError="La dirección es requerida"
+                                  Lines="2" />
+                </MudItem>
+
+                <MudItem xs="12">
+                    <MudText Typo="Typo.subtitle2" Class="mt-2">Georeferencia (Ubicación)</MudText>
+                </MudItem>
+
+                <MudItem xs="12" sm="6">
+                    <MudTextField @bind-Value="_latitud"
+                                  Label="Latitud"
+                                  Variant="Variant.Outlined"
+                                  HelperText="Ej: 12.114993" />
+                </MudItem>
+
+                <MudItem xs="12" sm="6">
+                    <MudTextField @bind-Value="_longitud"
+                                  Label="Longitud"
+                                  Variant="Variant.Outlined"
+                                  HelperText="Ej: -86.236174" />
+                </MudItem>
+
+                <MudItem xs="12">
+                    <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small" OnClick="ObtenerUbicacionActual" StartIcon="@Icons.Material.Filled.MyLocation">
+                        Obtener ubicación actual
+                    </MudButton>
+                </MudItem>
+            </MudGrid>
+        </MudForm>
+    </DialogContent>
+    <DialogActions>
+        <MudButton Variant="Variant.Text" Color="Color.Default" OnClick="Cancel">Cancelar</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(!_formValid)" OnClick="Save">
+            @(_isEdit ? "Guardar" : "Crear")
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+    [Inject] private IJSRuntime JSRuntime { get; set; } = null!;
+
+    private MudForm? _form;
+    private bool _formValid;
+    private bool _isEdit;
+    private string _name = "";
+    private Guid _tipoPersonaId;
+    private bool _esNacional = true;
+    private string _documentNumber = "";
+    private Guid _tipoDocumentoId;
+    private string _email = "";
+    private string _phone = "";
+    private string _address = "";
+    private double? _latitud;
+    private double? _longitud;
+    private List<CatalogoItemDto>? _tiposDocumento;
+    private List<CatalogoItemDto>? _tiposPersona;
+
+    [Parameter] public ClienteDto? Item { get; set; }
+
+    private IMask? _documentMask
+    {
+        get
+        {
+            if (!_esNacional || _tipoDocumentoId == Guid.Empty)
+                return null;
+            var selected = _tiposDocumento?.FirstOrDefault(t => t.Id == _tipoDocumentoId);
+            if (selected is not null && EsCedula(selected))
+                return new PatternMask("000-000000-000A") { Placeholder = '_' };
+            return null;
+        }
+    }
+
+    private static bool EsCedula(CatalogoItemDto item) =>
+        item.Nombre.Contains("Cédula", StringComparison.OrdinalIgnoreCase) ||
+        item.Nombre.Contains("CEDULA", StringComparison.OrdinalIgnoreCase) ||
+        item.Codigo?.Contains("CEDULA", StringComparison.OrdinalIgnoreCase) == true;
+
+    private string GetDocHelperText()
+    {
+        if (!_esNacional)
+            return "Formato libre para extranjeros";
+        if (_tipoDocumentoId == Guid.Empty)
+            return "Seleccione un tipo de documento primero";
+        var selected = _tiposDocumento?.FirstOrDefault(t => t.Id == _tipoDocumentoId);
+        if (selected is not null && EsCedula(selected))
+            return "Formato: 000-000000-000X (X = cualquier letra)";
+        return "Formato libre";
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _tiposDocumento = await CatalogoService.GetTiposDocumentoAsync();
+        _tiposPersona = await CatalogoService.GetTiposPersonaAsync();
+
+        if (Item is not null)
+        {
+            _isEdit = true;
+            _name = Item.NombreCompleto;
+            _tipoPersonaId = Item.TipoPersonaId;
+            _tipoDocumentoId = Item.TipoDocumentoId;
+            _documentNumber = Item.NumeroDocumento;
+            _phone = Item.Telefono ?? "";
+            _email = Item.Email ?? "";
+            _address = Item.Direccion ?? "";
+            _latitud = Item.Latitud;
+            _longitud = Item.Longitud;
+        }
+    }
+
+    private string? ValidateEmail(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            return "El correo electrónico es requerido";
+        if (!value.Contains('@') || !value.Contains('.'))
+            return "Formato de correo inválido";
+        return null;
+    }
+
+    private async Task ObtenerUbicacionActual()
+    {
+        try
+        {
+            var coords = await JSRuntime.InvokeAsync<GeolocationCoordinates>("window.appInterop.getCurrentPosition");
+            _latitud = coords.Lat;
+            _longitud = coords.Lng;
+        }
+        catch
+        {
+        }
+    }
+
+    private void Cancel() => MudDialog.Cancel();
+
+    private void Save()
+    {
+        if (_isEdit)
+        {
+            MudDialog.Close(DialogResult.Ok(new UpdateClienteRequest
+            {
+                NombreCompleto = _name,
+                TipoPersonaId = _tipoPersonaId,
+                TipoDocumentoId = _tipoDocumentoId,
+                NumeroDocumento = _documentNumber,
+                Telefono = _phone,
+                Email = _email,
+                Direccion = _address,
+                Latitud = _latitud,
+                Longitud = _longitud
+            }));
+        }
+        else
+        {
+            MudDialog.Close(DialogResult.Ok(new CreateClienteRequest
+            {
+                NombreCompleto = _name,
+                TipoPersonaId = _tipoPersonaId,
+                TipoDocumentoId = _tipoDocumentoId,
+                NumeroDocumento = _documentNumber,
+                Telefono = _phone,
+                Email = _email,
+                Direccion = _address,
+                Latitud = _latitud,
+                Longitud = _longitud
+            }));
+        }
+    }
+
+    private class GeolocationCoordinates
+    {
+        public double Lat { get; set; }
+        public double Lng { get; set; }
+    }
+}

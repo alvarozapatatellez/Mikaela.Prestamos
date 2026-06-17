@@ -1,0 +1,47 @@
+services:
+  prestamos-db:
+    image: postgis/postgis:17-3.5
+    restart: always
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - dbdata:/var/lib/postgresql/data
+    networks:
+      - merakodesoft-network
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+  prestamos-api:
+    image: mikaela/prestamos-api:latest
+    restart: always
+    env_file:
+      - .env.prod
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Production
+      - ASPNETCORE_URLS=${ASPNETCORE_URLS:-https://+:443;http://+:8080}
+    ports:
+      - "${API_HTTP_PORT:-80}:8080"
+      - "${API_HTTPS_PORT:-443}:443"
+    depends_on:
+      - prestamos-db
+    networks:
+      - merakodesoft-network
+    deploy:
+      replicas: 1
+      resources:
+        limits:
+          memory: 1024M
+    volumes:
+      - /etc/ssl/certs:/etc/ssl/certs:ro
+
+volumes:
+  dbdata:
+
+networks:
+  merakodesoft-network:
+    name: merakodesoft-network
+    external: true

@@ -1,0 +1,58 @@
+@page "/rutas"
+@attribute [Authorize]
+@inject IRutaVisitaService RutaService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<PageTitle>Rutas de Visita</PageTitle>
+
+<MudText Typo="Typo.h4" Class="mb-4">Rutas de Visita</MudText>
+
+<MudButton Variant="Variant.Filled" Color="Color.Primary" Class="mb-4" OnClick="OpenCreateDialog">
+    Nueva Ruta
+</MudButton>
+
+<MudDataGrid ServerData="@(async (GridState<RutaVisitaDto> state, CancellationToken ct) => await LoadData())" @bind-RowsPerPage="_pageSize" Elevation="1" Hover="true">
+    <Columns>
+        <PropertyColumn Property="x => x.Nombre" Title="Nombre" />
+        <PropertyColumn Property="x => x.GestorNombre" Title="Gestor" />
+        <PropertyColumn Property="x => x.Fecha" Title="Fecha" />
+        <PropertyColumn Property="x => x.EstadoRutaNombre" Title="Estado" />
+        <TemplateColumn Title="Acciones">
+            <CellTemplate>
+                <MudIconButton Icon="@Icons.Material.Filled.PlayArrow" Size="Size.Small" Color="Color.Success" OnClick="() => IniciarRuta(context.Item)" Title="Iniciar" />
+            </CellTemplate>
+        </TemplateColumn>
+    </Columns>
+</MudDataGrid>
+
+@code {
+    private List<RutaVisitaDto> _items = new();
+    private int _pageSize = 10;
+
+    private async Task<GridData<RutaVisitaDto>> LoadData()
+    {
+        var items = await RutaService.GetAllAsync();
+        _items = items.ToList();
+        return new GridData<RutaVisitaDto> { Items = _items, TotalItems = _items.Count };
+    }
+
+    private async Task OpenCreateDialog()
+    {
+        var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true };
+        var dialog = await DialogService.ShowAsync<RutaVisitaFormDialog>("Nueva Ruta", options);
+        var result = await dialog.Result;
+        if (!result.Canceled && result.Data is CreateRutaVisitaRequest request)
+        {
+            await RutaService.CreateAsync(request);
+            Snackbar.Add("Ruta creada exitosamente", Severity.Success);
+        }
+    }
+
+    private async Task IniciarRuta(RutaVisitaDto item)
+    {
+        var result = await RutaService.IniciarRutaAsync(item.Id);
+        if (result)
+            Snackbar.Add("Ruta iniciada exitosamente", Severity.Success);
+    }
+}

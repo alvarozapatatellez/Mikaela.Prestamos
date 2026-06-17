@@ -1,0 +1,55 @@
+@page "/pagos"
+@attribute [Authorize]
+@inject IPagoService PagoService
+@inject IPrestamoService PrestamoService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<PageTitle>Pagos</PageTitle>
+
+<MudText Typo="Typo.h4" Class="mb-4">Pagos</MudText>
+
+<MudSelect @bind-Value="_selectedPrestamoId"
+           Label="Préstamo"
+           Variant="Variant.Outlined"
+           Class="mb-4"
+           ToStringFunc="@(c => _prestamos?.FirstOrDefault(x => x.Id == c)?.ClienteNombre ?? "Todos")">
+    @foreach (var p in _prestamos ?? new())
+    {
+        <MudSelectItem Value="p.Id">@p.ClienteNombre - @p.MontoAprobado.ToString("N2")</MudSelectItem>
+    }
+</MudSelect>
+
+<MudDataGrid ServerData="@(async (GridState<PagoDto> state, CancellationToken ct) => await LoadData())" @bind-RowsPerPage="_pageSize" Elevation="1" Hover="true">
+    <Columns>
+        <PropertyColumn Property="x => x.MontoPagado" Title="Monto" />
+        <PropertyColumn Property="x => x.FechaPago" Title="Fecha">
+            <CellTemplate>
+                @context.Item.FechaPago.ToString("dd/MM/yyyy")
+            </CellTemplate>
+        </PropertyColumn>
+        <PropertyColumn Property="x => x.MetodoPagoNombre" Title="Método" />
+    </Columns>
+</MudDataGrid>
+
+@code {
+    private List<PagoDto> _items = new();
+    private List<PrestamoListDto> _prestamos = new();
+    private Guid? _selectedPrestamoId;
+    private int _pageSize = 10;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _prestamos = await PrestamoService.GetAllAsync();
+    }
+
+    private async Task<GridData<PagoDto>> LoadData()
+    {
+        if (_selectedPrestamoId.HasValue)
+        {
+            var items = await PagoService.GetByPrestamoAsync(_selectedPrestamoId.Value);
+            _items = items.ToList();
+        }
+        return new GridData<PagoDto> { Items = _items, TotalItems = _items.Count };
+    }
+}

@@ -1,0 +1,113 @@
+@page "/roles"
+@attribute [Authorize]
+@using Merakodesoft.Auth.Contracts.DTOs
+@inject IAdminRoleService RoleService
+@inject IAdminPermissionService PermissionService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<PageTitle>Roles</PageTitle>
+
+<MudText Typo="Typo.h4" Class="mb-4">Roles</MudText>
+
+<MudButton Variant="Variant.Filled" Color="Color.Primary" Class="mb-4" OnClick="OpenCreateDialog">
+    Nuevo Rol
+</MudButton>
+
+<MudDataGrid ServerData="@(async (GridState<RoleDto> state, CancellationToken ct) => await LoadData())" Elevation="1" Hover="true">
+    <Columns>
+        <PropertyColumn Property="x => x.Name" Title="Nombre" />
+        <PropertyColumn Property="x => x.Description" Title="Descripción" />
+        <TemplateColumn Title="Permisos">
+            <CellTemplate>
+                <MudText Typo="Typo.body2">@context.Item.Permissions.Count</MudText>
+            </CellTemplate>
+        </TemplateColumn>
+        <TemplateColumn Title="Protegido">
+            <CellTemplate>
+                <MudChip Size="Size.Small" Color="@(context.Item.IsProtected ? Color.Warning : Color.Default)">
+                    @(context.Item.IsProtected ? "Sí" : "No")
+                </MudChip>
+            </CellTemplate>
+        </TemplateColumn>
+        <TemplateColumn Title="Activo">
+            <CellTemplate>
+                <MudChip Size="Size.Small" Color="@(context.Item.IsActive ? Color.Success : Color.Error)">
+                    @(context.Item.IsActive ? "Sí" : "No")
+                </MudChip>
+            </CellTemplate>
+        </TemplateColumn>
+        <TemplateColumn Title="Acciones">
+            <CellTemplate>
+                <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" Color="Color.Primary" OnClick="() => OpenEditDialog(context.Item)" Title="Editar" />
+                <MudIconButton Icon="@Icons.Material.Filled.Security" Size="Size.Small" Color="Color.Info" OnClick="() => OpenAssignPermissionsDialog(context.Item)" Title="Asignar Permisos" />
+                <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" OnClick="() => ConfirmDelete(context.Item)" Title="Eliminar" Disabled="@context.Item.IsProtected" />
+            </CellTemplate>
+        </TemplateColumn>
+    </Columns>
+</MudDataGrid>
+
+@code {
+    private List<RoleDto> _items = new();
+    private List<PermissionDto> _permissions = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        _permissions = await PermissionService.GetAllAsync();
+    }
+
+    private async Task<GridData<RoleDto>> LoadData()
+    {
+        var items = await RoleService.GetAllAsync();
+        _items = items.ToList();
+        return new GridData<RoleDto> { Items = _items, TotalItems = _items.Count };
+    }
+
+    private async Task OpenCreateDialog()
+    {
+        var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true };
+        var dialog = await DialogService.ShowAsync<RoleFormDialog>("Nuevo Rol", options);
+        var result = await dialog.Result;
+        if (!result.Canceled && result.Data is CreateRoleRequest request)
+        {
+            await RoleService.CreateAsync(request);
+            Snackbar.Add("Rol creado exitosamente", Severity.Success);
+        }
+    }
+
+    private async Task OpenEditDialog(RoleDto item)
+    {
+        var parameters = new DialogParameters { ["Item"] = item };
+        var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true };
+        var dialog = await DialogService.ShowAsync<RoleFormDialog>("Editar Rol", parameters, options);
+        var result = await dialog.Result;
+        if (!result.Canceled && result.Data is UpdateRoleRequest request)
+        {
+            await RoleService.UpdateAsync(item.RoleId, request);
+            Snackbar.Add("Rol actualizado exitosamente", Severity.Success);
+        }
+    }
+
+    private async Task OpenAssignPermissionsDialog(RoleDto item)
+    {
+        var parameters = new DialogParameters
+        {
+            ["Role"] = item,
+            ["Permissions"] = _permissions
+        };
+        var options = new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true };
+        var dialog = await DialogService.ShowAsync<RolePermissionDialog>("Asignar Permisos", parameters, options);
+        var result = await dialog.Result;
+        if (!result.Canceled && result.Data is List<Guid> permissionIds)
+        {
+            await RoleService.AssignPermissionsAsync(item.RoleId, permissionIds);
+            Snackbar.Add("Permisos asignados exitosamente", Severity.Success);
+        }
+    }
+
+    private async Task ConfirmDelete(RoleDto item)
+    {
+        await RoleService.DeleteAsync(item.RoleId);
+        Snackbar.Add("Rol desactivado exitosamente", Severity.Success);
+    }
+}

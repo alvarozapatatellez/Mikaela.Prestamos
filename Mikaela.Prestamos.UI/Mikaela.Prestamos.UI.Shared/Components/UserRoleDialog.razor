@@ -1,0 +1,57 @@
+@using Merakodesoft.Auth.Contracts.DTOs
+
+<MudDialog>
+    <TitleContent>
+        <MudText Typo="Typo.h5">Asignar Roles - @User?.Email</MudText>
+    </TitleContent>
+    <DialogContent>
+        <MudText Typo="Typo.body2" Class="mb-3">Seleccione los roles que desea asignar al usuario:</MudText>
+        @if (Roles is not null)
+        {
+            @foreach (var role in Roles)
+            {
+                <MudItem>
+                    <MudSwitch T="bool" @bind-Checked="_selectedRoleIds[role.RoleId]"
+                               Color="Color.Primary"
+                               Label="@role.Name" />
+                    @if (!string.IsNullOrEmpty(role.Description))
+                    {
+                        <MudText Typo="Typo.caption" Class="ml-8 text-muted">@role.Description</MudText>
+                    }
+                </MudItem>
+            }
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton Variant="Variant.Text" Color="Color.Default" OnClick="Cancel">Cancelar</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="Save">Guardar</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    private Dictionary<Guid, bool> _selectedRoleIds = new();
+
+    [Parameter] public UserDto? User { get; set; }
+    [Parameter] public List<RoleDto>? Roles { get; set; }
+
+    protected override void OnInitialized()
+    {
+        if (Roles is not null)
+        {
+            foreach (var role in Roles)
+            {
+                _selectedRoleIds[role.RoleId] = User?.Roles.Contains(role.Name) ?? false;
+            }
+        }
+    }
+
+    private void Cancel() => MudDialog.Cancel();
+
+    private void Save()
+    {
+        var selectedIds = _selectedRoleIds.Where(kv => kv.Value).Select(kv => kv.Key).ToList();
+        MudDialog.Close(DialogResult.Ok(selectedIds));
+    }
+}

@@ -1,0 +1,46 @@
+using Microsoft.EntityFrameworkCore;
+using Mikaela.Prestamos.Core.Domain.Entities;
+using Mikaela.Prestamos.Core.Infrastructure.Persistence;
+
+namespace Mikaela.Prestamos.Core.Infrastructure.Repository
+{
+    public class RutaVisitaRepository : BaseRepository<RutaVisita>, IRutaVisitaRepository
+    {
+        public RutaVisitaRepository(PrestamosDbContext context) : base(context)
+        {
+        }
+
+        public async Task<RutaVisita?> GetWithVisitasAsync(Guid id, CancellationToken cancellationToken = default)
+        {
+            return await _dbSet
+                .Include(r => r.EstadoRuta)
+                .Include(r => r.Visitas)
+                    .ThenInclude(v => v.TipoVisita)
+                .Include(r => r.Visitas)
+                    .ThenInclude(v => v.EstadoAgenda)
+                .Include(r => r.Visitas)
+                    .ThenInclude(v => v.GestionCobranza)
+                        .ThenInclude(g => g.Prestamo)
+                .FirstOrDefaultAsync(r => r.Id == id, cancellationToken);
+        }
+
+        public async Task<List<RutaVisita>> GetByGestorAsync(string gestorId, CancellationToken cancellationToken = default)
+        {
+            return await _dbSet
+                .Include(r => r.EstadoRuta)
+                .Where(r => r.GestorId == gestorId)
+                .OrderByDescending(r => r.Fecha)
+                .ToListAsync(cancellationToken);
+        }
+
+        public async Task<List<RutaVisita>> GetByFechaAsync(DateOnly fecha, CancellationToken cancellationToken = default)
+        {
+            return await _dbSet
+                .Include(r => r.EstadoRuta)
+                .Include(r => r.Visitas)
+                .Where(r => r.Fecha == fecha)
+                .OrderBy(r => r.Nombre)
+                .ToListAsync(cancellationToken);
+        }
+    }
+}

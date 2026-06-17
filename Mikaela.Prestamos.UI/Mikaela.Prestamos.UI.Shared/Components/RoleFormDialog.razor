@@ -1,0 +1,80 @@
+@using Merakodesoft.Auth.Contracts.DTOs
+<MudDialog>
+    <TitleContent>
+        <MudText Typo="Typo.h5">@(_isEdit ? "Editar Rol" : "Nuevo Rol")</MudText>
+    </TitleContent>
+    <DialogContent>
+        <MudForm @ref="_form" @bind-IsValid="_formValid">
+            <MudStack Spacing="3">
+                <MudTextField @bind-Value="_name"
+                              Label="Nombre del Rol"
+                              Variant="Variant.Outlined"
+                              Required="true"
+                              RequiredError="El nombre es requerido" />
+                <MudTextField @bind-Value="_description"
+                              Label="Descripción"
+                              Variant="Variant.Outlined"
+                              Lines="3" />
+                @if (!_isEdit)
+                {
+                    <MudSwitch T="bool" @bind-Checked="_isProtected"
+                               Color="Color.Warning"
+                               Label="Rol protegido (no se puede eliminar)" />
+                }
+            </MudStack>
+        </MudForm>
+    </DialogContent>
+    <DialogActions>
+        <MudButton Variant="Variant.Text" Color="Color.Default" OnClick="Cancel">Cancelar</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(!_formValid)" OnClick="Save">
+            @(_isEdit ? "Guardar" : "Crear")
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    private MudForm? _form;
+    private bool _formValid;
+    private bool _isEdit;
+    private string _name = "";
+    private string _description = "";
+    private bool _isProtected;
+
+    [Parameter] public RoleDto? Item { get; set; }
+
+    protected override void OnInitialized()
+    {
+        if (Item is not null)
+        {
+            _isEdit = true;
+            _name = Item.Name;
+            _description = Item.Description ?? "";
+            _isProtected = Item.IsProtected;
+        }
+    }
+
+    private void Cancel() => MudDialog.Cancel();
+
+    private void Save()
+    {
+        if (_isEdit)
+        {
+            MudDialog.Close(DialogResult.Ok(new UpdateRoleRequest
+            {
+                Name = _name,
+                Description = string.IsNullOrWhiteSpace(_description) ? null : _description
+            }));
+        }
+        else
+        {
+            MudDialog.Close(DialogResult.Ok(new CreateRoleRequest
+            {
+                Name = _name,
+                Description = string.IsNullOrWhiteSpace(_description) ? null : _description,
+                IsProtected = _isProtected
+            }));
+        }
+    }
+}

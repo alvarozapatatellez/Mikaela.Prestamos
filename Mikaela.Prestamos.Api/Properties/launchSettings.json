@@ -1,0 +1,45 @@
+{
+  "profiles": {
+    "http": {
+      "commandName": "Project",
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "JWT_SECRET": "Kc1h4QkZlR3h6d1pKc1h4QkZlR3g=KEZSF5g+U4d?C7s%T9xZ2lW0vN8yQ3oR6pNNZS",
+        "JWT_ISSUER": "MerakodeSoft.Company",
+        "JWT_AUDIENCE": "merakodesoft.prestamos.api",
+        "DB_CONNECTION": "Host=localhost;Port=5433;Database=PrestamosDb;Username=postgres;Password=Dev_02060605",
+        "CORS_ORIGINS": "http://localhost:5080,https://localhost:7127",
+        "DB_RECREATION": "true",
+        "RUN_SEED": "false"
+      },
+      "dotnetRunMessages": true,
+      "applicationUrl": "http://localhost:5296"
+    },
+    "https": {
+      "commandName": "Project",
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "JWT_SECRET": "Kc1h4QkZlR3h6d1pKc1h4QkZlR3g=KEZSF5g+U4d?C7s%T9xZ2lW0vN8yQ3oR6pNNZS",
+        "JWT_ISSUER": "MerakodeSoft.Company",
+        "JWT_AUDIENCE": "merakodesoft.prestamos.api",
+        "DB_CONNECTION": "Host=localhost;Port=5433;Database=PrestamosDb;Username=postgres;Password=Dev_02060605",
+        "CORS_ORIGINS": "http://localhost:5080,https://localhost:7127",
+        "DB_RECREATION": "true",
+        "RUN_SEED": "false"
+      },
+      "dotnetRunMessages": true,
+      "applicationUrl": "https://localhost:7006;http://localhost:5296"
+    },
+    "Container (Dockerfile)": {
+      "commandName": "Docker",
+      "launchUrl": "{Scheme}://{ServiceHost}:{ServicePort}",
+      "environmentVariables": {
+        "ASPNETCORE_HTTPS_PORTS": "8081",
+        "ASPNETCORE_HTTP_PORTS": "8080"
+      },
+      "publishAllPorts": true,
+      "useSSL": true
+    }
+  },
+  "$schema": "https://json.schemastore.org/launchsettings.json"
+}

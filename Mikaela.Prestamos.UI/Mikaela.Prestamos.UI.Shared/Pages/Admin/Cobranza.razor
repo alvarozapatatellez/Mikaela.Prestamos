@@ -1,0 +1,70 @@
+@page "/cobranza"
+@attribute [Authorize]
+@inject IGestionCobranzaService GestionService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<PageTitle>Cobranza</PageTitle>
+
+<MudText Typo="Typo.h4" Class="mb-4">Gestión de Cobranza</MudText>
+
+<MudButton Variant="Variant.Filled" Color="Color.Primary" Class="mb-4" OnClick="OpenCreateDialog">
+    Nueva Gestión de Cobranza
+</MudButton>
+
+<MudDataGrid ServerData="@(async (GridState<GestionCobranzaDto> state, CancellationToken ct) => await LoadData())" @bind-RowsPerPage="_pageSize" Elevation="1" Hover="true">
+    <Columns>
+        <PropertyColumn Property="x => x.ClienteNombre" Title="Cliente" />
+        <PropertyColumn Property="x => x.GestorNombre" Title="Gestor" />
+        <PropertyColumn Property="x => x.FechaAsignacion" Title="Fecha Asignación">
+            <CellTemplate>
+                @context.Item.FechaAsignacion?.ToString("dd/MM/yyyy")
+            </CellTemplate>
+        </PropertyColumn>
+        <PropertyColumn Property="x => x.EstadoNombre" Title="Estado" />
+        <TemplateColumn Title="Acciones">
+            <CellTemplate>
+                <MudIconButton Icon="@Icons.Material.Filled.Visibility" Size="Size.Small" Color="Color.Info" OnClick="() => OpenRegistrosDialog(context.Item)" Title="Ver Gestiones" />
+            </CellTemplate>
+        </TemplateColumn>
+    </Columns>
+</MudDataGrid>
+
+@code {
+    private List<GestionCobranzaDto> _items = new();
+    private int _pageSize = 10;
+
+    private async Task<GridData<GestionCobranzaDto>> LoadData()
+    {
+        var items = await GestionService.GetAllAsync();
+        _items = items.ToList();
+        return new GridData<GestionCobranzaDto> { Items = _items, TotalItems = _items.Count };
+    }
+
+    private async Task OpenCreateDialog()
+    {
+        var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true };
+        var dialog = await DialogService.ShowAsync<GestionCobranzaFormDialog>("Nueva Gestión", options);
+        var result = await dialog.Result;
+        if (!result.Canceled && result.Data is CreateGestionCobranzaRequest request)
+        {
+            await GestionService.CreateAsync(request);
+            Snackbar.Add("Gestión de cobranza creada exitosamente", Severity.Success);
+        }
+    }
+
+    private async Task OpenRegistrosDialog(GestionCobranzaDto item)
+    {
+        var registros = await GestionService.GetRegistrosAsync(item.Id);
+        foreach (var registro in registros)
+        {
+            var parameters = new DialogParameters { ["Item"] = registro };
+            var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true };
+            await DialogService.ShowAsync<RegistroGestionDialog>("Detalle de Gestión", parameters, options);
+        }
+        if (!registros.Any())
+        {
+            Snackbar.Add("No hay registros de gestión para esta cobranza", Severity.Info);
+        }
+    }
+}

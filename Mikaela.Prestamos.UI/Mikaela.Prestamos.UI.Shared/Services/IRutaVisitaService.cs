@@ -1,0 +1,19 @@
+using Mikaela.Prestamos.UI.Shared.Models.DTOs;
+
+namespace Mikaela.Prestamos.UI.Shared.Services
+{
+    public interface IRutaVisitaService
+    {
+        Task<List<RutaVisitaDto>> GetAllAsync(DateOnly? fecha = null);
+        Task<List<RutaVisitaDto>> GetByGestorAsync(string gestorId);
+        Task<List<RutaVisitaDto>> GetByFechaAsync(DateOnly fecha);
+        Task<RutaVisitaDto?> GetByIdAsync(Guid id);
+        Task<RutaVisitaDto?> CreateAsync(CreateRutaVisitaRequest request);
+        Task<bool> IniciarRutaAsync(Guid id);
+        Task<bool> CompletarRutaAsync(Guid id);
+        Task<bool> CancelarRutaAsync(Guid id);
+        Task<bool> IniciarVisitaAsync(Guid agendaId, IniciarVisitaRequest request);
+        Task<bool> CompletarVisitaAsync(Guid agendaId, CompletarVisitaRequest request);
+        Task<bool> ConfirmarVisitaAsync(Guid agendaId);
+    }
+}

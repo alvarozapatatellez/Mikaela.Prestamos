@@ -1,0 +1,62 @@
+namespace Mikaela.Prestamos.Core.Application.DTOs
+{
+    public class GestionCobranzaDto
+    {
+        public Guid Id { get; set; }
+        public Guid PrestamoId { get; set; }
+        public string ClienteNombre { get; set; } = string.Empty;
+        public string GestorId { get; set; } = string.Empty;
+        public string GestorNombre { get; set; } = string.Empty;
+        public Guid? GestorCobranzaId { get; set; }
+        public Guid EstadoId { get; set; }
+        public string EstadoNombre { get; set; } = string.Empty;
+        public DateTime? FechaAsignacion { get; set; }
+        public string? Notas { get; set; }
+        public DateTime CreatedAt { get; set; }
+    }
+
+    public class CreateGestionCobranzaRequest
+    {
+        public Guid PrestamoId { get; set; }
+        public string GestorId { get; set; } = string.Empty;
+        public Guid? GestorCobranzaId { get; set; }
+        public string? Notas { get; set; }
+    }
+
+    public class AsignarGestorRequest
+    {
+        public string GestorId { get; set; } = string.Empty;
+        public Guid? GestorCobranzaId { get; set; }
+    }
+
+    public class RegistroGestionDto
+    {
+        public Guid Id { get; set; }
+        public Guid GestionCobranzaId { get; set; }
+        public Guid TipoGestionId { get; set; }
+        public string TipoGestionNombre { get; set; } = string.Empty;
+        public DateTime FechaGestion { get; set; }
+        public string? Resultado { get; set; }
+        public string? Notas { get; set; }
+        public string? PersonaContacto { get; set; }
+        public string? FirmaBase64 { get; set; }
+        public string? EvidenciaFotografica { get; set; }
+        public double? Latitud { get; set; }
+        public double? Longitud { get; set; }
+        public DateTime CreatedAt { get; set; }
+    }
+
+    public class CreateRegistroGestionRequest
+    {
+        public Guid GestionCobranzaId { get; set; }
+        public Guid TipoGestionId { get; set; }
+        public DateTime FechaGestion { get; set; }
+        public string? Resultado { get; set; }
+        public string? Notas { get; set; }
+        public string? PersonaContacto { get; set; }
+        public string? FirmaBase64 { get; set; }
+        public string? EvidenciaFotografica { get; set; }
+        public double? Latitud { get; set; }
+        public double? Longitud { get; set; }
+    }
+}

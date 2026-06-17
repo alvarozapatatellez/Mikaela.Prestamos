@@ -1,0 +1,34 @@
+using Mikaela.Prestamos.Core.Domain.Catalogos;
+using Mikaela.Prestamos.Core.Domain.Common;
+using NetTopologySuite.Geometries;
+
+namespace Mikaela.Prestamos.Core.Domain.Entities
+{
+    public class AgendaGestion : TenantEntity
+    {
+        public Guid GestionCobranzaId { get; set; }
+        public GestionCobranza GestionCobranza { get; set; } = null!;
+
+        public Guid? RutaVisitaId { get; set; }
+        public RutaVisita? RutaVisita { get; set; }
+
+        public string GestorId { get; set; } = string.Empty;
+        public DateTime FechaProgramada { get; set; }
+        public DateTime? FechaRealizada { get; set; }
+        public DateTime? FechaInicio { get; set; }
+        public DateTime? FechaFin { get; set; }
+
+        public string? DireccionVisita { get; set; }
+        public bool Confirmada { get; set; }
+
+        public Guid TipoVisitaId { get; set; }
+        public TipoVisita TipoVisita { get; set; } = null!;
+
+        public Guid EstadoAgendaId { get; set; }
+        public EstadoAgenda EstadoAgenda { get; set; } = null!;
+
+        public Point? UbicacionInicio { get; set; }
+        public Point? UbicacionFin { get; set; }
+        public string? Notas { get; set; }
+    }
+}

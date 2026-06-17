@@ -1,0 +1,22 @@
+using Microsoft.EntityFrameworkCore;
+using Mikaela.Prestamos.Core.Domain.Entities;
+using Mikaela.Prestamos.Core.Infrastructure.Persistence;
+
+namespace Mikaela.Prestamos.Core.Infrastructure.Repository
+{
+    public class RegistroGestionRepository : BaseRepository<RegistroGestion>, IRegistroGestionRepository
+    {
+        public RegistroGestionRepository(PrestamosDbContext context) : base(context)
+        {
+        }
+
+        public async Task<List<RegistroGestion>> GetByGestionCobranzaAsync(Guid gestionCobranzaId, CancellationToken cancellationToken = default)
+        {
+            return await _dbSet
+                .Include(r => r.TipoGestion)
+                .Where(r => r.GestionCobranzaId == gestionCobranzaId)
+                .OrderByDescending(r => r.FechaGestion)
+                .ToListAsync(cancellationToken);
+        }
+    }
+}

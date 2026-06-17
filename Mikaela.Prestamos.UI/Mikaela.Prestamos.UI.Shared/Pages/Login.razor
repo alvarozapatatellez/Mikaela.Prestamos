@@ -1,0 +1,120 @@
+﻿@page "/login"
+@layout LoginLayout
+@inject IAuthService AuthService
+@inject NavigationManager Navigation
+
+<MudForm @ref="_form" @bind-IsValid="_formValid">
+    <MudStack Spacing="3">
+        <MudTextField @bind-Value="_model.Email"
+                      Label="Correo Electrónico"
+                      Variant="Variant.Outlined"
+                      Adornment="Adornment.End"
+                      AdornmentIcon="@Icons.Material.Filled.Email"
+                      InputType="InputType.Email"
+                      Required="true"
+                      RequiredError="El correo es requerido" />
+
+        <MudTextField @bind-Value="_model.Password"
+                      Label="Contraseña"
+                      Variant="Variant.Outlined"
+                      Adornment="Adornment.End"
+                      AdornmentIcon="@_passwordIcon"
+                      OnAdornmentClick="TogglePassword"
+                      InputType="@_inputType"
+                      Required="true"
+                      RequiredError="La contraseña es requerida" />
+
+        <MudCheckBox @bind-Value="_rememberMe"
+                     Label="Recordarme"
+                     Color="Color.Primary" />
+
+        <MudButton Variant="Variant.Filled"
+                   Color="Color.Primary"
+                   Size="Size.Large"
+                   FullWidth="true"
+                   Disabled="@(!_formValid || _isLoading)"
+                   OnClick="SubmitLogin">
+            @if (_isLoading)
+            {
+                <MudProgressCircular Class="mr-2" Size="Size.Small" Indeterminate="true" />
+            }
+            Iniciar Sesión
+        </MudButton>
+
+        @if (!string.IsNullOrEmpty(_error))
+        {
+            <MudAlert Severity="Severity.Error" Variant="Variant.Outlined">
+                @_error
+            </MudAlert>
+        }
+    </MudStack>
+</MudForm>
+
+@code {
+    private MudForm? _form;
+    private bool _formValid;
+    private bool _isLoading;
+    private string? _error;
+    private bool _showPassword;
+    private bool _rememberMe;
+    private InputType _inputType = InputType.Password;
+    private string _passwordIcon => _showPassword ? Icons.Material.Filled.VisibilityOff : Icons.Material.Filled.Visibility;
+    private LoginModel _model = new();
+
+    private class LoginModel
+    {
+        public string Email { get; set; } = string.Empty;
+        public string Password { get; set; } = string.Empty;
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (await AuthService.IsAuthenticatedAsync())
+            Navigation.NavigateTo("/");
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        _rememberMe = await AuthService.GetRememberMeAsync();
+        var savedEmail = await AuthService.GetSavedEmailAsync();
+        if (!string.IsNullOrEmpty(savedEmail))
+            _model.Email = savedEmail;
+        StateHasChanged();
+    }
+
+    private void TogglePassword()
+    {
+        _showPassword = !_showPassword;
+        _inputType = _showPassword ? InputType.Text : InputType.Password;
+    }
+
+    private async Task SubmitLogin()
+    {
+        if (_form is not null)
+        {
+            await _form.ValidateAsync();
+            if (!_formValid) return;
+        }
+
+        _isLoading = true;
+        _error = null;
+
+        try
+        {
+            var result = await AuthService.LoginAsync(_model.Email, _model.Password, _rememberMe);
+            if (result.Success)
+                Navigation.NavigateTo("/", forceLoad: true);
+            else
+                _error = result.Error ?? "Error al iniciar sesión";
+        }
+        catch
+        {
+            _error = "Error de conexión con el servidor";
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+}

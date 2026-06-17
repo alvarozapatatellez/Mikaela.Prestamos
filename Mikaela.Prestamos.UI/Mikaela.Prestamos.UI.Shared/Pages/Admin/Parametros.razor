@@ -1,0 +1,64 @@
+@page "/parametros"
+@attribute [Authorize]
+@inject IParametroGeneralService ParametroService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<PageTitle>Parámetros</PageTitle>
+
+<MudText Typo="Typo.h4" Class="mb-4">Parámetros Generales</MudText>
+
+<MudButton Variant="Variant.Filled" Color="Color.Primary" Class="mb-4" OnClick="OpenCreateDialog">
+    Nuevo Parámetro
+</MudButton>
+
+<MudDataGrid ServerData="@(async (GridState<ParametroGeneralDto> state, CancellationToken ct) => await LoadData())" @bind-RowsPerPage="_pageSize" Elevation="1" Hover="true">
+    <Columns>
+        <PropertyColumn Property="x => x.Clave" Title="Clave" />
+        <PropertyColumn Property="x => x.Valor" Title="Valor" />
+        <PropertyColumn Property="x => x.Descripcion" Title="Descripción" />
+        <PropertyColumn Property="x => x.Modulo" Title="Módulo" />
+        <TemplateColumn Title="Acciones">
+            <CellTemplate>
+                <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" Color="Color.Primary" OnClick="() => OpenEditDialog(context.Item)" Title="Editar" />
+            </CellTemplate>
+        </TemplateColumn>
+    </Columns>
+</MudDataGrid>
+
+@code {
+    private List<ParametroGeneralDto> _items = new();
+    private int _pageSize = 10;
+
+    private async Task<GridData<ParametroGeneralDto>> LoadData()
+    {
+        var items = await ParametroService.GetAllAsync();
+        _items = items.ToList();
+        return new GridData<ParametroGeneralDto> { Items = _items, TotalItems = _items.Count };
+    }
+
+    private async Task OpenCreateDialog()
+    {
+        var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true };
+        var dialog = await DialogService.ShowAsync<ParametroFormDialog>("Nuevo Parámetro", options);
+        var result = await dialog.Result;
+        if (!result.Canceled && result.Data is CreateParametroRequest request)
+        {
+            await ParametroService.CreateAsync(request);
+            Snackbar.Add("Parámetro creado exitosamente", Severity.Success);
+        }
+    }
+
+    private async Task OpenEditDialog(ParametroGeneralDto item)
+    {
+        var parameters = new DialogParameters { ["Item"] = item };
+        var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true };
+        var dialog = await DialogService.ShowAsync<ParametroFormDialog>("Editar Parámetro", parameters, options);
+        var result = await dialog.Result;
+        if (!result.Canceled && result.Data is UpdateParametroRequest request)
+        {
+            await ParametroService.UpdateAsync(item.Clave, request);
+            Snackbar.Add("Parámetro actualizado exitosamente", Severity.Success);
+        }
+    }
+}

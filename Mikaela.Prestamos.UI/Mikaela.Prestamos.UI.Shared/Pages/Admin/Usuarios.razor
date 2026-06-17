@@ -1,0 +1,108 @@
+@page "/usuarios"
+@attribute [Authorize]
+@using Merakodesoft.Auth.Contracts.DTOs
+@inject IAdminUserService UserService
+@inject IAdminRoleService RoleService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<PageTitle>Usuarios</PageTitle>
+
+<MudText Typo="Typo.h4" Class="mb-4">Usuarios</MudText>
+
+<MudButton Variant="Variant.Filled" Color="Color.Primary" Class="mb-4" OnClick="OpenCreateDialog">
+    Nuevo Usuario
+</MudButton>
+
+<MudDataGrid ServerData="@(async (GridState<UserDto> state, CancellationToken ct) => await LoadData())" Elevation="1" Hover="true">
+    <Columns>
+        <PropertyColumn Property="x => x.Email" Title="Correo" />
+        <PropertyColumn Property="x => x.UserName" Title="Usuario" />
+        <PropertyColumn Property="x => x.FullName" Title="Nombre Completo" />
+        <PropertyColumn Property="x => x.PhoneNumber" Title="Teléfono" />
+        <TemplateColumn Title="Roles">
+            <CellTemplate>
+                <MudText Typo="Typo.body2">@string.Join(", ", context.Item.Roles)</MudText>
+            </CellTemplate>
+        </TemplateColumn>
+        <TemplateColumn Title="Activo">
+            <CellTemplate>
+                <MudChip Size="Size.Small" Color="@(context.Item.IsActive ? Color.Success : Color.Error)">
+                    @(context.Item.IsActive ? "Sí" : "No")
+                </MudChip>
+            </CellTemplate>
+        </TemplateColumn>
+        <TemplateColumn Title="Acciones">
+            <CellTemplate>
+                <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" Color="Color.Primary" OnClick="() => OpenEditDialog(context.Item)" Title="Editar" />
+                <MudIconButton Icon="@Icons.Material.Filled.ManageAccounts" Size="Size.Small" Color="Color.Info" OnClick="() => OpenAssignRolesDialog(context.Item)" Title="Asignar Roles" />
+                <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" OnClick="() => ConfirmDelete(context.Item)" Title="Eliminar" />
+            </CellTemplate>
+        </TemplateColumn>
+    </Columns>
+</MudDataGrid>
+
+@code {
+    private List<UserDto> _items = new();
+    private List<RoleDto> _roles = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        _roles = await RoleService.GetAllAsync();
+    }
+
+    private async Task<GridData<UserDto>> LoadData()
+    {
+        var items = await UserService.GetAllAsync();
+        _items = items.ToList();
+        return new GridData<UserDto> { Items = _items, TotalItems = _items.Count };
+    }
+
+    private async Task OpenCreateDialog()
+    {
+        var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true };
+        var dialog = await DialogService.ShowAsync<UserFormDialog>("Nuevo Usuario", options);
+        var result = await dialog.Result;
+        if (!result.Canceled && result.Data is CreateUserRequest request)
+        {
+            await UserService.CreateAsync(request);
+            Snackbar.Add("Usuario creado exitosamente", Severity.Success);
+        }
+    }
+
+    private async Task OpenEditDialog(UserDto item)
+    {
+        var parameters = new DialogParameters { ["Item"] = item };
+        var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true };
+        var dialog = await DialogService.ShowAsync<UserFormDialog>("Editar Usuario", parameters, options);
+        var result = await dialog.Result;
+        if (!result.Canceled && result.Data is UpdateUserRequest request)
+        {
+            await UserService.UpdateAsync(item.UserId, request);
+            Snackbar.Add("Usuario actualizado exitosamente", Severity.Success);
+        }
+    }
+
+    private async Task OpenAssignRolesDialog(UserDto item)
+    {
+        var parameters = new DialogParameters
+        {
+            ["User"] = item,
+            ["Roles"] = _roles
+        };
+        var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true };
+        var dialog = await DialogService.ShowAsync<UserRoleDialog>("Asignar Roles", parameters, options);
+        var result = await dialog.Result;
+        if (!result.Canceled && result.Data is List<Guid> roleIds)
+        {
+            await UserService.AssignRolesAsync(item.UserId, roleIds);
+            Snackbar.Add("Roles asignados exitosamente", Severity.Success);
+        }
+    }
+
+    private async Task ConfirmDelete(UserDto item)
+    {
+        await UserService.DeleteAsync(item.UserId);
+        Snackbar.Add("Usuario desactivado exitosamente", Severity.Success);
+    }
+}

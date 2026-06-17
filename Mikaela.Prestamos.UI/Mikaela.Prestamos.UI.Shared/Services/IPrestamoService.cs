@@ -1,0 +1,11 @@
+using Mikaela.Prestamos.UI.Shared.Models.DTOs;
+
+namespace Mikaela.Prestamos.UI.Shared.Services
+{
+    public interface IPrestamoService
+    {
+        Task<List<PrestamoListDto>> GetAllAsync();
+        Task<PrestamoDetalleDto?> GetByIdAsync(Guid id);
+        Task<List<PrestamoListDto>> GetByClienteAsync(Guid clienteId);
+    }
+}

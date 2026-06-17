@@ -1,0 +1,97 @@
+@using Merakodesoft.Auth.Contracts.DTOs
+<MudDialog>
+    <TitleContent>
+        <MudText Typo="Typo.h5">@(_isEdit ? "Editar Usuario" : "Nuevo Usuario")</MudText>
+    </TitleContent>
+    <DialogContent>
+        <MudForm @ref="_form" @bind-IsValid="_formValid">
+            <MudStack Spacing="3">
+                <MudTextField @bind-Value="_email"
+                              Label="Correo Electrónico"
+                              Variant="Variant.Outlined"
+                              Required="true"
+                              RequiredError="El correo es requerido" />
+                <MudTextField @bind-Value="_userName"
+                              Label="Nombre de Usuario"
+                              Variant="Variant.Outlined"
+                              Required="true"
+                              RequiredError="El nombre de usuario es requerido" />
+                @if (!_isEdit)
+                {
+                    <MudTextField @bind-Value="_password"
+                                  Label="Contraseña"
+                                  Variant="Variant.Outlined"
+                                  InputType="InputType.Password"
+                                  Required="true"
+                                  RequiredError="La contraseña es requerida" />
+                }
+                <MudTextField @bind-Value="_fullName"
+                              Label="Nombre Completo"
+                              Variant="Variant.Outlined" />
+                <MudTextField @bind-Value="_phoneNumber"
+                              Label="Teléfono"
+                              Variant="Variant.Outlined" />
+            </MudStack>
+        </MudForm>
+    </DialogContent>
+    <DialogActions>
+        <MudButton Variant="Variant.Text" Color="Color.Default" OnClick="Cancel">Cancelar</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(!_formValid)" OnClick="Save">
+            @(_isEdit ? "Guardar" : "Crear")
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    private MudForm? _form;
+    private bool _formValid;
+    private bool _isEdit;
+    private string _email = "";
+    private string _userName = "";
+    private string _password = "";
+    private string _fullName = "";
+    private string _phoneNumber = "";
+
+    [Parameter] public UserDto? Item { get; set; }
+
+    protected override void OnInitialized()
+    {
+        if (Item is not null)
+        {
+            _isEdit = true;
+            _email = Item.Email;
+            _userName = Item.UserName;
+            _fullName = Item.FullName ?? "";
+            _phoneNumber = Item.PhoneNumber ?? "";
+        }
+    }
+
+    private void Cancel() => MudDialog.Cancel();
+
+    private void Save()
+    {
+        if (_isEdit)
+        {
+            MudDialog.Close(DialogResult.Ok(new UpdateUserRequest
+            {
+                EmailUser = _email,
+                UserName = _userName,
+                FullName = string.IsNullOrWhiteSpace(_fullName) ? null : _fullName,
+                PhoneNumber = string.IsNullOrWhiteSpace(_phoneNumber) ? null : _phoneNumber
+            }));
+        }
+        else
+        {
+            MudDialog.Close(DialogResult.Ok(new CreateUserRequest
+            {
+                EmailUser = _email,
+                UserName = _userName,
+                Password = _password,
+                FullName = string.IsNullOrWhiteSpace(_fullName) ? null : _fullName,
+                PhoneNumber = string.IsNullOrWhiteSpace(_phoneNumber) ? null : _phoneNumber
+            }));
+        }
+    }
+}

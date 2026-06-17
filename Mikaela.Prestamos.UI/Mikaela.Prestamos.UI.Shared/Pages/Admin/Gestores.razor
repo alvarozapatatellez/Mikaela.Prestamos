@@ -1,0 +1,70 @@
+@page "/gestores"
+@attribute [Authorize]
+@inject IGestorCobranzaService GestorService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<PageTitle>Gestores de Cobranza</PageTitle>
+
+<MudText Typo="Typo.h4" Class="mb-4">Gestores de Cobranza</MudText>
+
+<MudButton Variant="Variant.Filled" Color="Color.Primary" Class="mb-4" OnClick="OpenCreateDialog">
+    Nuevo Gestor
+</MudButton>
+
+<MudDataGrid ServerData="@(async (GridState<GestorCobranzaDto> state, CancellationToken ct) => await LoadData())" @bind-RowsPerPage="_pageSize" Elevation="1" Hover="true">
+    <Columns>
+        <PropertyColumn Property="x => x.NombreCompleto" Title="Nombre" />
+        <PropertyColumn Property="x => x.Telefono" Title="Teléfono" />
+        <PropertyColumn Property="x => x.Email" Title="Correo" />
+        <TemplateColumn Title="Acciones">
+            <CellTemplate>
+                <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" Color="Color.Primary" OnClick="() => OpenEditDialog(context.Item)" Title="Editar" />
+                <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" OnClick="() => ConfirmDelete(context.Item)" Title="Eliminar" />
+            </CellTemplate>
+        </TemplateColumn>
+    </Columns>
+</MudDataGrid>
+
+@code {
+    private List<GestorCobranzaDto> _items = new();
+    private int _pageSize = 10;
+
+    private async Task<GridData<GestorCobranzaDto>> LoadData()
+    {
+        var items = await GestorService.GetAllAsync();
+        _items = items.ToList();
+        return new GridData<GestorCobranzaDto> { Items = _items, TotalItems = _items.Count };
+    }
+
+    private async Task OpenCreateDialog()
+    {
+        var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true };
+        var dialog = await DialogService.ShowAsync<GestorCobranzaFormDialog>("Nuevo Gestor", options);
+        var result = await dialog.Result;
+        if (!result.Canceled && result.Data is CreateGestorCobranzaRequest request)
+        {
+            await GestorService.CreateAsync(request);
+            Snackbar.Add("Gestor creado exitosamente", Severity.Success);
+        }
+    }
+
+    private async Task OpenEditDialog(GestorCobranzaDto item)
+    {
+        var parameters = new DialogParameters { ["Item"] = item };
+        var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true };
+        var dialog = await DialogService.ShowAsync<GestorCobranzaFormDialog>("Editar Gestor", parameters, options);
+        var result = await dialog.Result;
+        if (!result.Canceled && result.Data is UpdateGestorCobranzaRequest request)
+        {
+            await GestorService.UpdateAsync(item.Id, request);
+            Snackbar.Add("Gestor actualizado exitosamente", Severity.Success);
+        }
+    }
+
+    private async Task ConfirmDelete(GestorCobranzaDto item)
+    {
+        await GestorService.DeleteAsync(item.Id);
+        Snackbar.Add("Gestor eliminado exitosamente", Severity.Success);
+    }
+}

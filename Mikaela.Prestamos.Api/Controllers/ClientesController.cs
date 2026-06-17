@@ -1,0 +1,70 @@
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Mikaela.Prestamos.Api.DTOs;
+using Mikaela.Prestamos.Core.Application.DTOs;
+using Mikaela.Prestamos.Core.Application.Services;
+
+namespace Mikaela.Prestamos.Api.Controllers
+{
+    [Authorize]
+    [ApiController]
+    [Route("api/[controller]")]
+    public class ClientesController : ControllerBase
+    {
+        private readonly IClienteService _clienteService;
+
+        public ClientesController(IClienteService clienteService)
+        {
+            _clienteService = clienteService;
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> GetAll(CancellationToken cancellationToken)
+        {
+            var clientes = await _clienteService.GetAllAsync(cancellationToken);
+            return Ok(ApiResponse<List<ClienteDto>>.Ok(clientes));
+        }
+
+        [HttpGet("{id:guid}")]
+        public async Task<IActionResult> GetById(Guid id, CancellationToken cancellationToken)
+        {
+            var cliente = await _clienteService.GetByIdAsync(id, cancellationToken);
+            if (cliente is null)
+                return NotFound(ApiResponse.Failure("Cliente no encontrado", HttpContext.TraceIdentifier));
+            return Ok(ApiResponse<ClienteDto>.Ok(cliente));
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> Create([FromBody] CreateClienteRequest request, CancellationToken cancellationToken)
+        {
+            try
+            {
+                var cliente = await _clienteService.CreateAsync(request, cancellationToken);
+                return CreatedAtAction(nameof(GetById), new { id = cliente.Id },
+                    ApiResponse<ClienteDto>.Ok(cliente, "Cliente creado exitosamente"));
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Conflict(ApiResponse.Failure(ex.Message, HttpContext.TraceIdentifier));
+            }
+        }
+
+        [HttpPut("{id:guid}")]
+        public async Task<IActionResult> Update(Guid id, [FromBody] UpdateClienteRequest request, CancellationToken cancellationToken)
+        {
+            var cliente = await _clienteService.UpdateAsync(id, request, cancellationToken);
+            if (cliente is null)
+                return NotFound(ApiResponse.Failure("Cliente no encontrado", HttpContext.TraceIdentifier));
+            return Ok(ApiResponse<ClienteDto>.Ok(cliente, "Cliente actualizado exitosamente"));
+        }
+
+        [HttpDelete("{id:guid}")]
+        public async Task<IActionResult> Delete(Guid id, CancellationToken cancellationToken)
+        {
+            var deleted = await _clienteService.DeleteAsync(id, cancellationToken);
+            if (!deleted)
+                return NotFound(ApiResponse.Failure("Cliente no encontrado", HttpContext.TraceIdentifier));
+            return Ok(ApiResponse.Ok("Cliente desactivado exitosamente"));
+        }
+    }
+}

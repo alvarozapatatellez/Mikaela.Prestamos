@@ -1,0 +1,31 @@
+﻿@page "/"
+@attribute [Authorize]
+@inject IAuthService AuthService
+
+<PageTitle>Dashboard</PageTitle>
+
+<h1>Dashboard</h1>
+
+@if (user is not null)
+{
+    <div class="row mt-4">
+        <div class="col-md-4 mb-3">
+            <div class="card">
+                <div class="card-body">
+                    <h5 class="card-title">Bienvenido</h5>
+                    <p class="card-text">@user.FullName ?? @user.Email</p>
+                    <p class="card-text text-muted small">@user.TenantName</p>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private UserInfo? user;
+
+    protected override async Task OnInitializedAsync()
+    {
+        user = await AuthService.GetCurrentUserAsync();
+    }
+}

@@ -1,0 +1,126 @@
+﻿@inherits LayoutComponentBase
+@inject IAuthService AuthService
+@inject NavigationManager Navigation
+
+<MudThemeProvider @bind-IsDarkMode="_isDarkMode" Theme="_theme" />
+<MudPopoverProvider />
+<MudDialogProvider />
+<MudSnackbarProvider />
+
+<MudLayout>
+    <MudAppBar Elevation="1" Color="Color.Primary">
+        <MudIconButton Icon="@Icons.Material.Filled.Menu" Color="Color.Inherit" OnClick="@((e) => _drawerToggle())" />
+        <MudText Typo="Typo.h6" Class="ml-2">Mikaela.Préstamos</MudText>
+        <MudSpacer />
+        <MudChip Icon="@Icons.Material.Filled.Person" Color="Color.Primary" Variant="Variant.Outlined" T="string" Class="user-chip">
+            @(_userName ?? "Usuario")
+        </MudChip>
+        <MudIconButton Icon="@(_isDarkMode ? Icons.Material.Filled.LightMode : Icons.Material.Filled.DarkMode)"
+                      Color="Color.Inherit"
+                      Title="@(_isDarkMode ? "Modo claro" : "Modo oscuro")"
+                      OnClick="ToggleTheme" />
+        <MudIconButton Icon="@Icons.Material.Filled.Logout" Color="Color.Inherit" OnClick="Logout" title="Cerrar Sesión" />
+    </MudAppBar>
+
+    <MudDrawer @bind-Open="_drawerOpen" Variant="DrawerVariant.Responsive" ClipMode="DrawerClipMode.Always">
+        <MudDrawerHeader>
+            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                <MudIcon Icon="@Icons.Material.Filled.Business" Color="Color.Primary" />
+                <MudText Typo="Typo.h6">Menú</MudText>
+            </MudStack>
+        </MudDrawerHeader>
+        <NavMenu />
+    </MudDrawer>
+
+    <MudMainContent>
+        <MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="py-6">
+            @Body
+        </MudContainer>
+    </MudMainContent>
+</MudLayout>
+
+<style>
+    :deep(body) {
+        background-color: var(--mud-palette-background) !important;
+    }
+    :deep(.mud-main-content) {
+        background-color: var(--mud-palette-background) !important;
+    }
+    .user-chip {
+        border-color: rgba(255, 255, 255, 0.5) !important;
+        color: white !important;
+    }
+    .user-chip .mud-icon-root {
+        color: white !important;
+    }
+    .mud-nav-link {
+        border-radius: 8px;
+        margin: 4px 8px;
+        text-decoration: none !important;
+    }
+    .mud-nav-link:hover {
+        background: rgba(26, 35, 126, 0.08);
+    }
+    .mud-nav-link.active {
+        background: rgba(26, 35, 126, 0.12);
+        font-weight: 600;
+    }
+    .mud-nav-link .mud-icon-root {
+        margin-right: 8px;
+    }
+</style>
+
+@code {
+    private string? _tenantName;
+    private bool _drawerOpen = true;
+    private bool _isDarkMode;
+    private string? _userName;
+
+    private MudTheme _theme = new()
+    {
+        PaletteLight = new PaletteLight
+        {
+            Primary = "#1a237e",
+            PrimaryLighten = "#534bae",
+            PrimaryDarken = "#000051",
+            Secondary = "#0288d1",
+        },
+        PaletteDark = new PaletteDark
+        {
+            Primary = "#7986cb",
+            PrimaryLighten = "#abafd8",
+            PrimaryDarken = "#303f9f",
+            Secondary = "#4fc3f7",
+        },
+        Typography = new Typography
+        {
+            Default = new DefaultTypography
+            {
+                FontFamily = new[] { "Roboto", "Segoe UI", "sans-serif" }
+            }
+        }
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        var user = await AuthService.GetCurrentUserAsync();
+        _tenantName = user?.TenantName ?? "";
+        _userName = user?.FullName ?? user?.Email;
+    }
+
+    private void _drawerToggle()
+    {
+        _drawerOpen = !_drawerOpen;
+    }
+
+    private async Task ToggleTheme()
+    {
+        _isDarkMode = !_isDarkMode;
+    }
+
+    private async Task Logout()
+    {
+        await AuthService.LogoutAsync();
+        Navigation.NavigateTo("/login", forceLoad: true);
+    }
+}

@@ -1,0 +1,70 @@
+@using Mikaela.Prestamos.UI.Shared.Models.DTOs
+@inject IClienteService ClienteService
+
+<MudDialog>
+    <TitleContent>
+        <MudText Typo="Typo.h5">Nueva Solicitud de Préstamo</MudText>
+    </TitleContent>
+    <DialogContent>
+        <MudForm @ref="_form" @bind-IsValid="_formValid">
+            <MudStack Spacing="3">
+                <MudSelect @bind-Value="_selectedClienteId"
+                           Label="Cliente"
+                           Variant="Variant.Outlined"
+                           Required="true"
+                           RequiredError="Debe seleccionar un cliente"
+                           ToStringFunc="@(c => _clientes?.FirstOrDefault(x => x.Id == c)?.NombreCompleto ?? "")">
+                    @foreach (var cli in _clientes ?? new())
+                    {
+                        <MudSelectItem Value="cli.Id">@cli.NombreCompleto - @cli.NumeroDocumento</MudSelectItem>
+                    }
+                </MudSelect>
+                <MudNumericField @bind-Value="_model.MontoSolicitado"
+                                 Label="Monto Solicitado"
+                                 Variant="Variant.Outlined"
+                                 Required="true"
+                                 RequiredError="El monto es requerido"
+                                 Min="1" />
+                <MudNumericField @bind-Value="_model.PlazoMeses"
+                                 Label="Plazo (Meses)"
+                                 Variant="Variant.Outlined"
+                                 Required="true"
+                                 RequiredError="El plazo es requerido"
+                                 Min="1"
+                                 Max="60" />
+                <MudNumericField @bind-Value="_model.TasaInteres"
+                                 Label="Tasa de Interés (%)"
+                                 Variant="Variant.Outlined"
+                                 Required="true"
+                                 RequiredError="La tasa de interés es requerida" />
+            </MudStack>
+        </MudForm>
+    </DialogContent>
+    <DialogActions>
+        <MudButton Variant="Variant.Text" Color="Color.Default" OnClick="Cancel">Cancelar</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(!_formValid)" OnClick="Save">Crear Solicitud</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    private MudForm? _form;
+    private bool _formValid;
+    private List<ClienteDto>? _clientes;
+    private Guid? _selectedClienteId;
+    private CreateSolicitudRequest _model = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        _clientes = await ClienteService.GetAllAsync();
+    }
+
+    private void Cancel() => MudDialog.Cancel();
+
+    private async Task Save()
+    {
+        _model.ClienteId = _selectedClienteId ?? Guid.Empty;
+        MudDialog.Close(DialogResult.Ok(_model));
+    }
+}

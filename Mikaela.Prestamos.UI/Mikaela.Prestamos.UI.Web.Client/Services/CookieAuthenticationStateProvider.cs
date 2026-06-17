@@ -1,0 +1,44 @@
+using System.Security.Claims;
+using Microsoft.AspNetCore.Components.Authorization;
+using Mikaela.Prestamos.UI.Shared.Models;
+using Mikaela.Prestamos.UI.Shared.Services;
+
+namespace Mikaela.Prestamos.UI.Web.Client.Services
+{
+    public class CookieAuthenticationStateProvider : AuthenticationStateProvider
+    {
+        private readonly IAuthService _authService;
+
+        public CookieAuthenticationStateProvider(IAuthService authService)
+        {
+            _authService = authService;
+        }
+
+        public override async Task<AuthenticationState> GetAuthenticationStateAsync()
+        {
+            var user = await _authService.GetCurrentUserAsync();
+            if (user is null)
+                return new AuthenticationState(new ClaimsPrincipal(new ClaimsIdentity()));
+
+            var claims = new List<Claim>
+            {
+                new(ClaimTypes.NameIdentifier, user.UserId.ToString()),
+                new(ClaimTypes.Email, user.Email),
+                new("tenantId", user.TenantId.ToString()),
+            };
+
+            if (!string.IsNullOrEmpty(user.FullName))
+                claims.Add(new Claim(ClaimTypes.Name, user.FullName));
+            if (!string.IsNullOrEmpty(user.TenantName))
+                claims.Add(new Claim("tenantName", user.TenantName));
+
+            var identity = new ClaimsIdentity(claims, "CookieAuth");
+            return new AuthenticationState(new ClaimsPrincipal(identity));
+        }
+
+        public void NotifyStateChanged()
+        {
+            NotifyAuthenticationStateChanged(GetAuthenticationStateAsync());
+        }
+    }
+}

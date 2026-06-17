@@ -1,0 +1,36 @@
+@page "/prestamos"
+@attribute [Authorize]
+@inject IPrestamoService PrestamoService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<PageTitle>Préstamos</PageTitle>
+
+<MudText Typo="Typo.h4" Class="mb-4">Préstamos</MudText>
+
+<MudDataGrid ServerData="@(async (GridState<PrestamoListDto> state, CancellationToken ct) => await LoadData())" @bind-RowsPerPage="_pageSize" Elevation="1" Hover="true">
+    <Columns>
+        <PropertyColumn Property="x => x.ClienteNombre" Title="Cliente" />
+        <PropertyColumn Property="x => x.MontoAprobado" Title="Monto" />
+        <PropertyColumn Property="x => x.SaldoPendiente" Title="Saldo Pendiente" />
+        <PropertyColumn Property="x => x.TasaInteres" Title="Tasa %" />
+        <PropertyColumn Property="x => x.EstadoNombre" Title="Estado" />
+        <PropertyColumn Property="x => x.FechaDesembolso" Title="Inicio">
+            <CellTemplate>
+                @context.Item.FechaDesembolso.ToString("dd/MM/yyyy")
+            </CellTemplate>
+        </PropertyColumn>
+    </Columns>
+</MudDataGrid>
+
+@code {
+    private List<PrestamoListDto> _items = new();
+    private int _pageSize = 10;
+
+    private async Task<GridData<PrestamoListDto>> LoadData()
+    {
+        var items = await PrestamoService.GetAllAsync();
+        _items = items.ToList();
+        return new GridData<PrestamoListDto> { Items = _items, TotalItems = _items.Count };
+    }
+}

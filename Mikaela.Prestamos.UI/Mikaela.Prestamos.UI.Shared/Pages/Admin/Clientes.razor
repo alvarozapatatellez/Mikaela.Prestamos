@@ -1,0 +1,90 @@
+@page "/clientes"
+@attribute [Authorize]
+@inject IClienteService ClienteService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<PageTitle>Clientes</PageTitle>
+
+<MudText Typo="Typo.h4" Class="mb-4">Clientes</MudText>
+
+<MudButton Variant="Variant.Filled" Color="Color.Primary" Class="mb-4" OnClick="OpenCreateDialog">
+    Nuevo Cliente
+</MudButton>
+
+<MudDataGrid @ref="_grid" ServerData="@(async (GridState<ClienteDto> state, CancellationToken ct) => await LoadData())" Elevation="1" Hover="true">
+    <Columns>
+        <PropertyColumn Property="x => x.NombreCompleto" Title="Nombre" />
+        <PropertyColumn Property="x => x.TipoDocumentoNombre" Title="Tipo Doc." />
+        <PropertyColumn Property="x => x.NumeroDocumento" Title="Documento" />
+        <PropertyColumn Property="x => x.Telefono" Title="Teléfono" />
+        <PropertyColumn Property="x => x.Email" Title="Correo" />
+        <TemplateColumn Title="Ubicación">
+            <CellTemplate>
+                @if (context.Item.Latitud.HasValue && context.Item.Longitud.HasValue)
+                {
+                    <MudText Typo="Typo.body2">@context.Item.Latitud.Value.ToString("F6"), @context.Item.Longitud.Value.ToString("F6")</MudText>
+                }
+                else
+                {
+                    <MudText Typo="Typo.body2" Class="text-muted">—</MudText>
+                }
+            </CellTemplate>
+        </TemplateColumn>
+        <TemplateColumn Title="Acciones">
+            <CellTemplate>
+                <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" Color="Color.Primary" OnClick="() => OpenEditDialog(context.Item)" Title="Editar" />
+                <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" OnClick="() => ConfirmDelete(context.Item)" Title="Eliminar" />
+            </CellTemplate>
+        </TemplateColumn>
+    </Columns>
+</MudDataGrid>
+
+@code {
+    private MudDataGrid<ClienteDto>? _grid;
+    private List<ClienteDto> _items = new();
+
+    private async Task<GridData<ClienteDto>> LoadData()
+    {
+        var items = await ClienteService.GetAllAsync();
+        _items = items.ToList();
+        return new GridData<ClienteDto> { Items = _items, TotalItems = _items.Count };
+    }
+
+    private async Task OpenCreateDialog()
+    {
+        var options = new DialogOptions { MaxWidth = MaxWidth.Large, FullWidth = true };
+        var dialog = await DialogService.ShowAsync<ClienteFormDialog>("Nuevo Cliente", options);
+        var result = await dialog.Result;
+        if (!result.Canceled && result.Data is CreateClienteRequest request)
+        {
+            await ClienteService.CreateAsync(request);
+            Snackbar.Add("Cliente creado exitosamente", Severity.Success);
+            if (_grid is not null)
+                await _grid.ReloadServerData();
+        }
+    }
+
+    private async Task OpenEditDialog(ClienteDto item)
+    {
+        var parameters = new DialogParameters { ["Item"] = item };
+        var options = new DialogOptions { MaxWidth = MaxWidth.Large, FullWidth = true };
+        var dialog = await DialogService.ShowAsync<ClienteFormDialog>("Editar Cliente", parameters, options);
+        var result = await dialog.Result;
+        if (!result.Canceled && result.Data is UpdateClienteRequest request)
+        {
+            await ClienteService.UpdateAsync(item.Id, request);
+            Snackbar.Add("Cliente actualizado exitosamente", Severity.Success);
+            if (_grid is not null)
+                await _grid.ReloadServerData();
+        }
+    }
+
+    private async Task ConfirmDelete(ClienteDto item)
+    {
+        await ClienteService.DeleteAsync(item.Id);
+        Snackbar.Add("Cliente eliminado exitosamente", Severity.Success);
+        if (_grid is not null)
+            await _grid.ReloadServerData();
+    }
+}

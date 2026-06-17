@@ -1,0 +1,78 @@
+@using Mikaela.Prestamos.UI.Shared.Models.DTOs
+
+<MudDialog>
+    <TitleContent>
+        <MudText Typo="Typo.h5">@(_isEdit ? "Editar Gestor" : "Nuevo Gestor")</MudText>
+    </TitleContent>
+    <DialogContent>
+        <MudForm @ref="_form" @bind-IsValid="_formValid">
+            <MudStack Spacing="3">
+                <MudTextField @bind-Value="_name"
+                              Label="Nombre Completo"
+                              Variant="Variant.Outlined"
+                              Required="true"
+                              RequiredError="El nombre es requerido" />
+                <MudTextField @bind-Value="_phone"
+                              Label="Teléfono"
+                              Variant="Variant.Outlined" />
+                <MudTextField @bind-Value="_email"
+                              Label="Correo Electrónico"
+                              Variant="Variant.Outlined" />
+            </MudStack>
+        </MudForm>
+    </DialogContent>
+    <DialogActions>
+        <MudButton Variant="Variant.Text" Color="Color.Default" OnClick="Cancel">Cancelar</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(!_formValid)" OnClick="Save">
+            @(_isEdit ? "Guardar" : "Crear")
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    private MudForm? _form;
+    private bool _formValid;
+    private bool _isEdit;
+    private string _name = "";
+    private string? _phone;
+    private string? _email;
+
+    [Parameter] public GestorCobranzaDto? Item { get; set; }
+
+    protected override void OnInitialized()
+    {
+        if (Item is not null)
+        {
+            _isEdit = true;
+            _name = Item.NombreCompleto;
+            _phone = Item.Telefono;
+            _email = Item.Email;
+        }
+    }
+
+    private void Cancel() => MudDialog.Cancel();
+
+    private void Save()
+    {
+        if (_isEdit)
+        {
+            MudDialog.Close(DialogResult.Ok(new UpdateGestorCobranzaRequest
+            {
+                NombreCompleto = _name,
+                Telefono = _phone,
+                Email = _email
+            }));
+        }
+        else
+        {
+            MudDialog.Close(DialogResult.Ok(new CreateGestorCobranzaRequest
+            {
+                NombreCompleto = _name,
+                Telefono = _phone,
+                Email = _email
+            }));
+        }
+    }
+}

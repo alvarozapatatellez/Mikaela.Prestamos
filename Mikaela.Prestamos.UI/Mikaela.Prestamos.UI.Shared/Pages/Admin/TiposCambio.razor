@@ -1,0 +1,72 @@
+@page "/tipos-cambio"
+@attribute [Authorize]
+@inject ITipoCambioService TipoCambioService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<PageTitle>Tipos de Cambio</PageTitle>
+
+<MudText Typo="Typo.h4" Class="mb-4">Tipos de Cambio</MudText>
+
+<MudButton Variant="Variant.Filled" Color="Color.Primary" Class="mb-4" OnClick="OpenCreateDialog">
+    Nuevo Tipo de Cambio
+</MudButton>
+
+<MudDataGrid ServerData="@(async (GridState<TipoCambioDto> state, CancellationToken ct) => await LoadData())" @bind-RowsPerPage="_pageSize" Elevation="1" Hover="true">
+    <Columns>
+        <PropertyColumn Property="x => x.MonedaOrigenCodigo" Title="Moneda Origen" />
+        <PropertyColumn Property="x => x.MonedaDestinoCodigo" Title="Moneda Destino" />
+        <PropertyColumn Property="x => x.Tasa" Title="Tasa" />
+        <PropertyColumn Property="x => x.FechaInicio" Title="Inicio" />
+        <PropertyColumn Property="x => x.FechaFin" Title="Fin" />
+        <TemplateColumn Title="Acciones">
+            <CellTemplate>
+                <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" Color="Color.Primary" OnClick="() => OpenEditDialog(context.Item)" Title="Editar" />
+                <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" OnClick="() => ConfirmDelete(context.Item)" Title="Eliminar" />
+            </CellTemplate>
+        </TemplateColumn>
+    </Columns>
+</MudDataGrid>
+
+@code {
+    private List<TipoCambioDto> _items = new();
+    private int _pageSize = 10;
+
+    private async Task<GridData<TipoCambioDto>> LoadData()
+    {
+        var items = await TipoCambioService.GetAllAsync();
+        _items = items.ToList();
+        return new GridData<TipoCambioDto> { Items = _items, TotalItems = _items.Count };
+    }
+
+    private async Task OpenCreateDialog()
+    {
+        var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true };
+        var dialog = await DialogService.ShowAsync<TipoCambioFormDialog>("Nuevo Tipo de Cambio", options);
+        var result = await dialog.Result;
+        if (!result.Canceled && result.Data is CreateTipoCambioRequest request)
+        {
+            await TipoCambioService.CreateAsync(request);
+            Snackbar.Add("Tipo de cambio creado exitosamente", Severity.Success);
+        }
+    }
+
+    private async Task OpenEditDialog(TipoCambioDto item)
+    {
+        var parameters = new DialogParameters { ["Item"] = item };
+        var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true };
+        var dialog = await DialogService.ShowAsync<TipoCambioFormDialog>("Editar Tipo de Cambio", parameters, options);
+        var result = await dialog.Result;
+        if (!result.Canceled && result.Data is UpdateTipoCambioRequest request)
+        {
+            await TipoCambioService.UpdateAsync(item.Id, request);
+            Snackbar.Add("Tipo de cambio actualizado exitosamente", Severity.Success);
+        }
+    }
+
+    private async Task ConfirmDelete(TipoCambioDto item)
+    {
+        await TipoCambioService.DeleteAsync(item.Id);
+        Snackbar.Add("Tipo de cambio eliminado exitosamente", Severity.Success);
+    }
+}

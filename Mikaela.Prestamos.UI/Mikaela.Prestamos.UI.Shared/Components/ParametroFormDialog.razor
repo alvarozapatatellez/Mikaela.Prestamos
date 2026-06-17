@@ -1,0 +1,88 @@
+@using Mikaela.Prestamos.UI.Shared.Models.DTOs
+
+<MudDialog>
+    <TitleContent>
+        <MudText Typo="Typo.h5">@(_isEdit ? "Editar Parámetro" : "Nuevo Parámetro")</MudText>
+    </TitleContent>
+    <DialogContent>
+        <MudForm @ref="_form" @bind-IsValid="_formValid">
+            <MudStack Spacing="3">
+                <MudTextField @bind-Value="_clave"
+                              Label="Clave"
+                              Variant="Variant.Outlined"
+                              Required="true"
+                              RequiredError="La clave es requerida"
+                              Disabled="@_isEdit" />
+                <MudTextField @bind-Value="_valor"
+                              Label="Valor"
+                              Variant="Variant.Outlined"
+                              Required="true"
+                              RequiredError="El valor es requerido" />
+                <MudTextField @bind-Value="_descripcion"
+                              Label="Descripción"
+                              Variant="Variant.Outlined"
+                              Lines="3" />
+                <MudTextField @bind-Value="_modulo"
+                              Label="Módulo"
+                              Variant="Variant.Outlined" />
+            </MudStack>
+        </MudForm>
+    </DialogContent>
+    <DialogActions>
+        <MudButton Variant="Variant.Text" Color="Color.Default" OnClick="Cancel">Cancelar</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(!_formValid)" OnClick="Save">
+            @(_isEdit ? "Guardar" : "Crear")
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    private MudForm? _form;
+    private bool _formValid;
+    private bool _isEdit;
+    private string _clave = "";
+    private string _valor = "";
+    private string? _descripcion;
+    private string? _modulo;
+
+    [Parameter] public ParametroGeneralDto? Item { get; set; }
+
+    protected override void OnInitialized()
+    {
+        if (Item is not null)
+        {
+            _isEdit = true;
+            _clave = Item.Clave;
+            _valor = Item.Valor;
+            _descripcion = Item.Descripcion;
+            _modulo = Item.Modulo;
+        }
+    }
+
+    private void Cancel() => MudDialog.Cancel();
+
+    private void Save()
+    {
+        if (_isEdit)
+        {
+            MudDialog.Close(DialogResult.Ok(new UpdateParametroRequest
+            {
+                Valor = _valor,
+                Descripcion = _descripcion,
+                Modulo = _modulo
+            }));
+        }
+        else
+        {
+            MudDialog.Close(DialogResult.Ok(new CreateParametroRequest
+            {
+                Clave = _clave,
+                Valor = _valor,
+                Descripcion = _descripcion,
+                Modulo = _modulo
+            }));
+        }
+    }
+}

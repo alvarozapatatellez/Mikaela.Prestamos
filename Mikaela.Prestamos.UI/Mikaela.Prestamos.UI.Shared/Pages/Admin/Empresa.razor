@@ -1,0 +1,106 @@
+@page "/empresa"
+@attribute [Authorize]
+@using Merakodesoft.Auth.Contracts.DTOs
+@inject ISnackbar Snackbar
+
+<PageTitle>Mi Empresa</PageTitle>
+
+<MudText Typo="Typo.h4" Class="mb-4">Mi Empresa</MudText>
+
+@if (_isLoading)
+{
+    <MudProgressCircular Indeterminate="true" />
+}
+else if (_tenant is not null)
+{
+    <MudForm @ref="_form" @bind-IsValid="_formValid">
+        <MudStack Spacing="3" MaxWidth="600">
+            <MudTextField @bind-Value="_name"
+                          Label="Nombre de la Empresa"
+                          Variant="Variant.Outlined"
+                          Required="true"
+                          RequiredError="El nombre es requerido" />
+            <MudTextField @bind-Value="_description"
+                          Label="Descripción"
+                          Variant="Variant.Outlined"
+                          Lines="3" />
+            <MudTextField @bind-Value="_domain"
+                          Label="Dominio"
+                          Variant="Variant.Outlined"
+                          Required="true"
+                          RequiredError="El dominio es requerido" />
+            <MudTextField @bind-Value="_paisNombre"
+                          Label="País"
+                          Variant="Variant.Outlined"
+                          Disabled="true"
+                          HelperText="El país no se puede modificar" />
+            <MudTextField @bind-Value="_monedaSimbolo"
+                          Label="Moneda Predeterminada"
+                          Variant="Variant.Outlined"
+                          Disabled="true"
+                          HelperText="La moneda no se puede modificar" />
+            <MudSwitch T="bool" @bind-Checked="_usarTipoCambioGlobal"
+                       Color="Color.Primary"
+                       Label="Usar tipo de cambio global" />
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(!_formValid)" OnClick="Save" Class="mt-4">
+                Guardar Cambios
+            </MudButton>
+        </MudStack>
+    </MudForm>
+}
+else
+{
+    <MudAlert Severity="Severity.Error">No se pudo cargar la información de la empresa.</MudAlert>
+}
+
+@code {
+    [Inject] private IAuthService AuthService { get; set; } = null!;
+    [Inject] private IAdminTenantService TenantService { get; set; } = null!;
+
+    private MudForm? _form;
+    private bool _formValid;
+    private bool _isLoading = true;
+    private TenantDto? _tenant;
+    private string _name = "";
+    private string _description = "";
+    private string _domain = "";
+    private string _paisNombre = "";
+    private string _monedaSimbolo = "";
+    private bool _usarTipoCambioGlobal;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var user = await AuthService.GetCurrentUserAsync();
+        if (user is not null)
+        {
+            _tenant = await TenantService.GetByIdAsync(user.TenantId);
+            if (_tenant is not null)
+            {
+                _name = _tenant.Name;
+                _description = _tenant.Description ?? "";
+                _domain = _tenant.Dominio;
+                _paisNombre = _tenant.PaisNombre ?? "";
+                _monedaSimbolo = _tenant.MonedaPredeterminadaSimbolo ?? _tenant.MonedaPredeterminadaCodigo ?? "";
+                _usarTipoCambioGlobal = _tenant.UsarTipoCambioGlobal;
+            }
+        }
+        _isLoading = false;
+    }
+
+    private async Task Save()
+    {
+        if (_tenant is null) return;
+        var result = await TenantService.UpdateAsync(_tenant.TenantId, new UpdateTenantRequest
+        {
+            Name = _name,
+            Description = string.IsNullOrWhiteSpace(_description) ? null : _description,
+            Dominio = _domain,
+            UsarTipoCambioGlobal = _usarTipoCambioGlobal
+        });
+        if (result is not null)
+        {
+            _tenant = result;
+            Snackbar.Add("Empresa actualizada exitosamente", Severity.Success);
+        }
+    }
+}

@@ -1,0 +1,79 @@
+services:
+  prestamos-db:
+    image: postgis/postgis:17-3.5-alpine
+    container_name: mikaela-prestamos-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-Dev_02060605}
+      POSTGRES_DB: ${POSTGRES_DB:-PrestamosDb}
+    ports:
+      - "${POSTGRES_PORT:-5434}:5432"
+    volumes:
+      - dbdata:/var/lib/postgresql/data
+      - ./backups:/backups
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-PrestamosDb} -h localhost || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - merakodesoft-network
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  prestamos-api:
+    build:
+      context: .
+      dockerfile: Mikaela.Prestamos.Api/Dockerfile
+      target: final
+    container_name: mikaela-prestamos-api
+    restart: unless-stopped
+    env_file:
+      - .env.dev
+    environment:
+      - ASPNETCORE_ENVIRONMENT=${ENVIRONMENT:-Development}
+      - ASPNETCORE_URLS=${ASPNETCORE_URLS:-http://+:8080}
+      - JWT_SECRET=${JWT_SECRET}
+      - JWT_SECRET_FILE=${JWT_SECRET_FILE:-/run/secrets/jwt_secret}
+      - JWT_ISSUER=${JWT_ISSUER}
+      - DB_CONNECTION=${DB_CONNECTION}
+      - DB_CONNECTION_FILE=${DB_CONNECTION_FILE:-/run/secrets/db_connection}
+      - DB_RECREATION=${DB_RECREATION:-false}
+      - RUN_SEED=${RUN_SEED:-false}
+      - ENVIRONMENT=${ENVIRONMENT:-Development}
+      - CORS_ORIGINS=${CORS_ORIGINS:-http://localhost:5080,https://localhost:7127}
+      - CORS_ALLOW_CREDENTIALS=${CORS_ALLOW_CREDENTIALS:-false}
+    ports:
+      - "${API_HTTP_PORT:-3031}:8080"
+    depends_on:
+      prestamos-db:
+        condition: service_healthy
+    networks:
+      - merakodesoft-network
+    volumes:
+      - ./certs:/https:ro
+      - ./secrets:/run/secrets:ro
+    healthcheck:
+      test: ["CMD-SHELL","/bin/sh -c 'curl -f http://localhost:8080/health || exit 1'"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+volumes:
+  dbdata:
+
+networks:
+  merakodesoft-network:
+    name: merakodesoft-network
+    external: true

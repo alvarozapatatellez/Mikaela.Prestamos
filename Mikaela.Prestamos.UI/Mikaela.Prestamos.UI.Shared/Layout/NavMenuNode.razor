@@ -1,0 +1,25 @@
+﻿@using Merakodesoft.Auth.Contracts.DTOs
+
+@if (Node.IsGroup)
+{
+    <MudNavGroup Title="@Node.Name" Icon="@NavMenuIconMapper.Map(Node.Icon)" Expanded="true">
+        @foreach (var child in Node.Children.OrderBy(c => c.Order))
+        {
+            <NavMenuNode Node="child" />
+        }
+    </MudNavGroup>
+}
+else if (!string.IsNullOrWhiteSpace(Node.Path) && Node.Path != "#")
+{
+    <MudNavLink Href="@Node.Path"
+                Match="@NavLinkMatch.Prefix"
+                Icon="@NavMenuIconMapper.Map(Node.Icon)"
+                IconColor="@NavMenuIconMapper.MapColor(Node.IconColor)">
+        @Node.Name
+    </MudNavLink>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public NavigationNodeDto Node { get; set; } = null!;
+}

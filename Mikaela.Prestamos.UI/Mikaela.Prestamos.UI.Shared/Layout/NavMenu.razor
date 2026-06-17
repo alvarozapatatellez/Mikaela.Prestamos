@@ -1,0 +1,50 @@
+﻿@using Merakodesoft.Auth.Contracts.DTOs
+@inject IMenuService MenuService
+
+<MudNavMenu Class="px-0 m-0" Dense="true">
+    @if (_modules is not null)
+    {
+        @foreach (var module in _modules.OrderBy(m => m.Order))
+        {
+            @if (_modules.Count > 1)
+            {
+                <MudText Typo="Typo.caption" Class="px-3 py-2 mt-0" Color="Color.Secondary">@module.Name</MudText>
+            }
+            @foreach (var item in module.Items.OrderBy(i => i.Order))
+            {
+                <NavMenuNode Node="item" />
+            }
+        }
+    }
+</MudNavMenu>
+
+<style>
+    .mud-nav-item .mud-nav-link {
+        border-radius: 6px;
+        margin: 0;
+        text-decoration: none !important;
+        transition: background-color 0.2s ease;
+        font-size: 0.875rem;
+        display: flex;
+    }
+    .mud-nav-link .mud-icon-root {
+        font-size: 1.1rem;
+        margin-right: 6px;
+    }
+        .mud-nav-link:hover {
+        background: rgba(26, 35, 126, 0.08);
+    }
+        .mud-nav-link.active {
+        background: rgba(26, 35, 126, 0.12);
+        font-weight: 600;
+    }
+</style>
+
+@code {
+    private List<NavigationModuleDto>? _modules;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _modules = await MenuService.GetNavigationAsync();
+    }
+}

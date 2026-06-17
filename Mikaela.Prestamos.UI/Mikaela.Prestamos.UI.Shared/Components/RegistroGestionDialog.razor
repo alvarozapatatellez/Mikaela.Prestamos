@@ -1,0 +1,43 @@
+@using Mikaela.Prestamos.UI.Shared.Models.DTOs
+
+<MudDialog>
+    <TitleContent>
+        <MudText Typo="Typo.h5">Registro de Gestión</MudText>
+    </TitleContent>
+    <DialogContent>
+        <MudStack Spacing="2">
+            <MudText Typo="Typo.body2">
+                <strong>Fecha:</strong> @Item?.FechaGestion.ToString("dd/MM/yyyy HH:mm")
+            </MudText>
+            <MudText Typo="Typo.body2">
+                <strong>Tipo:</strong> @Item?.TipoGestionNombre
+            </MudText>
+            <MudText Typo="Typo.body2">
+                <strong>Resultado:</strong> @Item?.Resultado
+            </MudText>
+            <MudText Typo="Typo.body2">
+                <strong>Notas:</strong>
+            </MudText>
+            <MudPaper Elevation="0" Class="pa-4" Style="background: #f5f5f5;">
+                <MudText Typo="Typo.body2">@Item?.Notas</MudText>
+            </MudPaper>
+            @if (!string.IsNullOrWhiteSpace(Item?.PersonaContacto))
+            {
+                <MudText Typo="Typo.body2">
+                    <strong>Contacto:</strong> @Item.PersonaContacto
+                </MudText>
+            }
+        </MudStack>
+    </DialogContent>
+    <DialogActions>
+        <MudButton Variant="Variant.Text" Color="Color.Default" OnClick="Close">Cerrar</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    [Parameter] public RegistroGestionDto? Item { get; set; }
+
+    private void Close() => MudDialog.Cancel();
+}

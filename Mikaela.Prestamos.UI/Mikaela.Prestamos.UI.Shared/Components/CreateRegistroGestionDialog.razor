@@ -1,0 +1,49 @@
+@using Mikaela.Prestamos.UI.Shared.Models.DTOs
+
+<MudDialog>
+    <TitleContent>
+        <MudText Typo="Typo.h5">Nuevo Registro de Gestión</MudText>
+    </TitleContent>
+    <DialogContent>
+        <MudForm @ref="_form" @bind-IsValid="_formValid">
+            <MudStack Spacing="3">
+                <MudTextField @bind-Value="_model.Notas"
+                              Label="Notas"
+                              Variant="Variant.Outlined"
+                              Required="true"
+                              RequiredError="Las notas son requeridas"
+                              Lines="3" />
+                <MudTextField @bind-Value="_model.Resultado"
+                              Label="Resultado"
+                              Variant="Variant.Outlined" />
+                <MudTextField @bind-Value="_model.PersonaContacto"
+                              Label="Persona Contacto"
+                              Variant="Variant.Outlined" />
+            </MudStack>
+        </MudForm>
+    </DialogContent>
+    <DialogActions>
+        <MudButton Variant="Variant.Text" Color="Color.Default" OnClick="Cancel">Cancelar</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(!_formValid)" OnClick="Save">Guardar</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    private MudForm? _form;
+    private bool _formValid;
+
+    [Parameter] public Guid GestionId { get; set; }
+
+    private CreateRegistroGestionRequest _model = new();
+
+    protected override void OnInitialized()
+    {
+        _model.GestionCobranzaId = GestionId;
+        _model.FechaGestion = DateTime.Now;
+    }
+
+    private void Cancel() => MudDialog.Cancel();
+    private void Save() => MudDialog.Close(DialogResult.Ok(_model));
+}

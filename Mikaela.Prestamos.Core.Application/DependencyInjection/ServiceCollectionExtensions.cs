@@ -1,0 +1,29 @@
+using Microsoft.Extensions.DependencyInjection;
+using Mikaela.Prestamos.Core.Application.Interfaces;
+using Mikaela.Prestamos.Core.Application.Services;
+
+namespace Mikaela.Prestamos.Core.Application.DependencyInjection
+{
+    public static class ServiceCollectionExtensions
+    {
+        public static IServiceCollection AddApplicationServices(
+            this IServiceCollection services)
+        {
+            services.AddScoped<IClienteService, ClienteService>();
+            services.AddScoped<ISolicitudPrestamoService, SolicitudPrestamoService>();
+            services.AddScoped<IPagoService, PagoService>();
+            services.AddScoped<IPrestamoService, PrestamoService>();
+            services.AddScoped<IContratoService, ContratoService>();
+            services.AddScoped<IGestorCobranzaService, GestorCobranzaService>();
+            services.AddScoped<IRutaVisitaService, RutaVisitaService>();
+            services.AddScoped<IGestionCobranzaService, GestionCobranzaService>();
+            services.AddScoped<IRegistroGestionService, RegistroGestionService>();
+            services.AddScoped<IGeoService, GeoService>();
+            services.AddScoped<ManualTipoCambioProvider>();
+            services.AddScoped<ITipoCambioProviderFactory, TipoCambioProviderFactory>();
+            services.AddScoped<ITipoCambioService, TipoCambioService>();
+
+            return services;
+        }
+    }
+}
