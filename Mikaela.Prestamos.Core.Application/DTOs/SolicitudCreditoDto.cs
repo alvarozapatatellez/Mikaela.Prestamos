@@ -1,0 +1,154 @@
+namespace Mikaela.Prestamos.Core.Application.DTOs
+{
+    public class SolicitudCreditoDto
+    {
+        public Guid Id { get; set; }
+        public string CodigoSolicitud { get; set; } = string.Empty;
+        public string TipoOperacion { get; set; } = string.Empty;
+
+        public Guid? ClienteId { get; set; }
+        public string? ClienteNombre { get; set; }
+        public string? ClienteDocumento { get; set; }
+
+        public Guid? PrestamoId { get; set; }
+        public string? PrestamoCodigo { get; set; }
+
+        public string? NombreSolicitante { get; set; }
+        public Guid? TipoDocumentoId { get; set; }
+        public string? TipoDocumentoNombre { get; set; }
+        public string? NumeroDocumento { get; set; }
+        public string? Direccion { get; set; }
+        public string? Telefono { get; set; }
+        public string? Email { get; set; }
+        public string? EstadoCivil { get; set; }
+        public string? TiempoResidencia { get; set; }
+
+        public string? NombreConyugue { get; set; }
+        public string? TelefonoConyugue { get; set; }
+
+        public bool TieneNegocio { get; set; }
+        public string? NombreNegocio { get; set; }
+        public int? AntiguedadNegocioMeses { get; set; }
+        public string? DireccionNegocio { get; set; }
+        public string? TelefonoNegocio { get; set; }
+        public double? LatitudNegocio { get; set; }
+        public double? LongitudNegocio { get; set; }
+
+        public decimal MontoSolicitado { get; set; }
+        public Guid TipoCuotaId { get; set; }
+        public string TipoCuotaNombre { get; set; } = string.Empty;
+        public int Plazo { get; set; }
+        public decimal TasaInteres { get; set; }
+        public Guid MonedaId { get; set; }
+        public string MonedaCodigo { get; set; } = string.Empty;
+        public string MonedaSimbolo { get; set; } = string.Empty;
+        public Guid TipoPrestamoId { get; set; }
+        public string TipoPrestamoNombre { get; set; } = string.Empty;
+
+        public Guid EstadoId { get; set; }
+        public string EstadoNombre { get; set; } = string.Empty;
+
+        public string? GestorId { get; set; }
+        public string? FirmaBase64 { get; set; }
+
+        public decimal? MontoAprobado { get; set; }
+        public Guid? TipoCuotaAprobadoId { get; set; }
+        public string? TipoCuotaAprobadoNombre { get; set; }
+        public int? PlazoAprobado { get; set; }
+        public decimal? TasaInteresAprobada { get; set; }
+        public DateTime? FechaAprobacion { get; set; }
+        public string? AprobadoPor { get; set; }
+        public string? MotivoRechazo { get; set; }
+
+        public DateTime CreatedAt { get; set; }
+    }
+
+    public class CreateSolicitudCreditoRequest
+    {
+        public string? TipoOperacion { get; set; }
+        public Guid? ClienteId { get; set; }
+        public Guid? PrestamoId { get; set; }
+
+        public string? NombreSolicitante { get; set; }
+        public Guid? TipoDocumentoId { get; set; }
+        public string? NumeroDocumento { get; set; }
+        public string? Direccion { get; set; }
+        public string? Telefono { get; set; }
+        public string? Email { get; set; }
+        public string? EstadoCivil { get; set; }
+        public string? TiempoResidencia { get; set; }
+
+        public string? NombreConyugue { get; set; }
+        public string? TelefonoConyugue { get; set; }
+
+        public bool TieneNegocio { get; set; }
+        public string? NombreNegocio { get; set; }
+        public int? AntiguedadNegocioMeses { get; set; }
+        public string? DireccionNegocio { get; set; }
+        public string? TelefonoNegocio { get; set; }
+        public double? LatitudNegocio { get; set; }
+        public double? LongitudNegocio { get; set; }
+
+        public decimal MontoSolicitado { get; set; }
+        public Guid TipoCuotaId { get; set; }
+        public int Plazo { get; set; }
+        public decimal TasaInteres { get; set; }
+        public Guid MonedaId { get; set; }
+        public Guid TipoPrestamoId { get; set; }
+
+        public string? GestorId { get; set; }
+        public string? FirmaBase64 { get; set; }
+    }
+
+    public class UpdateSolicitudCreditoRequest
+    {
+        public string? TipoOperacion { get; set; }
+        public Guid? ClienteId { get; set; }
+        public Guid? PrestamoId { get; set; }
+
+        public string? NombreSolicitante { get; set; }
+        public Guid? TipoDocumentoId { get; set; }
+        public string? NumeroDocumento { get; set; }
+        public string? Direccion { get; set; }
+        public string? Telefono { get; set; }
+        public string? Email { get; set; }
+        public string? EstadoCivil { get; set; }
+        public string? TiempoResidencia { get; set; }
+
+        public string? NombreConyugue { get; set; }
+        public string? TelefonoConyugue { get; set; }
+
+        public bool? TieneNegocio { get; set; }
+        public string? NombreNegocio { get; set; }
+        public int? AntiguedadNegocioMeses { get; set; }
+        public string? DireccionNegocio { get; set; }
+        public string? TelefonoNegocio { get; set; }
+        public double? LatitudNegocio { get; set; }
+        public double? LongitudNegocio { get; set; }
+
+        public decimal? MontoSolicitado { get; set; }
+        public Guid? TipoCuotaId { get; set; }
+        public int? Plazo { get; set; }
+        public decimal? TasaInteres { get; set; }
+        public Guid? MonedaId { get; set; }
+        public Guid? TipoPrestamoId { get; set; }
+
+        public string? GestorId { get; set; }
+        public string? FirmaBase64 { get; set; }
+    }
+
+    public class AprobarSolicitudCreditoRequest
+    {
+        public decimal MontoAprobado { get; set; }
+        public Guid TipoCuotaAprobadoId { get; set; }
+        public int PlazoAprobado { get; set; }
+        public decimal TasaInteresAprobada { get; set; }
+        public DateTime FechaDesembolso { get; set; }
+        public string? NumeroContrato { get; set; }
+    }
+
+    public class RejectSolicitudCreditoRequest
+    {
+        public string? Motivo { get; set; }
+    }
+}

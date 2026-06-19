@@ -61,6 +61,7 @@ builder.Services.AddScoped<IApiService>(sp =>
 
 builder.Services.AddScoped<IClienteService, Mikaela.Prestamos.UI.Web.Client.Services.ClienteService>();
 builder.Services.AddScoped<ISolicitudPrestamoService, Mikaela.Prestamos.UI.Web.Client.Services.SolicitudPrestamoService>();
+builder.Services.AddScoped<ISolicitudCreditoService, Mikaela.Prestamos.UI.Web.Client.Services.SolicitudCreditoService>();
 builder.Services.AddScoped<IPrestamoService, Mikaela.Prestamos.UI.Web.Client.Services.PrestamoService>();
 builder.Services.AddScoped<IPagoService, Mikaela.Prestamos.UI.Web.Client.Services.PagoService>();
 builder.Services.AddScoped<ITipoCambioService, Mikaela.Prestamos.UI.Web.Client.Services.TipoCambioService>();
@@ -69,11 +70,14 @@ builder.Services.AddScoped<IGestorCobranzaService, Mikaela.Prestamos.UI.Web.Clie
 builder.Services.AddScoped<IGestionCobranzaService, Mikaela.Prestamos.UI.Web.Client.Services.GestionCobranzaService>();
 builder.Services.AddScoped<IRutaVisitaService, Mikaela.Prestamos.UI.Web.Client.Services.RutaVisitaService>();
 builder.Services.AddScoped<ICatalogoService, Mikaela.Prestamos.UI.Web.Client.Services.CatalogoService>();
+builder.Services.AddScoped<IConsecutivoService, Mikaela.Prestamos.UI.Web.Client.Services.ConsecutivoService>();
+builder.Services.AddScoped<ISeedService, Mikaela.Prestamos.UI.Web.Client.Services.SeedService>();
 builder.Services.AddScoped<IAdminUserService, Mikaela.Prestamos.UI.Web.Client.Services.AdminUserService>();
 builder.Services.AddScoped<IAdminRoleService, Mikaela.Prestamos.UI.Web.Client.Services.AdminRoleService>();
 builder.Services.AddScoped<IAdminPermissionService, Mikaela.Prestamos.UI.Web.Client.Services.AdminPermissionService>();
 builder.Services.AddScoped<IAdminTenantService, Mikaela.Prestamos.UI.Web.Client.Services.AdminTenantService>();
 builder.Services.AddScoped<IAdminClasificacionService, Mikaela.Prestamos.UI.Web.Client.Services.AdminClasificacionService>();
+builder.Services.AddScoped<IAdminDashboardService, Mikaela.Prestamos.UI.Web.Client.Services.AdminDashboardService>();
 
 builder.Services.AddMudServices();
 

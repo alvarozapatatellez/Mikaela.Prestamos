@@ -14,10 +14,14 @@ namespace Mikaela.Prestamos.Core.Application.DependencyInjection
             services.AddScoped<IPagoService, PagoService>();
             services.AddScoped<IPrestamoService, PrestamoService>();
             services.AddScoped<IContratoService, ContratoService>();
+            services.AddScoped<IConsecutivoService, ConsecutivoService>();
+            services.AddScoped<IReglaNegocioService, ReglaNegocioService>();
+            services.AddScoped<ISolicitudCreditoService, SolicitudCreditoService>();
             services.AddScoped<IGestorCobranzaService, GestorCobranzaService>();
             services.AddScoped<IRutaVisitaService, RutaVisitaService>();
             services.AddScoped<IGestionCobranzaService, GestionCobranzaService>();
             services.AddScoped<IRegistroGestionService, RegistroGestionService>();
+            services.AddScoped<IDashboardService, DashboardService>();
             services.AddScoped<IGeoService, GeoService>();
             services.AddScoped<ManualTipoCambioProvider>();
             services.AddScoped<ITipoCambioProviderFactory, TipoCambioProviderFactory>();

@@ -1,18 +1,30 @@
 using Mikaela.Prestamos.Core.Domain.Common;
 using Mikaela.Prestamos.Core.Domain.Catalogos;
 
+
 namespace Mikaela.Prestamos.Core.Domain.Entities
 {
     public class Prestamo : TenantEntity
     {
-        public Guid SolicitudId { get; set; }
-        public SolicitudPrestamo Solicitud { get; set; } = null!;
+        public string Codigo { get; set; } = string.Empty;
+
+        public Guid? SolicitudId { get; set; }
+        public SolicitudPrestamo? Solicitud { get; set; }
+
+        public Guid? SolicitudCreditoId { get; set; }
+        public SolicitudCredito? SolicitudCredito { get; set; }
+
+        public Guid? PrestamoAnteriorId { get; set; }
+        public Prestamo? PrestamoAnterior { get; set; }
 
         public Guid ClienteId { get; set; }
         public Cliente Cliente { get; set; } = null!;
 
         public Guid TipoPrestamoId { get; set; }
         public TipoPrestamo TipoPrestamo { get; set; } = null!;
+
+        public Guid? TipoCuotaId { get; set; }
+        public TipoCuota? TipoCuota { get; set; }
 
         public decimal MontoAprobado { get; set; }
         public decimal TasaInteres { get; set; }

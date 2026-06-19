@@ -293,7 +293,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
             return new PrestamoResultDto
             {
                 Id = p.Id,
-                SolicitudId = p.SolicitudId,
+                SolicitudId = p.SolicitudId ?? Guid.Empty,
                 ClienteId = p.ClienteId,
                 ClienteNombre = p.Cliente?.NombreCompleto ?? string.Empty,
                 TipoPrestamoId = p.TipoPrestamoId,

@@ -1,0 +1,234 @@
+@page "/dashboard"
+@attribute [Authorize]
+@using System.Globalization
+@using Mikaela.Prestamos.UI.Shared.Models.DTOs
+@inject IAdminDashboardService DashboardService
+@inject NavigationManager Navigation
+
+<MudContainer MaxWidth="MaxWidth.Large" Class="py-4">
+    <MudText Typo="Typo.h4">Dashboard</MudText>
+    <MudText Typo="Typo.body2" Class="mb-6 text-medium-emphasis">Resumen general de la cartera</MudText>
+
+    @if (_loading)
+    {
+        <MudProgressLinear Color="Color.Primary" Indeterminate="true" />
+    }
+    else if (_data is not null)
+    {
+        <MudGrid Spacing="3" Class="mb-6">
+            <MudItem xs="12" sm="6" md="4" lg="2">
+                <MudPaper Class="pa-4 d-flex flex-column" Elevation="1">
+                    <MudText Typo="Typo.body2" Class="text-medium-emphasis">Clientes</MudText>
+                    <MudText Typo="Typo.h4" Color="Color.Primary">@_data.ClientesActivos</MudText>
+                    <MudText Typo="Typo.caption" Class="text-medium-emphasis">@_data.TotalClientes total registrados</MudText>
+                </MudPaper>
+            </MudItem>
+            <MudItem xs="12" sm="6" md="4" lg="2">
+                <MudPaper Class="pa-4 d-flex flex-column" Elevation="1">
+                    <MudText Typo="Typo.body2" Class="text-medium-emphasis">Préstamos Activos</MudText>
+                    <MudText Typo="Typo.h4" Color="Color.Primary">@_data.PrestamosActivos</MudText>
+                    <MudText Typo="Typo.caption" Class="text-medium-emphasis">@_data.PrestamosEnMora en mora</MudText>
+                </MudPaper>
+            </MudItem>
+            <MudItem xs="12" sm="6" md="4" lg="2">
+                <MudPaper Class="pa-4 d-flex flex-column" Elevation="1">
+                    <MudText Typo="Typo.body2" Class="text-medium-emphasis">Solicitudes Pendientes</MudText>
+                    <MudText Typo="Typo.h4" Color="Color.Warning">@_data.SolicitudesPendientes</MudText>
+                    <MudButton Variant="Variant.Text" Color="Color.Primary" Size="Size.Small" Class="mt-auto align-self-start pa-0" OnClick="@GoToSolicitudes">Ver todas</MudButton>
+                </MudPaper>
+            </MudItem>
+            <MudItem xs="12" sm="6" md="4" lg="2">
+                <MudPaper Class="pa-4 d-flex flex-column" Elevation="1">
+                    <MudText Typo="Typo.body2" Class="text-medium-emphasis">Cartera Total</MudText>
+                    <MudText Typo="Typo.h4" Color="Color.Primary">@FormatMoney(_data.TotalCartera)</MudText>
+                    <MudText Typo="Typo.caption" Class="text-medium-emphasis">@FormatMoney(_data.CarteraEnMora) en mora</MudText>
+                </MudPaper>
+            </MudItem>
+            <MudItem xs="12" sm="6" md="4" lg="2">
+                <MudPaper Class="pa-4 d-flex flex-column" Elevation="1">
+                    <MudText Typo="Typo.body2" Class="text-medium-emphasis">Pagos del Mes</MudText>
+                    <MudText Typo="Typo.h4" Color="Color.Success">@FormatMoney(_data.PagosDelMes)</MudText>
+                    <MudText Typo="Typo.caption" Class="text-medium-emphasis">@_data.PagosDelMesCount transacciones</MudText>
+                </MudPaper>
+            </MudItem>
+            <MudItem xs="12" sm="6" md="4" lg="2">
+                <MudPaper Class="pa-4 d-flex flex-column" Elevation="1">
+                    <MudText Typo="Typo.body2" Class="text-medium-emphasis">En Mora</MudText>
+                    <MudText Typo="Typo.h4" Color="Color.Error">@_data.PrestamosEnMora</MudText>
+                    <MudText Typo="Typo.caption" Class="text-medium-emphasis">@FormatMoney(_data.CarteraEnMora)</MudText>
+                </MudPaper>
+            </MudItem>
+        </MudGrid>
+
+        <MudGrid Spacing="3" Class="mb-6">
+            <MudItem xs="12" md="7">
+                <MudPaper Class="pa-4" Elevation="1">
+                    <MudText Typo="Typo.subtitle1" Class="mb-2">Desembolsos Mensuales</MudText>
+                    @if (_desembolsosLabels.Length > 0)
+                    {
+                        <MudChart T="double"
+                                  ChartType="ChartType.Bar"
+                                  Labels="@_desembolsosLabels"
+                                  Series="@_desembolsosSeries"
+                                  Width="100%"
+                                  Height="280" />
+                    }
+                    else
+                    {
+                        <MudText Typo="Typo.body2" Class="text-medium-emphasis pa-4">Sin datos de desembolsos en los últimos 6 meses.</MudText>
+                    }
+                </MudPaper>
+            </MudItem>
+            <MudItem xs="12" md="5">
+                <MudPaper Class="pa-4" Elevation="1">
+                    <MudText Typo="Typo.subtitle1" Class="mb-2">Distribución de Cartera</MudText>
+                    @if (_distribucionLabels.Length > 0)
+                    {
+                        <MudChart T="double"
+                                  ChartType="ChartType.Donut"
+                                  Labels="@_distribucionLabels"
+                                  Series="@_distribucionSeries"
+                                  Width="100%"
+                                  Height="280" />
+                    }
+                    else
+                    {
+                        <MudText Typo="Typo.body2" Class="text-medium-emphasis pa-4">Sin datos de cartera.</MudText>
+                    }
+                </MudPaper>
+            </MudItem>
+        </MudGrid>
+
+        <MudGrid Spacing="3" Class="mb-6">
+            <MudItem xs="12" md="6">
+                <MudPaper Class="pa-4" Elevation="1">
+                    <MudText Typo="Typo.subtitle1" Class="mb-2">Solicitudes Pendientes</MudText>
+                    @if (_data.UltimasSolicitudes.Count > 0)
+                    {
+                        <MudTable Items="@_data.UltimasSolicitudes" Hover="true" Dense="true">
+                            <HeaderContent>
+                                <MudTh>Cliente</MudTh>
+                                <MudTh>Monto</MudTh>
+                                <MudTh>Fecha</MudTh>
+                            </HeaderContent>
+                            <RowTemplate>
+                                <MudTd DataLabel="Cliente">@context.Cliente</MudTd>
+                                <MudTd DataLabel="Monto">@FormatMoney(context.Monto)</MudTd>
+                                <MudTd DataLabel="Fecha">@context.Fecha.ToString("dd/MM/yyyy")</MudTd>
+                            </RowTemplate>
+                        </MudTable>
+                    }
+                    else
+                    {
+                        <MudText Typo="Typo.body2" Class="text-medium-emphasis pa-4">No hay solicitudes pendientes.</MudText>
+                    }
+                </MudPaper>
+            </MudItem>
+            <MudItem xs="12" md="6">
+                <MudPaper Class="pa-4" Elevation="1">
+                    <MudText Typo="Typo.subtitle1" Class="mb-2">Últimos Pagos</MudText>
+                    @if (_data.UltimosPagos.Count > 0)
+                    {
+                        <MudTable Items="@_data.UltimosPagos" Hover="true" Dense="true">
+                            <HeaderContent>
+                                <MudTh>Cliente</MudTh>
+                                <MudTh>Monto</MudTh>
+                                <MudTh>Fecha</MudTh>
+                            </HeaderContent>
+                            <RowTemplate>
+                                <MudTd DataLabel="Cliente">@context.Cliente</MudTd>
+                                <MudTd DataLabel="Monto">@FormatMoney(context.Monto)</MudTd>
+                                <MudTd DataLabel="Fecha">@context.FechaPago.ToString("dd/MM/yyyy")</MudTd>
+                            </RowTemplate>
+                        </MudTable>
+                    }
+                    else
+                    {
+                        <MudText Typo="Typo.body2" Class="text-medium-emphasis pa-4">No hay pagos registrados.</MudText>
+                    }
+                </MudPaper>
+            </MudItem>
+        </MudGrid>
+
+        @if (_data.MoraAlertas.Count > 0)
+        {
+            <MudPaper Class="pa-4" Elevation="1">
+                <MudText Typo="Typo.subtitle1" Class="mb-2">
+                    <MudIcon Icon="@Icons.Material.Filled.WarningAmber" Color="Color.Error" Class="mr-1" />
+                    Alertas de Mora (@_data.MoraAlertas.Count)
+                </MudText>
+                <MudTable Items="@_data.MoraAlertas" Hover="true" Dense="true">
+                    <HeaderContent>
+                        <MudTh>Cliente</MudTh>
+                        <MudTh>Saldo Pendiente</MudTh>
+                        <MudTh>Vence</MudTh>
+                        <MudTh>Días Vencido</MudTh>
+                    </HeaderContent>
+                    <RowTemplate>
+                        <MudTd DataLabel="Cliente">@context.Cliente</MudTd>
+                        <MudTd DataLabel="Saldo">@FormatMoney(context.SaldoPendiente)</MudTd>
+                        <MudTd DataLabel="Vence">@context.FechaVencimiento.ToString("dd/MM/yyyy")</MudTd>
+                        <MudTd DataLabel="Días">
+                            <MudChip T="string" Size="Size.Small" Color="@GetMoraColor(context.DiasVencido)">@context.DiasVencido días</MudChip>
+                        </MudTd>
+                    </RowTemplate>
+                </MudTable>
+            </MudPaper>
+        }
+    }
+</MudContainer>
+
+@code {
+    private DashboardDto? _data;
+    private bool _loading = true;
+
+    private string[] _desembolsosLabels = [];
+    private List<ChartSeries<double>> _desembolsosSeries = [];
+    private string[] _distribucionLabels = [];
+    private List<ChartSeries<double>> _distribucionSeries = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        _data = await DashboardService.GetDashboardAsync();
+
+        if (_data is not null)
+        {
+            _desembolsosLabels = _data.DesembolsosUltimosMeses
+                .Select(d => CultureInfo.CurrentCulture.DateTimeFormat.GetAbbreviatedMonthName(d.MesNumero))
+                .ToArray();
+
+            _desembolsosSeries =
+            [
+                new() { Name = "Monto", Data = _data.DesembolsosUltimosMeses.Select(d => (double)d.Monto).ToArray() }
+            ];
+
+            _distribucionLabels = _data.DistribucionCartera
+                .Select(d => $"{d.Estado} ({d.Cantidad})")
+                .ToArray();
+
+            _distribucionSeries =
+            [
+                new() { Data = _data.DistribucionCartera.Select(d => (double)d.MontoTotal).ToArray() }
+            ];
+        }
+
+        _loading = false;
+    }
+
+    private void GoToSolicitudes()
+    {
+        Navigation.NavigateTo("/solicitudes");
+    }
+
+    private static string FormatMoney(decimal amount)
+    {
+        return $"$ {amount:N2}";
+    }
+
+    private static Color GetMoraColor(int dias)
+    {
+        if (dias > 90) return Color.Error;
+        if (dias > 30) return Color.Warning;
+        return Color.Default;
+    }
+}

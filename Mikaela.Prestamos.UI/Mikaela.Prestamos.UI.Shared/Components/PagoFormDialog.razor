@@ -13,6 +13,7 @@
                            Variant="Variant.Outlined"
                            Required="true"
                            RequiredError="Debe seleccionar un préstamo"
+                           Placeholder="Seleccione el préstamo"
                            ToStringFunc="@(c => _prestamos?.FirstOrDefault(x => x.Id == c)?.ClienteNombre ?? "")">
                     @foreach (var p in _prestamos ?? new())
                     {

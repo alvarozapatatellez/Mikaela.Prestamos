@@ -64,6 +64,7 @@ namespace Mikaela.Prestamos.UI.Shared.Models.DTOs
     public class PrestamoResultDto
     {
         public Guid Id { get; set; }
+        public string Codigo { get; set; } = string.Empty;
         public Guid SolicitudId { get; set; }
         public Guid ClienteId { get; set; }
         public string ClienteNombre { get; set; } = string.Empty;

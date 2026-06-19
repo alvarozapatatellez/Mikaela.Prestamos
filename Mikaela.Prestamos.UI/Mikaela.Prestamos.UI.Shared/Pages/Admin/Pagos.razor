@@ -13,6 +13,7 @@
            Label="Préstamo"
            Variant="Variant.Outlined"
            Class="mb-4"
+           Placeholder="Seleccione el préstamo"
            ToStringFunc="@(c => _prestamos?.FirstOrDefault(x => x.Id == c)?.ClienteNombre ?? "Todos")">
     @foreach (var p in _prestamos ?? new())
     {

@@ -1,0 +1,654 @@
+using Mikaela.Prestamos.Core.Application.DTOs;
+using Mikaela.Prestamos.Core.Application.Helpers;
+using Mikaela.Prestamos.Core.Application.Interfaces;
+using Mikaela.Prestamos.Core.Domain.Catalogos;
+using Mikaela.Prestamos.Core.Domain.Common;
+using Mikaela.Prestamos.Core.Domain.Entities;
+using Mikaela.Prestamos.Core.Infrastructure.Interfaces;
+using Mikaela.Prestamos.Core.Infrastructure.Repository;
+using Microsoft.EntityFrameworkCore;
+
+namespace Mikaela.Prestamos.Core.Application.Services
+{
+    public class SolicitudCreditoService : ISolicitudCreditoService
+    {
+        private readonly ISolicitudCreditoRepository _solicitudRepo;
+        private readonly IClienteRepository _clienteRepo;
+        private readonly IPrestamoRepository _prestamoRepo;
+        private readonly IConsecutivoService _consecutivoService;
+        private readonly IReglaNegocioService _reglaNegocioService;
+        private readonly ICatalogoLookup _catalogoLookup;
+        private readonly IUnitOfWork _unitOfWork;
+        private readonly ITenantContext _tenantContext;
+
+        public SolicitudCreditoService(
+            ISolicitudCreditoRepository solicitudRepo,
+            IClienteRepository clienteRepo,
+            IPrestamoRepository prestamoRepo,
+            IConsecutivoService consecutivoService,
+            IReglaNegocioService reglaNegocioService,
+            ICatalogoLookup catalogoLookup,
+            IUnitOfWork unitOfWork,
+            ITenantContext tenantContext)
+        {
+            _solicitudRepo = solicitudRepo;
+            _clienteRepo = clienteRepo;
+            _prestamoRepo = prestamoRepo;
+            _consecutivoService = consecutivoService;
+            _reglaNegocioService = reglaNegocioService;
+            _catalogoLookup = catalogoLookup;
+            _unitOfWork = unitOfWork;
+            _tenantContext = tenantContext;
+        }
+
+        public async Task<List<SolicitudCreditoDto>> GetAllAsync(CancellationToken cancellationToken = default)
+        {
+            var items = await _solicitudRepo.GetAllWithDetailsAsync(cancellationToken);
+            return items.Select(MapToDto).ToList();
+        }
+
+        public async Task<SolicitudCreditoDto?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
+        {
+            var item = await _solicitudRepo.GetWithDetailsAsync(id, cancellationToken);
+            return item is null ? null : MapToDto(item);
+        }
+
+        public async Task<SolicitudCreditoDto> CreateAsync(CreateSolicitudCreditoRequest request, string userId, CancellationToken cancellationToken = default)
+        {
+            var tenantId = _tenantContext.TenantId ?? throw new InvalidOperationException("Tenant no disponible");
+            var tipoOperacion = request.TipoOperacion ?? SolicitudCreditoTipoOperacion.Nuevo;
+
+            await ValidarDatosCreacionAsync(request, tipoOperacion, cancellationToken);
+
+            var estadoBorrador = await _catalogoLookup.GetByNameAsync<EstadoSolicitud>("Borrador", cancellationToken);
+            var codigo = await _consecutivoService.GenerarSiguienteParaEntidadAsync("SolicitudCredito", cancellationToken);
+
+            var solicitud = new SolicitudCredito
+            {
+                TenantId = tenantId,
+                CodigoSolicitud = codigo,
+                TipoOperacion = tipoOperacion,
+                ClienteId = request.ClienteId,
+                PrestamoId = request.PrestamoId,
+                NombreSolicitante = request.NombreSolicitante,
+                TipoDocumentoId = request.TipoDocumentoId,
+                NumeroDocumento = request.NumeroDocumento,
+                Direccion = request.Direccion,
+                Telefono = request.Telefono,
+                Email = request.Email,
+                EstadoCivil = request.EstadoCivil,
+                TiempoResidencia = request.TiempoResidencia,
+                NombreConyugue = request.NombreConyugue,
+                TelefonoConyugue = request.TelefonoConyugue,
+                TieneNegocio = request.TieneNegocio,
+                NombreNegocio = request.NombreNegocio,
+                AntiguedadNegocioMeses = request.AntiguedadNegocioMeses,
+                DireccionNegocio = request.DireccionNegocio,
+                TelefonoNegocio = request.TelefonoNegocio,
+                UbicacionNegocio = GeoExtensions.ToPoint(request.LatitudNegocio, request.LongitudNegocio),
+                MontoSolicitado = request.MontoSolicitado,
+                TipoCuotaId = request.TipoCuotaId,
+                Plazo = request.Plazo,
+                TasaInteres = request.TasaInteres,
+                MonedaId = request.MonedaId,
+                TipoPrestamoId = request.TipoPrestamoId,
+                EstadoId = estadoBorrador.Id,
+                GestorId = request.GestorId,
+                FirmaBase64 = request.FirmaBase64,
+                CreatedBy = userId,
+            };
+
+            await _solicitudRepo.AddAsync(solicitud, cancellationToken);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+            return MapToDto(solicitud);
+        }
+
+        public async Task<SolicitudCreditoDto?> UpdateAsync(Guid id, UpdateSolicitudCreditoRequest request, CancellationToken cancellationToken = default)
+        {
+            var solicitud = await _solicitudRepo.GetWithDetailsAsync(id, cancellationToken);
+            if (solicitud is null) return null;
+
+            if (solicitud.Estado.Nombre != "Borrador")
+                throw new InvalidOperationException("Solo se puede editar solicitudes en estado Borrador");
+
+            var tipoOperacion = request.TipoOperacion ?? solicitud.TipoOperacion;
+            await ValidarDatosActualizacionAsync(request, solicitud, tipoOperacion, cancellationToken);
+
+            if (request.TipoOperacion is not null) solicitud.TipoOperacion = request.TipoOperacion;
+            if (request.ClienteId.HasValue) solicitud.ClienteId = request.ClienteId.Value;
+            if (request.PrestamoId.HasValue) solicitud.PrestamoId = request.PrestamoId.Value;
+            if (request.NombreSolicitante is not null) solicitud.NombreSolicitante = request.NombreSolicitante;
+            if (request.TipoDocumentoId.HasValue) solicitud.TipoDocumentoId = request.TipoDocumentoId.Value;
+            if (request.NumeroDocumento is not null) solicitud.NumeroDocumento = request.NumeroDocumento;
+            if (request.Direccion is not null) solicitud.Direccion = request.Direccion;
+            if (request.Telefono is not null) solicitud.Telefono = request.Telefono;
+            if (request.Email is not null) solicitud.Email = request.Email;
+            if (request.EstadoCivil is not null) solicitud.EstadoCivil = request.EstadoCivil;
+            if (request.TiempoResidencia is not null) solicitud.TiempoResidencia = request.TiempoResidencia;
+            if (request.NombreConyugue is not null) solicitud.NombreConyugue = request.NombreConyugue;
+            if (request.TelefonoConyugue is not null) solicitud.TelefonoConyugue = request.TelefonoConyugue;
+            if (request.TieneNegocio.HasValue) solicitud.TieneNegocio = request.TieneNegocio.Value;
+            if (request.NombreNegocio is not null) solicitud.NombreNegocio = request.NombreNegocio;
+            if (request.AntiguedadNegocioMeses.HasValue) solicitud.AntiguedadNegocioMeses = request.AntiguedadNegocioMeses.Value;
+            if (request.DireccionNegocio is not null) solicitud.DireccionNegocio = request.DireccionNegocio;
+            if (request.TelefonoNegocio is not null) solicitud.TelefonoNegocio = request.TelefonoNegocio;
+            if (request.LatitudNegocio.HasValue || request.LongitudNegocio.HasValue)
+                solicitud.UbicacionNegocio = GeoExtensions.ToPoint(request.LatitudNegocio, request.LongitudNegocio);
+            if (request.MontoSolicitado.HasValue) solicitud.MontoSolicitado = request.MontoSolicitado.Value;
+            if (request.TipoCuotaId.HasValue) solicitud.TipoCuotaId = request.TipoCuotaId.Value;
+            if (request.Plazo.HasValue) solicitud.Plazo = request.Plazo.Value;
+            if (request.TasaInteres.HasValue) solicitud.TasaInteres = request.TasaInteres.Value;
+            if (request.MonedaId.HasValue) solicitud.MonedaId = request.MonedaId.Value;
+            if (request.TipoPrestamoId.HasValue) solicitud.TipoPrestamoId = request.TipoPrestamoId.Value;
+            if (request.GestorId is not null) solicitud.GestorId = request.GestorId;
+            if (request.FirmaBase64 is not null) solicitud.FirmaBase64 = request.FirmaBase64;
+
+            solicitud.UpdatedAt = DateTime.UtcNow;
+            _solicitudRepo.Update(solicitud);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+            return MapToDto(solicitud);
+        }
+
+        public async Task<bool> SubmitAsync(Guid id, CancellationToken cancellationToken = default)
+        {
+            var solicitud = await _solicitudRepo.GetWithDetailsAsync(id, cancellationToken);
+            if (solicitud is null) return false;
+
+            if (solicitud.Estado.Nombre != "Borrador")
+                throw new InvalidOperationException("Solo se puede enviar a revisión solicitudes en estado Borrador");
+
+            var estadoRevision = await _catalogoLookup.GetByNameAsync<EstadoSolicitud>("EnRevisión", cancellationToken);
+            solicitud.EstadoId = estadoRevision.Id;
+            solicitud.UpdatedAt = DateTime.UtcNow;
+
+            _solicitudRepo.Update(solicitud);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+            return true;
+        }
+
+        public async Task<PrestamoResultDto?> ApproveAsync(Guid id, AprobarSolicitudCreditoRequest request, string userId, CancellationToken cancellationToken = default)
+        {
+            var solicitud = await _solicitudRepo.GetWithDetailsAsync(id, cancellationToken);
+            if (solicitud is null) return null;
+
+            if (solicitud.Estado.Nombre != "EnRevisión")
+                throw new InvalidOperationException("Solo se puede aprobar solicitudes en estado EnRevisión");
+
+            using var transaction = await _unitOfWork.BeginTransactionAsync(cancellationToken);
+            try
+            {
+                Cliente cliente;
+                Prestamo? prestamoAnterior = null;
+
+                if (solicitud.TipoOperacion == SolicitudCreditoTipoOperacion.Renovacion)
+                {
+                    prestamoAnterior = await ValidarYPrepararRenovacionAsync(solicitud, request, cancellationToken);
+                    cliente = prestamoAnterior.Cliente;
+                }
+                else
+                {
+                    cliente = await ObtenerOCrearClienteAsync(solicitud, userId, cancellationToken);
+                }
+
+                var estadoAprobado = await _catalogoLookup.GetByNameAsync<EstadoSolicitud>("Aprobado", cancellationToken);
+                var estadoActivo = await _catalogoLookup.GetByNameAsync<EstadoPrestamo>("Activo", cancellationToken);
+                var estadoPendiente = await _catalogoLookup.GetByNameAsync<EstadoCuota>("Pendiente", cancellationToken);
+                var estadoRefinanciado = await _catalogoLookup.GetByNameAsync<EstadoPrestamo>("Refinanciado", cancellationToken);
+
+                var tipoCuotaAprobado = await _catalogoLookup.GetByIdAsync<TipoCuota>(request.TipoCuotaAprobadoId, cancellationToken)
+                    ?? throw new InvalidOperationException("Tipo de cuota aprobado no encontrado");
+
+                var fechaVencimiento = CalcularFechaVencimiento(request.FechaDesembolso, request.PlazoAprobado, tipoCuotaAprobado.Nombre);
+                var codigoPrestamo = await _consecutivoService.GenerarSiguienteParaEntidadAsync("Prestamo", cancellationToken);
+
+                var prestamo = new Prestamo
+                {
+                    TenantId = solicitud.TenantId,
+                    Codigo = codigoPrestamo,
+                    SolicitudCreditoId = solicitud.Id,
+                    ClienteId = cliente.Id,
+                    TipoPrestamoId = solicitud.TipoPrestamoId,
+                    TipoCuotaId = request.TipoCuotaAprobadoId,
+                    MontoAprobado = request.MontoAprobado,
+                    TasaInteres = request.TasaInteresAprobada,
+                    PlazoMeses = request.PlazoAprobado,
+                    FechaDesembolso = request.FechaDesembolso,
+                    FechaVencimiento = fechaVencimiento,
+                    SaldoPendiente = request.MontoAprobado,
+                    SaldoCapital = request.MontoAprobado,
+                    MonedaId = solicitud.MonedaId,
+                    EstadoId = estadoActivo.Id,
+                    PrestamoAnteriorId = prestamoAnterior?.Id,
+                    CreatedBy = userId,
+                };
+
+                await _prestamoRepo.AddAsync(prestamo, cancellationToken);
+                await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+                var planPagos = AmortizacionHelper.CalcularAmortizacion(
+                    prestamo.Id,
+                    request.MontoAprobado,
+                    request.TasaInteresAprobada,
+                    request.PlazoAprobado,
+                    tipoCuotaAprobado.Nombre,
+                    request.FechaDesembolso,
+                    estadoPendiente.Id);
+
+                foreach (var plan in planPagos)
+                    prestamo.PlanPagos.Add(plan);
+
+                await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+                if (prestamoAnterior is not null)
+                {
+                    prestamoAnterior.EstadoId = estadoRefinanciado.Id;
+                    prestamoAnterior.UpdatedAt = DateTime.UtcNow;
+                    _prestamoRepo.Update(prestamoAnterior);
+                }
+
+                var numeroContrato = !string.IsNullOrEmpty(request.NumeroContrato)
+                    ? request.NumeroContrato
+                    : await _consecutivoService.GenerarSiguienteParaEntidadAsync("Contrato", cancellationToken);
+
+                var contratoHtml = GenerarContratoHtml(solicitud, cliente, prestamo, planPagos, prestamoAnterior, numeroContrato);
+
+                prestamo.Contrato = new Contrato
+                {
+                    TenantId = solicitud.TenantId,
+                    PrestamoId = prestamo.Id,
+                    NumeroContrato = numeroContrato,
+                    FechaFirma = DateTime.UtcNow,
+                    ContenidoHtml = contratoHtml,
+                    CreatedBy = userId,
+                };
+
+                await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+                solicitud.EstadoId = estadoAprobado.Id;
+                solicitud.MontoAprobado = request.MontoAprobado;
+                solicitud.TipoCuotaAprobadoId = request.TipoCuotaAprobadoId;
+                solicitud.PlazoAprobado = request.PlazoAprobado;
+                solicitud.TasaInteresAprobada = request.TasaInteresAprobada;
+                solicitud.FechaAprobacion = DateTime.UtcNow;
+                solicitud.AprobadoPor = userId;
+                solicitud.PrestamoId = prestamo.Id;
+                solicitud.UpdatedAt = DateTime.UtcNow;
+                _solicitudRepo.Update(solicitud);
+
+                await _unitOfWork.SaveChangesAsync(cancellationToken);
+                await _unitOfWork.CommitAsync(transaction, cancellationToken);
+
+                prestamo = await _prestamoRepo.GetWithPlanPagosAsync(prestamo.Id, cancellationToken);
+                return MapToPrestamoResult(prestamo!);
+            }
+            catch
+            {
+                await _unitOfWork.RollbackAsync(transaction, cancellationToken);
+                throw;
+            }
+        }
+
+        public async Task<bool> RejectAsync(Guid id, string? motivo, CancellationToken cancellationToken = default)
+        {
+            var solicitud = await _solicitudRepo.GetWithDetailsAsync(id, cancellationToken);
+            if (solicitud is null) return false;
+
+            if (solicitud.Estado.Nombre != "EnRevisión")
+                throw new InvalidOperationException("Solo se puede rechazar solicitudes en estado EnRevisión");
+
+            var estadoRechazado = await _catalogoLookup.GetByNameAsync<EstadoSolicitud>("Rechazado", cancellationToken);
+            solicitud.EstadoId = estadoRechazado.Id;
+            solicitud.MotivoRechazo = motivo;
+            solicitud.UpdatedAt = DateTime.UtcNow;
+
+            _solicitudRepo.Update(solicitud);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+            return true;
+        }
+
+        public async Task<bool> CancelAsync(Guid id, CancellationToken cancellationToken = default)
+        {
+            var solicitud = await _solicitudRepo.GetWithDetailsAsync(id, cancellationToken);
+            if (solicitud is null) return false;
+
+            if (solicitud.Estado.Nombre is "Aprobado" or "Cancelado")
+                throw new InvalidOperationException("No se puede cancelar una solicitud aprobada o ya cancelada");
+
+            var estadoCancelado = await _catalogoLookup.GetByNameAsync<EstadoSolicitud>("Cancelado", cancellationToken);
+            solicitud.EstadoId = estadoCancelado.Id;
+            solicitud.UpdatedAt = DateTime.UtcNow;
+
+            _solicitudRepo.Update(solicitud);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+            return true;
+        }
+
+        #region Validaciones
+
+        private async Task ValidarDatosCreacionAsync(CreateSolicitudCreditoRequest request, string tipoOperacion, CancellationToken cancellationToken)
+        {
+            if (tipoOperacion == SolicitudCreditoTipoOperacion.Renovacion)
+            {
+                if (!request.ClienteId.HasValue || !request.PrestamoId.HasValue)
+                    throw new InvalidOperationException("Renovación requiere cliente y préstamo anterior");
+
+                var prestamo = await _prestamoRepo.GetByIdAsync(request.PrestamoId.Value, cancellationToken)
+                    ?? throw new InvalidOperationException("Préstamo a renovar no encontrado");
+
+                if (prestamo.ClienteId != request.ClienteId.Value)
+                    throw new InvalidOperationException("El préstamo seleccionado no pertenece al cliente");
+            }
+            else if (!request.ClienteId.HasValue)
+            {
+                if (string.IsNullOrWhiteSpace(request.NombreSolicitante))
+                    throw new InvalidOperationException("Nombre del solicitante es requerido");
+                if (!request.TipoDocumentoId.HasValue)
+                    throw new InvalidOperationException("Tipo de documento es requerido");
+                if (string.IsNullOrWhiteSpace(request.NumeroDocumento))
+                    throw new InvalidOperationException("Número de documento es requerido");
+            }
+            else
+            {
+                _ = await _clienteRepo.GetByIdAsync(request.ClienteId.Value, cancellationToken)
+                    ?? throw new InvalidOperationException("Cliente no encontrado");
+            }
+        }
+
+        private async Task ValidarDatosActualizacionAsync(UpdateSolicitudCreditoRequest request, SolicitudCredito solicitud, string tipoOperacion, CancellationToken cancellationToken)
+        {
+            if (tipoOperacion == SolicitudCreditoTipoOperacion.Renovacion)
+            {
+                var clienteId = request.ClienteId ?? solicitud.ClienteId;
+                var prestamoId = request.PrestamoId ?? solicitud.PrestamoId;
+
+                if (!clienteId.HasValue || !prestamoId.HasValue)
+                    throw new InvalidOperationException("Renovación requiere cliente y préstamo anterior");
+
+                var prestamo = await _prestamoRepo.GetByIdAsync(prestamoId.Value, cancellationToken)
+                    ?? throw new InvalidOperationException("Préstamo a renovar no encontrado");
+
+                if (prestamo.ClienteId != clienteId.Value)
+                    throw new InvalidOperationException("El préstamo seleccionado no pertenece al cliente");
+            }
+            else if (request.ClienteId.HasValue || solicitud.ClienteId.HasValue)
+            {
+                var clienteId = request.ClienteId ?? solicitud.ClienteId;
+                if (clienteId.HasValue)
+                {
+                    _ = await _clienteRepo.GetByIdAsync(clienteId.Value, cancellationToken)
+                        ?? throw new InvalidOperationException("Cliente no encontrado");
+                }
+            }
+        }
+
+        private async Task<Prestamo> ValidarYPrepararRenovacionAsync(SolicitudCredito solicitud, AprobarSolicitudCreditoRequest request, CancellationToken cancellationToken)
+        {
+            if (!solicitud.PrestamoId.HasValue)
+                throw new InvalidOperationException("Solicitud de renovación sin préstamo asociado");
+
+            var prestamoAnterior = await _prestamoRepo.GetWithPlanPagosAsync(solicitud.PrestamoId.Value, cancellationToken)
+                ?? throw new InvalidOperationException("Préstamo anterior no encontrado");
+
+            if (prestamoAnterior.Estado.Nombre is not "Activo" and not "Mora")
+                throw new InvalidOperationException("Solo se pueden renovar préstamos activos o en mora");
+
+            var cliente = await _clienteRepo.GetByIdAsync(prestamoAnterior.ClienteId, cancellationToken)
+                ?? throw new InvalidOperationException("Cliente del préstamo anterior no encontrado");
+
+            var clasificacionId = cliente.ClasificacionId;
+
+            var permitirMora = await _reglaNegocioService.ObtenerValorAsync(clasificacionId, "Renovacion", "PermitirEnMora", false, cancellationToken);
+            if (!permitirMora && prestamoAnterior.Estado.Nombre == "Mora")
+                throw new InvalidOperationException("No se permite renovar préstamos en mora según la configuración");
+
+            if (permitirMora && prestamoAnterior.Estado.Nombre == "Mora")
+            {
+                var diasMaximo = await _reglaNegocioService.ObtenerValorAsync(clasificacionId, "Renovacion", "DiasMoraMaximo", 0, cancellationToken);
+                var diasMora = CalcularDiasMora(prestamoAnterior);
+                if (diasMora > diasMaximo)
+                    throw new InvalidOperationException($"El préstamo tiene {diasMora} días de mora, máximo permitido: {diasMaximo}");
+            }
+
+            var pctMinimo = await _reglaNegocioService.ObtenerValorAsync(clasificacionId, "Renovacion", "PorcentajeMinimoPagado", 0.50m, cancellationToken);
+            var pctPagado = CalcularPorcentajePagado(prestamoAnterior);
+            if (pctPagado < pctMinimo)
+                throw new InvalidOperationException($"El préstamo solo tiene {pctPagado:P0} pagado, mínimo requerido: {pctMinimo:P0}");
+
+            var montoDebeCubrirSaldo = await _reglaNegocioService.ObtenerValorAsync(clasificacionId, "Renovacion", "MontoDebeCubrirSaldo", true, cancellationToken);
+            if (montoDebeCubrirSaldo && request.MontoAprobado < prestamoAnterior.SaldoCapital)
+                throw new InvalidOperationException($"El monto aprobado C$ {request.MontoAprobado:N2} no cubre el saldo C$ {prestamoAnterior.SaldoCapital:N2}");
+
+            var factorMaximo = await _reglaNegocioService.ObtenerValorAsync(clasificacionId, "Renovacion", "FactorMaximoMonto", 1.5m, cancellationToken);
+            var montoMaximo = prestamoAnterior.SaldoCapital * factorMaximo;
+            if (request.MontoAprobado > montoMaximo)
+                throw new InvalidOperationException($"El monto aprobado excede el máximo permitido de C$ {montoMaximo:N2}");
+
+            return prestamoAnterior;
+        }
+
+        private async Task<Cliente> ObtenerOCrearClienteAsync(SolicitudCredito solicitud, string userId, CancellationToken cancellationToken)
+        {
+            if (solicitud.ClienteId.HasValue)
+            {
+                return await _clienteRepo.GetByIdAsync(solicitud.ClienteId.Value, cancellationToken)
+                    ?? throw new InvalidOperationException("Cliente no encontrado");
+            }
+
+            var tipoNatural = await _catalogoLookup.GetByNameAsync<TipoPersona>("Natural", cancellationToken);
+            var tenantId = _tenantContext.TenantId ?? throw new InvalidOperationException("Tenant no disponible");
+            var codigoCliente = await _consecutivoService.GenerarSiguienteParaEntidadAsync("Cliente", cancellationToken);
+
+            var cliente = new Cliente
+            {
+                TenantId = tenantId,
+                NombreCompleto = solicitud.NombreSolicitante!,
+                NumeroDocumento = solicitud.NumeroDocumento!,
+                Email = solicitud.Email,
+                Telefono = solicitud.Telefono,
+                Direccion = solicitud.Direccion,
+                TipoDocumentoId = solicitud.TipoDocumentoId ?? tipoNatural.Id,
+                TipoPersonaId = tipoNatural.Id,
+                EsNacional = true,
+                CreatedBy = userId,
+            };
+
+            await _clienteRepo.AddAsync(cliente, cancellationToken);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+            return cliente;
+        }
+
+        #endregion
+
+        #region Helpers
+
+        private static DateTime CalcularFechaVencimiento(DateTime fechaInicio, int plazo, string tipoCuotaNombre)
+        {
+            return tipoCuotaNombre.ToLowerInvariant() switch
+            {
+                "diario" => fechaInicio.AddDays(plazo),
+                "semanal" => fechaInicio.AddDays(plazo * 7),
+                "quincenal" => fechaInicio.AddDays(plazo * 15),
+                "mensual" => fechaInicio.AddMonths(plazo),
+                _ => fechaInicio.AddMonths(plazo),
+            };
+        }
+
+        private static decimal CalcularPorcentajePagado(Prestamo prestamo)
+        {
+            if (prestamo.MontoAprobado == 0) return 0;
+            var pagado = prestamo.MontoAprobado - prestamo.SaldoCapital;
+            return pagado / prestamo.MontoAprobado;
+        }
+
+        private static int CalcularDiasMora(Prestamo prestamo)
+        {
+            var primeraVencida = prestamo.PlanPagos
+                .Where(p => p.EstadoCuota?.Nombre == "Vencida" || p.FechaVencimiento.Date < DateTime.UtcNow.Date)
+                .OrderBy(p => p.FechaVencimiento)
+                .FirstOrDefault();
+
+            if (primeraVencida is null) return 0;
+            return (DateTime.UtcNow.Date - primeraVencida.FechaVencimiento.Date).Days;
+        }
+
+        private string GenerarContratoHtml(SolicitudCredito solicitud, Cliente cliente, Prestamo prestamo, List<PlanPago> planPagos, Prestamo? prestamoAnterior, string numeroContrato)
+        {
+            var ultimaCuota = planPagos.LastOrDefault();
+            var modelo = new ContratoModeloDto
+            {
+                Acreedor = new AcreedorContratoDto
+                {
+                    Representante = "Representante Legal AL INSTANTE",
+                    Cedula = "000-000000-0000X",
+                    Domicilio = "Chinandega, Nicaragua",
+                },
+                Cliente = new ClienteContratoDto
+                {
+                    NombreCompleto = cliente.NombreCompleto,
+                    EstadoCivil = solicitud.EstadoCivil ?? "Soltero",
+                    ProfesionOficio = "Comerciante",
+                    Direccion = cliente.Direccion ?? "Chinandega",
+                    NumeroDocumento = cliente.NumeroDocumento,
+                },
+                Credito = new CreditoContratoDto
+                {
+                    MontoCordobas = prestamo.MontoAprobado,
+                    TasaInteresMensual = prestamo.TasaInteres,
+                    TasaMoratoria = 2.0m,
+                    MontoCuota = planPagos.FirstOrDefault()?.MontoCuota ?? 0,
+                    PlazoDiasOSemanas = prestamo.PlazoMeses,
+                    FechaInicio = prestamo.FechaDesembolso,
+                    FechaFinalizacion = ultimaCuota?.FechaVencimiento ?? prestamo.FechaVencimiento,
+                    TipoCuota = prestamo.TipoCuota?.Nombre ?? "Mensual",
+                },
+                Garantia = new GarantiaContratoDto
+                {
+                    EsCasaHabitacion = true,
+                    EsNegocioLocal = solicitud.TieneNegocio,
+                    Items = Enumerable.Range(1, 8).Select(i => new GarantiaItemContratoDto
+                    {
+                        ItemNumero = i,
+                        Descripcion = "",
+                        MarcaModelo = "",
+                        ValorEstimado = 0,
+                        EsNuevo = false,
+                        EsUsado = false,
+                    }).ToList(),
+                    SumaTotalEstimada = 0,
+                },
+                Cierre = new CierreContratoDto
+                {
+                    Ciudad = "Chinandega",
+                    FechaContrato = DateTime.UtcNow,
+                },
+                EsRenovacion = solicitud.TipoOperacion == SolicitudCreditoTipoOperacion.Renovacion,
+                ContratoAnteriorNumero = prestamoAnterior?.Contrato?.NumeroContrato,
+                SaldoAnterior = prestamoAnterior?.SaldoCapital,
+            };
+
+            return ContratoHtmlGenerator.Generar(modelo);
+        }
+
+        #endregion
+
+        #region Mappers
+
+        private static SolicitudCreditoDto MapToDto(SolicitudCredito s)
+        {
+            return new SolicitudCreditoDto
+            {
+                Id = s.Id,
+                CodigoSolicitud = s.CodigoSolicitud,
+                TipoOperacion = s.TipoOperacion,
+                ClienteId = s.ClienteId,
+                ClienteNombre = s.Cliente?.NombreCompleto ?? s.NombreSolicitante,
+                ClienteDocumento = s.Cliente?.NumeroDocumento ?? s.NumeroDocumento,
+                PrestamoId = s.PrestamoId,
+                PrestamoCodigo = s.Prestamo?.Contrato?.NumeroContrato,
+                NombreSolicitante = s.NombreSolicitante,
+                TipoDocumentoId = s.TipoDocumentoId,
+                TipoDocumentoNombre = s.TipoDocumento?.Nombre ?? s.Cliente?.TipoDocumento?.Nombre,
+                NumeroDocumento = s.NumeroDocumento,
+                Direccion = s.Direccion,
+                Telefono = s.Telefono,
+                Email = s.Email,
+                EstadoCivil = s.EstadoCivil,
+                TiempoResidencia = s.TiempoResidencia,
+                NombreConyugue = s.NombreConyugue,
+                TelefonoConyugue = s.TelefonoConyugue,
+                TieneNegocio = s.TieneNegocio,
+                NombreNegocio = s.NombreNegocio,
+                AntiguedadNegocioMeses = s.AntiguedadNegocioMeses,
+                DireccionNegocio = s.DireccionNegocio,
+                TelefonoNegocio = s.TelefonoNegocio,
+                LatitudNegocio = s.UbicacionNegocio?.Y,
+                LongitudNegocio = s.UbicacionNegocio?.X,
+                MontoSolicitado = s.MontoSolicitado,
+                TipoCuotaId = s.TipoCuotaId,
+                TipoCuotaNombre = s.TipoCuota?.Nombre ?? string.Empty,
+                Plazo = s.Plazo,
+                TasaInteres = s.TasaInteres,
+                MonedaId = s.MonedaId,
+                MonedaCodigo = s.Moneda?.Codigo ?? string.Empty,
+                MonedaSimbolo = s.Moneda?.Simbolo ?? string.Empty,
+                TipoPrestamoId = s.TipoPrestamoId,
+                TipoPrestamoNombre = s.TipoPrestamo?.Nombre ?? string.Empty,
+                EstadoId = s.EstadoId,
+                EstadoNombre = s.Estado?.Nombre ?? string.Empty,
+                GestorId = s.GestorId,
+                FirmaBase64 = s.FirmaBase64,
+                MontoAprobado = s.MontoAprobado,
+                TipoCuotaAprobadoId = s.TipoCuotaAprobadoId,
+                TipoCuotaAprobadoNombre = s.TipoCuotaAprobado?.Nombre,
+                PlazoAprobado = s.PlazoAprobado,
+                TasaInteresAprobada = s.TasaInteresAprobada,
+                FechaAprobacion = s.FechaAprobacion,
+                AprobadoPor = s.AprobadoPor,
+                MotivoRechazo = s.MotivoRechazo,
+                CreatedAt = s.CreatedAt,
+            };
+        }
+
+        private static PrestamoResultDto MapToPrestamoResult(Prestamo p)
+        {
+            return new PrestamoResultDto
+            {
+                Id = p.Id,
+                Codigo = p.Codigo,
+                SolicitudId = p.SolicitudId ?? Guid.Empty,
+                ClienteId = p.ClienteId,
+                ClienteNombre = p.Cliente?.NombreCompleto ?? string.Empty,
+                TipoPrestamoId = p.TipoPrestamoId,
+                TipoPrestamoNombre = p.TipoPrestamo?.Nombre ?? string.Empty,
+                MontoAprobado = p.MontoAprobado,
+                TasaInteres = p.TasaInteres,
+                PlazoMeses = p.PlazoMeses,
+                FechaDesembolso = p.FechaDesembolso,
+                FechaVencimiento = p.FechaVencimiento,
+                SaldoPendiente = p.SaldoPendiente,
+                SaldoCapital = p.SaldoCapital,
+                EstadoId = p.EstadoId,
+                EstadoNombre = p.Estado?.Nombre ?? string.Empty,
+                MonedaId = p.MonedaId,
+                MonedaCodigo = p.Moneda?.Codigo ?? string.Empty,
+                MonedaSimbolo = p.Moneda?.Simbolo ?? string.Empty,
+                PlanPagos = p.PlanPagos.Select(pp => new PlanPagoDto
+                {
+                    NumeroCuota = pp.NumeroCuota,
+                    FechaVencimiento = pp.FechaVencimiento,
+                    MontoCuota = pp.MontoCuota,
+                    Capital = pp.Capital,
+                    Interes = pp.Interes,
+                    SaldoRestante = pp.SaldoRestante ?? 0,
+                    EstadoCuotaId = pp.EstadoCuotaId,
+                    EstadoCuotaNombre = pp.EstadoCuota?.Nombre ?? string.Empty,
+                }).ToList(),
+            };
+        }
+
+        #endregion
+    }
+}

@@ -81,5 +81,17 @@ namespace Mikaela.Prestamos.Api.Controllers
         [HttpGet("monedas")]
         public async Task<IActionResult> GetMonedas() =>
             Ok(ApiResponse<object>.Ok(await _context.Monedas.OrderBy(m => m.Codigo).ToListAsync()));
+
+        [HttpGet("tipos-cuota")]
+        public async Task<IActionResult> GetTiposCuota() =>
+            Ok(ApiResponse<object>.Ok(await _context.TiposCuota.OrderBy(c => c.Nombre).ToListAsync()));
+
+        [HttpGet("entidades-consecutivo")]
+        public async Task<IActionResult> GetEntidadesConsecutivo() =>
+            Ok(ApiResponse<object>.Ok(await _context.EntidadesConsecutivo
+                .Where(e => e.RequiereConsecutivo)
+                .OrderBy(e => e.Orden)
+                .Select(e => new { e.Id, e.Codigo, e.Nombre, e.Descripcion })
+                .ToListAsync()));
     }
 }

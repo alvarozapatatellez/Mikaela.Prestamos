@@ -8,26 +8,26 @@
     <DialogContent>
         <MudForm @ref="_form" @bind-IsValid="_formValid">
             <MudStack Spacing="3">
-                <MudSelect @bind-Value="_origenId"
+                <MudSelect T="Guid?" @bind-Value="_origenId"
                            Label="Moneda Origen"
                            Variant="Variant.Outlined"
                            Required="true"
                            RequiredError="Seleccione moneda origen"
-                           ToStringFunc="@(c => _monedas?.FirstOrDefault(x => x.Id == c)?.Nombre ?? "")">
+                           Placeholder="Seleccione la moneda origen">
                     @foreach (var m in _monedas ?? new())
                     {
-                        <MudSelectItem Value="m.Id">@m.Nombre (@m.Codigo)</MudSelectItem>
+                        <MudSelectItem T="Guid?" Value="(Guid?)m.Id">@m.Nombre (@m.Codigo)</MudSelectItem>
                     }
                 </MudSelect>
-                <MudSelect @bind-Value="_destinoId"
+                <MudSelect T="Guid?" @bind-Value="_destinoId"
                            Label="Moneda Destino"
                            Variant="Variant.Outlined"
                            Required="true"
                            RequiredError="Seleccione moneda destino"
-                           ToStringFunc="@(c => _monedas?.FirstOrDefault(x => x.Id == c)?.Nombre ?? "")">
+                           Placeholder="Seleccione la moneda destino">
                     @foreach (var m in _monedas ?? new())
                     {
-                        <MudSelectItem Value="m.Id">@m.Nombre (@m.Codigo)</MudSelectItem>
+                        <MudSelectItem T="Guid?" Value="(Guid?)m.Id">@m.Nombre (@m.Codigo)</MudSelectItem>
                     }
                 </MudSelect>
                 <MudNumericField @bind-Value="_tasa"
@@ -60,8 +60,8 @@
     private bool _formValid;
     private bool _isEdit;
     private List<CatalogoItemDto>? _monedas;
-    private Guid _origenId;
-    private Guid _destinoId;
+    private Guid? _origenId;
+    private Guid? _destinoId;
     private decimal _tasa;
     private DateOnly? _fechaInicio;
     private DateOnly? _fechaFin;
@@ -99,8 +99,8 @@
         {
             MudDialog.Close(DialogResult.Ok(new CreateTipoCambioRequest
             {
-                MonedaOrigenId = _origenId,
-                MonedaDestinoId = _destinoId,
+                MonedaOrigenId = _origenId!.Value,
+                MonedaDestinoId = _destinoId!.Value,
                 Tasa = _tasa,
                 FechaInicio = _fechaInicio ?? DateOnly.FromDateTime(DateTime.Now),
                 FechaFin = _fechaFin

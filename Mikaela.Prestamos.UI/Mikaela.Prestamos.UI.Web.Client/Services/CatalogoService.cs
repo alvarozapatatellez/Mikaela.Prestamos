@@ -22,5 +22,7 @@ namespace Mikaela.Prestamos.UI.Web.Client.Services
         public Task<List<CatalogoItemDto>> GetTiposVisitaAsync() => _api.GetListAsync<CatalogoItemDto>("catalogos/tipos-visita");
         public Task<List<CatalogoItemDto>> GetEstadosRutaAsync() => _api.GetListAsync<CatalogoItemDto>("catalogos/estados-ruta");
         public Task<List<CatalogoItemDto>> GetMonedasAsync() => _api.GetListAsync<CatalogoItemDto>("catalogos/monedas");
+        public Task<List<CatalogoItemDto>> GetTiposCuotaAsync() => _api.GetListAsync<CatalogoItemDto>("catalogos/tipos-cuota");
+        public Task<List<CatalogoItemDto>> GetEntidadesConsecutivoAsync() => _api.GetListAsync<CatalogoItemDto>("catalogos/entidades-consecutivo");
     }
 }

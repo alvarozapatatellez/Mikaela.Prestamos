@@ -13,6 +13,7 @@
                            Variant="Variant.Outlined"
                            Required="true"
                            RequiredError="Debe seleccionar un gestor"
+                           Placeholder="Seleccione el gestor"
                            ToStringFunc="@(c => _gestores?.FirstOrDefault(x => x.Id.ToString() == c)?.NombreCompleto ?? "")">
                     @foreach (var g in _gestores ?? new())
                     {

@@ -25,6 +25,68 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
             NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "postgis");
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Mikaela.Prestamos.Core.Domain.Catalogos.EntidadConsecutivo", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Codigo")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("codigo");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("Descripcion")
+                        .HasColumnType("text")
+                        .HasColumnName("descripcion");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("nombre");
+
+                    b.Property<int>("Orden")
+                        .HasColumnType("integer")
+                        .HasColumnName("orden");
+
+                    b.Property<bool>("RequiereConsecutivo")
+                        .HasColumnType("boolean")
+                        .HasColumnName("requiere_consecutivo");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasColumnType("text")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id")
+                        .HasName("pk_entidades_consecutivo");
+
+                    b.HasIndex("Codigo")
+                        .IsUnique()
+                        .HasDatabaseName("ix_entidades_consecutivo_codigo");
+
+                    b.ToTable("entidades_consecutivo", "prestamos");
+                });
+
             modelBuilder.Entity("Mikaela.Prestamos.Core.Domain.Catalogos.EstadoAgenda", b =>
                 {
                     b.Property<Guid>("Id")
@@ -55,6 +117,10 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("nombre");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
@@ -66,9 +132,12 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_estados_agenda");
 
-                    b.HasIndex("Nombre")
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_estados_agenda_tenant_id");
+
+                    b.HasIndex("TenantId", "Nombre")
                         .IsUnique()
-                        .HasDatabaseName("ix_estados_agenda_nombre");
+                        .HasDatabaseName("ix_estados_agenda_tenant_id_nombre");
 
                     b.ToTable("estados_agenda", "prestamos");
                 });
@@ -103,6 +172,10 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("nombre");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
@@ -114,9 +187,12 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_estados_cuota");
 
-                    b.HasIndex("Nombre")
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_estados_cuota_tenant_id");
+
+                    b.HasIndex("TenantId", "Nombre")
                         .IsUnique()
-                        .HasDatabaseName("ix_estados_cuota_nombre");
+                        .HasDatabaseName("ix_estados_cuota_tenant_id_nombre");
 
                     b.ToTable("estados_cuota", "prestamos");
                 });
@@ -151,6 +227,10 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("nombre");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
@@ -162,9 +242,12 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_estados_gestion_cobranza");
 
-                    b.HasIndex("Nombre")
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_estados_gestion_cobranza_tenant_id");
+
+                    b.HasIndex("TenantId", "Nombre")
                         .IsUnique()
-                        .HasDatabaseName("ix_estados_gestion_cobranza_nombre");
+                        .HasDatabaseName("ix_estados_gestion_cobranza_tenant_id_nombre");
 
                     b.ToTable("estados_gestion_cobranza", "prestamos");
                 });
@@ -199,6 +282,10 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("nombre");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
@@ -210,9 +297,12 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_estados_prestamo");
 
-                    b.HasIndex("Nombre")
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_estados_prestamo_tenant_id");
+
+                    b.HasIndex("TenantId", "Nombre")
                         .IsUnique()
-                        .HasDatabaseName("ix_estados_prestamo_nombre");
+                        .HasDatabaseName("ix_estados_prestamo_tenant_id_nombre");
 
                     b.ToTable("estados_prestamo", "prestamos");
                 });
@@ -247,6 +337,10 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("nombre");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
@@ -258,9 +352,12 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_estados_ruta");
 
-                    b.HasIndex("Nombre")
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_estados_ruta_tenant_id");
+
+                    b.HasIndex("TenantId", "Nombre")
                         .IsUnique()
-                        .HasDatabaseName("ix_estados_ruta_nombre");
+                        .HasDatabaseName("ix_estados_ruta_tenant_id_nombre");
 
                     b.ToTable("estados_ruta", "prestamos");
                 });
@@ -295,6 +392,10 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("nombre");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
@@ -306,9 +407,12 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_estados_solicitud");
 
-                    b.HasIndex("Nombre")
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_estados_solicitud_tenant_id");
+
+                    b.HasIndex("TenantId", "Nombre")
                         .IsUnique()
-                        .HasDatabaseName("ix_estados_solicitud_nombre");
+                        .HasDatabaseName("ix_estados_solicitud_tenant_id_nombre");
 
                     b.ToTable("estados_solicitud", "prestamos");
                 });
@@ -343,6 +447,10 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("nombre");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
@@ -354,9 +462,12 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_metodos_pago");
 
-                    b.HasIndex("Nombre")
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_metodos_pago_tenant_id");
+
+                    b.HasIndex("TenantId", "Nombre")
                         .IsUnique()
-                        .HasDatabaseName("ix_metodos_pago_nombre");
+                        .HasDatabaseName("ix_metodos_pago_tenant_id_nombre");
 
                     b.ToTable("metodos_pago", "prestamos");
                 });
@@ -391,6 +502,10 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("nombre");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
@@ -402,11 +517,69 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_tipos_acceso");
 
-                    b.HasIndex("Nombre")
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_tipos_acceso_tenant_id");
+
+                    b.HasIndex("TenantId", "Nombre")
                         .IsUnique()
-                        .HasDatabaseName("ix_tipos_acceso_nombre");
+                        .HasDatabaseName("ix_tipos_acceso_tenant_id_nombre");
 
                     b.ToTable("tipos_acceso", "prestamos");
+                });
+
+            modelBuilder.Entity("Mikaela.Prestamos.Core.Domain.Catalogos.TipoCuota", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("Descripcion")
+                        .HasColumnType("text")
+                        .HasColumnName("descripcion");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("nombre");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasColumnType("text")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id")
+                        .HasName("pk_tipos_cuota");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_tipos_cuota_tenant_id");
+
+                    b.HasIndex("TenantId", "Nombre")
+                        .IsUnique()
+                        .HasDatabaseName("ix_tipos_cuota_tenant_id_nombre");
+
+                    b.ToTable("tipos_cuota", "prestamos");
                 });
 
             modelBuilder.Entity("Mikaela.Prestamos.Core.Domain.Catalogos.TipoDocumento", b =>
@@ -439,6 +612,10 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("nombre");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
@@ -450,9 +627,12 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_tipos_documento");
 
-                    b.HasIndex("Nombre")
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_tipos_documento_tenant_id");
+
+                    b.HasIndex("TenantId", "Nombre")
                         .IsUnique()
-                        .HasDatabaseName("ix_tipos_documento_nombre");
+                        .HasDatabaseName("ix_tipos_documento_tenant_id_nombre");
 
                     b.ToTable("tipos_documento", "prestamos");
                 });
@@ -487,6 +667,10 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("nombre");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
@@ -498,9 +682,12 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_tipos_gestion");
 
-                    b.HasIndex("Nombre")
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_tipos_gestion_tenant_id");
+
+                    b.HasIndex("TenantId", "Nombre")
                         .IsUnique()
-                        .HasDatabaseName("ix_tipos_gestion_nombre");
+                        .HasDatabaseName("ix_tipos_gestion_tenant_id_nombre");
 
                     b.ToTable("tipos_gestion", "prestamos");
                 });
@@ -535,6 +722,10 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("nombre");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
@@ -546,9 +737,12 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_tipos_persona");
 
-                    b.HasIndex("Nombre")
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_tipos_persona_tenant_id");
+
+                    b.HasIndex("TenantId", "Nombre")
                         .IsUnique()
-                        .HasDatabaseName("ix_tipos_persona_nombre");
+                        .HasDatabaseName("ix_tipos_persona_tenant_id_nombre");
 
                     b.ToTable("tipos_persona", "prestamos");
                 });
@@ -583,6 +777,10 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("nombre");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
@@ -594,9 +792,12 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_tipos_visita");
 
-                    b.HasIndex("Nombre")
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_tipos_visita_tenant_id");
+
+                    b.HasIndex("TenantId", "Nombre")
                         .IsUnique()
-                        .HasDatabaseName("ix_tipos_visita_nombre");
+                        .HasDatabaseName("ix_tipos_visita_tenant_id_nombre");
 
                     b.ToTable("tipos_visita", "prestamos");
                 });
@@ -815,6 +1016,10 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("nombre");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
@@ -826,9 +1031,12 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_clasificaciones_cliente");
 
-                    b.HasIndex("Nombre")
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_clasificaciones_cliente_tenant_id");
+
+                    b.HasIndex("TenantId", "Nombre")
                         .IsUnique()
-                        .HasDatabaseName("ix_clasificaciones_cliente_nombre");
+                        .HasDatabaseName("ix_clasificaciones_cliente_tenant_id_nombre");
 
                     b.ToTable("clasificaciones_cliente", "prestamos");
                 });
@@ -989,6 +1197,84 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_condiciones_fiscales_tenant_id");
 
                     b.ToTable("condiciones_fiscales", "prestamos");
+                });
+
+            modelBuilder.Entity("Mikaela.Prestamos.Core.Domain.Entities.Consecutivo", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Codigo")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("codigo");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("Entidad")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("entidad");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<int>("Longitud")
+                        .HasColumnType("integer")
+                        .HasColumnName("longitud");
+
+                    b.Property<string>("Prefijo")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("prefijo");
+
+                    b.Property<string>("Sufijo")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("sufijo");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasColumnType("text")
+                        .HasColumnName("updated_by");
+
+                    b.Property<int>("ValorActual")
+                        .HasColumnType("integer")
+                        .HasColumnName("valor_actual");
+
+                    b.HasKey("Id")
+                        .HasName("pk_consecutivos");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_consecutivos_tenant_id");
+
+                    b.HasIndex("TenantId", "Codigo")
+                        .IsUnique()
+                        .HasDatabaseName("ix_consecutivos_tenant_id_codigo");
+
+                    b.HasIndex("TenantId", "Entidad")
+                        .IsUnique()
+                        .HasDatabaseName("ix_consecutivos_tenant_id_entidad");
+
+                    b.ToTable("consecutivos", "prestamos");
                 });
 
             modelBuilder.Entity("Mikaela.Prestamos.Core.Domain.Entities.Contrato", b =>
@@ -1484,12 +1770,12 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_parametros_generales");
 
-                    b.HasIndex("Clave")
-                        .IsUnique()
-                        .HasDatabaseName("ix_parametros_generales_clave");
-
                     b.HasIndex("TenantId")
                         .HasDatabaseName("ix_parametros_generales_tenant_id");
+
+                    b.HasIndex("TenantId", "Clave")
+                        .IsUnique()
+                        .HasDatabaseName("ix_parametros_generales_tenant_id_clave");
 
                     b.ToTable("parametros_generales", "prestamos");
                 });
@@ -1588,6 +1874,12 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("cliente_id");
 
+                    b.Property<string>("Codigo")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("codigo");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -1626,6 +1918,10 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("plazo_meses");
 
+                    b.Property<Guid?>("PrestamoAnteriorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("prestamo_anterior_id");
+
                     b.Property<decimal>("SaldoCapital")
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)")
@@ -1636,7 +1932,11 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("saldo_pendiente");
 
-                    b.Property<Guid>("SolicitudId")
+                    b.Property<Guid?>("SolicitudCreditoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("solicitud_credito_id");
+
+                    b.Property<Guid?>("SolicitudId")
                         .HasColumnType("uuid")
                         .HasColumnName("solicitud_id");
 
@@ -1648,6 +1948,10 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid")
                         .HasColumnName("tenant_id");
+
+                    b.Property<Guid?>("TipoCuotaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tipo_cuota_id");
 
                     b.Property<Guid>("TipoPrestamoId")
                         .HasColumnType("uuid")
@@ -1667,11 +1971,22 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                     b.HasIndex("ClienteId")
                         .HasDatabaseName("ix_prestamos_cliente_id");
 
+                    b.HasIndex("Codigo")
+                        .IsUnique()
+                        .HasDatabaseName("ix_prestamos_codigo");
+
                     b.HasIndex("EstadoId")
                         .HasDatabaseName("ix_prestamos_estado_id");
 
                     b.HasIndex("MonedaId")
                         .HasDatabaseName("ix_prestamos_moneda_id");
+
+                    b.HasIndex("PrestamoAnteriorId")
+                        .HasDatabaseName("ix_prestamos_prestamo_anterior_id");
+
+                    b.HasIndex("SolicitudCreditoId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_prestamos_solicitud_credito_id");
 
                     b.HasIndex("SolicitudId")
                         .IsUnique()
@@ -1679,6 +1994,9 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("TenantId")
                         .HasDatabaseName("ix_prestamos_tenant_id");
+
+                    b.HasIndex("TipoCuotaId")
+                        .HasDatabaseName("ix_prestamos_tipo_cuota_id");
 
                     b.HasIndex("TipoPrestamoId")
                         .HasDatabaseName("ix_prestamos_tipo_prestamo_id");
@@ -1832,6 +2150,81 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                     b.ToTable("registros_gestion", "prestamos");
                 });
 
+            modelBuilder.Entity("Mikaela.Prestamos.Core.Domain.Entities.ReglaNegocioClasificacion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Categoria")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("categoria");
+
+                    b.Property<Guid>("ClasificacionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("clasificacion_id");
+
+                    b.Property<string>("Clave")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("clave");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("Descripcion")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("descripcion");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasColumnType("text")
+                        .HasColumnName("updated_by");
+
+                    b.Property<string>("Valor")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("valor");
+
+                    b.HasKey("Id")
+                        .HasName("pk_reglas_negocio_clasificacion");
+
+                    b.HasIndex("ClasificacionId")
+                        .HasDatabaseName("ix_reglas_negocio_clasificacion_clasificacion_id");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_reglas_negocio_clasificacion_tenant_id");
+
+                    b.HasIndex("TenantId", "ClasificacionId", "Categoria", "Clave")
+                        .IsUnique()
+                        .HasDatabaseName("ix_reglas_negocio_clasificacion_tenant_id_clasificacion_id_cat");
+
+                    b.ToTable("reglas_negocio_clasificacion", "prestamos");
+                });
+
             modelBuilder.Entity("Mikaela.Prestamos.Core.Domain.Entities.RutaVisita", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1900,6 +2293,238 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_rutas_visita_tenant_id");
 
                     b.ToTable("rutas_visita", "prestamos");
+                });
+
+            modelBuilder.Entity("Mikaela.Prestamos.Core.Domain.Entities.SolicitudCredito", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int?>("AntiguedadNegocioMeses")
+                        .HasColumnType("integer")
+                        .HasColumnName("antiguedad_negocio_meses");
+
+                    b.Property<string>("AprobadoPor")
+                        .HasColumnType("text")
+                        .HasColumnName("aprobado_por");
+
+                    b.Property<Guid?>("ClienteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("cliente_id");
+
+                    b.Property<string>("CodigoSolicitud")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("codigo_solicitud");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("Direccion")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("direccion");
+
+                    b.Property<string>("DireccionNegocio")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("direccion_negocio");
+
+                    b.Property<string>("Email")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("email");
+
+                    b.Property<string>("EstadoCivil")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("estado_civil");
+
+                    b.Property<Guid>("EstadoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("estado_id");
+
+                    b.Property<DateTime?>("FechaAprobacion")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("fecha_aprobacion");
+
+                    b.Property<string>("FirmaBase64")
+                        .HasColumnType("text")
+                        .HasColumnName("firma_base64");
+
+                    b.Property<string>("GestorId")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("gestor_id");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<Guid>("MonedaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("moneda_id");
+
+                    b.Property<decimal?>("MontoAprobado")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("monto_aprobado");
+
+                    b.Property<decimal>("MontoSolicitado")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("monto_solicitado");
+
+                    b.Property<string>("MotivoRechazo")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("motivo_rechazo");
+
+                    b.Property<string>("NombreConyugue")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("nombre_conyugue");
+
+                    b.Property<string>("NombreNegocio")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("nombre_negocio");
+
+                    b.Property<string>("NombreSolicitante")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("nombre_solicitante");
+
+                    b.Property<string>("NumeroDocumento")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("numero_documento");
+
+                    b.Property<int>("Plazo")
+                        .HasColumnType("integer")
+                        .HasColumnName("plazo");
+
+                    b.Property<int?>("PlazoAprobado")
+                        .HasColumnType("integer")
+                        .HasColumnName("plazo_aprobado");
+
+                    b.Property<Guid?>("PrestamoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("prestamo_id");
+
+                    b.Property<decimal>("TasaInteres")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("tasa_interes");
+
+                    b.Property<decimal?>("TasaInteresAprobada")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("tasa_interes_aprobada");
+
+                    b.Property<string>("Telefono")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("telefono");
+
+                    b.Property<string>("TelefonoConyugue")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("telefono_conyugue");
+
+                    b.Property<string>("TelefonoNegocio")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("telefono_negocio");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("TiempoResidencia")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("tiempo_residencia");
+
+                    b.Property<bool>("TieneNegocio")
+                        .HasColumnType("boolean")
+                        .HasColumnName("tiene_negocio");
+
+                    b.Property<Guid?>("TipoCuotaAprobadoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tipo_cuota_aprobado_id");
+
+                    b.Property<Guid>("TipoCuotaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tipo_cuota_id");
+
+                    b.Property<Guid?>("TipoDocumentoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tipo_documento_id");
+
+                    b.Property<string>("TipoOperacion")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("tipo_operacion");
+
+                    b.Property<Guid>("TipoPrestamoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tipo_prestamo_id");
+
+                    b.Property<Point>("UbicacionNegocio")
+                        .HasColumnType("geometry (point, 4326)")
+                        .HasColumnName("ubicacion_negocio");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasColumnType("text")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id")
+                        .HasName("pk_solicitudes_credito");
+
+                    b.HasIndex("ClienteId")
+                        .HasDatabaseName("ix_solicitudes_credito_cliente_id");
+
+                    b.HasIndex("CodigoSolicitud")
+                        .IsUnique()
+                        .HasDatabaseName("ix_solicitudes_credito_codigo_solicitud");
+
+                    b.HasIndex("EstadoId")
+                        .HasDatabaseName("ix_solicitudes_credito_estado_id");
+
+                    b.HasIndex("MonedaId")
+                        .HasDatabaseName("ix_solicitudes_credito_moneda_id");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_solicitudes_credito_tenant_id");
+
+                    b.HasIndex("TipoCuotaAprobadoId")
+                        .HasDatabaseName("ix_solicitudes_credito_tipo_cuota_aprobado_id");
+
+                    b.HasIndex("TipoCuotaId")
+                        .HasDatabaseName("ix_solicitudes_credito_tipo_cuota_id");
+
+                    b.HasIndex("TipoDocumentoId")
+                        .HasDatabaseName("ix_solicitudes_credito_tipo_documento_id");
+
+                    b.HasIndex("TipoPrestamoId")
+                        .HasDatabaseName("ix_solicitudes_credito_tipo_prestamo_id");
+
+                    b.ToTable("solicitudes_credito", "prestamos");
                 });
 
             modelBuilder.Entity("Mikaela.Prestamos.Core.Domain.Entities.SolicitudPrestamo", b =>
@@ -2100,6 +2725,10 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                         .HasColumnType("numeric(5,2)")
                         .HasColumnName("tasa_defecto");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
@@ -2111,9 +2740,12 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_tipos_prestamo");
 
-                    b.HasIndex("Nombre")
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_tipos_prestamo_tenant_id");
+
+                    b.HasIndex("TenantId", "Nombre")
                         .IsUnique()
-                        .HasDatabaseName("ix_tipos_prestamo_nombre");
+                        .HasDatabaseName("ix_tipos_prestamo_tenant_id_nombre");
 
                     b.ToTable("tipos_prestamo", "prestamos");
                 });
@@ -2320,12 +2952,29 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasConstraintName("fk_prestamos_monedas_moneda_id");
 
+                    b.HasOne("Mikaela.Prestamos.Core.Domain.Entities.Prestamo", "PrestamoAnterior")
+                        .WithMany()
+                        .HasForeignKey("PrestamoAnteriorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_prestamos_prestamos_prestamo_anterior_id");
+
+                    b.HasOne("Mikaela.Prestamos.Core.Domain.Entities.SolicitudCredito", "SolicitudCredito")
+                        .WithOne("Prestamo")
+                        .HasForeignKey("Mikaela.Prestamos.Core.Domain.Entities.Prestamo", "SolicitudCreditoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_prestamos_solicitudes_credito_solicitud_credito_id");
+
                     b.HasOne("Mikaela.Prestamos.Core.Domain.Entities.SolicitudPrestamo", "Solicitud")
                         .WithOne("Prestamo")
                         .HasForeignKey("Mikaela.Prestamos.Core.Domain.Entities.Prestamo", "SolicitudId")
                         .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
                         .HasConstraintName("fk_prestamos_solicitudes_prestamo_solicitud_id");
+
+                    b.HasOne("Mikaela.Prestamos.Core.Domain.Catalogos.TipoCuota", "TipoCuota")
+                        .WithMany()
+                        .HasForeignKey("TipoCuotaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_prestamos_tipos_cuota_tipo_cuota_id");
 
                     b.HasOne("Mikaela.Prestamos.Core.Domain.Entities.TipoPrestamo", "TipoPrestamo")
                         .WithMany()
@@ -2340,7 +2989,13 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
 
                     b.Navigation("Moneda");
 
+                    b.Navigation("PrestamoAnterior");
+
                     b.Navigation("Solicitud");
+
+                    b.Navigation("SolicitudCredito");
+
+                    b.Navigation("TipoCuota");
 
                     b.Navigation("TipoPrestamo");
                 });
@@ -2378,6 +3033,18 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                     b.Navigation("TipoGestion");
                 });
 
+            modelBuilder.Entity("Mikaela.Prestamos.Core.Domain.Entities.ReglaNegocioClasificacion", b =>
+                {
+                    b.HasOne("Mikaela.Prestamos.Core.Domain.Entities.ClasificacionCliente", "Clasificacion")
+                        .WithMany()
+                        .HasForeignKey("ClasificacionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_reglas_negocio_clasificacion_clasificaciones_cliente_clasif");
+
+                    b.Navigation("Clasificacion");
+                });
+
             modelBuilder.Entity("Mikaela.Prestamos.Core.Domain.Entities.RutaVisita", b =>
                 {
                     b.HasOne("Mikaela.Prestamos.Core.Domain.Catalogos.EstadoRuta", "EstadoRuta")
@@ -2393,6 +3060,69 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_rutas_visita_gestores_cobranza_gestor_cobranza_id");
 
                     b.Navigation("EstadoRuta");
+                });
+
+            modelBuilder.Entity("Mikaela.Prestamos.Core.Domain.Entities.SolicitudCredito", b =>
+                {
+                    b.HasOne("Mikaela.Prestamos.Core.Domain.Entities.Cliente", "Cliente")
+                        .WithMany()
+                        .HasForeignKey("ClienteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_solicitudes_credito_clientes_cliente_id");
+
+                    b.HasOne("Mikaela.Prestamos.Core.Domain.Catalogos.EstadoSolicitud", "Estado")
+                        .WithMany()
+                        .HasForeignKey("EstadoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_solicitudes_credito_estados_solicitud_estado_id");
+
+                    b.HasOne("Mikaela.Prestamos.Core.Domain.Entities.Moneda", "Moneda")
+                        .WithMany()
+                        .HasForeignKey("MonedaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_solicitudes_credito_monedas_moneda_id");
+
+                    b.HasOne("Mikaela.Prestamos.Core.Domain.Catalogos.TipoCuota", "TipoCuotaAprobado")
+                        .WithMany()
+                        .HasForeignKey("TipoCuotaAprobadoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_solicitudes_credito_tipos_cuota_tipo_cuota_aprobado_id");
+
+                    b.HasOne("Mikaela.Prestamos.Core.Domain.Catalogos.TipoCuota", "TipoCuota")
+                        .WithMany()
+                        .HasForeignKey("TipoCuotaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_solicitudes_credito_tipos_cuota_tipo_cuota_id");
+
+                    b.HasOne("Mikaela.Prestamos.Core.Domain.Catalogos.TipoDocumento", "TipoDocumento")
+                        .WithMany()
+                        .HasForeignKey("TipoDocumentoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_solicitudes_credito_tipos_documento_tipo_documento_id");
+
+                    b.HasOne("Mikaela.Prestamos.Core.Domain.Entities.TipoPrestamo", "TipoPrestamo")
+                        .WithMany()
+                        .HasForeignKey("TipoPrestamoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_solicitudes_credito_tipos_prestamo_tipo_prestamo_id");
+
+                    b.Navigation("Cliente");
+
+                    b.Navigation("Estado");
+
+                    b.Navigation("Moneda");
+
+                    b.Navigation("TipoCuota");
+
+                    b.Navigation("TipoCuotaAprobado");
+
+                    b.Navigation("TipoDocumento");
+
+                    b.Navigation("TipoPrestamo");
                 });
 
             modelBuilder.Entity("Mikaela.Prestamos.Core.Domain.Entities.SolicitudPrestamo", b =>
@@ -2495,6 +3225,11 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Mikaela.Prestamos.Core.Domain.Entities.RutaVisita", b =>
                 {
                     b.Navigation("Visitas");
+                });
+
+            modelBuilder.Entity("Mikaela.Prestamos.Core.Domain.Entities.SolicitudCredito", b =>
+                {
+                    b.Navigation("Prestamo");
                 });
 
             modelBuilder.Entity("Mikaela.Prestamos.Core.Domain.Entities.SolicitudPrestamo", b =>

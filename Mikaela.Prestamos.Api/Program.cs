@@ -1,9 +1,11 @@
 using DotNetEnv;
 using Merakodesoft.Auth.ApiClient;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
+using Mikaela.Prestamos.Api.Authorization;
 using Mikaela.Prestamos.Api.Handlers;
 using Mikaela.Prestamos.Api.Middlewares;
 using Mikaela.Prestamos.Api.Services;
@@ -29,6 +31,7 @@ var dbConnection = Environment.GetEnvironmentVariable("DB_CONNECTION");
 
 Console.WriteLine($"[JWT] Issuer: {jwtIssuer}");
 Console.WriteLine($"[JWT] Audience: {jwtAudience}");
+Console.WriteLine($"[JWT] Also accepting: merakodesoft.auth.api");
 
 builder.Services.AddInfrastructure(dbConnection!);
 builder.Services.AddApplicationServices();
@@ -47,7 +50,11 @@ builder.Services.AddAuthentication(options =>
         ValidateLifetime = true,
         ValidateIssuerSigningKey = true,
         ValidIssuer = jwtIssuer,
-        ValidAudience = jwtAudience,
+        ValidAudiences =
+        [
+            jwtAudience,
+            "merakodesoft.auth.api"
+        ],
         IssuerSigningKey = new SymmetricSecurityKey(
             Encoding.UTF8.GetBytes(jwtSecret!)),
         NameClaimType = ClaimTypes.NameIdentifier,
@@ -58,18 +65,8 @@ builder.Services.AddAuthentication(options =>
 builder.Services.AddAuthorization(options =>
 {
     options.AddPolicy("RequireAuthenticated", policy => policy.RequireAuthenticatedUser());
-
-    var permissions = typeof(Mikaela.Prestamos.Api.Authorization.Permissions)
-        .GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.DeclaredOnly)
-        .Where(f => f.FieldType == typeof(string))
-        .Select(f => (string)f.GetValue(null)!);
-
-    foreach (var permission in permissions)
-    {
-        options.AddPolicy(permission, policy =>
-            policy.RequireAuthenticatedUser().RequireClaim("permission", permission));
-    }
 });
+builder.Services.AddSingleton<IAuthorizationPolicyProvider, DynamicPermissionAuthorizationPolicyProvider>();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUserService, CurrentUserService>();
 builder.Services.AddTransient<ForwardTokenHandler>();

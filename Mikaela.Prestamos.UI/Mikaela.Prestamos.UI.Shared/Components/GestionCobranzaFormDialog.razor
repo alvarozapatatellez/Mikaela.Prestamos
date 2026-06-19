@@ -14,6 +14,7 @@
                            Variant="Variant.Outlined"
                            Required="true"
                            RequiredError="Debe seleccionar un préstamo"
+                           Placeholder="Seleccione el préstamo"
                            ToStringFunc="@(c => _prestamos?.FirstOrDefault(x => x.Id == c)?.ClienteNombre ?? "")">
                     @foreach (var p in _prestamos ?? new())
                     {
@@ -25,6 +26,7 @@
                            Variant="Variant.Outlined"
                            Required="true"
                            RequiredError="Debe seleccionar un gestor"
+                           Placeholder="Seleccione el gestor"
                            ToStringFunc="@(c => _gestores?.FirstOrDefault(x => x.Id.ToString() == c)?.NombreCompleto ?? "")">
                     @foreach (var g in _gestores ?? new())
                     {

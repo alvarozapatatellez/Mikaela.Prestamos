@@ -27,6 +27,9 @@ namespace Mikaela.Prestamos.Core.Infrastructure.DependencyInjection
             services.AddScoped(typeof(IBaseRepository<>), typeof(BaseRepository<>));
             services.AddScoped<IClienteRepository, ClienteRepository>();
             services.AddScoped<ISolicitudPrestamoRepository, SolicitudPrestamoRepository>();
+            services.AddScoped<ISolicitudCreditoRepository, SolicitudCreditoRepository>();
+            services.AddScoped<IConsecutivoRepository, ConsecutivoRepository>();
+            services.AddScoped<IReglaNegocioClasificacionRepository, ReglaNegocioClasificacionRepository>();
             services.AddScoped<IPrestamoRepository, PrestamoRepository>();
             services.AddScoped<ICatalogoLookup, CatalogoLookup>();
             services.AddScoped<IPagoRepository, PagoRepository>();

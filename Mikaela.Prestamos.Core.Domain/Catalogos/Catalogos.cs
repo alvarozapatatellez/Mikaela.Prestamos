@@ -12,4 +12,5 @@ namespace Mikaela.Prestamos.Core.Domain.Catalogos
     public class TipoAcceso : CatalogoBase { }
     public class TipoVisita : CatalogoBase { }
     public class EstadoRuta : CatalogoBase { }
+    public class TipoCuota : CatalogoBase { }
 }

@@ -1,0 +1,91 @@
+@using Mikaela.Prestamos.UI.Shared.Services
+
+<MudDialog>
+    <TitleContent>
+        <MudText Typo="Typo.h5">Configuración Inicial</MudText>
+    </TitleContent>
+    <DialogContent>
+        <MudStack Spacing="3">
+            <MudText>
+                Bienvenido a <strong>Mikaela Préstamos</strong>. Antes de comenzar, el sistema necesita crear la configuración inicial de su empresa.
+            </MudText>
+            <MudText>
+                Se crearán los siguientes elementos por defecto:
+            </MudText>
+            <MudList T="string" Dense="true">
+                <MudListItem T="string" Icon="@Icons.Material.Filled.FormatListNumbered">Consecutivos para Clientes, Solicitudes, Contratos y Préstamos</MudListItem>
+                <MudListItem T="string" Icon="@Icons.Material.Filled.Settings">Parámetros generales de consecutivos</MudListItem>
+                <MudListItem T="string" Icon="@Icons.Material.Filled.Rule">Reglas de renovación de crédito</MudListItem>
+            </MudList>
+            <MudText Typo="Typo.body2" Color="Color.Secondary">
+                Puede modificar estos valores después en <strong>Administración &gt; Consecutivos</strong> y <strong>Administración &gt; Parámetros</strong>.
+            </MudText>
+        </MudStack>
+    </DialogContent>
+    <DialogActions>
+        <MudButton Variant="Variant.Text" Color="Color.Secondary" OnClick="Logout" Disabled="_processing">
+            Cerrar sesión
+        </MudButton>
+        <MudButton Variant="Variant.Text" Color="Color.Primary" OnClick="CloseLater" Disabled="_processing">
+            Más tarde
+        </MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="CreateDefaults" Disabled="_processing">
+            @if (_processing)
+            {
+                <MudProgressCircular Class="ms-n1" Size="Size.Small" Indeterminate="true" />
+                <MudText Class="ms-2">Creando...</MudText>
+            }
+            else
+            {
+                <MudText>Crear configuración inicial</MudText>
+            }
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    [Inject] private ISeedService SeedService { get; set; } = null!;
+    [Inject] private IAuthService AuthService { get; set; } = null!;
+    [Inject] private ISnackbar Snackbar { get; set; } = null!;
+    [Inject] private NavigationManager Navigation { get; set; } = null!;
+
+    private bool _processing;
+
+    private async Task CreateDefaults()
+    {
+        _processing = true;
+        try
+        {
+            await SeedService.SeedTenantDefaultsAsync();
+            Snackbar.Add("Configuración inicial creada correctamente", Severity.Success);
+            MudDialog.Close(DialogResult.Ok(true));
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _processing = false;
+        }
+    }
+
+    private void CloseLater() => MudDialog.Close(DialogResult.Cancel());
+
+    private async Task Logout()
+    {
+        try
+        {
+            await AuthService.LogoutAsync();
+        }
+        catch
+        {
+            // Ignore logout errors to guarantee the user can leave the dialog.
+        }
+
+        MudDialog.Close(DialogResult.Cancel());
+        Navigation.NavigateTo("/login", forceLoad: true);
+    }
+}

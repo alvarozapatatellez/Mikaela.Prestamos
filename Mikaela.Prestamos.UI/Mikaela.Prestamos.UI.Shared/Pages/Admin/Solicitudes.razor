@@ -1,22 +1,24 @@
 @page "/solicitudes"
 @attribute [Authorize]
-@inject ISolicitudPrestamoService SolicitudService
+@inject ISolicitudCreditoService SolicitudService
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 
-<PageTitle>Solicitudes de Préstamo</PageTitle>
+<PageTitle>Solicitudes de Crédito</PageTitle>
 
-<MudText Typo="Typo.h4" Class="mb-4">Solicitudes de Préstamo</MudText>
+<MudText Typo="Typo.h4" Class="mb-4">Solicitudes de Crédito</MudText>
 
 <MudButton Variant="Variant.Filled" Color="Color.Primary" Class="mb-4" OnClick="OpenCreateDialog">
     Nueva Solicitud
 </MudButton>
 
-<MudDataGrid ServerData="@(async (GridState<SolicitudPrestamoDto> state, CancellationToken ct) => await LoadData())" @bind-RowsPerPage="_pageSize" Elevation="1" Hover="true">
+<MudDataGrid ServerData="@(async (GridState<SolicitudCreditoDto> state, CancellationToken ct) => await LoadData())" @bind-RowsPerPage="_pageSize" Elevation="1" Hover="true">
     <Columns>
-        <PropertyColumn Property="x => x.ClienteNombre" Title="Cliente" />
+        <PropertyColumn Property="x => x.CodigoSolicitud" Title="Código" />
+        <PropertyColumn Property="x => x.TipoOperacion" Title="Operación" />
+        <PropertyColumn Property="x => x.ClienteNombre" Title="Cliente / Solicitante" />
         <PropertyColumn Property="x => x.MontoSolicitado" Title="Monto" />
-        <PropertyColumn Property="x => x.PlazoMeses" Title="Plazo" />
+        <PropertyColumn Property="x => x.Plazo" Title="Plazo" />
         <PropertyColumn Property="x => x.TasaInteres" Title="Tasa %" />
         <PropertyColumn Property="x => x.EstadoNombre" Title="Estado" />
         <PropertyColumn Property="x => x.CreatedAt" Title="Fecha">
@@ -34,47 +36,57 @@
 </MudDataGrid>
 
 @code {
-    private List<SolicitudPrestamoDto> _items = new();
+    private List<SolicitudCreditoDto> _items = new();
     private int _pageSize = 10;
 
-    private async Task<GridData<SolicitudPrestamoDto>> LoadData()
+    private async Task<GridData<SolicitudCreditoDto>> LoadData()
     {
         var items = await SolicitudService.GetAllAsync();
         _items = items.ToList();
-        return new GridData<SolicitudPrestamoDto> { Items = _items, TotalItems = _items.Count };
+        return new GridData<SolicitudCreditoDto> { Items = _items, TotalItems = _items.Count };
     }
 
     private async Task OpenCreateDialog()
     {
-        var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true };
-        var dialog = await DialogService.ShowAsync<SolicitudFormDialog>("Nueva Solicitud", options);
+        var options = new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true };
+        var dialog = await DialogService.ShowAsync<SolicitudCreditoFormDialog>("Nueva Solicitud de Crédito", options);
         var result = await dialog.Result;
-        if (!result.Canceled && result.Data is CreateSolicitudRequest request)
+        if (!result.Canceled && result.Data is CreateSolicitudCreditoRequest request)
         {
-            await SolicitudService.CreateAsync(request);
-            Snackbar.Add("Solicitud creada exitosamente", Severity.Success);
+            var created = await SolicitudService.CreateAsync(request);
+            if (created is not null)
+            {
+                Snackbar.Add("Solicitud creada exitosamente", Severity.Success);
+                await LoadData();
+            }
         }
     }
 
-    private async Task OpenApproveDialog(SolicitudPrestamoDto item)
+    private async Task OpenApproveDialog(SolicitudCreditoDto item)
     {
         var parameters = new DialogParameters { ["Item"] = item };
         var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true };
-        var dialog = await DialogService.ShowAsync<AprobarSolicitudDialog>("Aprobar Solicitud", parameters, options);
+        var dialog = await DialogService.ShowAsync<AprobarSolicitudCreditoDialog>("Aprobar Solicitud", parameters, options);
         var result = await dialog.Result;
-        if (!result.Canceled && result.Data is AprobarSolicitudRequest request)
+        if (!result.Canceled && result.Data is AprobarSolicitudCreditoRequest request)
         {
             var prestamoResult = await SolicitudService.ApproveAsync(item.Id, request);
             if (prestamoResult is not null)
+            {
                 Snackbar.Add("Solicitud aprobada exitosamente", Severity.Success);
+                await LoadData();
+            }
         }
     }
 
-    private async Task ConfirmReject(SolicitudPrestamoDto item)
+    private async Task ConfirmReject(SolicitudCreditoDto item)
     {
-        var request = new RejectSolicitudRequest();
+        var request = new RejectSolicitudCreditoRequest();
         var result = await SolicitudService.RejectAsync(item.Id, request);
         if (result)
+        {
             Snackbar.Add("Solicitud rechazada exitosamente", Severity.Success);
+            await LoadData();
+        }
     }
 }

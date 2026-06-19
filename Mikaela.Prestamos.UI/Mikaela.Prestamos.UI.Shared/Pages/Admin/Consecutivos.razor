@@ -1,0 +1,92 @@
+@page "/consecutivos"
+@attribute [Authorize]
+@inject IConsecutivoService ConsecutivoService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<PageTitle>Consecutivos</PageTitle>
+
+<MudText Typo="Typo.h4" Class="mb-4">Consecutivos</MudText>
+
+<MudAlert Severity="Severity.Info" Class="mb-4">
+    Configure los consecutivos por tenant. Asigne una <strong>Entidad</strong> a cada consecutivo para que el sistema lo use automáticamente
+    (Clientes, Solicitudes de Crédito, Contratos, Préstamos). Solo si necesita un comportamiento especial, use <strong>Parámetros Generales</strong>
+    con claves como <code>Consecutivo.Cliente</code>.
+</MudAlert>
+
+<MudButton Variant="Variant.Filled" Color="Color.Primary" Class="mb-4" OnClick="OpenCreateDialog">
+    Nuevo Consecutivo
+</MudButton>
+
+<MudDataGrid ServerData="@(async (GridState<ConsecutivoDto> state, CancellationToken ct) => await LoadData())" @bind-RowsPerPage="_pageSize" Elevation="1" Hover="true">
+    <Columns>
+        <PropertyColumn Property="x => x.Codigo" Title="Código" />
+        <PropertyColumn Property="x => x.EntidadNombre" Title="Entidad" />
+        <PropertyColumn Property="x => x.Prefijo" Title="Prefijo" />
+        <PropertyColumn Property="x => x.Sufijo" Title="Sufijo" />
+        <PropertyColumn Property="x => x.Longitud" Title="Longitud" />
+        <PropertyColumn Property="x => x.ValorActual" Title="Valor Actual" />
+        <PropertyColumn Property="x => x.SiguienteValor" Title="Siguiente Valor" />
+        <TemplateColumn Title="Acciones">
+            <CellTemplate>
+                <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" Color="Color.Primary" OnClick="() => OpenEditDialog(context.Item)" Title="Editar" />
+                <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" OnClick="() => ConfirmDelete(context.Item)" Title="Eliminar" />
+            </CellTemplate>
+        </TemplateColumn>
+    </Columns>
+</MudDataGrid>
+
+@code {
+    private List<ConsecutivoDto> _items = new();
+    private int _pageSize = 10;
+
+    private async Task<GridData<ConsecutivoDto>> LoadData()
+    {
+        var items = await ConsecutivoService.GetAllAsync();
+        _items = items.ToList();
+        return new GridData<ConsecutivoDto> { Items = _items, TotalItems = _items.Count };
+    }
+
+    private async Task OpenCreateDialog()
+    {
+        var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true };
+        var dialog = await DialogService.ShowAsync<ConsecutivoFormDialog>("Nuevo Consecutivo", options);
+        var result = await dialog.Result;
+        if (!result.Canceled && result.Data is CreateConsecutivoRequest request)
+        {
+            var created = await ConsecutivoService.CreateAsync(request);
+            if (created is not null)
+            {
+                Snackbar.Add("Consecutivo creado exitosamente", Severity.Success);
+                await LoadData();
+            }
+        }
+    }
+
+    private async Task OpenEditDialog(ConsecutivoDto item)
+    {
+        var parameters = new DialogParameters { ["Item"] = item };
+        var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true };
+        var dialog = await DialogService.ShowAsync<ConsecutivoFormDialog>("Editar Consecutivo", parameters, options);
+        var result = await dialog.Result;
+        if (!result.Canceled && result.Data is UpdateConsecutivoRequest request)
+        {
+            var updated = await ConsecutivoService.UpdateAsync(item.Id, request);
+            if (updated is not null)
+            {
+                Snackbar.Add("Consecutivo actualizado exitosamente", Severity.Success);
+                await LoadData();
+            }
+        }
+    }
+
+    private async Task ConfirmDelete(ConsecutivoDto item)
+    {
+        var result = await ConsecutivoService.DeleteAsync(item.Id);
+        if (result)
+        {
+            Snackbar.Add("Consecutivo eliminado exitosamente", Severity.Success);
+            await LoadData();
+        }
+    }
+}

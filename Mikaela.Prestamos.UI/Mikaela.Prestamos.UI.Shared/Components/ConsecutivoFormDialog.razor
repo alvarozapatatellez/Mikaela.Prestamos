@@ -1,0 +1,126 @@
+@using Mikaela.Prestamos.UI.Shared.Models.DTOs
+@using Mikaela.Prestamos.UI.Shared.Services
+
+<MudDialog>
+    <TitleContent>
+        <MudText Typo="Typo.h5">@(Item is null ? "Nuevo Consecutivo" : "Editar Consecutivo")</MudText>
+    </TitleContent>
+    <DialogContent>
+        <MudForm @ref="_form" @bind-IsValid="_formValid">
+            <MudStack Spacing="3">
+                <MudTextField @bind-Value="_model.Codigo"
+                              Label="Código"
+                              Variant="Variant.Outlined"
+                              Required="true"
+                              RequiredError="El código es requerido"
+                              Disabled="Item is not null" />
+                <MudSelect T="string"
+                           @bind-Value="_model.Entidad"
+                           Label="Entidad / Módulo"
+                           Variant="Variant.Outlined"
+                           Clearable="true"
+                           Placeholder="Seleccione la entidad"
+                           Disabled="Item is not null">
+                    @foreach (var entidad in _entidades)
+                    {
+                        <MudSelectItem T="string" Value="@entidad.Codigo">@entidad.Nombre</MudSelectItem>
+                    }
+                </MudSelect>
+                <MudTextField @bind-Value="_model.Prefijo"
+                              Label="Prefijo"
+                              Variant="Variant.Outlined"
+                              Placeholder="Ej: CLI-" />
+                <MudTextField @bind-Value="_model.Sufijo"
+                              Label="Sufijo"
+                              Variant="Variant.Outlined" />
+                <MudNumericField @bind-Value="_model.Longitud"
+                                 Label="Longitud (padding de ceros)"
+                                 Variant="Variant.Outlined"
+                                 Required="true"
+                                 RequiredError="La longitud es requerida"
+                                 Min="1" />
+                <MudNumericField @bind-Value="_model.ValorActual"
+                                 Label="Valor Actual"
+                                 Variant="Variant.Outlined"
+                                 Required="true"
+                                 RequiredError="El valor actual es requerido"
+                                 Min="0" />
+            </MudStack>
+        </MudForm>
+    </DialogContent>
+    <DialogActions>
+        <MudButton Variant="Variant.Text" Color="Color.Default" OnClick="Cancel">Cancelar</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(!_formValid)" OnClick="Save">Guardar</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    private MudForm? _form;
+    private bool _formValid;
+
+    [Parameter] public ConsecutivoDto? Item { get; set; }
+
+    [Inject] private ICatalogoService CatalogoService { get; set; } = null!;
+
+    private ConsecutivoFormModel _model = new();
+    private List<CatalogoItemDto> _entidades = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        _entidades = await CatalogoService.GetEntidadesConsecutivoAsync();
+
+        if (Item is not null)
+        {
+            _model = new ConsecutivoFormModel
+            {
+                Codigo = Item.Codigo,
+                Entidad = Item.Entidad,
+                Prefijo = Item.Prefijo,
+                Sufijo = Item.Sufijo,
+                Longitud = Item.Longitud,
+                ValorActual = Item.ValorActual,
+            };
+        }
+    }
+
+    private void Cancel() => MudDialog.Cancel();
+
+    private void Save()
+    {
+        if (Item is null)
+        {
+            MudDialog.Close(DialogResult.Ok(new CreateConsecutivoRequest
+            {
+                Codigo = _model.Codigo,
+                Entidad = _model.Entidad,
+                Prefijo = _model.Prefijo,
+                Sufijo = _model.Sufijo,
+                Longitud = _model.Longitud,
+                ValorActual = _model.ValorActual,
+            }));
+        }
+        else
+        {
+            MudDialog.Close(DialogResult.Ok(new UpdateConsecutivoRequest
+            {
+                Entidad = _model.Entidad,
+                Prefijo = _model.Prefijo,
+                Sufijo = _model.Sufijo,
+                Longitud = _model.Longitud,
+                ValorActual = _model.ValorActual,
+            }));
+        }
+    }
+
+    private class ConsecutivoFormModel
+    {
+        public string Codigo { get; set; } = string.Empty;
+        public string? Entidad { get; set; }
+        public string? Prefijo { get; set; }
+        public string? Sufijo { get; set; }
+        public int Longitud { get; set; } = 6;
+        public int ValorActual { get; set; } = 0;
+    }
+}

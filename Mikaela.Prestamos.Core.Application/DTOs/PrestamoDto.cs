@@ -3,6 +3,7 @@ namespace Mikaela.Prestamos.Core.Application.DTOs
     public class PrestamoListDto
     {
         public Guid Id { get; set; }
+        public string Codigo { get; set; } = string.Empty;
         public string NumeroContrato { get; set; } = string.Empty;
         public Guid ClienteId { get; set; }
         public string ClienteNombre { get; set; } = string.Empty;
@@ -27,6 +28,7 @@ namespace Mikaela.Prestamos.Core.Application.DTOs
     public class PrestamoDetalleDto
     {
         public Guid Id { get; set; }
+        public string Codigo { get; set; } = string.Empty;
         public Guid SolicitudId { get; set; }
         public Guid ClienteId { get; set; }
         public string ClienteNombre { get; set; } = string.Empty;

@@ -1,5 +1,8 @@
 ﻿@inherits LayoutComponentBase
+@using Mikaela.Prestamos.UI.Shared.Components
 @inject IAuthService AuthService
+@inject IConsecutivoService ConsecutivoService
+@inject IDialogService DialogService
 @inject NavigationManager Navigation
 
 <MudThemeProvider @bind-IsDarkMode="_isDarkMode" Theme="_theme" />
@@ -106,6 +109,35 @@
         var user = await AuthService.GetCurrentUserAsync();
         _tenantName = user?.TenantName ?? "";
         _userName = user?.FullName ?? user?.Email;
+
+        if (user is not null)
+        {
+            await CheckOnboardingAsync();
+        }
+    }
+
+    private async Task CheckOnboardingAsync()
+    {
+        try
+        {
+            var consecutivos = await ConsecutivoService.GetAllAsync();
+            if (consecutivos.Count == 0)
+            {
+                var options = new DialogOptions
+                {
+                    MaxWidth = MaxWidth.Small,
+                    FullWidth = true,
+                    CloseOnEscapeKey = true,
+                    BackdropClick = true,
+                    NoHeader = false
+                };
+                await DialogService.ShowAsync<OnboardingDialog>("Configuración Inicial", options);
+            }
+        }
+        catch
+        {
+            // Si falla la verificación, no bloquear la UI.
+        }
     }
 
     private void _drawerToggle()

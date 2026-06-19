@@ -70,6 +70,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
             return new PrestamoListDto
             {
                 Id = p.Id,
+                Codigo = p.Codigo,
                 NumeroContrato = p.Contrato?.NumeroContrato ?? string.Empty,
                 ClienteId = p.ClienteId,
                 ClienteNombre = p.Cliente?.NombreCompleto ?? string.Empty,
@@ -97,7 +98,8 @@ namespace Mikaela.Prestamos.Core.Application.Services
             return new PrestamoDetalleDto
             {
                 Id = p.Id,
-                SolicitudId = p.SolicitudId,
+                Codigo = p.Codigo,
+                SolicitudId = p.SolicitudId ?? Guid.Empty,
                 ClienteId = p.ClienteId,
                 ClienteNombre = p.Cliente?.NombreCompleto ?? string.Empty,
                 ClienteDocumento = p.Cliente?.NumeroDocumento ?? string.Empty,

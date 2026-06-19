@@ -5,6 +5,7 @@
 .env.local
 .env.*.local
 .env.*.example
+dev-start.*
 
 # ── Docker ───────────────────────────────────────────────
 docker-compose.override.yml

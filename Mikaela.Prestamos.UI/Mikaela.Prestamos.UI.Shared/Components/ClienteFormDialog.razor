@@ -17,52 +17,48 @@
                 </MudItem>
 
                 <MudItem xs="12" sm="6">
-                    <MudSelect @bind-Value="_tipoPersonaId"
+                    <MudSelect T="Guid?" @bind-Value="_tipoPersonaId"
                                Label="Tipo de Persona *"
                                Variant="Variant.Outlined"
                                Required="true"
                                RequiredError="Seleccione el tipo de persona"
+                               Placeholder="Seleccione el tipo de persona"
                                FullWidth="true">
-                        <MudSelectItem Value="Guid.Empty">
-                            <MudText Class="text-muted">Seleccione un tipo de persona...</MudText>
-                        </MudSelectItem>
                         @if (_tiposPersona is not null)
                         {
                             @foreach (var tp in _tiposPersona)
                             {
-                                <MudSelectItem Value="tp.Id">@tp.Nombre</MudSelectItem>
+                                <MudSelectItem T="Guid?" Value="(Guid?)tp.Id">@tp.Nombre</MudSelectItem>
                             }
                         }
                     </MudSelect>
                 </MudItem>
 
                 <MudItem xs="12" sm="6">
-                    <MudRadioGroup @bind-SelectedOption="_esNacionalRadio"
-                                   T="bool?"
+                    <MudRadioGroup @bind-Value="EsNacionalProp"
+                                   T="bool"
                                    Color="Color.Primary">
                         <MudText Typo="Typo.body2" Class="mb-1">Nacionalidad</MudText>
                         <MudStack Row="true" Spacing="3">
-                            <MudRadio T="bool?" Color="Color.Primary" Value="@((bool?)true)">Nacional</MudRadio>
-                            <MudRadio T="bool?" Color="Color.Primary" Value="@((bool?)false)">Extranjero</MudRadio>
+                            <MudRadio Color="Color.Primary" Value="true">Nacional</MudRadio>
+                            <MudRadio Color="Color.Primary" Value="false">Extranjero</MudRadio>
                         </MudStack>
                     </MudRadioGroup>
                 </MudItem>
 
                 <MudItem xs="12" sm="6">
-                    <MudSelect @bind-Value="_tipoDocumentoId"
+                    <MudSelect T="Guid?" @bind-Value="_tipoDocumentoId"
                                Label="Tipo de Documento *"
                                Variant="Variant.Outlined"
                                Required="true"
                                RequiredError="Seleccione un tipo de documento"
+                               Placeholder="Seleccione el tipo de documento"
                                FullWidth="true">
-                        <MudSelectItem Value="Guid.Empty">
-                            <MudText Class="text-muted">Seleccione un tipo de documento...</MudText>
-                        </MudSelectItem>
                         @if (_tiposDocumento is not null)
                         {
                             @foreach (var td in _tiposDocumento)
                             {
-                                <MudSelectItem Value="td.Id">@td.Nombre</MudSelectItem>
+                                <MudSelectItem T="Guid?" Value="(Guid?)td.Id">@td.Nombre</MudSelectItem>
                             }
                         }
                     </MudSelect>
@@ -81,11 +77,9 @@
                     <MudSelect @bind-Value="_clasificacionId"
                                Label="Clasificación"
                                Variant="Variant.Outlined"
+                               Placeholder="Seleccione la clasificación"
                                FullWidth="true"
                                T="Guid?">
-                        <MudSelectItem Value="@((Guid?)null)">
-                            <MudText Class="text-muted">Seleccione una clasificación...</MudText>
-                        </MudSelectItem>
                         @if (_clasificaciones is not null)
                         {
                             @foreach (var c in _clasificaciones)
@@ -164,11 +158,26 @@
     private bool _formValid;
     private bool _isEdit;
     private string _name = "";
-    private Guid _tipoPersonaId;
-    private bool? _esNacionalRadio = true;
-    private bool _esNacionalRadioValue => _esNacionalRadio ?? true;
+    private Guid? _tipoPersonaId;
+
+    private bool _esNacionalRadio = true;
+
+    // IMPLEMENTACIÓN DE PROPIEDAD INTERMEDIA PARA EVITAR EL BUG DEL MUDFORM
+    private bool EsNacionalProp
+    {
+        get => _esNacionalRadio;
+        set
+        {
+            if (_esNacionalRadio != value)
+            {
+                _esNacionalRadio = value;
+                StateHasChanged();
+            }
+        }
+    }
+
     private string _documentNumber = "";
-    private Guid _tipoDocumentoId;
+    private Guid? _tipoDocumentoId;
     private Guid? _clasificacionId;
     private string _email = "";
     private string _phone = "";
@@ -188,11 +197,11 @@
 
     private string GetDocHelperText()
     {
-        if (!_esNacionalRadioValue)
+        if (!_esNacionalRadio)
             return "Formato libre para extranjeros";
-        if (_tipoDocumentoId == Guid.Empty)
+        if (!_tipoDocumentoId.HasValue)
             return "Seleccione un tipo de documento primero";
-        var selected = _tiposDocumento?.FirstOrDefault(t => t.Id == _tipoDocumentoId);
+        var selected = _tiposDocumento?.FirstOrDefault(t => t.Id == _tipoDocumentoId.Value);
         if (selected is not null && EsCedula(selected))
             return "Formato: 000-000000-0000X (X = cualquier letra)";
         return "Formato libre";
@@ -200,16 +209,15 @@
 
     protected override async Task OnInitializedAsync()
     {
-        _tiposDocumento = await CatalogoService.GetTiposDocumentoAsync();
-        _tiposPersona = await CatalogoService.GetTiposPersonaAsync();
-        _clasificaciones = await CatalogoService.GetClasificacionesClienteAsync();
-
         if (Item is not null)
         {
             _isEdit = true;
             _name = Item.NombreCompleto;
             _tipoPersonaId = Item.TipoPersonaId;
+
+            // Seteamos el valor original
             _esNacionalRadio = Item.EsNacional;
+
             _tipoDocumentoId = Item.TipoDocumentoId;
             _documentNumber = Item.NumeroDocumento;
             _clasificacionId = Item.ClasificacionId;
@@ -219,6 +227,15 @@
             _latitud = Item.Latitud;
             _longitud = Item.Longitud;
         }
+        else
+        {
+            _isEdit = false;
+            _esNacionalRadio = true;
+        }
+
+        _tiposDocumento = await CatalogoService.GetTiposDocumentoAsync();
+        _tiposPersona = await CatalogoService.GetTiposPersonaAsync();
+        _clasificaciones = await CatalogoService.GetClasificacionesClienteAsync();
     }
 
     private string? ValidateEmail(string? value)
@@ -252,9 +269,9 @@
             MudDialog.Close(DialogResult.Ok(new UpdateClienteRequest
             {
                 NombreCompleto = _name,
-                TipoPersonaId = _tipoPersonaId,
-                EsNacional = _esNacionalRadioValue,
-                TipoDocumentoId = _tipoDocumentoId,
+                TipoPersonaId = _tipoPersonaId!.Value,
+                EsNacional = _esNacionalRadio, // Sigue usando la variable interna sincronizada
+                TipoDocumentoId = _tipoDocumentoId!.Value,
                 NumeroDocumento = _documentNumber,
                 ClasificacionId = _clasificacionId,
                 Telefono = _phone,
@@ -269,9 +286,9 @@
             MudDialog.Close(DialogResult.Ok(new CreateClienteRequest
             {
                 NombreCompleto = _name,
-                TipoPersonaId = _tipoPersonaId,
-                EsNacional = _esNacionalRadioValue,
-                TipoDocumentoId = _tipoDocumentoId,
+                TipoPersonaId = _tipoPersonaId!.Value,
+                EsNacional = _esNacionalRadio,
+                TipoDocumentoId = _tipoDocumentoId!.Value,
                 NumeroDocumento = _documentNumber,
                 ClasificacionId = _clasificacionId,
                 Telefono = _phone,

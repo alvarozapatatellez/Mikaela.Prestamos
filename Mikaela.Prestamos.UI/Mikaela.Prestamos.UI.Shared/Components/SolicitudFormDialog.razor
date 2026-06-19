@@ -13,6 +13,7 @@
                            Variant="Variant.Outlined"
                            Required="true"
                            RequiredError="Debe seleccionar un cliente"
+                           Placeholder="Seleccione el cliente"
                            ToStringFunc="@(c => _clientes?.FirstOrDefault(x => x.Id == c)?.NombreCompleto ?? "")">
                     @foreach (var cli in _clientes ?? new())
                     {

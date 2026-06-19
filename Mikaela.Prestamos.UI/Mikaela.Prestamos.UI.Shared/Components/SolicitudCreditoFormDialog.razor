@@ -1,0 +1,343 @@
+@using Mikaela.Prestamos.UI.Shared.Models.DTOs
+@using Mikaela.Prestamos.UI.Shared.Services
+@inject IClienteService ClienteService
+@inject IPrestamoService PrestamoService
+@inject ICatalogoService CatalogoService
+
+<MudDialog>
+    <TitleContent>
+        <MudText Typo="Typo.h5">Nueva Solicitud de Crédito</MudText>
+    </TitleContent>
+    <DialogContent>
+        <MudForm @ref="_form" @bind-IsValid="_formValid">
+            <MudStack Spacing="3">
+                <MudSelect T="string" @bind-Value="_tipoOperacion"
+                           Label="Tipo de Operación"
+                           Variant="Variant.Outlined"
+                           Required="true"
+                           Placeholder="Seleccione el tipo de operación">
+                    <MudSelectItem T="string" Value="@("Nuevo")">Nuevo cliente / cliente existente</MudSelectItem>
+                    <MudSelectItem T="string" Value="@("Renovacion")">Renovación de préstamo</MudSelectItem>
+                </MudSelect>
+
+                @if (_tipoOperacion == "Renovacion")
+                {
+                    <MudSelect T="Guid?" Value="_selectedClienteId"
+                               ValueChanged="OnClienteChanged"
+                               Label="Cliente"
+                               Variant="Variant.Outlined"
+                               Required="true"
+                               RequiredError="Debe seleccionar un cliente"
+                               Placeholder="Seleccione el cliente"
+                               ToStringFunc="@(c => _clientes?.FirstOrDefault(x => x.Id == c)?.NombreCompleto ?? "")">
+                        @foreach (var cli in _clientes ?? new())
+                        {
+                            <MudSelectItem T="Guid?" Value="(Guid?)cli.Id">@cli.NombreCompleto - @cli.NumeroDocumento</MudSelectItem>
+                        }
+                    </MudSelect>
+
+                    <MudSelect T="Guid?" @bind-Value="_model.PrestamoId"
+                               Label="Préstamo a renovar"
+                               Variant="Variant.Outlined"
+                               Required="true"
+                               RequiredError="Debe seleccionar un préstamo"
+                               Placeholder="Seleccione el préstamo"
+                               ToStringFunc="@(p => _prestamos?.FirstOrDefault(x => x.Id == p)?.NumeroContrato ?? "")">
+                        @foreach (var pres in _prestamos ?? new())
+                        {
+                            <MudSelectItem T="Guid?" Value="(Guid?)pres.Id">@pres.NumeroContrato - Saldo: @pres.SaldoPendiente.ToString("N2")</MudSelectItem>
+                        }
+                    </MudSelect>
+                }
+                else
+                {
+                    <MudSwitch @bind-Value="_esClienteExistente"
+                               Color="Color.Primary"
+                               Label="Cliente existente" />
+
+                    @if (_esClienteExistente)
+                    {
+                        <MudSelect T="Guid?" @bind-Value="_model.ClienteId"
+                                   Label="Cliente"
+                                   Variant="Variant.Outlined"
+                                   Required="true"
+                                   RequiredError="Debe seleccionar un cliente"
+                                   Placeholder="Seleccione el cliente"
+                                   ToStringFunc="@(c => _clientes?.FirstOrDefault(x => x.Id == c)?.NombreCompleto ?? "")">
+                            @foreach (var cli in _clientes ?? new())
+                            {
+                                <MudSelectItem T="Guid?" Value="(Guid?)cli.Id">@cli.NombreCompleto - @cli.NumeroDocumento</MudSelectItem>
+                            }
+                        </MudSelect>
+                    }
+                }
+
+                <MudTabs Elevation="2" Rounded="true" ApplyEffectsToContainer="true" PanelClass="pa-4">
+                    <MudTabPanel Text="Persona" Icon="@Icons.Material.Filled.Person">
+                        <MudGrid Spacing="2">
+                            <MudItem xs="12" md="6">
+                                <MudTextField @bind-Value="_model.NombreSolicitante"
+                                              Label="Nombre completo"
+                                              Variant="Variant.Outlined"
+                                              Required="@RequiereDatosPersona"
+                                              RequiredError="El nombre es requerido" />
+                            </MudItem>
+                            <MudItem xs="12" md="6">
+                                <MudSelect T="Guid?" @bind-Value="_model.TipoDocumentoId"
+                                           Label="Tipo de documento"
+                                           Variant="Variant.Outlined"
+                                           Required="@RequiereDatosPersona"
+                                           RequiredError="El tipo de documento es requerido"
+                                           Placeholder="Seleccione el tipo de documento">
+                                    @foreach (var td in _tiposDocumento ?? new())
+                                    {
+                                        <MudSelectItem T="Guid?" Value="(Guid?)td.Id">@td.Nombre</MudSelectItem>
+                                    }
+                                </MudSelect>
+                            </MudItem>
+                            <MudItem xs="12" md="6">
+                                <MudTextField @bind-Value="_model.NumeroDocumento"
+                                              Label="Número de documento"
+                                              Variant="Variant.Outlined"
+                                              Required="@RequiereDatosPersona"
+                                              RequiredError="El número de documento es requerido" />
+                            </MudItem>
+                            <MudItem xs="12" md="6">
+                                <MudTextField @bind-Value="_model.Telefono"
+                                              Label="Teléfono"
+                                              Variant="Variant.Outlined" />
+                            </MudItem>
+                            <MudItem xs="12" md="6">
+                                <MudTextField @bind-Value="_model.Email"
+                                              Label="Correo electrónico"
+                                              Variant="Variant.Outlined" />
+                            </MudItem>
+                            <MudItem xs="12" md="6">
+                                <MudSelect T="string" @bind-Value="_model.EstadoCivil"
+                                           Label="Estado civil"
+                                           Variant="Variant.Outlined"
+                                           Placeholder="Seleccione el estado civil">
+                                    <MudSelectItem T="string" Value="@("Soltero")">Soltero</MudSelectItem>
+                                    <MudSelectItem T="string" Value="@("Casado")">Casado</MudSelectItem>
+                                </MudSelect>
+                            </MudItem>
+                            <MudItem xs="12">
+                                <MudTextField @bind-Value="_model.Direccion"
+                                              Label="Dirección de vivienda"
+                                              Variant="Variant.Outlined"
+                                              Lines="2" />
+                            </MudItem>
+                            <MudItem xs="12" md="6">
+                                <MudTextField @bind-Value="_model.TiempoResidencia"
+                                              Label="Tiempo de residir en la vivienda"
+                                              Variant="Variant.Outlined"
+                                              Placeholder="Ej: 5 años" />
+                            </MudItem>
+                        </MudGrid>
+                    </MudTabPanel>
+
+                    @if (_model.EstadoCivil == "Casado")
+                    {
+                        <MudTabPanel Text="Cónyuge" Icon="@Icons.Material.Filled.People">
+                            <MudGrid Spacing="2">
+                                <MudItem xs="12" md="6">
+                                    <MudTextField @bind-Value="_model.NombreConyugue"
+                                                  Label="Nombre del cónyuge"
+                                                  Variant="Variant.Outlined" />
+                                </MudItem>
+                                <MudItem xs="12" md="6">
+                                    <MudTextField @bind-Value="_model.TelefonoConyugue"
+                                                  Label="Teléfono del cónyuge"
+                                                  Variant="Variant.Outlined" />
+                                </MudItem>
+                            </MudGrid>
+                        </MudTabPanel>
+                    }
+
+                    <MudTabPanel Text="Negocio" Icon="@Icons.Material.Filled.Store">
+                        <MudGrid Spacing="2">
+                            <MudItem xs="12">
+                                <MudSwitch @bind-Value="_model.TieneNegocio"
+                                           Color="Color.Primary"
+                                           Label="¿Tiene negocio?" />
+                            </MudItem>
+                            @if (_model.TieneNegocio)
+                            {
+                                <MudItem xs="12" md="6">
+                                    <MudTextField @bind-Value="_model.NombreNegocio"
+                                                  Label="Nombre del negocio"
+                                                  Variant="Variant.Outlined" />
+                                </MudItem>
+                                <MudItem xs="12" md="6">
+                                    <MudNumericField @bind-Value="_model.AntiguedadNegocioMeses"
+                                                     Label="Antigüedad (meses)"
+                                                     Variant="Variant.Outlined"
+                                                     Min="0" />
+                                </MudItem>
+                                <MudItem xs="12" md="6">
+                                    <MudTextField @bind-Value="_model.DireccionNegocio"
+                                                  Label="Dirección del negocio"
+                                                  Variant="Variant.Outlined" />
+                                </MudItem>
+                                <MudItem xs="12" md="6">
+                                    <MudTextField @bind-Value="_model.TelefonoNegocio"
+                                                  Label="Teléfono del negocio"
+                                                  Variant="Variant.Outlined" />
+                                </MudItem>
+                            }
+                        </MudGrid>
+                    </MudTabPanel>
+
+                    <MudTabPanel Text="Crédito" Icon="@Icons.Material.Filled.AttachMoney">
+                        <MudGrid Spacing="2">
+                            <MudItem xs="12" md="6">
+                                <MudNumericField @bind-Value="_model.MontoSolicitado"
+                                                 Label="Monto solicitado"
+                                                 Variant="Variant.Outlined"
+                                                 Required="true"
+                                                 RequiredError="El monto es requerido"
+                                                 Min="1" />
+                            </MudItem>
+                            <MudItem xs="12" md="6">
+                                <MudSelect T="Guid?" @bind-Value="_tipoCuotaId"
+                                           Label="Tipo de cuota"
+                                           Variant="Variant.Outlined"
+                                           Required="true"
+                                           RequiredError="El tipo de cuota es requerido"
+                                           Placeholder="Seleccione el tipo de cuota">
+                                    @foreach (var tc in _tiposCuota ?? new())
+                                    {
+                                        <MudSelectItem T="Guid?" Value="(Guid?)tc.Id">@tc.Nombre</MudSelectItem>
+                                    }
+                                </MudSelect>
+                            </MudItem>
+                            <MudItem xs="12" md="6">
+                                <MudNumericField @bind-Value="_model.Plazo"
+                                                 Label="Plazo (número de cuotas)"
+                                                 Variant="Variant.Outlined"
+                                                 Required="true"
+                                                 RequiredError="El plazo es requerido"
+                                                 Min="1" />
+                            </MudItem>
+                            <MudItem xs="12" md="6">
+                                <MudNumericField @bind-Value="_model.TasaInteres"
+                                                 Label="Tasa de interés (%)"
+                                                 Variant="Variant.Outlined"
+                                                 Required="true"
+                                                 RequiredError="La tasa es requerida" />
+                            </MudItem>
+                            <MudItem xs="12" md="6">
+                                <MudSelect T="Guid?" @bind-Value="_tipoPrestamoId"
+                                           Label="Tipo de préstamo"
+                                           Variant="Variant.Outlined"
+                                           Required="true"
+                                           RequiredError="El tipo de préstamo es requerido"
+                                           Placeholder="Seleccione el tipo de préstamo">
+                                    @foreach (var tp in _tiposPrestamo ?? new())
+                                    {
+                                        <MudSelectItem T="Guid?" Value="(Guid?)tp.Id">@tp.Nombre</MudSelectItem>
+                                    }
+                                </MudSelect>
+                            </MudItem>
+                            <MudItem xs="12" md="6">
+                                <MudSelect T="Guid" @bind-Value="_model.MonedaId"
+                                           Label="Moneda"
+                                           Variant="Variant.Outlined"
+                                           Required="true"
+                                           RequiredError="La moneda es requerida"
+                                           Placeholder="Seleccione la moneda">
+                                    @foreach (var m in _monedas ?? new())
+                                    {
+                                        <MudSelectItem T="Guid" Value="m.Id">@m.Nombre (@m.Codigo)</MudSelectItem>
+                                    }
+                                </MudSelect>
+                            </MudItem>
+                        </MudGrid>
+                    </MudTabPanel>
+
+                    <MudTabPanel Text="Firma" Icon="@Icons.Material.Filled.Draw">
+                        <MudTextField @bind-Value="_model.FirmaBase64"
+                                      Label="Firma del solicitante (base64)"
+                                      Variant="Variant.Outlined"
+                                      Lines="3" />
+                    </MudTabPanel>
+                </MudTabs>
+            </MudStack>
+        </MudForm>
+    </DialogContent>
+    <DialogActions>
+        <MudButton Variant="Variant.Text" Color="Color.Default" OnClick="Cancel">Cancelar</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(!_formValid)" OnClick="Save">Crear Solicitud</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    private MudForm? _form;
+    private bool _formValid;
+    private string _tipoOperacion = "Nuevo";
+    private bool _esClienteExistente;
+    private Guid? _selectedClienteId;
+
+    private List<ClienteDto>? _clientes;
+    private List<PrestamoListDto>? _prestamos;
+    private List<CatalogoItemDto>? _tiposDocumento;
+    private List<CatalogoItemDto>? _tiposCuota;
+    private List<CatalogoItemDto>? _tiposPrestamo;
+    private List<CatalogoItemDto>? _monedas;
+
+    private Guid? _tipoCuotaId;
+    private Guid? _tipoPrestamoId;
+
+    private CreateSolicitudCreditoRequest _model = new();
+
+    private bool RequiereDatosPersona => _tipoOperacion != "Renovacion" && !_esClienteExistente;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _clientes = await ClienteService.GetAllAsync();
+        _tiposDocumento = await CatalogoService.GetTiposDocumentoAsync();
+        _tiposCuota = await CatalogoService.GetTiposCuotaAsync();
+        _tiposPrestamo = await CatalogoService.GetTiposPrestamoAsync();
+        _monedas = await CatalogoService.GetMonedasAsync();
+
+        _model.TipoOperacion = _tipoOperacion;
+        var monedaNio = _monedas?.FirstOrDefault(m => m.Codigo == "NIO")?.Id;
+        if (monedaNio.HasValue)
+            _model.MonedaId = monedaNio.Value;
+    }
+
+    private async Task OnClienteChanged(Guid? clienteId)
+    {
+        _selectedClienteId = clienteId;
+        _model.ClienteId = clienteId;
+        _model.PrestamoId = null;
+        _prestamos = clienteId.HasValue
+            ? await PrestamoService.GetByClienteAsync(clienteId.Value)
+            : null;
+    }
+
+    private void Cancel() => MudDialog.Cancel();
+
+    private async Task Save()
+    {
+        if (_form is not null)
+        {
+            await _form.Validate();
+            if (!_form.IsValid) return;
+        }
+
+        _model.TipoOperacion = _tipoOperacion;
+        _model.TipoCuotaId = _tipoCuotaId!.Value;
+        _model.TipoPrestamoId = _tipoPrestamoId!.Value;
+
+        if (_tipoOperacion != "Renovacion" && !_esClienteExistente)
+        {
+            _model.ClienteId = null;
+            _model.PrestamoId = null;
+        }
+
+        MudDialog.Close(DialogResult.Ok(_model));
+    }
+}

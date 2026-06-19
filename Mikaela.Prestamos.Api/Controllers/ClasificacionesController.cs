@@ -49,6 +49,7 @@ namespace Mikaela.Prestamos.Api.Controllers
 
             var entity = new ClasificacionCliente
             {
+                TenantId = _context.CurrentTenantId,
                 Nombre = request.Nombre,
                 Descripcion = request.Descripcion
             };

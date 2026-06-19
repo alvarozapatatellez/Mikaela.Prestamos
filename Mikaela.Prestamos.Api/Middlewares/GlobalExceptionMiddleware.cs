@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using Merakodesoft.Auth.ApiClient.Exceptions;
 
 namespace Mikaela.Prestamos.Api.Middlewares
 {
@@ -7,11 +8,13 @@ namespace Mikaela.Prestamos.Api.Middlewares
     {
         private readonly RequestDelegate _next;
         private readonly ILogger<GlobalExceptionMiddleware> _logger;
+        private readonly IHostEnvironment _env;
 
-        public GlobalExceptionMiddleware(RequestDelegate next, ILogger<GlobalExceptionMiddleware> logger)
+        public GlobalExceptionMiddleware(RequestDelegate next, ILogger<GlobalExceptionMiddleware> logger, IHostEnvironment env)
         {
             _next = next;
             _logger = logger;
+            _env = env;
         }
 
         public async Task InvokeAsync(HttpContext context)
@@ -25,7 +28,25 @@ namespace Mikaela.Prestamos.Api.Middlewares
                 _logger.LogWarning(ex, "Business rule violation");
                 context.Response.StatusCode = (int)HttpStatusCode.BadRequest;
                 context.Response.ContentType = "application/json";
-                var result = JsonSerializer.Serialize(new { success = false, error = ex.Message });
+                var result = JsonSerializer.Serialize(new
+                {
+                    success = false,
+                    error = ex.Message,
+                    stackTrace = _env.IsDevelopment() ? ex.StackTrace : null
+                });
+                await context.Response.WriteAsync(result);
+            }
+            catch (ApiException ex)
+            {
+                _logger.LogWarning(ex, "Auth API error: {StatusCode} - {Message}", ex.StatusCode, ex.Message);
+                context.Response.StatusCode = ex.StatusCode;
+                context.Response.ContentType = "application/json";
+                var result = JsonSerializer.Serialize(new
+                {
+                    success = false,
+                    error = ex.Message,
+                    stackTrace = _env.IsDevelopment() ? ex.StackTrace : null
+                });
                 await context.Response.WriteAsync(result);
             }
             catch (UnauthorizedAccessException ex)
@@ -41,7 +62,12 @@ namespace Mikaela.Prestamos.Api.Middlewares
                 _logger.LogError(ex, "Unhandled exception");
                 context.Response.StatusCode = (int)HttpStatusCode.InternalServerError;
                 context.Response.ContentType = "application/json";
-                var result = JsonSerializer.Serialize(new { success = false, error = "Ocurrió un error interno" });
+                var result = JsonSerializer.Serialize(new
+                {
+                    success = false,
+                    error = "Ocurrió un error interno",
+                    stackTrace = _env.IsDevelopment() ? ex.StackTrace : null
+                });
                 await context.Response.WriteAsync(result);
             }
         }
