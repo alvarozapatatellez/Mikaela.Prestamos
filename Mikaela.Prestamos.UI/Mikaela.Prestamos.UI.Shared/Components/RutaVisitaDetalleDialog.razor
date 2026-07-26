@@ -1,0 +1,104 @@
+@using Mikaela.Prestamos.UI.Shared.Models.DTOs
+@inject IRutaVisitaService RutaService
+@inject ISnackbar Snackbar
+@inject IDialogService DialogService
+
+<MudDialog>
+    <TitleContent>
+        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+            <MudText Typo="Typo.h5">@Ruta?.Nombre</MudText>
+            <MudChip T="string" Color="@GetEstadoColor(Ruta?.EstadoRutaNombre)" Size="Size.Small">@Ruta?.EstadoRutaNombre</MudChip>
+        </MudStack>
+    </TitleContent>
+    <DialogContent>
+        <MudStack Spacing="3">
+            <MudGrid>
+                <MudItem xs="12" md="6">
+                    <MudText Typo="Typo.body2"><strong>Gestor:</strong> @Ruta?.GestorNombre</MudText>
+                </MudItem>
+                <MudItem xs="12" md="6">
+                    <MudText Typo="Typo.body2"><strong>Fecha:</strong> @Ruta?.Fecha.ToString("dd/MM/yyyy")</MudText>
+                </MudItem>
+            </MudGrid>
+
+            <MudText Typo="Typo.subtitle1">Visitas</MudText>
+            <MudDataGrid Items="@Ruta?.Visitas" Dense="true" Hover="true" Striped="true">
+                <Columns>
+                    <PropertyColumn Property="x => x.FechaProgramada" Title="Programada">
+                        <CellTemplate>
+                            @context.Item.FechaProgramada.ToString("dd/MM/yyyy HH:mm")
+                        </CellTemplate>
+                    </PropertyColumn>
+                    <PropertyColumn Property="x => x.TipoVisitaNombre" Title="Tipo" />
+                    <PropertyColumn Property="x => x.DireccionVisita" Title="Dirección" />
+                    <PropertyColumn Property="x => x.EstadoAgendaNombre" Title="Estado" />
+                    <TemplateColumn Title="Acciones">
+                        <CellTemplate Context="visita">
+                            @if (Ruta?.EstadoRutaNombre == "EnCurso" && visita.Item.EstadoAgendaNombre == "Pendiente")
+                            {
+                                <MudIconButton Icon="@Icons.Material.Filled.PlayArrow" Size="Size.Small" Color="Color.Success" OnClick="() => IniciarVisita(visita.Item)" Title="Iniciar" />
+                            }
+                            else if (Ruta?.EstadoRutaNombre == "EnCurso" && visita.Item.EstadoAgendaNombre == "EnCurso")
+                            {
+                                <MudIconButton Icon="@Icons.Material.Filled.Check" Size="Size.Small" Color="Color.Primary" OnClick="() => CompletarVisita(visita.Item)" Title="Completar" />
+                            }
+                        </CellTemplate>
+                    </TemplateColumn>
+                </Columns>
+                <NoRecordsContent>
+                    <MudText Class="pa-4" Align="Align.Center">No hay visitas en esta ruta</MudText>
+                </NoRecordsContent>
+            </MudDataGrid>
+        </MudStack>
+    </DialogContent>
+    <DialogActions>
+        <MudButton Variant="Variant.Text" Color="Color.Default" OnClick="Close">Cerrar</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    [Parameter] public RutaVisitaDto? Ruta { get; set; }
+
+    private Color GetEstadoColor(string? estado) => estado?.ToLowerInvariant() switch
+    {
+        "programada" => Color.Default,
+        "encurso" => Color.Info,
+        "completada" => Color.Success,
+        "cancelada" => Color.Error,
+        _ => Color.Default
+    };
+
+    private async Task IniciarVisita(AgendaGestionDto visita)
+    {
+        var result = await RutaService.IniciarVisitaAsync(visita.Id, new IniciarVisitaRequest());
+        if (result)
+        {
+            Snackbar.Add("Visita iniciada", Severity.Success);
+            visita.EstadoAgendaNombre = "EnCurso";
+            visita.FechaInicio = DateTime.Now;
+        }
+    }
+
+    private async Task CompletarVisita(AgendaGestionDto visita)
+    {
+        var parameters = new DialogParameters { ["Visita"] = visita };
+        var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true };
+        var dialog = await DialogService.ShowAsync<CompletarVisitaDialog>("Completar Visita", parameters, options);
+        var result = await dialog.Result;
+        if (!result.Canceled && result.Data is CompletarVisitaRequest request)
+        {
+            var success = await RutaService.CompletarVisitaAsync(visita.Id, request);
+            if (success)
+            {
+                Snackbar.Add("Visita completada", Severity.Success);
+                visita.EstadoAgendaNombre = "Realizada";
+                visita.FechaFin = DateTime.Now;
+                visita.Notas = request.Notas;
+            }
+        }
+    }
+
+    private void Close() => MudDialog.Cancel();
+}

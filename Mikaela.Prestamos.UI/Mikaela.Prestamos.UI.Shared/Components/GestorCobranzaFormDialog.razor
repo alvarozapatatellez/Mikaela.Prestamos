@@ -1,8 +1,15 @@
+@using Merakodesoft.Auth.Contracts.DTOs
 @using Mikaela.Prestamos.UI.Shared.Models.DTOs
+@using Mikaela.Prestamos.UI.Shared.Services
+@inject IAdminRoleService RoleService
+@inject IAdminUserService UserService
+@inject ISupervisorGestorService SupervisorService
+@inject IAuthService AuthService
+@inject ISnackbar Snackbar
 
 <MudDialog>
     <TitleContent>
-        <MudText Typo="Typo.h5">@(_isEdit ? "Editar Gestor" : "Nuevo Gestor")</MudText>
+        <MudText Typo="Typo.h5">@(Item is not null ? "Editar Gestor" : "Nuevo Gestor")</MudText>
     </TitleContent>
     <DialogContent>
         <MudForm @ref="_form" @bind-IsValid="_formValid">
@@ -11,20 +18,173 @@
                               Label="Nombre Completo"
                               Variant="Variant.Outlined"
                               Required="true"
-                              RequiredError="El nombre es requerido" />
+                              RequiredError="El nombre es requerido"
+                              Immediate="true" />
                 <MudTextField @bind-Value="_phone"
                               Label="Teléfono"
-                              Variant="Variant.Outlined" />
-                <MudTextField @bind-Value="_email"
-                              Label="Correo Electrónico"
-                              Variant="Variant.Outlined" />
+                              Variant="Variant.Outlined"
+                              Immediate="true" />
+
+                @if (Item is null)
+                {
+                    <MudSelect T="string"
+                               @bind-Value="_mode"
+                               Label="Modo"
+                               Variant="Variant.Outlined"
+                               Required="true">
+                        <MudSelectItem T="string" Value="@NewUserMode">Crear nuevo usuario de Auth</MudSelectItem>
+                        <MudSelectItem T="string" Value="@ExistingUserMode">Vincular usuario existente</MudSelectItem>
+                    </MudSelect>
+
+                    @if (_mode == NewUserMode)
+                    {
+                        <MudText Typo="Typo.body2" Class="mb-n2">Correo Electrónico</MudText>
+                        <MudStack Row="true" AlignItems="AlignItems.Center">
+                            <MudTextField @bind-Value="_emailLocalPart"
+                                          Variant="Variant.Outlined"
+                                          Placeholder="usuario"
+                                           Required="true"
+                                           RequiredError="El correo es requerido"
+                                           Validation="ValidateEmail"
+                                           Immediate="true"
+                                           Style="flex: 1;" />
+                            <MudText Typo="Typo.body1" Class="ml-1">@_emailDomainDisplay</MudText>
+                        </MudStack>
+                        <MudTextField @bind-Value="_password"
+                                      Label="Contraseña"
+                                      Variant="Variant.Outlined"
+                                      InputType="@(_showPassword ? InputType.Text : InputType.Password)"
+                                      Required="true"
+                                      RequiredError="La contraseña es requerida"
+                                      Adornment="Adornment.End"
+                                      AdornmentIcon="@(_showPassword ? Icons.Material.Filled.VisibilityOff : Icons.Material.Filled.Visibility)"
+                                      OnAdornmentClick="TogglePasswordVisibility"
+                                      Immediate="true" />
+                        <MudTextField @bind-Value="_passwordConfirm"
+                                      Label="Confirmar Contraseña"
+                                      Variant="Variant.Outlined"
+                                      InputType="@(_showPassword ? InputType.Text : InputType.Password)"
+                                      Required="true"
+                                      RequiredError="La confirmación de contraseña es requerida"
+                                      Validation="@(new Func<string?, string?>(p => string.IsNullOrEmpty(p) ? null : p == _password ? null : "Las contraseñas no coinciden"))"
+                                      Adornment="Adornment.End"
+                                      AdornmentIcon="@(_showPassword ? Icons.Material.Filled.VisibilityOff : Icons.Material.Filled.Visibility)"
+                                      OnAdornmentClick="TogglePasswordVisibility"
+                                      Immediate="true" />
+                        <MudSelect T="Guid"
+                                   SelectedValues="_selectedRoleIds"
+                                   SelectedValuesChanged="OnSelectedRolesChanged"
+                                   MultiSelection="true"
+                                   Label="Roles"
+                                   Variant="Variant.Outlined"
+                                   AnchorOrigin="Origin.BottomCenter"
+                                   MultiSelectionTextFunc="GetSelectedRolesText">
+                            @foreach (var role in _roles)
+                            {
+                                <MudSelectItem T="Guid" Value="@role.RoleId">@role.Name</MudSelectItem>
+                            }
+                        </MudSelect>
+                    }
+                    else
+                    {
+                        <MudSelect T="UserDto"
+                                   @bind-Value="_selectedUser"
+                                   Label="Usuario de Auth"
+                                   Variant="Variant.Outlined"
+                                   Required="true"
+                                   RequiredError="Debe seleccionar un usuario">
+                            @foreach (var user in _authUsers)
+                            {
+                                <MudSelectItem T="UserDto" Value="@user">@GetUserDisplayText(user)</MudSelectItem>
+                            }
+                        </MudSelect>
+
+                        @if (_selectedUser is not null)
+                        {
+                            <MudAlert Severity="Severity.Info" Dense="true">
+                                Usuario seleccionado: <strong>@_selectedUser.FullName</strong> (@_selectedUser.Email)
+                            </MudAlert>
+                        }
+                    }
+                }
+                else
+                {
+                    <MudTextField @bind-Value="_email"
+                                  Label="Correo Electrónico"
+                                  Variant="Variant.Outlined" />
+                }
+
+                @if (Item is not null && string.IsNullOrWhiteSpace(Item?.AuthUserId))
+                {
+                    <MudDivider Class="my-2" />
+                    <MudAlert Severity="Severity.Warning" Dense="true">
+                        Este gestor no está vinculado a un usuario de Auth, por lo que no se le pueden asignar supervisores.
+                    </MudAlert>
+                }
+
+                @if (ShouldShowSupervisors())
+                {
+                    <MudDivider Class="my-2" />
+                    <MudText Typo="Typo.subtitle2">Supervisores asignados</MudText>
+
+                    @if (_supervisors.Any())
+                    {
+                        <MudStack Row="true" Wrap="Wrap.Wrap" Spacing="1">
+                            @foreach (var supervisor in _supervisors)
+                            {
+                                @if (_canEditSupervisors)
+                                {
+                                    <MudChip T="string" Color="Color.Info" Size="Size.Small"
+                                             OnClose="() => RemoveSupervisor(supervisor)">
+                                        @supervisor.FullName (@supervisor.Email)
+                                    </MudChip>
+                                }
+                                else
+                                {
+                                    <MudChip T="string" Color="Color.Info" Size="Size.Small">
+                                        @supervisor.FullName (@supervisor.Email)
+                                    </MudChip>
+                                }
+                            }
+                        </MudStack>
+                    }
+                    else
+                    {
+                        <MudText Typo="Typo.body2" Color="Color.Secondary">Este gestor no tiene supervisores asignados.</MudText>
+                    }
+
+                    @if (_canEditSupervisors)
+                    {
+                        @if (_availableSupervisors.Any())
+                        {
+                            <MudSelect T="UserDto"
+                                       @bind-Value="_selectedSupervisor"
+                                       Label="Agregar supervisor"
+                                       Variant="Variant.Outlined"
+                                       Clearable="true"
+                                       ToStringFunc="@GetSupervisorDisplayText">
+                                @foreach (var supervisor in _availableSupervisors)
+                                {
+                                    <MudSelectItem T="UserDto" Value="@supervisor">@GetSupervisorDisplayText(supervisor)</MudSelectItem>
+                                }
+                            </MudSelect>
+                            <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small" OnClick="AddSelectedSupervisor" Disabled="@(_selectedSupervisor is null)">
+                                Agregar
+                            </MudButton>
+                        }
+                        else if (_supervisors.Any())
+                        {
+                            <MudText Typo="Typo.body2" Color="Color.Secondary">No hay más supervisores disponibles.</MudText>
+                        }
+                    }
+                }
             </MudStack>
         </MudForm>
     </DialogContent>
     <DialogActions>
         <MudButton Variant="Variant.Text" Color="Color.Default" OnClick="Cancel">Cancelar</MudButton>
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(!_formValid)" OnClick="Save">
-            @(_isEdit ? "Guardar" : "Crear")
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(!IsFormValid())" OnClick="Save">
+            @(Item is not null ? "Guardar" : "Crear")
         </MudButton>
     </DialogActions>
 </MudDialog>
@@ -32,31 +192,226 @@
 @code {
     [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
 
+    private const string NewUserMode = "nuevo";
+    private const string ExistingUserMode = "existente";
+
     private MudForm? _form;
     private bool _formValid;
-    private bool _isEdit;
+
     private string _name = "";
     private string? _phone;
     private string? _email;
 
-    [Parameter] public GestorCobranzaDto? Item { get; set; }
+    private string _mode = NewUserMode;
 
-    protected override void OnInitialized()
+    private string _emailLocalPart = "";
+    private string _emailDomainDisplay = "";
+    private string _password = "";
+    private string _passwordConfirm = "";
+    private bool _showPassword;
+    private IReadOnlyCollection<Guid> _selectedRoleIds = new List<Guid>();
+    private List<RoleDto> _roles = new();
+
+    private List<UserDto> _authUsers = new();
+    private UserDto? _selectedUser;
+
+    private List<SupervisorInfoDto> _supervisors = new();
+    private List<UserDto> _availableSupervisors = new();
+    private UserDto? _selectedSupervisor;
+    private bool _canEditSupervisors;
+
+    [Parameter] public GestorCobranzaDto? Item { get; set; }
+    [Parameter] public string TenantEmailDomain { get; set; } = "";
+
+    protected override async Task OnInitializedAsync()
     {
+        _emailDomainDisplay = TenantEmailDomain;
+
+        var currentUser = await AuthService.GetCurrentUserAsync();
+        _canEditSupervisors = currentUser?.Permissions.Contains("Supervisores.Manage") ?? false;
+
         if (Item is not null)
         {
-            _isEdit = true;
             _name = Item.NombreCompleto;
             _phone = Item.Telefono;
-            _email = Item.Email;
+
+            if (!string.IsNullOrWhiteSpace(Item.Email))
+            {
+                var atIndex = Item.Email.LastIndexOf('@');
+                if (atIndex > 0)
+                {
+                    _emailLocalPart = Item.Email[..atIndex];
+                    _emailDomainDisplay = "@" + Item.Email[(atIndex + 1)..];
+                }
+                else
+                {
+                    _emailLocalPart = Item.Email;
+                }
+            }
+
+            await LoadSupervisors();
+        }
+
+        try
+        {
+            _roles = await RoleService.GetAllAsync();
+        }
+        catch
+        {
+            _roles = new List<RoleDto>();
+        }
+
+        try
+        {
+            _authUsers = await UserService.GetAllAsync();
+        }
+        catch
+        {
+            _authUsers = new List<UserDto>();
+        }
+    }
+
+    private string? ValidateEmail(string? email)
+    {
+        if (Item is not null || _mode != NewUserMode) return null;
+        if (string.IsNullOrWhiteSpace(email)) return "El correo es requerido";
+        return null;
+    }
+
+    private string GetUserDisplayText(UserDto user)
+    {
+        return $"{user.FullName} ({user.Email})";
+    }
+
+    private void TogglePasswordVisibility() => _showPassword = !_showPassword;
+
+    private void OnSelectedRolesChanged(IEnumerable<Guid> values)
+    {
+        _selectedRoleIds = values.ToList();
+    }
+
+    private string GetSelectedRolesText(IReadOnlyList<string> selectedValues)
+    {
+        if (selectedValues == null || !selectedValues.Any())
+            return "Seleccione los roles";
+
+        var selectedNames = _roles
+            .Where(r => _selectedRoleIds.Contains(r.RoleId))
+            .Select(r => r.Name)
+            .ToList();
+
+        return selectedNames.Any() ? string.Join(", ", selectedNames) : "Seleccione los roles";
+    }
+
+    private bool ShouldShowSupervisors() => Item is not null && !string.IsNullOrWhiteSpace(Item?.AuthUserId);
+
+    private string GetAuthUserId() => Item?.AuthUserId ?? string.Empty;
+
+    private bool IsFormValid()
+    {
+        if (string.IsNullOrWhiteSpace(_name)) return false;
+
+        if (Item is not null) return true;
+
+        if (_mode == NewUserMode)
+        {
+            var localPart = _emailLocalPart.Trim();
+            if (string.IsNullOrWhiteSpace(localPart)) return false;
+            if (string.IsNullOrWhiteSpace(_password)) return false;
+            if (_password != _passwordConfirm) return false;
+            return true;
+        }
+        else
+        {
+            return _selectedUser is not null;
+        }
+    }
+
+    private async Task LoadSupervisors()
+    {
+        if (string.IsNullOrWhiteSpace(GetAuthUserId())) return;
+
+        try
+        {
+            _supervisors = await SupervisorService.GetSupervisorsOfGestorAsync(GetAuthUserId());
+        }
+        catch
+        {
+            _supervisors = new List<SupervisorInfoDto>();
+        }
+
+        try
+        {
+            var allSupervisors = await UserService.GetByRoleNameAsync("Supervisor");
+            var assignedIds = _supervisors.Select(s => s.AuthUserId).ToHashSet();
+            _availableSupervisors = allSupervisors
+                .Where(u => !assignedIds.Contains(u.UserId.ToString()))
+                .ToList();
+        }
+        catch
+        {
+            _availableSupervisors = new List<UserDto>();
+        }
+    }
+
+    private string GetSupervisorDisplayText(UserDto? supervisor)
+    {
+        if (supervisor is null) return "";
+        return $"{supervisor.FullName} ({supervisor.Email})";
+    }
+
+    private async Task AddSelectedSupervisor()
+    {
+        if (_selectedSupervisor is null) return;
+
+        var gestorAuthUserId = GetAuthUserId();
+        if (string.IsNullOrWhiteSpace(gestorAuthUserId)) return;
+
+        try
+        {
+            await SupervisorService.AssignGestorAsync(new AssignSupervisorGestorRequest
+            {
+                SupervisorAuthUserId = _selectedSupervisor.UserId.ToString(),
+                SubordinateAuthUserId = gestorAuthUserId
+            });
+            Snackbar.Add("Supervisor asignado exitosamente", Severity.Success);
+            _selectedSupervisor = null;
+            await LoadSupervisors();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error al asignar supervisor: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private async Task RemoveSupervisor(SupervisorInfoDto supervisor)
+    {
+        var gestorAuthUserId = GetAuthUserId();
+        if (string.IsNullOrWhiteSpace(gestorAuthUserId)) return;
+
+        try
+        {
+            await SupervisorService.RemoveAssignmentByUsersAsync(supervisor.AuthUserId, gestorAuthUserId);
+            Snackbar.Add("Supervisor removido exitosamente", Severity.Success);
+            await LoadSupervisors();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error al remover supervisor: {ex.Message}", Severity.Error);
         }
     }
 
     private void Cancel() => MudDialog.Cancel();
 
-    private void Save()
+    private async Task Save()
     {
-        if (_isEdit)
+        if (_form is not null)
+        {
+            await _form.ValidateAsync();
+            if (!IsFormValid()) return;
+        }
+
+        if (Item is not null)
         {
             MudDialog.Close(DialogResult.Ok(new UpdateGestorCobranzaRequest
             {
@@ -65,13 +420,30 @@
                 Email = _email
             }));
         }
+        else if (_mode == NewUserMode)
+        {
+            var localPart = _emailLocalPart.Trim();
+            if (!string.IsNullOrEmpty(TenantEmailDomain) && localPart.EndsWith(TenantEmailDomain))
+                localPart = localPart[..^TenantEmailDomain.Length].TrimEnd('.');
+
+            MudDialog.Close(DialogResult.Ok(new CreateGestorWithUserRequest
+            {
+                NombreCompleto = _name,
+                Telefono = _phone,
+                Email = localPart,
+                UserName = localPart,
+                Password = _password,
+                RoleIds = _selectedRoleIds.ToList()
+            }));
+        }
         else
         {
             MudDialog.Close(DialogResult.Ok(new CreateGestorCobranzaRequest
             {
+                AuthUserId = _selectedUser?.UserId.ToString() ?? string.Empty,
                 NombreCompleto = _name,
                 Telefono = _phone,
-                Email = _email
+                Email = _selectedUser?.Email ?? _email
             }));
         }
     }

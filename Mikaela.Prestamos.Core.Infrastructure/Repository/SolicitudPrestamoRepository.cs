@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Mikaela.Prestamos.Core.Domain.Entities;
 using Mikaela.Prestamos.Core.Infrastructure.Persistence;
+using System.Linq.Expressions;
 
 namespace Mikaela.Prestamos.Core.Infrastructure.Repository
 {
@@ -29,6 +30,19 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Repository
                 .Include(s => s.TipoPrestamo)
                 .Include(s => s.Estado)
                 .Include(s => s.Moneda)
+                .OrderByDescending(s => s.CreatedAt)
+                .ToListAsync(cancellationToken);
+        }
+
+        public async Task<List<SolicitudPrestamo>> GetAllWithDetailsAsync(Expression<Func<SolicitudPrestamo, bool>> predicate, CancellationToken cancellationToken = default)
+        {
+            return await _dbSet
+                .Include(s => s.Cliente)
+                    .ThenInclude(c => c.TipoDocumento)
+                .Include(s => s.TipoPrestamo)
+                .Include(s => s.Estado)
+                .Include(s => s.Moneda)
+                .Where(predicate)
                 .OrderByDescending(s => s.CreatedAt)
                 .ToListAsync(cancellationToken);
         }

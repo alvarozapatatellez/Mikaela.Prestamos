@@ -5,6 +5,7 @@ namespace Mikaela.Prestamos.Api.Services
         string UserId { get; }
         string? TenantId { get; }
         string? Email { get; }
+        string? EmailDomain { get; }
         List<string> Permissions { get; }
         bool IsPlatformOwner { get; }
     }

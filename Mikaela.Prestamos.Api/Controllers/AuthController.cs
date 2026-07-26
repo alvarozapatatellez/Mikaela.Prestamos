@@ -34,6 +34,21 @@ namespace Mikaela.Prestamos.Api.Controllers
             }
         }
 
+        [HttpPost("refresh")]
+        [AllowAnonymous]
+        public async Task<IActionResult> Refresh([FromBody] RefreshTokenRequest request, CancellationToken cancellationToken)
+        {
+            try
+            {
+                var result = await _authApiClient.Auth.RefreshTokenAsync(request, cancellationToken);
+                return Ok(ApiResponse<RefreshTokenResponse>.Ok(result.Data));
+            }
+            catch (HttpRequestException ex)
+            {
+                return StatusCode(503, ApiResponse.Failure("Servicio de autenticación no disponible", ex.Message));
+            }
+        }
+
         [HttpGet("me")]
         public IActionResult GetCurrentUser()
         {

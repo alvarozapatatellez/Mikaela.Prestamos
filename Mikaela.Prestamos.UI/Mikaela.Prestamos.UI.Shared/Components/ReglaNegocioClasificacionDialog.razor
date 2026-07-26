@@ -1,0 +1,171 @@
+@using Mikaela.Prestamos.UI.Shared.Models.DTOs
+@inject IAdminReglaNegocioService ReglaNegocioService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<MudDialog>
+    <TitleContent>
+        <MudText Typo="Typo.h5">Reglas de Negocio — @Clasificacion?.Nombre</MudText>
+    </TitleContent>
+    <DialogContent>
+        <MudStack Spacing="3">
+            <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.FlexEnd">
+                <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                           StartIcon="@Icons.Material.Filled.Add"
+                           OnClick="OpenCreateDialog">
+                    Nueva Regla
+                </MudButton>
+            </MudStack>
+
+            @if (_reglas.Count == 0)
+            {
+                <MudText Align="Align.Center" Class="pa-4" Color="Color.Secondary">
+                    No hay reglas configuradas para esta clasificación.
+                </MudText>
+            }
+            else
+            {
+                @foreach (var categoria in _reglas.GroupBy(r => r.Categoria).OrderBy(g => g.Key))
+                {
+                    <MudText Typo="Typo.subtitle1" Class="mt-2"><strong>@categoria.Key</strong></MudText>
+                    <MudDataGrid Items="@categoria.ToList()" Hover="true" Dense="true" Striped="true">
+                        <Columns>
+                            <PropertyColumn Property="x => x.Clave" Title="Clave" />
+                            <TemplateColumn Title="Valor">
+                                <CellTemplate>
+                                    @if (IsJsonArray(context.Item.Valor))
+                                    {
+                                        <MudStack Row="true" Spacing="1" Style="flex-wrap: wrap;">
+                                            @foreach (var item in ParseJsonArray(context.Item.Valor))
+                                            {
+                                                <MudChip T="string" Size="Size.Small" Color="Color.Primary" Variant="Variant.Outlined">@item</MudChip>
+                                            }
+                                        </MudStack>
+                                    }
+                                    else
+                                    {
+                                        <MudText Typo="Typo.body2">@context.Item.Valor</MudText>
+                                    }
+                                </CellTemplate>
+                            </TemplateColumn>
+                            <PropertyColumn Property="x => x.Descripcion" Title="Descripcion" />
+                            <TemplateColumn Title="Acciones">
+                                <CellTemplate>
+                                    <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" Color="Color.Primary"
+                                                   OnClick="() => OpenEditDialog(context.Item)" Title="Editar" />
+                                    <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error"
+                                                   OnClick="() => ConfirmDelete(context.Item)" Title="Eliminar" />
+                                </CellTemplate>
+                            </TemplateColumn>
+                        </Columns>
+                    </MudDataGrid>
+                }
+            }
+        </MudStack>
+    </DialogContent>
+    <DialogActions>
+        <MudButton Variant="Variant.Text" Color="Color.Default" OnClick="Close">Cerrar</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+    [Parameter] public ClasificacionDto? Clasificacion { get; set; }
+    [Parameter] public List<ReglaNegocioClasificacionDto> Reglas { get; set; } = new();
+
+    private List<ReglaNegocioClasificacionDto> _reglas = new();
+
+    protected override void OnInitialized()
+    {
+        _reglas = Reglas.ToList();
+    }
+
+    private void Close() => MudDialog.Close();
+
+    private async Task OpenCreateDialog()
+    {
+        var parameters = new DialogParameters
+        {
+            ["PreselectedClasificacionId"] = Clasificacion?.Id
+        };
+        var options = new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true };
+        var dialog = await DialogService.ShowAsync<ReglaNegocioFormDialog>("Nueva Regla", parameters, options);
+        var result = await dialog.Result;
+        if (result.Canceled) return;
+        if (result.Data is CreateReglaNegocioClasificacionRequest createRequest)
+        {
+            var created = await ReglaNegocioService.CreateAsync(createRequest);
+            if (created is not null)
+            {
+                _reglas.Add(created);
+                Snackbar.Add("Regla creada exitosamente", Severity.Success);
+            }
+            else
+                Snackbar.Add("Error al crear la regla", Severity.Error);
+            StateHasChanged();
+        }
+    }
+
+    private async Task OpenEditDialog(ReglaNegocioClasificacionDto item)
+    {
+        var parameters = new DialogParameters { ["Item"] = item };
+        var options = new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true };
+        var dialog = await DialogService.ShowAsync<ReglaNegocioFormDialog>("Editar Regla", parameters, options);
+        var result = await dialog.Result;
+        if (result.Canceled) return;
+        if (result.Data is UpdateReglaNegocioClasificacionRequest updateRequest)
+        {
+            var updated = await ReglaNegocioService.UpdateAsync(item.Id, updateRequest);
+            if (updated is not null)
+            {
+                var index = _reglas.FindIndex(r => r.Id == item.Id);
+                if (index >= 0) _reglas[index] = updated;
+                Snackbar.Add("Regla actualizada exitosamente", Severity.Success);
+            }
+            else
+                Snackbar.Add("Error al actualizar la regla", Severity.Error);
+            StateHasChanged();
+        }
+    }
+
+    private async Task ConfirmDelete(ReglaNegocioClasificacionDto item)
+    {
+        var parameters = new DialogParameters
+        {
+            ["ContentText"] = $"Desea eliminar la regla '{item.Clave}'?",
+            ["YesText"] = "Eliminar",
+            ["CancelText"] = "Cancelar",
+            ["Color"] = Color.Error
+        };
+        var options = new DialogOptions { MaxWidth = MaxWidth.ExtraSmall };
+        var dialog = await DialogService.ShowAsync<MudMessageBox>("Confirmar", parameters, options);
+        var result = await dialog.Result;
+        if (result.Canceled) return;
+
+        var deleted = await ReglaNegocioService.DeleteAsync(item.Id);
+        if (deleted)
+        {
+            _reglas.RemoveAll(r => r.Id == item.Id);
+            Snackbar.Add("Regla eliminada exitosamente", Severity.Success);
+        }
+        else
+            Snackbar.Add("Error al eliminar la regla", Severity.Error);
+        StateHasChanged();
+    }
+
+    private static bool IsJsonArray(string? value) =>
+        !string.IsNullOrWhiteSpace(value) && value.TrimStart().StartsWith('[');
+
+    private static List<string> ParseJsonArray(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return new();
+        try
+        {
+            return System.Text.Json.JsonSerializer.Deserialize<List<string>>(value) ?? new();
+        }
+        catch
+        {
+            return new();
+        }
+    }
+}

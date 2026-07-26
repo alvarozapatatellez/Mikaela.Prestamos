@@ -27,12 +27,16 @@
                            Required="true"
                            RequiredError="Debe seleccionar un gestor"
                            Placeholder="Seleccione el gestor"
-                           ToStringFunc="@(c => _gestores?.FirstOrDefault(x => x.Id.ToString() == c)?.NombreCompleto ?? "")">
+                           ToStringFunc="@(c => _gestores?.FirstOrDefault(x => x.AuthUserId == c)?.NombreCompleto ?? "")">
                     @foreach (var g in _gestores ?? new())
                     {
-                        <MudSelectItem Value="g.Id.ToString()">@g.NombreCompleto</MudSelectItem>
+                        <MudSelectItem Value="g.AuthUserId">@g.NombreCompleto</MudSelectItem>
                     }
                 </MudSelect>
+                <MudTextField @bind-Value="_notas"
+                              Label="Notas"
+                              Variant="Variant.Outlined"
+                              Lines="3" />
             </MudStack>
         </MudForm>
     </DialogContent>
@@ -51,6 +55,7 @@
     private List<GestorCobranzaDto>? _gestores;
     private Guid? _selectedPrestamoId;
     private string? _selectedGestorId;
+    private string? _notas;
 
     protected override async Task OnInitializedAsync()
     {
@@ -62,10 +67,13 @@
 
     private void Save()
     {
+        var gestor = _gestores?.FirstOrDefault(x => x.AuthUserId == _selectedGestorId);
         MudDialog.Close(DialogResult.Ok(new CreateGestionCobranzaRequest
         {
             PrestamoId = _selectedPrestamoId ?? Guid.Empty,
-            GestorId = _selectedGestorId ?? ""
+            GestorId = _selectedGestorId ?? "",
+            GestorCobranzaId = gestor?.Id,
+            Notas = _notas
         }));
     }
 }

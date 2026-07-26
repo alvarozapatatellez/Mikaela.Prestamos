@@ -7,6 +7,7 @@ namespace Mikaela.Prestamos.UI.Shared.Models.DTOs
         public string Valor { get; set; } = string.Empty;
         public string? Descripcion { get; set; }
         public string? Modulo { get; set; }
+        public bool EsSistema { get; set; }
         public bool IsActive { get; set; }
         public DateTime CreatedAt { get; set; }
     }
@@ -17,6 +18,7 @@ namespace Mikaela.Prestamos.UI.Shared.Models.DTOs
         public string Valor { get; set; } = string.Empty;
         public string? Descripcion { get; set; }
         public string? Modulo { get; set; }
+        public bool EsSistema { get; set; }
     }
 
     public class UpdateParametroRequest

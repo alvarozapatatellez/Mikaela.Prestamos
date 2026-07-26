@@ -18,7 +18,7 @@ namespace Mikaela.Prestamos.Api.Authorization
         public Task<AuthorizationPolicy?> GetFallbackPolicyAsync()
             => _defaultPolicyProvider.GetFallbackPolicyAsync();
 
-        public async Task<AuthorizationPolicy> GetPolicyAsync(string policyName)
+        public async Task<AuthorizationPolicy?> GetPolicyAsync(string policyName)
         {
             // Si la política ya está registrada (por ejemplo "RequireAuthenticated"), úsala.
             var registeredPolicy = await _defaultPolicyProvider.GetPolicyAsync(policyName);

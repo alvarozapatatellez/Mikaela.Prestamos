@@ -87,6 +87,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
         public async Task<ReglaNegocioClasificacionDto> CreateAsync(CreateReglaNegocioClasificacionRequest request, CancellationToken cancellationToken = default)
         {
             var tenantId = _tenantContext.TenantId ?? throw new InvalidOperationException("Tenant no disponible");
+            await ValidarCategoriaYClaveAsync(tenantId, request.Categoria, request.Clave, cancellationToken);
             var regla = new ReglaNegocioClasificacion
             {
                 TenantId = tenantId,
@@ -136,5 +137,30 @@ namespace Mikaela.Prestamos.Core.Application.Services
             Valor = r.Valor,
             Descripcion = r.Descripcion,
         };
+
+        private async Task ValidarCategoriaYClaveAsync(Guid tenantId, string categoria, string clave, CancellationToken cancellationToken)
+        {
+            var categoriasParam = await _context.ParametrosGenerales
+                .AsNoTracking()
+                .FirstOrDefaultAsync(p => p.TenantId == tenantId && p.Clave == "ReglaNegocio.Categorias", cancellationToken);
+
+            if (categoriasParam is null)
+                throw new InvalidOperationException("No existe el parámetro ReglaNegocio.Categorias en el sistema");
+
+            var categorias = System.Text.Json.JsonSerializer.Deserialize<List<string>>(categoriasParam.Valor) ?? new();
+            if (!categorias.Contains(categoria))
+                throw new InvalidOperationException($"La categoría '{categoria}' no está configurada. Categorías válidas: {string.Join(", ", categorias)}");
+
+            var clavesParam = await _context.ParametrosGenerales
+                .AsNoTracking()
+                .FirstOrDefaultAsync(p => p.TenantId == tenantId && p.Clave == $"ReglaNegocio.Claves.{categoria}", cancellationToken);
+
+            if (clavesParam is null)
+                throw new InvalidOperationException($"No existe el parámetro ReglaNegocio.Claves.{categoria} en el sistema");
+
+            var claves = System.Text.Json.JsonSerializer.Deserialize<List<string>>(clavesParam.Valor) ?? new();
+            if (!claves.Contains(clave))
+                throw new InvalidOperationException($"La clave '{clave}' no es válida para la categoría '{categoria}'. Claves válidas: {string.Join(", ", claves)}");
+        }
     }
 }

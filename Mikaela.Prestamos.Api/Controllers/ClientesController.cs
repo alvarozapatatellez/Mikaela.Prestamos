@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Mikaela.Prestamos.Api.Authorization;
 using Mikaela.Prestamos.Api.DTOs;
 using Mikaela.Prestamos.Core.Application.DTOs;
 using Mikaela.Prestamos.Core.Application.Services;
@@ -19,6 +20,7 @@ namespace Mikaela.Prestamos.Api.Controllers
         }
 
         [HttpGet]
+        [Authorize(Policy = Permissions.Clientes_Read)]
         public async Task<IActionResult> GetAll(CancellationToken cancellationToken)
         {
             var clientes = await _clienteService.GetAllAsync(cancellationToken);
@@ -26,6 +28,7 @@ namespace Mikaela.Prestamos.Api.Controllers
         }
 
         [HttpGet("{id:guid}")]
+        [Authorize(Policy = Permissions.Clientes_Read)]
         public async Task<IActionResult> GetById(Guid id, CancellationToken cancellationToken)
         {
             var cliente = await _clienteService.GetByIdAsync(id, cancellationToken);
@@ -35,6 +38,7 @@ namespace Mikaela.Prestamos.Api.Controllers
         }
 
         [HttpPost]
+        [Authorize(Policy = Permissions.Clientes_Create)]
         public async Task<IActionResult> Create([FromBody] CreateClienteRequest request, CancellationToken cancellationToken)
         {
             try
@@ -50,6 +54,7 @@ namespace Mikaela.Prestamos.Api.Controllers
         }
 
         [HttpPut("{id:guid}")]
+        [Authorize(Policy = Permissions.Clientes_Update)]
         public async Task<IActionResult> Update(Guid id, [FromBody] UpdateClienteRequest request, CancellationToken cancellationToken)
         {
             var cliente = await _clienteService.UpdateAsync(id, request, cancellationToken);
@@ -59,12 +64,23 @@ namespace Mikaela.Prestamos.Api.Controllers
         }
 
         [HttpDelete("{id:guid}")]
+        [Authorize(Policy = Permissions.Clientes_Delete)]
         public async Task<IActionResult> Delete(Guid id, CancellationToken cancellationToken)
         {
             var deleted = await _clienteService.DeleteAsync(id, cancellationToken);
             if (!deleted)
                 return NotFound(ApiResponse.Failure("Cliente no encontrado", HttpContext.TraceIdentifier));
             return Ok(ApiResponse.Ok("Cliente desactivado exitosamente"));
+        }
+
+        [HttpPost("{id:guid}/assign")]
+        [Authorize(Policy = Permissions.Clientes_Assign)]
+        public async Task<IActionResult> AssignGestor(Guid id, [FromBody] AssignGestorRequest request, CancellationToken cancellationToken)
+        {
+            var cliente = await _clienteService.AssignGestorAsync(id, request.GestorId, cancellationToken);
+            if (cliente is null)
+                return NotFound(ApiResponse.Failure("Cliente no encontrado", HttpContext.TraceIdentifier));
+            return Ok(ApiResponse<ClienteDto>.Ok(cliente, "Cliente reasignado exitosamente"));
         }
     }
 }

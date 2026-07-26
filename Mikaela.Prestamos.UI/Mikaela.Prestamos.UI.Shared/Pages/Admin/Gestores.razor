@@ -1,51 +1,160 @@
 @page "/gestores"
-@attribute [Authorize]
+@attribute [Authorize(Policy = "Gestores.Read")]
+@using Merakodesoft.Auth.Contracts.DTOs
 @inject IGestorCobranzaService GestorService
+@inject IAdminUserService UserService
+@inject IAuthService AuthService
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
+@inject NavigationManager Navigation
 
 <PageTitle>Gestores de Cobranza</PageTitle>
 
-<MudText Typo="Typo.h4" Class="mb-4">Gestores de Cobranza</MudText>
+<MudLink Href="/gestores" StartIcon="@Icons.Material.Filled.SupportAgent" EndIcon="@Icons.Material.Filled.OpenInNew" Typo="Typo.body2" Class="mb-4 d-block">/gestores</MudLink>
 
-<MudButton Variant="Variant.Filled" Color="Color.Primary" Class="mb-4" OnClick="OpenCreateDialog">
-    Nuevo Gestor
-</MudButton>
-
-<MudDataGrid ServerData="@(async (GridState<GestorCobranzaDto> state, CancellationToken ct) => await LoadData())" @bind-RowsPerPage="_pageSize" Elevation="1" Hover="true">
-    <Columns>
-        <PropertyColumn Property="x => x.NombreCompleto" Title="Nombre" />
-        <PropertyColumn Property="x => x.Telefono" Title="Teléfono" />
-        <PropertyColumn Property="x => x.Email" Title="Correo" />
-        <TemplateColumn Title="Acciones">
-            <CellTemplate>
-                <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" Color="Color.Primary" OnClick="() => OpenEditDialog(context.Item)" Title="Editar" />
-                <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" OnClick="() => ConfirmDelete(context.Item)" Title="Eliminar" />
-            </CellTemplate>
-        </TemplateColumn>
-    </Columns>
-</MudDataGrid>
+<MudPaper Elevation="2" Class="mt-3 pt-2">
+    <MudDataGrid Items="@_filteredItems"
+                 Hover="true"
+                 Striped="true"
+                 Dense="true"
+                 Loading="@_isLoading"
+                 RowsPerPage="10"
+                 @ref="_grid">
+        <ToolBarContent>
+            <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Style="width:100%;">
+                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                    <MudTextField Value="_searchString"
+                                  ValueChanged="@((string? v) => OnSearchChanged(v))"
+                                  Placeholder="Buscar..."
+                                  Adornment="Adornment.Start"
+                                  AdornmentIcon="@Icons.Material.Filled.Search"
+                                  Immediate="true"
+                                  DebounceInterval="300"
+                                  Style="width: 300px;" />
+                    <MudTooltip Text="Refrescar">
+                        <MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="ReloadGrid" />
+                    </MudTooltip>
+                </MudStack>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                           StartIcon="@Icons.Material.Filled.Add"
+                           OnClick="OpenCreateDialog">
+                    Nuevo Gestor
+                </MudButton>
+            </MudStack>
+        </ToolBarContent>
+        <Columns>
+            <PropertyColumn Property="x => x.NombreCompleto" Title="Nombre" />
+            <PropertyColumn Property="x => x.Telefono" Title="Teléfono" />
+            <PropertyColumn Property="x => x.Email" Title="Correo" />
+            <TemplateColumn Title="Usuario Auth">
+                <CellTemplate>
+                    @if (context.Item.AuthUserIsActive.HasValue)
+                    {
+                        var tooltip = $"Email: {context.Item.AuthUserEmail ?? "—"}\nUsuario: {context.Item.AuthUserName ?? "—"}";
+                        <MudTooltip Text="@tooltip">
+                            <MudChip T="string" Color="@(context.Item.AuthUserIsActive.Value ? Color.Success : Color.Error)"
+                                     Size="Size.Small"
+                                     Icon="@Icons.Material.Filled.Person">
+                                @(context.Item.AuthUserIsActive.Value ? "Activo" : "Inactivo")
+                            </MudChip>
+                        </MudTooltip>
+                    }
+                    else
+                    {
+                        <MudChip T="string" Color="Color.Default" Size="Size.Small">No vinculado</MudChip>
+                    }
+                </CellTemplate>
+            </TemplateColumn>
+            <TemplateColumn Title="Acciones">
+                <CellTemplate>
+                    <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" Color="Color.Primary" OnClick="() => OpenEditDialog(context.Item)" Title="Editar" />
+                    <MudIconButton Icon="@Icons.Material.Filled.LockReset" Size="Size.Small" Color="Color.Info" OnClick="() => OpenChangePasswordDialog(context.Item)" Title="Cambiar contraseña" />
+                    <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" OnClick="() => ConfirmDelete(context.Item)" Title="Eliminar" />
+                </CellTemplate>
+            </TemplateColumn>
+        </Columns>
+        <NoRecordsContent>
+            <MudText Class="pa-4" Align="Align.Center">No se encontraron registros</MudText>
+        </NoRecordsContent>
+        <PagerContent>
+            <MudDataGridPager T="GestorCobranzaDto" />
+        </PagerContent>
+    </MudDataGrid>
+</MudPaper>
 
 @code {
+    private MudDataGrid<GestorCobranzaDto>? _grid;
     private List<GestorCobranzaDto> _items = new();
-    private int _pageSize = 10;
+    private string? _searchString;
+    private bool _isLoading;
+    private string _tenantEmailDomain = "";
 
-    private async Task<GridData<GestorCobranzaDto>> LoadData()
+    private IEnumerable<GestorCobranzaDto> _filteredItems => string.IsNullOrEmpty(_searchString)
+        ? _items
+        : _items.Where(x =>
+            (x.NombreCompleto?.Contains(_searchString, StringComparison.OrdinalIgnoreCase) ?? false) ||
+            (x.Telefono?.Contains(_searchString, StringComparison.OrdinalIgnoreCase) ?? false) ||
+            (x.Email?.Contains(_searchString, StringComparison.OrdinalIgnoreCase) ?? false));
+
+    protected override async Task OnInitializedAsync()
     {
-        var items = await GestorService.GetAllAsync();
-        _items = items.ToList();
-        return new GridData<GestorCobranzaDto> { Items = _items, TotalItems = _items.Count };
+        var user = await AuthService.GetCurrentUserAsync();
+        if (user?.Email.Contains('@') == true)
+        {
+            _tenantEmailDomain = "@" + user.Email.Split('@')[1];
+        }
+
+        await LoadData();
+    }
+
+    private async Task LoadData()
+    {
+        _isLoading = true;
+        _items = (await GestorService.GetAllAsync()).ToList();
+        _isLoading = false;
+    }
+
+    private async Task ReloadGrid()
+    {
+        await LoadData();
+    }
+
+    private async Task OnSearchChanged(string? value)
+    {
+        _searchString = value;
+        StateHasChanged();
     }
 
     private async Task OpenCreateDialog()
     {
         var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true };
-        var dialog = await DialogService.ShowAsync<GestorCobranzaFormDialog>("Nuevo Gestor", options);
-        var result = await dialog.Result;
-        if (!result.Canceled && result.Data is CreateGestorCobranzaRequest request)
+        var parameters = new DialogParameters
         {
-            await GestorService.CreateAsync(request);
-            Snackbar.Add("Gestor creado exitosamente", Severity.Success);
+            ["TenantEmailDomain"] = _tenantEmailDomain
+        };
+        var dialog = await DialogService.ShowAsync<GestorCobranzaFormDialog>("Nuevo Gestor", parameters, options);
+        var result = await dialog.Result;
+        if (result.Canceled || result.Data is null)
+            return;
+
+        try
+        {
+            if (result.Data is CreateGestorWithUserRequest withUserRequest)
+            {
+                await GestorService.CreateWithUserAsync(withUserRequest);
+                Snackbar.Add("Gestor y usuario creados exitosamente", Severity.Success);
+                await LoadData();
+            }
+            else if (result.Data is CreateGestorCobranzaRequest request)
+            {
+                await GestorService.CreateAsync(request);
+                Snackbar.Add("Gestor creado exitosamente", Severity.Success);
+                await LoadData();
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error: {ex.Message}", Severity.Error);
         }
     }
 
@@ -59,12 +168,48 @@
         {
             await GestorService.UpdateAsync(item.Id, request);
             Snackbar.Add("Gestor actualizado exitosamente", Severity.Success);
+            await LoadData();
+        }
+    }
+
+    private async Task OpenChangePasswordDialog(GestorCobranzaDto item)
+    {
+        if (!Guid.TryParse(item.AuthUserId, out var userId))
+        {
+            Snackbar.Add("El gestor no tiene un usuario de Auth válido", Severity.Warning);
+            return;
+        }
+
+        var parameters = new DialogParameters { ["UserId"] = userId };
+        var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true };
+        var dialog = await DialogService.ShowAsync<ChangePasswordDialog>("Cambiar Contraseña", parameters, options);
+        var result = await dialog.Result;
+
+        if (!result.Canceled && result.Data is ChangePasswordRequest request)
+        {
+            try
+            {
+                await UserService.ChangePasswordAsync(userId, request);
+                Snackbar.Add("Contraseña actualizada exitosamente", Severity.Success);
+            }
+            catch (Exception ex)
+            {
+                Snackbar.Add($"Error: {ex.Message}", Severity.Error);
+            }
         }
     }
 
     private async Task ConfirmDelete(GestorCobranzaDto item)
     {
-        await GestorService.DeleteAsync(item.Id);
-        Snackbar.Add("Gestor eliminado exitosamente", Severity.Success);
+        try
+        {
+            await GestorService.DeleteAsync(item.Id);
+            Snackbar.Add("Gestor eliminado exitosamente", Severity.Success);
+            await LoadData();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error: {ex.Message}", Severity.Error);
+        }
     }
 }

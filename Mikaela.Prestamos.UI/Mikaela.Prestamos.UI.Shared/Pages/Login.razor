@@ -1,7 +1,9 @@
 ﻿@page "/login"
 @layout LoginLayout
 @inject IAuthService AuthService
+@inject AuthenticationStateProvider AuthenticationStateProvider
 @inject NavigationManager Navigation
+@inject IFormFactor FormFactor
 
 <MudForm @ref="_form" @bind-IsValid="_formValid">
     <MudStack Spacing="3">
@@ -12,7 +14,8 @@
                       AdornmentIcon="@Icons.Material.Filled.Email"
                       InputType="InputType.Email"
                       Required="true"
-                      RequiredError="El correo es requerido" />
+                      RequiredError="El correo es requerido"
+                      Immediate="true" />
 
         <MudTextField @bind-Value="_model.Password"
                       Label="Contraseña"
@@ -22,7 +25,8 @@
                       OnAdornmentClick="TogglePassword"
                       InputType="@_inputType"
                       Required="true"
-                      RequiredError="La contraseña es requerida" />
+                      RequiredError="La contraseña es requerida"
+                      Immediate="true" />
 
         <MudCheckBox @bind-Value="_rememberMe"
                      Label="Recordarme"
@@ -70,7 +74,7 @@
     protected override async Task OnInitializedAsync()
     {
         if (await AuthService.IsAuthenticatedAsync())
-            Navigation.NavigateTo("/");
+            Navigation.NavigateTo("/dashboard");
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -79,8 +83,15 @@
         _rememberMe = await AuthService.GetRememberMeAsync();
         var savedEmail = await AuthService.GetSavedEmailAsync();
         if (!string.IsNullOrEmpty(savedEmail))
+        {
             _model.Email = savedEmail;
-        StateHasChanged();
+            StateHasChanged();
+            if (_form is not null)
+            {
+                await _form.ValidateAsync();
+                StateHasChanged();
+            }
+        }
     }
 
     private void TogglePassword()
@@ -104,7 +115,13 @@
         {
             var result = await AuthService.LoginAsync(_model.Email, _model.Password, _rememberMe);
             if (result.Success)
-                Navigation.NavigateTo("/", forceLoad: true);
+            {
+                if (AuthenticationStateProvider is CookieAuthenticationStateProvider cookieAuth)
+                    cookieAuth.NotifyStateChanged();
+
+                var isMaui = FormFactor.GetFormFactor() == "Maui";
+                Navigation.NavigateTo(isMaui ? "/sync" : "/dashboard");
+            }
             else
                 _error = result.Error ?? "Error al iniciar sesión";
         }

@@ -17,6 +17,8 @@ namespace Mikaela.Prestamos.Core.Application.DTOs
         public Guid? ClasificacionId { get; set; }
         public string? ClasificacionNombre { get; set; }
         public bool EsNacional { get; set; }
+        public string? GestorId { get; set; }
+        public string? GestorNombre { get; set; }
         public bool IsActive { get; set; }
         public DateTime CreatedAt { get; set; }
     }
@@ -34,6 +36,7 @@ namespace Mikaela.Prestamos.Core.Application.DTOs
         public double? Longitud { get; set; }
         public Guid? ClasificacionId { get; set; }
         public bool EsNacional { get; set; } = true;
+        public string? GestorId { get; set; }
     }
 
     public class UpdateClienteRequest
@@ -49,5 +52,11 @@ namespace Mikaela.Prestamos.Core.Application.DTOs
         public double? Longitud { get; set; }
         public Guid? ClasificacionId { get; set; }
         public bool? EsNacional { get; set; }
+        public string? GestorId { get; set; }
     }
+}
+
+public class AssignGestorRequest
+{
+    public string GestorId { get; set; } = string.Empty;
 }

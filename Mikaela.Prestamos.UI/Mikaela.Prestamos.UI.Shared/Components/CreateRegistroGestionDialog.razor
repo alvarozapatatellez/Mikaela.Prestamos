@@ -1,4 +1,5 @@
 @using Mikaela.Prestamos.UI.Shared.Models.DTOs
+@inject ICatalogoService CatalogoService
 
 <MudDialog>
     <TitleContent>
@@ -7,15 +8,26 @@
     <DialogContent>
         <MudForm @ref="_form" @bind-IsValid="_formValid">
             <MudStack Spacing="3">
+                <MudSelect @bind-Value="_model.TipoGestionId"
+                           Label="Tipo de gestión"
+                           Variant="Variant.Outlined"
+                           Required="true"
+                           RequiredError="El tipo de gestión es requerido"
+                           ToStringFunc="@(c => _tiposGestion?.FirstOrDefault(x => x.Id == c)?.Nombre ?? "")">
+                    @foreach (var tg in _tiposGestion ?? new())
+                    {
+                        <MudSelectItem Value="tg.Id">@tg.Nombre</MudSelectItem>
+                    }
+                </MudSelect>
+                <MudTextField @bind-Value="_model.Resultado"
+                              Label="Resultado"
+                              Variant="Variant.Outlined"
+                              Required="true"
+                              RequiredError="El resultado es requerido" />
                 <MudTextField @bind-Value="_model.Notas"
                               Label="Notas"
                               Variant="Variant.Outlined"
-                              Required="true"
-                              RequiredError="Las notas son requeridas"
                               Lines="3" />
-                <MudTextField @bind-Value="_model.Resultado"
-                              Label="Resultado"
-                              Variant="Variant.Outlined" />
                 <MudTextField @bind-Value="_model.PersonaContacto"
                               Label="Persona Contacto"
                               Variant="Variant.Outlined" />
@@ -33,13 +45,15 @@
 
     private MudForm? _form;
     private bool _formValid;
+    private List<CatalogoItemDto>? _tiposGestion;
 
     [Parameter] public Guid GestionId { get; set; }
 
     private CreateRegistroGestionRequest _model = new();
 
-    protected override void OnInitialized()
+    protected override async Task OnInitializedAsync()
     {
+        _tiposGestion = await CatalogoService.GetTiposGestionAsync();
         _model.GestionCobranzaId = GestionId;
         _model.FechaGestion = DateTime.Now;
     }

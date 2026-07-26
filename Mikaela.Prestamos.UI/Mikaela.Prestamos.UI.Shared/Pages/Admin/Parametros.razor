@@ -1,40 +1,152 @@
 @page "/parametros"
-@attribute [Authorize]
+@attribute [Authorize(Policy = "Parametros.Read")]
 @inject IParametroGeneralService ParametroService
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
+@inject NavigationManager Navigation
 
 <PageTitle>Parámetros</PageTitle>
 
-<MudText Typo="Typo.h4" Class="mb-4">Parámetros Generales</MudText>
+<MudLink Href="/parametros" StartIcon="@Icons.Material.Filled.Settings" EndIcon="@Icons.Material.Filled.OpenInNew" Typo="Typo.body2" Class="mb-4 d-block">/parametros</MudLink>
 
-<MudButton Variant="Variant.Filled" Color="Color.Primary" Class="mb-4" OnClick="OpenCreateDialog">
-    Nuevo Parámetro
-</MudButton>
-
-<MudDataGrid ServerData="@(async (GridState<ParametroGeneralDto> state, CancellationToken ct) => await LoadData())" @bind-RowsPerPage="_pageSize" Elevation="1" Hover="true">
-    <Columns>
-        <PropertyColumn Property="x => x.Clave" Title="Clave" />
-        <PropertyColumn Property="x => x.Valor" Title="Valor" />
-        <PropertyColumn Property="x => x.Descripcion" Title="Descripción" />
-        <PropertyColumn Property="x => x.Modulo" Title="Módulo" />
-        <TemplateColumn Title="Acciones">
-            <CellTemplate>
-                <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" Color="Color.Primary" OnClick="() => OpenEditDialog(context.Item)" Title="Editar" />
-            </CellTemplate>
-        </TemplateColumn>
-    </Columns>
-</MudDataGrid>
+<MudPaper Elevation="2" Class="mt-3 pt-2">
+    <MudDataGrid Items="@_filteredItems"
+                 Hover="true"
+                 Striped="true"
+                 Dense="true"
+                 Loading="@_isLoading"
+                 RowsPerPage="10"
+                 @ref="_grid">
+        <ToolBarContent>
+            <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Style="width:100%;">
+                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                    <MudTextField Value="_searchString"
+                                  ValueChanged="@((string? v) => OnSearchChanged(v))"
+                                  Placeholder="Buscar..."
+                                  Adornment="Adornment.Start"
+                                  AdornmentIcon="@Icons.Material.Filled.Search"
+                                  Immediate="true"
+                                  DebounceInterval="300"
+                                  Style="width: 300px;" />
+                    <MudTooltip Text="Refrescar">
+                        <MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="ReloadGrid" />
+                    </MudTooltip>
+                </MudStack>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                           StartIcon="@Icons.Material.Filled.Add"
+                           OnClick="OpenCreateDialog">
+                    Nuevo Parámetro
+                </MudButton>
+            </MudStack>
+        </ToolBarContent>
+        <Columns>
+            <PropertyColumn Property="x => x.Clave" Title="Clave" />
+            <TemplateColumn Title="Valor">
+                <CellTemplate>
+                    @if (IsJsonArray(context.Item.Valor))
+                    {
+                        <MudStack Row="true" Spacing="1" Style="flex-wrap: wrap;">
+                            @foreach (var item in ParseJsonArray(context.Item.Valor))
+                            {
+                                <MudChip T="string" Size="Size.Small" Color="Color.Primary" Variant="Variant.Outlined">@item</MudChip>
+                            }
+                        </MudStack>
+                    }
+                    else
+                    {
+                        <MudText Typo="Typo.body2">@context.Item.Valor</MudText>
+                    }
+                </CellTemplate>
+            </TemplateColumn>
+            <PropertyColumn Property="x => x.Descripcion" Title="Descripción" />
+            <PropertyColumn Property="x => x.Modulo" Title="Módulo" />
+            <TemplateColumn Title="Tipo">
+                <CellTemplate>
+                    @if (context.Item.EsSistema)
+                    {
+                        <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Filled">Sistema</MudChip>
+                    }
+                    else
+                    {
+                        <MudChip T="string" Size="Size.Small" Color="Color.Default" Variant="Variant.Outlined">Usuario</MudChip>
+                    }
+                </CellTemplate>
+            </TemplateColumn>
+            <TemplateColumn Title="Acciones">
+                <CellTemplate>
+                    @if (!context.Item.EsSistema)
+                    {
+                        <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" Color="Color.Primary" OnClick="() => OpenEditDialog(context.Item)" Title="Editar" />
+                    }
+                    else
+                    {
+                        <MudTooltip Text="Parámetro del sistema">
+                            <MudIconButton Icon="@Icons.Material.Filled.Lock" Size="Size.Small" Color="Color.Default" Disabled="true" />
+                        </MudTooltip>
+                    }
+                </CellTemplate>
+            </TemplateColumn>
+        </Columns>
+        <NoRecordsContent>
+            <MudText Class="pa-4" Align="Align.Center">No se encontraron registros</MudText>
+        </NoRecordsContent>
+        <PagerContent>
+            <MudDataGridPager T="ParametroGeneralDto" />
+        </PagerContent>
+    </MudDataGrid>
+</MudPaper>
 
 @code {
+    private MudDataGrid<ParametroGeneralDto>? _grid;
     private List<ParametroGeneralDto> _items = new();
-    private int _pageSize = 10;
+    private string? _searchString;
+    private bool _isLoading;
 
-    private async Task<GridData<ParametroGeneralDto>> LoadData()
+    private IEnumerable<ParametroGeneralDto> _filteredItems => string.IsNullOrEmpty(_searchString)
+        ? _items
+        : _items.Where(x =>
+            (x.Clave?.Contains(_searchString, StringComparison.OrdinalIgnoreCase) ?? false) ||
+            (x.Valor?.Contains(_searchString, StringComparison.OrdinalIgnoreCase) ?? false) ||
+            (x.Descripcion?.Contains(_searchString, StringComparison.OrdinalIgnoreCase) ?? false) ||
+            (x.Modulo?.Contains(_searchString, StringComparison.OrdinalIgnoreCase) ?? false));
+
+    protected override async Task OnInitializedAsync()
     {
-        var items = await ParametroService.GetAllAsync();
-        _items = items.ToList();
-        return new GridData<ParametroGeneralDto> { Items = _items, TotalItems = _items.Count };
+        await LoadData();
+    }
+
+    private async Task LoadData()
+    {
+        _isLoading = true;
+        _items = (await ParametroService.GetAllAsync()).ToList();
+        _isLoading = false;
+    }
+
+    private async Task ReloadGrid()
+    {
+        await LoadData();
+    }
+
+    private async Task OnSearchChanged(string? value)
+    {
+        _searchString = value;
+        StateHasChanged();
+    }
+
+    private static bool IsJsonArray(string? value) =>
+        !string.IsNullOrWhiteSpace(value) && value.TrimStart().StartsWith('[');
+
+    private static List<string> ParseJsonArray(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return new();
+        try
+        {
+            return System.Text.Json.JsonSerializer.Deserialize<List<string>>(value) ?? new();
+        }
+        catch
+        {
+            return new() { value };
+        }
     }
 
     private async Task OpenCreateDialog()
@@ -46,6 +158,7 @@
         {
             await ParametroService.CreateAsync(request);
             Snackbar.Add("Parámetro creado exitosamente", Severity.Success);
+            await LoadData();
         }
     }
 
@@ -59,6 +172,7 @@
         {
             await ParametroService.UpdateAsync(item.Clave, request);
             Snackbar.Add("Parámetro actualizado exitosamente", Severity.Success);
+            await LoadData();
         }
     }
 }

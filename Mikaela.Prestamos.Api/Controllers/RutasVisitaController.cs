@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Mikaela.Prestamos.Api.Authorization;
 using Mikaela.Prestamos.Api.DTOs;
 using Mikaela.Prestamos.Api.Services;
 using Mikaela.Prestamos.Core.Application.DTOs;
@@ -21,6 +22,7 @@ namespace Mikaela.Prestamos.Api.Controllers
             _currentUser = currentUser;
         }
 
+        [Authorize(Policy = Permissions.Rutas_Read)]
         [HttpGet("gestor/{gestorId}")]
         public async Task<IActionResult> GetByGestor(string gestorId, CancellationToken cancellationToken)
         {
@@ -28,6 +30,7 @@ namespace Mikaela.Prestamos.Api.Controllers
             return Ok(ApiResponse<List<RutaVisitaDto>>.Ok(rutas));
         }
 
+        [Authorize(Policy = Permissions.Rutas_Read)]
         [HttpGet("fecha/{fecha}")]
         public async Task<IActionResult> GetByFecha(DateOnly fecha, CancellationToken cancellationToken)
         {
@@ -35,6 +38,7 @@ namespace Mikaela.Prestamos.Api.Controllers
             return Ok(ApiResponse<List<RutaVisitaDto>>.Ok(rutas));
         }
 
+        [Authorize(Policy = Permissions.Rutas_Read)]
         [HttpGet("{id:guid}")]
         public async Task<IActionResult> GetById(Guid id, CancellationToken cancellationToken)
         {
@@ -44,6 +48,7 @@ namespace Mikaela.Prestamos.Api.Controllers
             return Ok(ApiResponse<RutaVisitaDto>.Ok(ruta));
         }
 
+        [Authorize(Policy = Permissions.Rutas_Manage)]
         [HttpPost]
         public async Task<IActionResult> Create([FromBody] CreateRutaVisitaRequest request, CancellationToken cancellationToken)
         {
@@ -59,6 +64,7 @@ namespace Mikaela.Prestamos.Api.Controllers
             }
         }
 
+        [Authorize(Policy = Permissions.Rutas_Manage)]
         [HttpPost("{id:guid}/iniciar")]
         public async Task<IActionResult> IniciarRuta(Guid id, CancellationToken cancellationToken)
         {
@@ -75,6 +81,7 @@ namespace Mikaela.Prestamos.Api.Controllers
             }
         }
 
+        [Authorize(Policy = Permissions.Rutas_Manage)]
         [HttpPost("{id:guid}/completar")]
         public async Task<IActionResult> CompletarRuta(Guid id, CancellationToken cancellationToken)
         {
@@ -91,6 +98,7 @@ namespace Mikaela.Prestamos.Api.Controllers
             }
         }
 
+        [Authorize(Policy = Permissions.Rutas_Manage)]
         [HttpPost("{id:guid}/cancelar")]
         public async Task<IActionResult> CancelarRuta(Guid id, CancellationToken cancellationToken)
         {
@@ -107,6 +115,7 @@ namespace Mikaela.Prestamos.Api.Controllers
             }
         }
 
+        [Authorize(Policy = Permissions.Rutas_Manage)]
         [HttpPost("visitas/{agendaId:guid}/iniciar")]
         public async Task<IActionResult> IniciarVisita(Guid agendaId, [FromBody] IniciarVisitaRequest request, CancellationToken cancellationToken)
         {
@@ -121,6 +130,7 @@ namespace Mikaela.Prestamos.Api.Controllers
             }
         }
 
+        [Authorize(Policy = Permissions.Rutas_Manage)]
         [HttpPost("visitas/{agendaId:guid}/completar")]
         public async Task<IActionResult> CompletarVisita(Guid agendaId, [FromBody] CompletarVisitaRequest request, CancellationToken cancellationToken)
         {
@@ -135,6 +145,7 @@ namespace Mikaela.Prestamos.Api.Controllers
             }
         }
 
+        [Authorize(Policy = Permissions.Rutas_Manage)]
         [HttpPost("visitas/{agendaId:guid}/confirmar")]
         public async Task<IActionResult> ConfirmarVisita(Guid agendaId, CancellationToken cancellationToken)
         {

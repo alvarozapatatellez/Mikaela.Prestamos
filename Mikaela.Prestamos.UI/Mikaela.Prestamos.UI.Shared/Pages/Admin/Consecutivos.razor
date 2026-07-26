@@ -1,12 +1,13 @@
 @page "/consecutivos"
-@attribute [Authorize]
+@attribute [Authorize(Policy = "Consecutivos.Read")]
 @inject IConsecutivoService ConsecutivoService
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
+@inject NavigationManager Navigation
 
 <PageTitle>Consecutivos</PageTitle>
 
-<MudText Typo="Typo.h4" Class="mb-4">Consecutivos</MudText>
+<MudLink Href="/consecutivos" StartIcon="@Icons.Material.Filled.Numbers" EndIcon="@Icons.Material.Filled.OpenInNew" Typo="Typo.body2" Class="mb-4 d-block">/consecutivos</MudLink>
 
 <MudAlert Severity="Severity.Info" Class="mb-4">
     Configure los consecutivos por tenant. Asigne una <strong>Entidad</strong> a cada consecutivo para que el sistema lo use automáticamente
@@ -14,37 +15,94 @@
     con claves como <code>Consecutivo.Cliente</code>.
 </MudAlert>
 
-<MudButton Variant="Variant.Filled" Color="Color.Primary" Class="mb-4" OnClick="OpenCreateDialog">
-    Nuevo Consecutivo
-</MudButton>
-
-<MudDataGrid ServerData="@(async (GridState<ConsecutivoDto> state, CancellationToken ct) => await LoadData())" @bind-RowsPerPage="_pageSize" Elevation="1" Hover="true">
-    <Columns>
-        <PropertyColumn Property="x => x.Codigo" Title="Código" />
-        <PropertyColumn Property="x => x.EntidadNombre" Title="Entidad" />
-        <PropertyColumn Property="x => x.Prefijo" Title="Prefijo" />
-        <PropertyColumn Property="x => x.Sufijo" Title="Sufijo" />
-        <PropertyColumn Property="x => x.Longitud" Title="Longitud" />
-        <PropertyColumn Property="x => x.ValorActual" Title="Valor Actual" />
-        <PropertyColumn Property="x => x.SiguienteValor" Title="Siguiente Valor" />
-        <TemplateColumn Title="Acciones">
-            <CellTemplate>
-                <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" Color="Color.Primary" OnClick="() => OpenEditDialog(context.Item)" Title="Editar" />
-                <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" OnClick="() => ConfirmDelete(context.Item)" Title="Eliminar" />
-            </CellTemplate>
-        </TemplateColumn>
-    </Columns>
-</MudDataGrid>
+<MudPaper Elevation="2" Class="mt-3 pt-2">
+    <MudDataGrid Items="@_filteredItems"
+                 Hover="true"
+                 Striped="true"
+                 Dense="true"
+                 Loading="@_isLoading"
+                 RowsPerPage="10"
+                 @ref="_grid">
+        <ToolBarContent>
+            <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Style="width:100%;">
+                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                    <MudTextField Value="_searchString"
+                                  ValueChanged="@((string? v) => OnSearchChanged(v))"
+                                  Placeholder="Buscar..."
+                                  Adornment="Adornment.Start"
+                                  AdornmentIcon="@Icons.Material.Filled.Search"
+                                  Immediate="true"
+                                  DebounceInterval="300"
+                                  Style="width: 300px;" />
+                    <MudTooltip Text="Refrescar">
+                        <MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="ReloadGrid" />
+                    </MudTooltip>
+                </MudStack>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                           StartIcon="@Icons.Material.Filled.Add"
+                           OnClick="OpenCreateDialog">
+                    Nuevo Consecutivo
+                </MudButton>
+            </MudStack>
+        </ToolBarContent>
+        <Columns>
+            <PropertyColumn Property="x => x.Codigo" Title="Código" />
+            <PropertyColumn Property="x => x.EntidadNombre" Title="Entidad" />
+            <PropertyColumn Property="x => x.Prefijo" Title="Prefijo" />
+            <PropertyColumn Property="x => x.Sufijo" Title="Sufijo" />
+            <PropertyColumn Property="x => x.Longitud" Title="Longitud" />
+            <PropertyColumn Property="x => x.ValorActual" Title="Valor Actual" />
+            <PropertyColumn Property="x => x.SiguienteValor" Title="Siguiente Valor" />
+            <TemplateColumn Title="Acciones">
+                <CellTemplate>
+                    <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" Color="Color.Primary" OnClick="() => OpenEditDialog(context.Item)" Title="Editar" />
+                    <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" OnClick="() => ConfirmDelete(context.Item)" Title="Eliminar" />
+                </CellTemplate>
+            </TemplateColumn>
+        </Columns>
+        <NoRecordsContent>
+            <MudText Class="pa-4" Align="Align.Center">No se encontraron registros</MudText>
+        </NoRecordsContent>
+        <PagerContent>
+            <MudDataGridPager T="ConsecutivoDto" />
+        </PagerContent>
+    </MudDataGrid>
+</MudPaper>
 
 @code {
+    private MudDataGrid<ConsecutivoDto>? _grid;
     private List<ConsecutivoDto> _items = new();
-    private int _pageSize = 10;
+    private string? _searchString;
+    private bool _isLoading;
 
-    private async Task<GridData<ConsecutivoDto>> LoadData()
+    private IEnumerable<ConsecutivoDto> _filteredItems => string.IsNullOrEmpty(_searchString)
+        ? _items
+        : _items.Where(x =>
+            (x.Codigo?.Contains(_searchString, StringComparison.OrdinalIgnoreCase) ?? false) ||
+            (x.EntidadNombre?.Contains(_searchString, StringComparison.OrdinalIgnoreCase) ?? false) ||
+            (x.Prefijo?.Contains(_searchString, StringComparison.OrdinalIgnoreCase) ?? false));
+
+    protected override async Task OnInitializedAsync()
     {
-        var items = await ConsecutivoService.GetAllAsync();
-        _items = items.ToList();
-        return new GridData<ConsecutivoDto> { Items = _items, TotalItems = _items.Count };
+        await LoadData();
+    }
+
+    private async Task LoadData()
+    {
+        _isLoading = true;
+        _items = (await ConsecutivoService.GetAllAsync()).ToList();
+        _isLoading = false;
+    }
+
+    private async Task ReloadGrid()
+    {
+        await LoadData();
+    }
+
+    private async Task OnSearchChanged(string? value)
+    {
+        _searchString = value;
+        StateHasChanged();
     }
 
     private async Task OpenCreateDialog()

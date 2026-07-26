@@ -1,6 +1,7 @@
 using Mikaela.Prestamos.Core.Application.DTOs;
 using Mikaela.Prestamos.Core.Application.Helpers;
 using Mikaela.Prestamos.Core.Domain.Entities;
+using Mikaela.Prestamos.Core.Infrastructure.Interfaces;
 using Mikaela.Prestamos.Core.Infrastructure.Repository;
 
 namespace Mikaela.Prestamos.Core.Application.Services
@@ -10,15 +11,18 @@ namespace Mikaela.Prestamos.Core.Application.Services
         private readonly IRegistroGestionRepository _registroRepo;
         private readonly IGestionCobranzaRepository _gestionRepo;
         private readonly IUnitOfWork _unitOfWork;
+        private readonly ITenantContext _tenantContext;
 
         public RegistroGestionService(
             IRegistroGestionRepository registroRepo,
             IGestionCobranzaRepository gestionRepo,
-            IUnitOfWork unitOfWork)
+            IUnitOfWork unitOfWork,
+            ITenantContext tenantContext)
         {
             _registroRepo = registroRepo;
             _gestionRepo = gestionRepo;
             _unitOfWork = unitOfWork;
+            _tenantContext = tenantContext;
         }
 
         public async Task<RegistroGestionDto> CreateAsync(CreateRegistroGestionRequest request, CancellationToken cancellationToken = default)
@@ -28,6 +32,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
 
             var registro = new RegistroGestion
             {
+                TenantId = _tenantContext.TenantId ?? throw new InvalidOperationException("TenantId no disponible"),
                 GestionCobranzaId = request.GestionCobranzaId,
                 TipoGestionId = request.TipoGestionId,
                 FechaGestion = request.FechaGestion,

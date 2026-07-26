@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Mikaela.Prestamos.Api.Authorization;
 using Mikaela.Prestamos.Api.DTOs;
 using Mikaela.Prestamos.Api.Services;
 using Mikaela.Prestamos.Core.Application.DTOs;
@@ -21,6 +22,7 @@ namespace Mikaela.Prestamos.Api.Controllers
             _currentUser = currentUser;
         }
 
+        [Authorize(Policy = Permissions.Pagos_Read)]
         [HttpGet("prestamo/{prestamoId:guid}")]
         public async Task<IActionResult> GetByPrestamo(Guid prestamoId, CancellationToken cancellationToken)
         {
@@ -28,6 +30,7 @@ namespace Mikaela.Prestamos.Api.Controllers
             return Ok(ApiResponse<List<PagoDto>>.Ok(pagos));
         }
 
+        [Authorize(Policy = Permissions.Pagos_Read)]
         [HttpGet("{id:guid}")]
         public async Task<IActionResult> GetById(Guid id, CancellationToken cancellationToken)
         {
@@ -37,6 +40,7 @@ namespace Mikaela.Prestamos.Api.Controllers
             return Ok(ApiResponse<PagoDto>.Ok(pago));
         }
 
+        [Authorize(Policy = Permissions.Pagos_Register)]
         [HttpPost("registrar")]
         public async Task<IActionResult> Registrar([FromBody] CreatePagoRequest request, CancellationToken cancellationToken)
         {

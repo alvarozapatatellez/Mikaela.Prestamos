@@ -16,7 +16,7 @@ public class FixedSecurityRequirement : OpenApiSecurityRequirement
         foreach (var kvp in this)
         {
             var id = kvp.Key.Reference!.Id;
-            writer.WritePropertyName(id);
+            writer.WritePropertyName(id!);
             writer.WriteStartArray();
             foreach (var scope in kvp.Value)
             {
@@ -34,7 +34,7 @@ public class FixedSecurityRequirement : OpenApiSecurityRequirement
         foreach (var kvp in this)
         {
             var id = kvp.Key.Reference!.Id;
-            writer.WritePropertyName(id);
+            writer.WritePropertyName(id!);
             writer.WriteStartArray();
             foreach (var scope in kvp.Value)
             {

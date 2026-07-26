@@ -8,6 +8,11 @@ namespace Mikaela.Prestamos.Core.Application.DTOs
         public string? Telefono { get; set; }
         public string? Email { get; set; }
         public bool IsActive { get; set; }
+
+        // Auth user info (enriched by API layer)
+        public string? AuthUserName { get; set; }
+        public string? AuthUserEmail { get; set; }
+        public bool? AuthUserIsActive { get; set; }
     }
 
     public class CreateGestorCobranzaRequest

@@ -20,10 +20,24 @@ namespace Mikaela.Prestamos.Api.Controllers
         [HttpGet]
         public async Task<IActionResult> GetNavigation(CancellationToken cancellationToken)
         {
+            return await ProxyGetAsync("api/Menus/navigation?productCode=prestamos", cancellationToken);
+        }
+
+        [HttpGet("for-assignment")]
+        public async Task<IActionResult> GetNavigationForAssignment([FromQuery] Guid? tenantId, CancellationToken cancellationToken)
+        {
+            var query = $"api/Menus/navigation/for-assignment?productCode=prestamos";
+            if (tenantId.HasValue)
+                query += $"&tenantId={tenantId}";
+            return await ProxyGetAsync(query, cancellationToken);
+        }
+
+        private async Task<IActionResult> ProxyGetAsync(string path, CancellationToken cancellationToken)
+        {
             try
             {
                 var client = _httpClientFactory.CreateClient("AuthApi");
-                var response = await client.GetAsync("api/Menus/navigation?productCode=prestamos", cancellationToken);
+                var response = await client.GetAsync(path, cancellationToken);
                 response.EnsureSuccessStatusCode();
                 var envelope = await response.Content.ReadFromJsonAsync<JsonElement>(cancellationToken: cancellationToken);
                 var data = envelope.TryGetProperty("data", out var d) ? d : envelope;

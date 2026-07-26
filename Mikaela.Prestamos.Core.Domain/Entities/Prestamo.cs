@@ -39,6 +39,8 @@ namespace Mikaela.Prestamos.Core.Domain.Entities
         public Guid EstadoId { get; set; }
         public EstadoPrestamo Estado { get; set; } = null!;
 
+        public string? GestorId { get; set; }
+
         public Contrato? Contrato { get; set; }
         public ICollection<PlanPago> PlanPagos { get; set; } = new List<PlanPago>();
         public ICollection<Pago> Pagos { get; set; } = new List<Pago>();

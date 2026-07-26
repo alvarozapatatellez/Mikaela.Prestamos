@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Mikaela.Prestamos.Api.DTOs;
+using Mikaela.Prestamos.Core.Application.DTOs;
 using Mikaela.Prestamos.Core.Infrastructure.Persistence;
 
 namespace Mikaela.Prestamos.Api.Controllers
@@ -44,7 +45,17 @@ namespace Mikaela.Prestamos.Api.Controllers
 
         [HttpGet("tipos-prestamo")]
         public async Task<IActionResult> GetTiposPrestamo() =>
-            Ok(ApiResponse<object>.Ok(await _context.TiposPrestamo.OrderBy(c => c.Nombre).ToListAsync()));
+            Ok(ApiResponse<object>.Ok(await _context.TiposPrestamo
+                .OrderBy(c => c.Nombre)
+                .Select(c => new TipoPrestamoDto
+                {
+                    Id = c.Id,
+                    Nombre = c.Nombre,
+                    Descripcion = c.Descripcion,
+                    TasaDefecto = c.TasaDefecto,
+                    PlazoMaximoMeses = c.PlazoMaximoMeses,
+                })
+                .ToListAsync()));
 
         [HttpGet("clasificaciones-cliente")]
         public async Task<IActionResult> GetClasificacionesCliente() =>
@@ -84,7 +95,17 @@ namespace Mikaela.Prestamos.Api.Controllers
 
         [HttpGet("tipos-cuota")]
         public async Task<IActionResult> GetTiposCuota() =>
-            Ok(ApiResponse<object>.Ok(await _context.TiposCuota.OrderBy(c => c.Nombre).ToListAsync()));
+            Ok(ApiResponse<object>.Ok(await _context.TiposCuota
+                .OrderBy(c => c.Nombre)
+                .Select(c => new TipoCuotaDto
+                {
+                    Id = c.Id,
+                    Nombre = c.Nombre,
+                    Descripcion = c.Descripcion,
+                    DiasPeriodo = c.DiasPeriodo,
+                    PeriodosPorAnio = c.PeriodosPorAnio,
+                })
+                .ToListAsync()));
 
         [HttpGet("entidades-consecutivo")]
         public async Task<IActionResult> GetEntidadesConsecutivo() =>

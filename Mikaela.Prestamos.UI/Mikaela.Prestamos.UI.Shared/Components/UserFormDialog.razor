@@ -6,24 +6,37 @@
     <DialogContent>
         <MudForm @ref="_form" @bind-IsValid="_formValid">
             <MudStack Spacing="3">
-                <MudTextField @bind-Value="_email"
-                              Label="Correo Electrónico"
-                              Variant="Variant.Outlined"
-                              Required="true"
-                              RequiredError="El correo es requerido" />
-                <MudTextField @bind-Value="_userName"
-                              Label="Nombre de Usuario"
-                              Variant="Variant.Outlined"
-                              Required="true"
-                              RequiredError="El nombre de usuario es requerido" />
+                    <MudText Typo="Typo.body2" Class="mb-n2">Correo Electrónico</MudText>
+                    <MudStack Row="true" AlignItems="AlignItems.Center">
+                        <MudTextField @bind-Value="_emailLocalPart"
+                                      Variant="Variant.Outlined"
+                                      Placeholder="usuario"
+                                      Required="true"
+                                      RequiredError="El correo es requerido"
+                                      Style="flex: 1;" />
+                        <MudText Typo="Typo.body1" Class="ml-1">@_emailDomainDisplay</MudText>
+                    </MudStack>
                 @if (!_isEdit)
                 {
                     <MudTextField @bind-Value="_password"
                                   Label="Contraseña"
                                   Variant="Variant.Outlined"
-                                  InputType="InputType.Password"
+                                  InputType="@(_showPassword ? InputType.Text : InputType.Password)"
                                   Required="true"
-                                  RequiredError="La contraseña es requerida" />
+                                  RequiredError="La contraseña es requerida"
+                                  Adornment="Adornment.End"
+                                  AdornmentIcon="@(_showPassword ? Icons.Material.Filled.VisibilityOff : Icons.Material.Filled.Visibility)"
+                                  OnAdornmentClick="TogglePasswordVisibility" />
+                    <MudTextField @bind-Value="_passwordConfirm"
+                                  Label="Confirmar Contraseña"
+                                  Variant="Variant.Outlined"
+                                  InputType="@(_showPassword ? InputType.Text : InputType.Password)"
+                                  Required="true"
+                                  RequiredError="Debe confirmar la contraseña"
+                                  Validation="@(new Func<string?, string?>(p => string.IsNullOrEmpty(p) ? null : p == _password ? null : "Las contraseñas no coinciden"))"
+                                  Adornment="Adornment.End"
+                                  AdornmentIcon="@(_showPassword ? Icons.Material.Filled.VisibilityOff : Icons.Material.Filled.Visibility)"
+                                  OnAdornmentClick="TogglePasswordVisibility" />
                 }
                 <MudTextField @bind-Value="_fullName"
                               Label="Nombre Completo"
@@ -48,23 +61,46 @@
     private MudForm? _form;
     private bool _formValid;
     private bool _isEdit;
-    private string _email = "";
+    private string _emailLocalPart = "";
+    private string _emailDomainDisplay = "";
     private string _userName = "";
+    private bool _showPassword;
+    private void TogglePasswordVisibility() { _showPassword = !_showPassword; }
     private string _password = "";
+    private string _passwordConfirm = "";
     private string _fullName = "";
     private string _phoneNumber = "";
 
     [Parameter] public UserDto? Item { get; set; }
+
+    [Parameter] public string TenantEmailDomain { get; set; } = "";
 
     protected override void OnInitialized()
     {
         if (Item is not null)
         {
             _isEdit = true;
-            _email = Item.Email;
-            _userName = Item.UserName;
             _fullName = Item.FullName ?? "";
             _phoneNumber = Item.PhoneNumber ?? "";
+
+            var atIndex = Item.Email.LastIndexOf('@');
+            if (atIndex > 0)
+            {
+                _emailLocalPart = Item.Email[..atIndex];
+                _emailDomainDisplay = "@" + Item.Email[(atIndex + 1)..];
+            }
+            else
+            {
+                _emailLocalPart = Item.Email;
+                _emailDomainDisplay = TenantEmailDomain;
+            }
+
+            if (_emailLocalPart.EndsWith(_emailDomainDisplay))
+                _emailLocalPart = _emailLocalPart[..^_emailDomainDisplay.Length].TrimEnd('.');
+        }
+        else
+        {
+            _emailDomainDisplay = TenantEmailDomain;
         }
     }
 
@@ -72,12 +108,16 @@
 
     private void Save()
     {
+        var localPart = _emailLocalPart.Trim();
+        if (!string.IsNullOrEmpty(TenantEmailDomain) && localPart.EndsWith(TenantEmailDomain))
+            localPart = localPart[..^TenantEmailDomain.Length].TrimEnd('.');
+
         if (_isEdit)
         {
             MudDialog.Close(DialogResult.Ok(new UpdateUserRequest
             {
-                EmailUser = _email,
-                UserName = _userName,
+                EmailUser = localPart,
+                UserName = localPart,
                 FullName = string.IsNullOrWhiteSpace(_fullName) ? null : _fullName,
                 PhoneNumber = string.IsNullOrWhiteSpace(_phoneNumber) ? null : _phoneNumber
             }));
@@ -86,8 +126,8 @@
         {
             MudDialog.Close(DialogResult.Ok(new CreateUserRequest
             {
-                EmailUser = _email,
-                UserName = _userName,
+                EmailUser = localPart,
+                UserName = localPart,
                 Password = _password,
                 FullName = string.IsNullOrWhiteSpace(_fullName) ? null : _fullName,
                 PhoneNumber = string.IsNullOrWhiteSpace(_phoneNumber) ? null : _phoneNumber

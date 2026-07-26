@@ -31,5 +31,10 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Repository
         {
             await transaction.RollbackAsync(cancellationToken);
         }
+
+        public async Task AddRangeAsync<T>(IEnumerable<T> entities, CancellationToken cancellationToken = default) where T : class
+        {
+            await _context.Set<T>().AddRangeAsync(entities, cancellationToken);
+        }
     }
 }

@@ -16,6 +16,8 @@ namespace Mikaela.Prestamos.UI.Shared.Models.DTOs
         public double? Longitud { get; set; }
         public Guid? ClasificacionId { get; set; }
         public string? ClasificacionNombre { get; set; }
+        public string? GestorId { get; set; }
+        public string? GestorNombre { get; set; }
         public bool EsNacional { get; set; }
         public bool IsActive { get; set; }
         public DateTime CreatedAt { get; set; }

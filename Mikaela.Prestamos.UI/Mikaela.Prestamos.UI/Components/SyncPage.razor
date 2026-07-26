@@ -1,0 +1,19 @@
+@page "/sync"
+@using Mikaela.Prestamos.UI.Components
+@inject NavigationManager Navigation
+
+<PageTitle>Sincronización</PageTitle>
+
+<MudContainer MaxWidth="MaxWidth.Large" Class="mt-6">
+    <MudPaper Elevation="2" Class="pa-6">
+        <SyncStepper AutoStart="true" OnSyncCompleted="OnSyncCompleted" />
+    </MudPaper>
+</MudContainer>
+
+@code {
+    private async Task OnSyncCompleted()
+    {
+        await Task.Delay(500);
+        Navigation.NavigateTo("/dashboard");
+    }
+}

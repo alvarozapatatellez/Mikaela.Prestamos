@@ -1,0 +1,19 @@
+@inject NavigationManager Navigation
+@inject IFormFactor FormFactor
+
+@if (IsMaui)
+{
+    <MudIconButton Icon="@Icons.Material.Filled.Sync"
+                   Color="Color.Inherit"
+                   Title="Sincronizar catálogos"
+                   OnClick="GoToSync" />
+}
+
+@code {
+    private bool IsMaui => FormFactor.GetFormFactor() == "Maui";
+
+    private void GoToSync()
+    {
+        Navigation.NavigateTo("/sync");
+    }
+}

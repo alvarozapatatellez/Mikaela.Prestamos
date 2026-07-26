@@ -30,17 +30,21 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence
             SeedCatalogsForTenant(db, tenantId);
             SeedConsecutivos(db, tenantId);
             SeedParametrosConsecutivos(db, tenantId);
+            SeedParametrosSolicitud(db, tenantId);
             SeedReglasRenovacion(db, tenantId);
+            SeedReglasMora(db, tenantId);
+            SeedReglasSolicitud(db, tenantId);
+            SeedParametrosReglaNegocio(db, tenantId);
+            MarkSystemParameters(db, tenantId);
             db.SaveChanges();
         }
 
         private static void SeedCatalogsForTenant(PrestamosDbContext db, Guid tenantId)
         {
             SeedCatalog(db.TiposDocumento, tenantId, [
-                new() { Nombre = "DNI", Descripcion = "Documento Nacional de Identidad" },
+                new() { Nombre = "Cédula", Descripcion = "Cédula de Identidad" },
                 new() { Nombre = "RUC", Descripcion = "Registro Único de Contribuyentes" },
                 new() { Nombre = "Pasaporte", Descripcion = "Pasaporte" },
-                new() { Nombre = "Cédula", Descripcion = "Cédula de Identidad" },
             ]);
 
             SeedCatalog(db.TiposPersona, tenantId, [
@@ -54,6 +58,7 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence
                 new() { Nombre = "Aprobado", Descripcion = "Solicitud aprobada" },
                 new() { Nombre = "Rechazado", Descripcion = "Solicitud rechazada" },
                 new() { Nombre = "Cancelado", Descripcion = "Solicitud cancelada por el cliente" },
+                new() { Nombre = "Vencida", Descripcion = "Solicitud vencida por no ser atendida a tiempo" },
             ]);
 
             SeedCatalog(db.EstadosPrestamo, tenantId, [
@@ -121,10 +126,12 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence
             ]);
 
             SeedCatalog(db.TiposCuota, tenantId, [
-                new() { Nombre = "Diario", Descripcion = "Cuota diaria" },
-                new() { Nombre = "Semanal", Descripcion = "Cuota semanal" },
-                new() { Nombre = "Quincenal", Descripcion = "Cuota quincenal" },
-                new() { Nombre = "Mensual", Descripcion = "Cuota mensual" },
+                new() { Nombre = "Diario", Descripcion = "Cuota diaria", DiasPeriodo = 1, PeriodosPorAnio = 365 },
+                new() { Nombre = "Semanal", Descripcion = "Cuota semanal", DiasPeriodo = 7, PeriodosPorAnio = 52 },
+                new() { Nombre = "Quincenal", Descripcion = "Cuota quincenal", DiasPeriodo = 15, PeriodosPorAnio = 26 },
+                new() { Nombre = "Mensual", Descripcion = "Cuota mensual", DiasPeriodo = 30, PeriodosPorAnio = 12 },
+                new() { Nombre = "Manual", Descripcion = "Intervalo personalizado en días", DiasPeriodo = 30, PeriodosPorAnio = 12 },
+                new() { Nombre = "Días Específicos", Descripcion = "Días específicos del mes", DiasPeriodo = 30, PeriodosPorAnio = 12 },
             ]);
 
             SeedCatalog(db.ClasificacionesCliente, tenantId, [
@@ -180,10 +187,10 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence
         {
             var parametros = new[]
             {
-                new ParametroGeneral { TenantId = tenantId, Clave = "Consecutivo.Cliente", Valor = "CLIENTE", Descripcion = "Código del consecutivo para clientes", Modulo = "Consecutivos", CreatedBy = "seed" },
-                new ParametroGeneral { TenantId = tenantId, Clave = "Consecutivo.SolicitudCredito", Valor = "SOLICITUDCREDITO", Descripcion = "Código del consecutivo para solicitudes de crédito", Modulo = "Consecutivos", CreatedBy = "seed" },
-                new ParametroGeneral { TenantId = tenantId, Clave = "Consecutivo.Contrato", Valor = "CONTRATO", Descripcion = "Código del consecutivo para contratos", Modulo = "Consecutivos", CreatedBy = "seed" },
-                new ParametroGeneral { TenantId = tenantId, Clave = "Consecutivo.Prestamo", Valor = "PRESTAMO", Descripcion = "Código del consecutivo para préstamos", Modulo = "Consecutivos", CreatedBy = "seed" },
+                new ParametroGeneral { TenantId = tenantId, Clave = "Consecutivo.Cliente", Valor = "CLIENTE", Descripcion = "Código del consecutivo para clientes", Modulo = "Consecutivos", EsSistema = true, CreatedBy = "seed" },
+                new ParametroGeneral { TenantId = tenantId, Clave = "Consecutivo.SolicitudCredito", Valor = "SOLICITUDCREDITO", Descripcion = "Código del consecutivo para solicitudes de crédito", Modulo = "Consecutivos", EsSistema = true, CreatedBy = "seed" },
+                new ParametroGeneral { TenantId = tenantId, Clave = "Consecutivo.Contrato", Valor = "CONTRATO", Descripcion = "Código del consecutivo para contratos", Modulo = "Consecutivos", EsSistema = true, CreatedBy = "seed" },
+                new ParametroGeneral { TenantId = tenantId, Clave = "Consecutivo.Prestamo", Valor = "PRESTAMO", Descripcion = "Código del consecutivo para préstamos", Modulo = "Consecutivos", EsSistema = true, CreatedBy = "seed" },
             };
 
             foreach (var p in parametros)
@@ -193,10 +200,42 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence
             }
         }
 
+        private static void SeedParametrosSolicitud(PrestamosDbContext db, Guid tenantId)
+        {
+            var parametros = new[]
+            {
+                new ParametroGeneral { TenantId = tenantId, Clave = "Solicitud.MontoMaximo", Valor = "50000", Descripcion = "Monto máximo de solicitud para nuevos clientes", Modulo = "Solicitud", CreatedBy = "seed" },
+                new ParametroGeneral { TenantId = tenantId, Clave = "Solicitud.MontoMinimo", Valor = "100", Descripcion = "Monto mínimo de solicitud", Modulo = "Solicitud", CreatedBy = "seed" },
+                new ParametroGeneral { TenantId = tenantId, Clave = "Solicitud.DiasVencimiento", Valor = "7", Descripcion = "Días antes de vencer la solicitud si no se atiende (default global)", Modulo = "Solicitud", CreatedBy = "seed" },
+            };
+
+            foreach (var p in parametros)
+            {
+                if (!db.ParametrosGenerales.IgnoreQueryFilters().Any(x => x.TenantId == tenantId && x.Clave == p.Clave))
+                    db.ParametrosGenerales.Add(p);
+            }
+        }
+
+        private static void SeedReglasSolicitud(PrestamosDbContext db, Guid tenantId)
+        {
+            var globalTasas = new ParametroGeneral { TenantId = tenantId, Clave = "Solicitud.TasasDisponibles", Valor = "[\"18.00\",\"21.00\",\"24.00\"]", Descripcion = "Tasas de interés disponibles por defecto (JSON array)", Modulo = "Solicitud", CreatedBy = "seed" };
+            if (!db.ParametrosGenerales.IgnoreQueryFilters().Any(x => x.TenantId == tenantId && x.Clave == globalTasas.Clave))
+                db.ParametrosGenerales.Add(globalTasas);
+
+            var clasificaciones = ObtenerClasificaciones(db, tenantId);
+            foreach (var clasificacion in clasificaciones)
+            {
+                SeedReglaSiNoExiste(db, tenantId, clasificacion.Id, "Solicitud", "MontoMaximo", "50000", "Monto máximo de solicitud permitido");
+                SeedReglaSiNoExiste(db, tenantId, clasificacion.Id, "Solicitud", "MontoMinimo", "100", "Monto mínimo de solicitud permitido");
+                SeedReglaSiNoExiste(db, tenantId, clasificacion.Id, "Solicitud", "DiasVencimiento", "7", "Días antes de vencer la solicitud si no se atiende");
+                SeedReglaSiNoExiste(db, tenantId, clasificacion.Id, "Solicitud", "TasasDisponibles", "[\"18.00\",\"21.00\",\"24.00\"]", "Tasas de interés anual que el gestor puede seleccionar");
+            }
+        }
+
         private static void SeedReglasRenovacion(PrestamosDbContext db, Guid tenantId)
         {
-            // Reglas globales (fallback) para renovaciones. Se aplicarán a menos que exista una regla por clasificación.
-            var reglas = new[]
+            // Reglas globales (fallback) para renovaciones.
+            var reglasGlobales = new[]
             {
                 new ParametroGeneral { TenantId = tenantId, Clave = "Renovacion.PermitirEnMora", Valor = "false", Descripcion = "Permitir solicitar renovación estando en mora", Modulo = "Renovacion", CreatedBy = "seed" },
                 new ParametroGeneral { TenantId = tenantId, Clave = "Renovacion.DiasMoraMaximo", Valor = "0", Descripcion = "Días máximos de mora permitidos para renovar", Modulo = "Renovacion", CreatedBy = "seed" },
@@ -205,10 +244,108 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence
                 new ParametroGeneral { TenantId = tenantId, Clave = "Renovacion.FactorMaximoMonto", Valor = "1.5", Descripcion = "Factor máximo del saldo pendiente para el monto de renovación", Modulo = "Renovacion", CreatedBy = "seed" },
             };
 
-            foreach (var r in reglas)
+            foreach (var r in reglasGlobales)
             {
                 if (!db.ParametrosGenerales.IgnoreQueryFilters().Any(x => x.TenantId == tenantId && x.Clave == r.Clave))
                     db.ParametrosGenerales.Add(r);
+            }
+
+            // Reglas por clasificación de cliente. Tienen prioridad sobre las globales.
+            // Por defecto heredan el valor global; el administrador puede personalizarlas por segmento.
+            var clasificaciones = ObtenerClasificaciones(db, tenantId);
+            foreach (var clasificacion in clasificaciones)
+            {
+                SeedReglaSiNoExiste(db, tenantId, clasificacion.Id, "Renovacion", "PermitirEnMora", "false", "Permitir solicitar renovación estando en mora");
+                SeedReglaSiNoExiste(db, tenantId, clasificacion.Id, "Renovacion", "DiasMoraMaximo", "0", "Días máximos de mora permitidos para renovar");
+                SeedReglaSiNoExiste(db, tenantId, clasificacion.Id, "Renovacion", "PorcentajeMinimoPagado", "0.50", "Porcentaje mínimo del préstamo anterior que debe estar pagado");
+                SeedReglaSiNoExiste(db, tenantId, clasificacion.Id, "Renovacion", "MontoDebeCubrirSaldo", "true", "El monto de la renovación debe cubrir el saldo pendiente");
+                SeedReglaSiNoExiste(db, tenantId, clasificacion.Id, "Renovacion", "FactorMaximoMonto", "1.5", "Factor máximo del saldo pendiente para el monto de renovación");
+            }
+        }
+
+        private static void SeedReglasMora(PrestamosDbContext db, Guid tenantId)
+        {
+            // Reglas globales (fallback) para mora.
+            var reglasGlobales = new[]
+            {
+                new ParametroGeneral { TenantId = tenantId, Clave = "Prestamo.TasaMoraDefault", Valor = "2.0", Descripcion = "Tasa moratoria mensual por defecto (%)", Modulo = "Prestamo", CreatedBy = "seed" },
+                new ParametroGeneral { TenantId = tenantId, Clave = "Prestamo.DiasGraciaMora", Valor = "3", Descripcion = "Días de gracia antes de marcar cuota vencida como mora", Modulo = "Prestamo", CreatedBy = "seed" },
+            };
+
+            foreach (var r in reglasGlobales)
+            {
+                if (!db.ParametrosGenerales.IgnoreQueryFilters().Any(x => x.TenantId == tenantId && x.Clave == r.Clave))
+                    db.ParametrosGenerales.Add(r);
+            }
+
+            // Reglas por clasificación de cliente. Tienen prioridad sobre las globales.
+            var clasificaciones = ObtenerClasificaciones(db, tenantId);
+            foreach (var clasificacion in clasificaciones)
+            {
+                SeedReglaSiNoExiste(db, tenantId, clasificacion.Id, "Prestamo", "TasaMoraDefault", "2.0", "Tasa moratoria mensual por defecto (%)");
+                SeedReglaSiNoExiste(db, tenantId, clasificacion.Id, "Prestamo", "DiasGraciaMora", "3", "Días de gracia antes de marcar cuota vencida como mora");
+            }
+        }
+
+        private static void SeedParametrosReglaNegocio(PrestamosDbContext db, Guid tenantId)
+        {
+            // Categorías disponibles para reglas de negocio.
+            var parametros = new[]
+            {
+                new ParametroGeneral { TenantId = tenantId, Clave = "ReglaNegocio.Categorias", Valor = "[\"Solicitud\",\"Renovacion\",\"Prestamo\"]", Descripcion = "Categorías válidas para reglas de negocio por clasificación", Modulo = "ReglaNegocio", EsSistema = true, CreatedBy = "seed" },
+
+                // Claves por categoría.
+                new ParametroGeneral { TenantId = tenantId, Clave = "ReglaNegocio.Claves.Solicitud", Valor = "[\"MontoMaximo\",\"MontoMinimo\",\"DiasVencimiento\",\"TasasDisponibles\"]", Descripcion = "Claves válidas para categoría Solicitud", Modulo = "ReglaNegocio", EsSistema = true, CreatedBy = "seed" },
+                new ParametroGeneral { TenantId = tenantId, Clave = "ReglaNegocio.Claves.Renovacion", Valor = "[\"PorcentajeMinimoPagado\",\"PermitirEnMora\",\"DiasMoraMaximo\",\"MontoDebeCubrirSaldo\",\"FactorMaximoMonto\"]", Descripcion = "Claves válidas para categoría Renovación", Modulo = "ReglaNegocio", EsSistema = true, CreatedBy = "seed" },
+                new ParametroGeneral { TenantId = tenantId, Clave = "ReglaNegocio.Claves.Prestamo", Valor = "[\"TasaMoraDefault\",\"DiasGraciaMora\"]", Descripcion = "Claves válidas para categoría Préstamo", Modulo = "ReglaNegocio", EsSistema = true, CreatedBy = "seed" },
+
+                // Descripciones de cada clave (para mostrar help text en UI).
+                new ParametroGeneral { TenantId = tenantId, Clave = "ReglaNegocio.Descripciones.MontoMaximo", Valor = "Monto máximo de solicitud permitido", Modulo = "ReglaNegocio", EsSistema = true, CreatedBy = "seed" },
+                new ParametroGeneral { TenantId = tenantId, Clave = "ReglaNegocio.Descripciones.MontoMinimo", Valor = "Monto mínimo de solicitud permitido", Modulo = "ReglaNegocio", EsSistema = true, CreatedBy = "seed" },
+                new ParametroGeneral { TenantId = tenantId, Clave = "ReglaNegocio.Descripciones.DiasVencimiento", Valor = "Días antes de vencer la solicitud si no se atiende", Modulo = "ReglaNegocio", EsSistema = true, CreatedBy = "seed" },
+                new ParametroGeneral { TenantId = tenantId, Clave = "ReglaNegocio.Descripciones.TasasDisponibles", Valor = "Tasas de interés anual que el gestor puede seleccionar (JSON array)", Modulo = "ReglaNegocio", EsSistema = true, CreatedBy = "seed" },
+                new ParametroGeneral { TenantId = tenantId, Clave = "ReglaNegocio.Descripciones.PorcentajeMinimoPagado", Valor = "Porcentaje mínimo del préstamo anterior que debe estar pagado", Modulo = "ReglaNegocio", EsSistema = true, CreatedBy = "seed" },
+                new ParametroGeneral { TenantId = tenantId, Clave = "ReglaNegocio.Descripciones.PermitirEnMora", Valor = "Permitir solicitar renovación estando en mora (true/false)", Modulo = "ReglaNegocio", EsSistema = true, CreatedBy = "seed" },
+                new ParametroGeneral { TenantId = tenantId, Clave = "ReglaNegocio.Descripciones.DiasMoraMaximo", Valor = "Días máximos de mora permitidos para renovar", Modulo = "ReglaNegocio", EsSistema = true, CreatedBy = "seed" },
+                new ParametroGeneral { TenantId = tenantId, Clave = "ReglaNegocio.Descripciones.MontoDebeCubrirSaldo", Valor = "El monto de la renovación debe cubrir el saldo pendiente (true/false)", Modulo = "ReglaNegocio", EsSistema = true, CreatedBy = "seed" },
+                new ParametroGeneral { TenantId = tenantId, Clave = "ReglaNegocio.Descripciones.FactorMaximoMonto", Valor = "Factor máximo del saldo pendiente para el monto de renovación", Modulo = "ReglaNegocio", EsSistema = true, CreatedBy = "seed" },
+                new ParametroGeneral { TenantId = tenantId, Clave = "ReglaNegocio.Descripciones.TasaMoraDefault", Valor = "Tasa moratoria mensual por defecto (%)", Modulo = "ReglaNegocio", EsSistema = true, CreatedBy = "seed" },
+                new ParametroGeneral { TenantId = tenantId, Clave = "ReglaNegocio.Descripciones.DiasGraciaMora", Valor = "Días de gracia antes de marcar cuota vencida como mora", Modulo = "ReglaNegocio", EsSistema = true, CreatedBy = "seed" },
+            };
+
+            foreach (var p in parametros)
+            {
+                if (!db.ParametrosGenerales.IgnoreQueryFilters().Any(x => x.TenantId == tenantId && x.Clave == p.Clave))
+                    db.ParametrosGenerales.Add(p);
+            }
+        }
+
+        private static List<ClasificacionCliente> ObtenerClasificaciones(PrestamosDbContext db, Guid tenantId)
+        {
+            var locales = db.ClasificacionesCliente.Local.Where(c => c.TenantId == tenantId).ToList();
+            if (locales.Count != 0) return locales;
+
+            return db.ClasificacionesCliente.IgnoreQueryFilters().Where(c => c.TenantId == tenantId).ToList();
+        }
+
+        private static void SeedReglaSiNoExiste(PrestamosDbContext db, Guid tenantId, Guid clasificacionId, string categoria, string clave, string valor, string descripcion)
+        {
+            if (!db.ReglasNegocioClasificacion.IgnoreQueryFilters().Any(r =>
+                r.TenantId == tenantId &&
+                r.ClasificacionId == clasificacionId &&
+                r.Categoria == categoria &&
+                r.Clave == clave))
+            {
+                db.ReglasNegocioClasificacion.Add(new ReglaNegocioClasificacion
+                {
+                    TenantId = tenantId,
+                    ClasificacionId = clasificacionId,
+                    Categoria = categoria,
+                    Clave = clave,
+                    Valor = valor,
+                    Descripcion = descripcion,
+                    CreatedBy = "seed",
+                });
             }
         }
 
@@ -246,6 +383,25 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence
                     Simbolo = "$",
                     EsBase = false,
                 });
+            }
+        }
+
+        private static readonly string[] SystemPrefixes =
+        [
+            "Consecutivo.", "ReglaNegocio."
+        ];
+
+        private static void MarkSystemParameters(PrestamosDbContext db, Guid tenantId)
+        {
+            var allParams = db.ParametrosGenerales.IgnoreQueryFilters()
+                .Where(p => p.TenantId == tenantId)
+                .ToList();
+
+            foreach (var p in allParams)
+            {
+                var shouldBeSystem = SystemPrefixes.Any(prefix => p.Clave.StartsWith(prefix));
+                if (p.EsSistema != shouldBeSystem)
+                    p.EsSistema = shouldBeSystem;
             }
         }
     }

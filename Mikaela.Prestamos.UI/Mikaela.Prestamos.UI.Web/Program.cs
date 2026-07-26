@@ -42,42 +42,46 @@ builder.Services.AddScoped<IAuthService>(sp =>
     var factory = sp.GetRequiredService<IHttpClientFactory>();
     var client = factory.CreateClient("PrestamosApi");
     var jsRuntime = sp.GetService<IJSRuntime>();
-    return new Mikaela.Prestamos.UI.Web.Client.Services.AuthService(client, jsRuntime);
+    return new Mikaela.Prestamos.UI.Shared.Services.AuthService(client, jsRuntime);
 });
 
 builder.Services.AddScoped<IMenuService>(sp =>
 {
     var factory = sp.GetRequiredService<IHttpClientFactory>();
     var client = factory.CreateClient("PrestamosApi");
-    return new Mikaela.Prestamos.UI.Web.Client.Services.MenuService(client);
+    return new Mikaela.Prestamos.UI.Shared.Services.MenuService(client);
 });
 
 builder.Services.AddScoped<IApiService>(sp =>
 {
     var factory = sp.GetRequiredService<IHttpClientFactory>();
     var client = factory.CreateClient("PrestamosApi");
-    return new Mikaela.Prestamos.UI.Web.Client.Services.ApiService(client);
+    return new Mikaela.Prestamos.UI.Shared.Services.ApiService(client);
 });
 
-builder.Services.AddScoped<IClienteService, Mikaela.Prestamos.UI.Web.Client.Services.ClienteService>();
-builder.Services.AddScoped<ISolicitudPrestamoService, Mikaela.Prestamos.UI.Web.Client.Services.SolicitudPrestamoService>();
-builder.Services.AddScoped<ISolicitudCreditoService, Mikaela.Prestamos.UI.Web.Client.Services.SolicitudCreditoService>();
-builder.Services.AddScoped<IPrestamoService, Mikaela.Prestamos.UI.Web.Client.Services.PrestamoService>();
-builder.Services.AddScoped<IPagoService, Mikaela.Prestamos.UI.Web.Client.Services.PagoService>();
-builder.Services.AddScoped<ITipoCambioService, Mikaela.Prestamos.UI.Web.Client.Services.TipoCambioService>();
-builder.Services.AddScoped<IParametroGeneralService, Mikaela.Prestamos.UI.Web.Client.Services.ParametroGeneralService>();
-builder.Services.AddScoped<IGestorCobranzaService, Mikaela.Prestamos.UI.Web.Client.Services.GestorCobranzaService>();
-builder.Services.AddScoped<IGestionCobranzaService, Mikaela.Prestamos.UI.Web.Client.Services.GestionCobranzaService>();
-builder.Services.AddScoped<IRutaVisitaService, Mikaela.Prestamos.UI.Web.Client.Services.RutaVisitaService>();
-builder.Services.AddScoped<ICatalogoService, Mikaela.Prestamos.UI.Web.Client.Services.CatalogoService>();
-builder.Services.AddScoped<IConsecutivoService, Mikaela.Prestamos.UI.Web.Client.Services.ConsecutivoService>();
-builder.Services.AddScoped<ISeedService, Mikaela.Prestamos.UI.Web.Client.Services.SeedService>();
-builder.Services.AddScoped<IAdminUserService, Mikaela.Prestamos.UI.Web.Client.Services.AdminUserService>();
-builder.Services.AddScoped<IAdminRoleService, Mikaela.Prestamos.UI.Web.Client.Services.AdminRoleService>();
-builder.Services.AddScoped<IAdminPermissionService, Mikaela.Prestamos.UI.Web.Client.Services.AdminPermissionService>();
-builder.Services.AddScoped<IAdminTenantService, Mikaela.Prestamos.UI.Web.Client.Services.AdminTenantService>();
-builder.Services.AddScoped<IAdminClasificacionService, Mikaela.Prestamos.UI.Web.Client.Services.AdminClasificacionService>();
-builder.Services.AddScoped<IAdminDashboardService, Mikaela.Prestamos.UI.Web.Client.Services.AdminDashboardService>();
+builder.Services.AddScoped<IClienteService, Mikaela.Prestamos.UI.Shared.Services.ClienteService>();
+builder.Services.AddScoped<ISolicitudPrestamoService, Mikaela.Prestamos.UI.Shared.Services.SolicitudPrestamoService>();
+builder.Services.AddScoped<ISolicitudCreditoService, Mikaela.Prestamos.UI.Shared.Services.SolicitudCreditoService>();
+builder.Services.AddScoped<IPrestamoService, Mikaela.Prestamos.UI.Shared.Services.PrestamoService>();
+builder.Services.AddScoped<IPagoService, Mikaela.Prestamos.UI.Shared.Services.PagoService>();
+builder.Services.AddScoped<ITipoCambioService, Mikaela.Prestamos.UI.Shared.Services.TipoCambioService>();
+builder.Services.AddScoped<IParametroGeneralService, Mikaela.Prestamos.UI.Shared.Services.ParametroGeneralService>();
+builder.Services.AddScoped<IGestorCobranzaService, Mikaela.Prestamos.UI.Shared.Services.GestorCobranzaService>();
+builder.Services.AddScoped<IGestionCobranzaService, Mikaela.Prestamos.UI.Shared.Services.GestionCobranzaService>();
+builder.Services.AddScoped<IRutaVisitaService, Mikaela.Prestamos.UI.Shared.Services.RutaVisitaService>();
+builder.Services.AddScoped<ICatalogoService, Mikaela.Prestamos.UI.Shared.Services.CatalogoService>();
+builder.Services.AddScoped<ISimuladorService, Mikaela.Prestamos.UI.Shared.Services.SimuladorService>();
+builder.Services.AddScoped<IConsecutivoService, Mikaela.Prestamos.UI.Shared.Services.ConsecutivoService>();
+builder.Services.AddScoped<ISeedService, Mikaela.Prestamos.UI.Shared.Services.SeedService>();
+builder.Services.AddScoped<IAdminUserService, Mikaela.Prestamos.UI.Shared.Services.AdminUserService>();
+builder.Services.AddScoped<IAdminRoleService, Mikaela.Prestamos.UI.Shared.Services.AdminRoleService>();
+builder.Services.AddScoped<IAdminPermissionService, Mikaela.Prestamos.UI.Shared.Services.AdminPermissionService>();
+builder.Services.AddScoped<IAdminTenantService, Mikaela.Prestamos.UI.Shared.Services.AdminTenantService>();
+builder.Services.AddScoped<IAdminClasificacionService, Mikaela.Prestamos.UI.Shared.Services.AdminClasificacionService>();
+builder.Services.AddScoped<IAdminReglaNegocioService, Mikaela.Prestamos.UI.Shared.Services.AdminReglaNegocioService>();
+builder.Services.AddScoped<IAdminDashboardService, Mikaela.Prestamos.UI.Shared.Services.AdminDashboardService>();
+        builder.Services.AddScoped<ISupervisorGestorService, Mikaela.Prestamos.UI.Shared.Services.SupervisorGestorService>();
+        builder.Services.AddScoped<ISupervisorService, Mikaela.Prestamos.UI.Shared.Services.SupervisorService>();
 
 builder.Services.AddMudServices();
 

@@ -19,6 +19,7 @@ namespace Mikaela.Prestamos.Core.Application.DTOs
         public string MonedaSimbolo { get; set; } = string.Empty;
         public double? Latitud { get; set; }
         public double? Longitud { get; set; }
+        public string? GestorId { get; set; }
         public DateTime CreatedAt { get; set; }
     }
 
@@ -94,6 +95,7 @@ namespace Mikaela.Prestamos.Core.Application.DTOs
         public Guid MonedaId { get; set; }
         public string MonedaCodigo { get; set; } = string.Empty;
         public string MonedaSimbolo { get; set; } = string.Empty;
+        public string? GestorId { get; set; }
         public List<PlanPagoDto> PlanPagos { get; set; } = [];
     }
 }

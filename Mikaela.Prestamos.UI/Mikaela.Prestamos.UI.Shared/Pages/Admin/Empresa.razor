@@ -1,5 +1,5 @@
 @page "/empresa"
-@attribute [Authorize]
+@attribute [Authorize(Policy = "Empresa.Read")]
 @using Merakodesoft.Auth.Contracts.DTOs
 @inject ISnackbar Snackbar
 

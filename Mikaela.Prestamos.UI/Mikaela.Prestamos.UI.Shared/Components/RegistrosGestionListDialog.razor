@@ -1,0 +1,36 @@
+@using Mikaela.Prestamos.UI.Shared.Models.DTOs
+
+<MudDialog>
+    <TitleContent>
+        <MudText Typo="Typo.h5">Registros de Gestión</MudText>
+    </TitleContent>
+    <DialogContent>
+        <MudDataGrid Items="@Registros" Dense="true" Hover="true" Striped="true">
+            <Columns>
+                <PropertyColumn Property="x => x.FechaGestion" Title="Fecha">
+                    <CellTemplate>
+                        @context.Item.FechaGestion.ToString("dd/MM/yyyy HH:mm")
+                    </CellTemplate>
+                </PropertyColumn>
+                <PropertyColumn Property="x => x.TipoGestionNombre" Title="Tipo" />
+                <PropertyColumn Property="x => x.Resultado" Title="Resultado" />
+                <PropertyColumn Property="x => x.Notas" Title="Notas" />
+                <PropertyColumn Property="x => x.PersonaContacto" Title="Contacto" />
+            </Columns>
+            <NoRecordsContent>
+                <MudText Class="pa-4" Align="Align.Center">No hay registros</MudText>
+            </NoRecordsContent>
+        </MudDataGrid>
+    </DialogContent>
+    <DialogActions>
+        <MudButton Variant="Variant.Text" Color="Color.Default" OnClick="Close">Cerrar</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    [Parameter] public List<RegistroGestionDto> Registros { get; set; } = [];
+
+    private void Close() => MudDialog.Cancel();
+}

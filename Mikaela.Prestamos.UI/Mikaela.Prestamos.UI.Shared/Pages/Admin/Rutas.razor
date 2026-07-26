@@ -1,40 +1,108 @@
 @page "/rutas"
-@attribute [Authorize]
+@attribute [Authorize(Policy = "Rutas.Read")]
 @inject IRutaVisitaService RutaService
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
+@inject NavigationManager Navigation
 
 <PageTitle>Rutas de Visita</PageTitle>
 
-<MudText Typo="Typo.h4" Class="mb-4">Rutas de Visita</MudText>
+<MudLink Href="/rutas" StartIcon="@Icons.Material.Filled.Route" EndIcon="@Icons.Material.Filled.OpenInNew" Typo="Typo.body2" Class="mb-4 d-block">/rutas</MudLink>
 
-<MudButton Variant="Variant.Filled" Color="Color.Primary" Class="mb-4" OnClick="OpenCreateDialog">
-    Nueva Ruta
-</MudButton>
-
-<MudDataGrid ServerData="@(async (GridState<RutaVisitaDto> state, CancellationToken ct) => await LoadData())" @bind-RowsPerPage="_pageSize" Elevation="1" Hover="true">
-    <Columns>
-        <PropertyColumn Property="x => x.Nombre" Title="Nombre" />
-        <PropertyColumn Property="x => x.GestorNombre" Title="Gestor" />
-        <PropertyColumn Property="x => x.Fecha" Title="Fecha" />
-        <PropertyColumn Property="x => x.EstadoRutaNombre" Title="Estado" />
-        <TemplateColumn Title="Acciones">
-            <CellTemplate>
-                <MudIconButton Icon="@Icons.Material.Filled.PlayArrow" Size="Size.Small" Color="Color.Success" OnClick="() => IniciarRuta(context.Item)" Title="Iniciar" />
-            </CellTemplate>
-        </TemplateColumn>
-    </Columns>
-</MudDataGrid>
+<MudPaper Elevation="2" Class="mt-3 pt-2">
+    <MudDataGrid Items="@_filteredItems"
+                 Hover="true"
+                 Striped="true"
+                 Dense="true"
+                 Loading="@_isLoading"
+                 RowsPerPage="10"
+                 @ref="_grid">
+        <ToolBarContent>
+            <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Style="width:100%;">
+                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                    <MudTextField Value="_searchString"
+                                  ValueChanged="@((string? v) => OnSearchChanged(v))"
+                                  Placeholder="Buscar..."
+                                  Adornment="Adornment.Start"
+                                  AdornmentIcon="@Icons.Material.Filled.Search"
+                                  Immediate="true"
+                                  DebounceInterval="300"
+                                  Style="width: 300px;" />
+                    <MudTooltip Text="Refrescar">
+                        <MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="ReloadGrid" />
+                    </MudTooltip>
+                </MudStack>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                           StartIcon="@Icons.Material.Filled.Add"
+                           OnClick="OpenCreateDialog">
+                    Nueva Ruta
+                </MudButton>
+            </MudStack>
+        </ToolBarContent>
+        <Columns>
+            <PropertyColumn Property="x => x.Nombre" Title="Nombre" />
+            <PropertyColumn Property="x => x.GestorNombre" Title="Gestor" />
+            <PropertyColumn Property="x => x.Fecha" Title="Fecha" />
+            <PropertyColumn Property="x => x.EstadoRutaNombre" Title="Estado" />
+             <TemplateColumn Title="Acciones">
+                <CellTemplate>
+                    @if (context.Item.EstadoRutaNombre == "Programada")
+                    {
+                        <MudIconButton Icon="@Icons.Material.Filled.PlayArrow" Size="Size.Small" Color="Color.Success" OnClick="() => IniciarRuta(context.Item)" Title="Iniciar" />
+                        <MudIconButton Icon="@Icons.Material.Filled.Cancel" Size="Size.Small" Color="Color.Error" OnClick="() => CancelarRuta(context.Item)" Title="Cancelar" />
+                    }
+                    else if (context.Item.EstadoRutaNombre == "EnCurso")
+                    {
+                        <MudIconButton Icon="@Icons.Material.Filled.Check" Size="Size.Small" Color="Color.Primary" OnClick="() => CompletarRuta(context.Item)" Title="Completar" />
+                        <MudIconButton Icon="@Icons.Material.Filled.Cancel" Size="Size.Small" Color="Color.Error" OnClick="() => CancelarRuta(context.Item)" Title="Cancelar" />
+                    }
+                    <MudIconButton Icon="@Icons.Material.Filled.Visibility" Size="Size.Small" Color="Color.Info" OnClick="() => VerDetalle(context.Item)" Title="Ver detalle" />
+                </CellTemplate>
+            </TemplateColumn>
+        </Columns>
+        <NoRecordsContent>
+            <MudText Class="pa-4" Align="Align.Center">No se encontraron registros</MudText>
+        </NoRecordsContent>
+        <PagerContent>
+            <MudDataGridPager T="RutaVisitaDto" />
+        </PagerContent>
+    </MudDataGrid>
+</MudPaper>
 
 @code {
+    private MudDataGrid<RutaVisitaDto>? _grid;
     private List<RutaVisitaDto> _items = new();
-    private int _pageSize = 10;
+    private string? _searchString;
+    private bool _isLoading;
 
-    private async Task<GridData<RutaVisitaDto>> LoadData()
+    private IEnumerable<RutaVisitaDto> _filteredItems => string.IsNullOrEmpty(_searchString)
+        ? _items
+        : _items.Where(x =>
+            (x.Nombre?.Contains(_searchString, StringComparison.OrdinalIgnoreCase) ?? false) ||
+            (x.GestorNombre?.Contains(_searchString, StringComparison.OrdinalIgnoreCase) ?? false) ||
+            (x.EstadoRutaNombre?.Contains(_searchString, StringComparison.OrdinalIgnoreCase) ?? false));
+
+    protected override async Task OnInitializedAsync()
     {
-        var items = await RutaService.GetAllAsync();
-        _items = items.ToList();
-        return new GridData<RutaVisitaDto> { Items = _items, TotalItems = _items.Count };
+        await LoadData();
+    }
+
+    private async Task LoadData()
+    {
+        _isLoading = true;
+        _items = (await RutaService.GetAllAsync()).ToList();
+        _isLoading = false;
+    }
+
+    private async Task ReloadGrid()
+    {
+        await LoadData();
+    }
+
+    private async Task OnSearchChanged(string? value)
+    {
+        _searchString = value;
+        StateHasChanged();
     }
 
     private async Task OpenCreateDialog()
@@ -46,6 +114,7 @@
         {
             await RutaService.CreateAsync(request);
             Snackbar.Add("Ruta creada exitosamente", Severity.Success);
+            await LoadData();
         }
     }
 
@@ -53,6 +122,43 @@
     {
         var result = await RutaService.IniciarRutaAsync(item.Id);
         if (result)
+        {
             Snackbar.Add("Ruta iniciada exitosamente", Severity.Success);
+            await LoadData();
+        }
+    }
+
+    private async Task CompletarRuta(RutaVisitaDto item)
+    {
+        var result = await RutaService.CompletarRutaAsync(item.Id);
+        if (result)
+        {
+            Snackbar.Add("Ruta completada exitosamente", Severity.Success);
+            await LoadData();
+        }
+    }
+
+    private async Task CancelarRuta(RutaVisitaDto item)
+    {
+        var result = await RutaService.CancelarRutaAsync(item.Id);
+        if (result)
+        {
+            Snackbar.Add("Ruta cancelada exitosamente", Severity.Success);
+            await LoadData();
+        }
+    }
+
+    private async Task VerDetalle(RutaVisitaDto item)
+    {
+        var detalle = await RutaService.GetByIdAsync(item.Id);
+        if (detalle is null)
+        {
+            Snackbar.Add("No se pudo cargar el detalle de la ruta", Severity.Error);
+            return;
+        }
+
+        var parameters = new DialogParameters { ["Ruta"] = detalle };
+        var options = new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true };
+        await DialogService.ShowAsync<RutaVisitaDetalleDialog>("Detalle de Ruta", parameters, options);
     }
 }

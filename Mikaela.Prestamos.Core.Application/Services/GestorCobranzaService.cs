@@ -1,5 +1,6 @@
 using Mikaela.Prestamos.Core.Application.DTOs;
 using Mikaela.Prestamos.Core.Domain.Entities;
+using Mikaela.Prestamos.Core.Infrastructure.Interfaces;
 using Mikaela.Prestamos.Core.Infrastructure.Repository;
 
 namespace Mikaela.Prestamos.Core.Application.Services
@@ -8,11 +9,16 @@ namespace Mikaela.Prestamos.Core.Application.Services
     {
         private readonly IGestorCobranzaRepository _gestorRepo;
         private readonly IUnitOfWork _unitOfWork;
+        private readonly ITenantContext _tenantContext;
 
-        public GestorCobranzaService(IGestorCobranzaRepository gestorRepo, IUnitOfWork unitOfWork)
+        public GestorCobranzaService(
+            IGestorCobranzaRepository gestorRepo,
+            IUnitOfWork unitOfWork,
+            ITenantContext tenantContext)
         {
             _gestorRepo = gestorRepo;
             _unitOfWork = unitOfWork;
+            _tenantContext = tenantContext;
         }
 
         public async Task<List<GestorCobranzaDto>> GetAllAsync(CancellationToken cancellationToken = default)
@@ -35,6 +41,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
 
             var gestor = new GestorCobranza
             {
+                TenantId = _tenantContext.TenantId ?? throw new InvalidOperationException("TenantId no disponible"),
                 AuthUserId = request.AuthUserId,
                 NombreCompleto = request.NombreCompleto,
                 Telefono = request.Telefono,

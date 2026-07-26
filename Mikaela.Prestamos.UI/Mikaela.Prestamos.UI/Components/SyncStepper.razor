@@ -1,0 +1,291 @@
+@using Mikaela.Prestamos.UI.Services
+@inject ICatalogSyncService CatalogSync
+@inject ISnackbar Snackbar
+
+<MudContainer MaxWidth="MaxWidth.Large" Class="my-0">
+    <MudText Style="font-size:16px;" Align="Align.Center" GutterBottom="true">
+        Sincronización de Catálogos
+    </MudText>
+    <MudPaper Style="width: 100%; max-width: 600px; padding: 16px; margin: 0 auto;">
+        <MudStepper @ref="_stepper" Vertical="true" @bind-ActiveIndex="_currentStep" NonLinear>
+            <LabelTemplate>
+                @{
+                    var def = GetStepDef(context.Title);
+                    if (def is not null)
+                    {
+                        var icon = context.Completed
+                            ? Icons.Material.Filled.CheckCircle
+                            : context.HasError
+                                ? Icons.Material.Filled.Error
+                                : context.IsActive
+                                    ? Icons.Material.Filled.Sync
+                                    : def.Icon;
+                        var color = context.Completed
+                            ? Color.Success
+                            : context.HasError
+                                ? Color.Error
+                                : Color.Default;
+                        <MudIcon Icon="@icon" Color="@color" Class="mr-2" />
+                        <MudText Typo="Typo.body2" Class="@(context.Completed ? "text-success" : context.HasError ? "text-error" : "")">
+                            @context.Title
+                        </MudText>
+                    }
+                }
+            </LabelTemplate>
+            <ChildContent>
+                @foreach (var step in _steps.Where(s => IsStepEnabled(s.Id)))
+                {
+                    <MudStep Title="@step.Name" HasError="@step.HasError">
+                        @RenderStepContent(step)
+                    </MudStep>
+                }
+                <MudStep Title="Finalizado">
+                    <MudText Typo="Typo.body1" Color="@( _allOk ? Color.Success : Color.Error )">
+                        @if (_allOk)
+                        {
+                            <MudIcon Icon="@Icons.Material.Filled.CheckCircle" Color="Color.Success" Class="mr-1" />
+                            @:¡Catálogos sincronizados con éxito!
+                        }
+                        else
+                        {
+                            <MudIcon Icon="@Icons.Material.Filled.Warning" Color="Color.Warning" Class="mr-1" />
+                            @:La sincronización finalizó con errores. Revise los pasos anteriores.
+                        }
+                    </MudText>
+                </MudStep>
+            </ChildContent>
+        </MudStepper>
+
+        <MudStack Row="true" Class="mt-4" Justify="Justify.Center" Spacing="2">
+            <MudButton OnClick="StartSynchronization"
+                       Disabled="@_isSyncing"
+                       Color="Color.Primary"
+                       Variant="Variant.Filled">
+                @if (_isSyncing)
+                {
+                    <MudProgressCircular Indeterminate="true" Size="Size.Small" Class="mr-2" />
+                }
+                Iniciar Sincronización
+            </MudButton>
+        </MudStack>
+    </MudPaper>
+</MudContainer>
+
+@code {
+    private MudStepper _stepper = null!;
+    private int _currentStep;
+    private bool _isSyncing;
+    private bool _allOk = true;
+    private CancellationTokenSource? _syncCts;
+    private List<SyncStepDef> _steps = new();
+    private static readonly TimeSpan SyncTimeout = TimeSpan.FromMinutes(2);
+
+    [Parameter] public bool CargarClientes { get; set; } = true;
+    [Parameter] public bool CargarGestores { get; set; } = true;
+    [Parameter] public bool CargarParametros { get; set; } = true;
+    [Parameter] public bool CargarTiposCambio { get; set; } = true;
+    [Parameter] public bool CargarPermisosUsuario { get; set; } = true;
+    [Parameter] public bool AutoStart { get; set; }
+    [Parameter] public EventCallback OnSyncCompleted { get; set; }
+
+    protected override void OnInitialized()
+    {
+        InitializeSteps();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && AutoStart)
+        {
+            await StartSynchronization();
+        }
+    }
+
+    private void InitializeSteps()
+    {
+        _steps = new List<SyncStepDef>
+        {
+            new() { Id = "clientes", Name = "Clientes", Icon = Icons.Material.Filled.People },
+            new() { Id = "gestores-cobranza", Name = "Gestores", Icon = Icons.Material.Filled.SupervisorAccount },
+            new() { Id = "parametros", Name = "Parámetros Generales", Icon = Icons.Material.Filled.Settings },
+            new() { Id = "tipos-cambio", Name = "Tipos de Cambio", Icon = Icons.Material.Filled.CurrencyExchange },
+            new() { Id = "permisos", Name = "Permisos de Usuario", Icon = Icons.Material.Filled.Security },
+        };
+    }
+
+    private bool IsStepEnabled(string id) => id switch
+    {
+        "clientes" => CargarClientes,
+        "gestores-cobranza" => CargarGestores,
+        "parametros" => CargarParametros,
+        "tipos-cambio" => CargarTiposCambio,
+        "permisos" => CargarPermisosUsuario,
+        _ => true
+    };
+
+    private SyncStepDef? GetStepDef(string name) =>
+        _steps.FirstOrDefault(s => s.Name == name);
+
+    private RenderFragment RenderStepContent(SyncStepDef step) => builder =>
+    {
+        if (step.Status == StepStatus.Loading)
+        {
+            builder.OpenComponent<MudProgressCircular>(0);
+            builder.AddAttribute(1, "Indeterminate", true);
+            builder.AddAttribute(2, "Size", Size.Small);
+            builder.AddAttribute(3, "Color", Color.Primary);
+            builder.CloseComponent();
+            builder.OpenComponent<MudText>(4);
+            builder.AddAttribute(5, "Typo", Typo.body2);
+            builder.AddAttribute(6, "Class", "ml-2");
+            builder.AddAttribute(7, "ChildContent", (RenderFragment)(b => b.AddContent(8, "Sincronizando...")));
+            builder.CloseComponent();
+        }
+        else if (step.Status == StepStatus.Completed)
+        {
+            builder.OpenComponent<MudText>(9);
+            builder.AddAttribute(10, "Typo", Typo.body2);
+            builder.AddAttribute(11, "Color", Color.Success);
+            builder.AddAttribute(12, "ChildContent", (RenderFragment)(b =>
+                b.AddContent(13, $"✔ {step.RecordCount} registros sincronizados")));
+            builder.CloseComponent();
+        }
+        else if (step.Status == StepStatus.Error)
+        {
+            builder.OpenComponent<MudText>(14);
+            builder.AddAttribute(15, "Typo", Typo.body2);
+            builder.AddAttribute(16, "Color", Color.Error);
+            builder.AddAttribute(17, "ChildContent", (RenderFragment)(b =>
+                b.AddContent(18, $"❌ {step.ErrorMessage}")));
+            builder.CloseComponent();
+        }
+    };
+
+    private async Task StartSynchronization()
+    {
+        _isSyncing = true;
+        _allOk = true;
+        _currentStep = 0;
+        _syncCts = new CancellationTokenSource(SyncTimeout);
+
+        foreach (var step in _steps)
+        {
+            step.Reset();
+        }
+        StateHasChanged();
+
+        try
+        {
+            foreach (var step in _steps.Where(s => IsStepEnabled(s.Id)))
+            {
+                bool ok = await TryProcessStep(step, maxRetries: 2, _syncCts.Token);
+                if (!ok)
+                {
+                    _allOk = false;
+                }
+            }
+
+            var finalStepIndex = _steps.Count(s => IsStepEnabled(s.Id));
+            _currentStep = finalStepIndex;
+        }
+        catch (OperationCanceledException)
+        {
+            Snackbar.Add("La sincronización fue cancelada por tiempo de espera.", Severity.Warning);
+            _allOk = false;
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error durante la sincronización: {ex.Message}", Severity.Error);
+            _allOk = false;
+        }
+        finally
+        {
+            _isSyncing = false;
+            StateHasChanged();
+            await OnSyncCompleted.InvokeAsync();
+        }
+    }
+
+    private async Task<bool> TryProcessStep(SyncStepDef step, int maxRetries, CancellationToken token)
+    {
+        for (int attempt = 0; attempt < maxRetries && !token.IsCancellationRequested; attempt++)
+        {
+            try
+            {
+                await ProcessStep(step, token);
+                return true;
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                if (attempt >= maxRetries - 1)
+                {
+                    step.SetError("Error persistente. Revise su conexión.");
+                    return false;
+                }
+            }
+        }
+        return false;
+    }
+
+    private async Task ProcessStep(SyncStepDef step, CancellationToken token)
+    {
+        step.SetLoading();
+        _currentStep = _steps.IndexOf(step);
+        StateHasChanged();
+
+        CatalogSyncResult result = step.Id switch
+        {
+            "clientes" => await CatalogSync.SyncClientesAsync(token),
+            "gestores-cobranza" => await CatalogSync.SyncGestoresAsync(token),
+            "parametros" => await CatalogSync.SyncParametrosAsync(token),
+            "tipos-cambio" => await CatalogSync.SyncTiposCambioAsync(token),
+            "permisos" => await CatalogSync.SyncPermisosAsync(token),
+            _ => throw new InvalidOperationException($"Unknown step: {step.Id}")
+        };
+
+        if (result.Success)
+        {
+            step.SetCompleted(result.RecordCount);
+        }
+        else
+        {
+            step.SetError(result.ErrorMessage ?? "Error desconocido");
+        }
+
+        StateHasChanged();
+    }
+
+    private enum StepStatus { Pending, Loading, Completed, Error }
+
+    private class SyncStepDef
+    {
+        public string Id { get; set; } = string.Empty;
+        public string Name { get; set; } = string.Empty;
+        public string Icon { get; set; } = string.Empty;
+        public StepStatus Status { get; private set; } = StepStatus.Pending;
+        public bool HasError => Status == StepStatus.Error;
+        public int RecordCount { get; private set; }
+        public string? ErrorMessage { get; private set; }
+
+        public void Reset()
+        {
+            Status = StepStatus.Pending;
+            RecordCount = 0;
+            ErrorMessage = null;
+        }
+
+        public void SetLoading() => Status = StepStatus.Loading;
+
+        public void SetCompleted(int count)
+        {
+            Status = StepStatus.Completed;
+            RecordCount = count;
+        }
+
+        public void SetError(string message)
+        {
+            Status = StepStatus.Error;
+            ErrorMessage = message;
+        }
+    }
+}

@@ -53,12 +53,22 @@ namespace Mikaela.Prestamos.UI.Web.Controllers
                 if (user.TryGetProperty("tenantName", out var tenantName) && tenantName.ValueKind == JsonValueKind.String)
                     claims.Add(new Claim("tenantName", tenantName.GetString()!));
 
+                var jwtPermissions = ExtractJwtClaims(accessToken, "permission");
+                foreach (var perm in jwtPermissions)
+                    claims.Add(new Claim("permission", perm));
+
+                var jwtRoles = ExtractJwtClaims(accessToken, ClaimTypes.Role);
+                foreach (var role in jwtRoles)
+                    claims.Add(new Claim(ClaimTypes.Role, role));
+
                 var claimsIdentity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
                 var authProperties = new AuthenticationProperties
                 {
                     IsPersistent = true,
                     ExpiresUtc = data.GetProperty("expiresAt").GetDateTime(),
                 };
+
+                var refreshToken = data.GetProperty("refreshToken").GetString()!;
 
                 await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme,
                     new ClaimsPrincipal(claimsIdentity), authProperties);
@@ -71,6 +81,14 @@ namespace Mikaela.Prestamos.UI.Web.Controllers
                     Expires = data.GetProperty("expiresAt").GetDateTime()
                 });
 
+                Response.Cookies.Append("refresh_token", refreshToken, new CookieOptions
+                {
+                    HttpOnly = true,
+                    Secure = Request.IsHttps,
+                    SameSite = SameSiteMode.Lax,
+                    Expires = DateTimeOffset.UtcNow.AddDays(7)
+                });
+
                 var userInfo = new UserInfo
                 {
                     UserId = user.GetProperty("userId").GetGuid(),
@@ -78,6 +96,8 @@ namespace Mikaela.Prestamos.UI.Web.Controllers
                     Email = user.GetProperty("email").GetString()!,
                     FullName = user.TryGetProperty("fullName", out var fn) && fn.ValueKind == JsonValueKind.String ? fn.GetString() : null,
                     TenantName = user.TryGetProperty("tenantName", out var tn) && tn.ValueKind == JsonValueKind.String ? tn.GetString() : null,
+                    Roles = jwtRoles,
+                    Permissions = jwtPermissions,
                 };
 
                 return Ok(new LoginResult { Success = true, User = userInfo });
@@ -93,6 +113,7 @@ namespace Mikaela.Prestamos.UI.Web.Controllers
         {
             await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
             Response.Cookies.Delete("access_token");
+            Response.Cookies.Delete("refresh_token");
             return Ok();
         }
 
@@ -110,9 +131,38 @@ namespace Mikaela.Prestamos.UI.Web.Controllers
                 Email = user.FindFirstValue(ClaimTypes.Email)!,
                 FullName = user.FindFirstValue(ClaimTypes.Name),
                 TenantName = user.FindFirstValue("tenantName"),
+                Roles = user.FindAll(ClaimTypes.Role).Select(c => c.Value).ToList(),
+                Permissions = user.FindAll("permission").Select(c => c.Value).ToList(),
             };
 
             return Ok(new { success = true, data = userInfo });
+        }
+
+        private static List<string> ExtractJwtClaims(string jwt, string claimType)
+        {
+            var parts = jwt.Split('.');
+            if (parts.Length < 2) return new();
+
+            var payload = parts[1];
+            var padded = (payload.Length % 4) switch
+            {
+                2 => payload + "==",
+                3 => payload + "=",
+                _ => payload
+            };
+            padded = padded.Replace('-', '+').Replace('_', '/');
+
+            var jsonBytes = Convert.FromBase64String(padded);
+            var json = JsonSerializer.Deserialize<JsonElement>(jsonBytes);
+
+            if (json.TryGetProperty(claimType, out var element))
+            {
+                if (element.ValueKind == JsonValueKind.Array)
+                    return element.EnumerateArray().Select(e => e.GetString()!).Where(s => s is not null).ToList()!;
+                if (element.ValueKind == JsonValueKind.String)
+                    return new List<string> { element.GetString()! };
+            }
+            return new();
         }
     }
 }

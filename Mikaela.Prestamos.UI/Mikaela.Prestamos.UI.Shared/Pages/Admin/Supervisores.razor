@@ -1,0 +1,338 @@
+@page "/supervisores"
+@attribute [Authorize(Policy = "Supervisores.Read")]
+@using Merakodesoft.Auth.Contracts.DTOs
+@using Mikaela.Prestamos.UI.Shared.Components
+@using Mikaela.Prestamos.UI.Shared.Models.DTOs
+@inject ISupervisorService SupervisorService
+@inject ISupervisorGestorService SupervisorGestorService
+@inject IGestorCobranzaService GestorService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+@inject IAuthService AuthService
+@inject NavigationManager Navigation
+
+<PageTitle>Supervisores</PageTitle>
+
+<MudLink Href="/supervisores" StartIcon="@Icons.Material.Filled.SupervisorAccount" EndIcon="@Icons.Material.Filled.OpenInNew" Typo="Typo.body2" Class="mb-4 d-block">/supervisores</MudLink>
+
+<MudPaper Elevation="2" Class="pa-4 mb-4">
+    <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Spacing="3" Wrap="Wrap.Wrap">
+        <MudText Typo="Typo.h6">Gestión de Supervisores</MudText>
+        <AuthorizeView Policy="Supervisores.Manage">
+            <MudButton Variant="Variant.Filled"
+                       Color="Color.Primary"
+                       StartIcon="@Icons.Material.Filled.Add"
+                       OnClick="OpenCreateDialog">
+                Nuevo Supervisor
+            </MudButton>
+        </AuthorizeView>
+    </MudStack>
+</MudPaper>
+
+<MudPaper Elevation="2" Class="mt-3 pt-2">
+    <MudDataGrid Items="@_filteredItems"
+                 Hover="true"
+                 Striped="true"
+                 Dense="true"
+                 Loading="@_isLoading"
+                 RowsPerPage="10"
+                 @ref="_grid">
+        <ToolBarContent>
+            <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Style="width:100%;">
+                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                    <MudText Typo="Typo.h6">Supervisores</MudText>
+                    <MudTextField Value="_searchString"
+                                  ValueChanged="@((string? v) => OnSearchChanged(v))"
+                                  Placeholder="Buscar supervisor..."
+                                  Adornment="Adornment.Start"
+                                  AdornmentIcon="@Icons.Material.Filled.Search"
+                                  Immediate="true"
+                                  DebounceInterval="300"
+                                  Style="width: 300px;" />
+                    <MudTooltip Text="Refrescar">
+                        <MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="ReloadGrid" />
+                    </MudTooltip>
+                </MudStack>
+            </MudStack>
+        </ToolBarContent>
+        <Columns>
+            <PropertyColumn Property="x => x.NombreCompleto" Title="Nombre" />
+            <PropertyColumn Property="x => x.Telefono" Title="Teléfono" />
+            <PropertyColumn Property="x => x.Email" Title="Correo" />
+            <TemplateColumn Title="Estado">
+                <CellTemplate>
+                    @if (context.Item.AuthUserIsActive == false)
+                    {
+                        <MudChip T="string" Color="Color.Error" Size="Size.Small">Inactivo en Auth</MudChip>
+                    }
+                    else if (context.Item.IsActive)
+                    {
+                        <MudChip T="string" Color="Color.Success" Size="Size.Small">Activo</MudChip>
+                    }
+                    else
+                    {
+                        <MudChip T="string" Color="Color.Default" Size="Size.Small">Inactivo</MudChip>
+                    }
+                </CellTemplate>
+            </TemplateColumn>
+            <PropertyColumn Property="x => x.SubordinateCount" Title="Subordinados" />
+            <TemplateColumn Title="Acciones">
+                <CellTemplate Context="row">
+                    <MudStack Row="true" Spacing="1">
+                        <AuthorizeView Policy="Supervisores.Manage">
+                            <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" Color="Color.Primary" OnClick="() => OpenEditDialog(row.Item)" Title="Editar" />
+                            <MudIconButton Icon="@Icons.Material.Filled.GroupAdd" Size="Size.Small" Color="Color.Info" OnClick="() => OpenAssignDialog(row.Item)" Title="Asignar subordinado" />
+                            <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" OnClick="() => ConfirmDelete(row.Item)" Title="Eliminar" />
+                        </AuthorizeView>
+                        <MudIconButton Icon="@Icons.Material.Filled.Groups" Size="Size.Small" Color="Color.Secondary" OnClick="() => ViewSubordinates(row.Item)" Title="Ver subordinados" />
+                    </MudStack>
+                </CellTemplate>
+            </TemplateColumn>
+        </Columns>
+        <NoRecordsContent>
+            <MudStack Class="pa-4" Spacing="2" AlignItems="AlignItems.Center">
+                <MudText Align="Align.Center">No se encontraron supervisores.</MudText>
+                <MudText Typo="Typo.body2" Color="Color.Secondary" Align="Align.Center">
+                    Use el botón "Nuevo Supervisor" para crear uno.
+                </MudText>
+            </MudStack>
+        </NoRecordsContent>
+        <PagerContent>
+            <MudDataGridPager T="SupervisorListItem" />
+        </PagerContent>
+    </MudDataGrid>
+</MudPaper>
+
+@code {
+    private MudDataGrid<SupervisorListItem>? _grid;
+    private List<SupervisorListItem> _items = new();
+    private List<SupervisorListItem> _filteredItems = new();
+    private string? _searchString;
+    private bool _isLoading;
+    private string? _currentUserId;
+    private string? _emailDomain;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var user = await AuthService.GetCurrentUserAsync();
+        _currentUserId = user?.UserId.ToString();
+        _emailDomain = user?.Email?.Split('@').LastOrDefault() ?? "";
+
+        await LoadData();
+    }
+
+    private async Task LoadData()
+    {
+        _isLoading = true;
+        try
+        {
+            var supervisores = await SupervisorService.GetAllAsync();
+            var assignments = await SupervisorGestorService.GetAllAsync();
+            var subordinateCounts = assignments
+                .GroupBy(a => a.SupervisorAuthUserId)
+                .ToDictionary(g => g.Key, g => g.Count());
+
+            _items = supervisores.Select(s => new SupervisorListItem(s)
+            {
+                SubordinateCount = subordinateCounts.TryGetValue(s.AuthUserId, out var count) ? count : 0
+            }).ToList();
+
+            ApplyFilter();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error al cargar supervisores: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private async Task ReloadGrid()
+    {
+        await LoadData();
+    }
+
+    private void OnSearchChanged(string? value)
+    {
+        _searchString = value;
+        ApplyFilter();
+    }
+
+    private void ApplyFilter()
+    {
+        if (string.IsNullOrWhiteSpace(_searchString))
+        {
+            _filteredItems = _items.ToList();
+        }
+        else
+        {
+            var term = _searchString.Trim();
+            _filteredItems = _items.Where(x =>
+                x.NombreCompleto.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                (x.Email?.Contains(term, StringComparison.OrdinalIgnoreCase) ?? false) ||
+                (x.Telefono?.Contains(term, StringComparison.OrdinalIgnoreCase) ?? false)).ToList();
+        }
+    }
+
+    private async Task OpenCreateDialog()
+    {
+        var parameters = new DialogParameters
+        {
+            ["TenantEmailDomain"] = !string.IsNullOrEmpty(_emailDomain) ? $"@{_emailDomain}" : ""
+        };
+        var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true };
+        var dialog = await DialogService.ShowAsync<SupervisorFormDialog>("Nuevo Supervisor", parameters, options);
+        var result = await dialog.Result;
+        if (result.Canceled) return;
+
+        try
+        {
+            SupervisorDto supervisor;
+            if (result.Data is CreateSupervisorWithUserRequest withUserRequest)
+            {
+                supervisor = await SupervisorService.CreateWithUserAsync(withUserRequest);
+            }
+            else if (result.Data is CreateSupervisorRequest createRequest)
+            {
+                supervisor = await SupervisorService.CreateAsync(createRequest);
+            }
+            else
+            {
+                return;
+            }
+
+            Snackbar.Add("Supervisor creado exitosamente", Severity.Success);
+            await LoadData();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error al crear supervisor: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private async Task OpenEditDialog(SupervisorListItem item)
+    {
+        var parameters = new DialogParameters
+        {
+            ["Item"] = item.ToDto(),
+            ["TenantEmailDomain"] = !string.IsNullOrEmpty(_emailDomain) ? $"@{_emailDomain}" : ""
+        };
+        var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true };
+        var dialog = await DialogService.ShowAsync<SupervisorFormDialog>("Editar Supervisor", parameters, options);
+        var result = await dialog.Result;
+        if (result.Canceled || result.Data is not UpdateSupervisorRequest request) return;
+
+        try
+        {
+            await SupervisorService.UpdateAsync(item.Id, request);
+            Snackbar.Add("Supervisor actualizado exitosamente", Severity.Success);
+            await LoadData();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error al actualizar supervisor: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private async Task ConfirmDelete(SupervisorListItem item)
+    {
+        var parameters = new DialogParameters
+        {
+            ["ContentText"] = $"¿Está seguro de eliminar al supervisor {item.NombreCompleto}? Esta acción desactivará el usuario de Auth vinculado.",
+            ["YesText"] = "Eliminar",
+            ["CancelText"] = "Cancelar",
+            ["Color"] = Color.Error
+        };
+        var options = new DialogOptions { MaxWidth = MaxWidth.ExtraSmall, FullWidth = true };
+        var dialog = await DialogService.ShowAsync<MudMessageBox>("Confirmar", parameters, options);
+        var result = await dialog.Result;
+        if (result.Canceled) return;
+
+        try
+        {
+            await SupervisorService.DeleteAsync(item.Id);
+            Snackbar.Add("Supervisor eliminado exitosamente", Severity.Success);
+            await LoadData();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error al eliminar supervisor: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private async Task OpenAssignDialog(SupervisorListItem item)
+    {
+        var existing = await SupervisorGestorService.GetBySupervisorAsync(item.AuthUserId);
+        var excluded = existing.Select(a => a.SubordinateAuthUserId).ToList();
+
+        var parameters = new DialogParameters
+        {
+            ["Title"] = $"Asignar subordinado a {item.NombreCompleto}",
+            ["ExcludedGestorIds"] = excluded
+        };
+        var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true };
+        var dialog = await DialogService.ShowAsync<AsignarGestorDialog>("Asignar Subordinado", parameters, options);
+        var result = await dialog.Result;
+        if (!result.Canceled && result.Data is AsignarGestorRequest request)
+        {
+            try
+            {
+                await SupervisorGestorService.AssignGestorAsync(new AssignSupervisorGestorRequest
+                {
+                    SupervisorAuthUserId = item.AuthUserId,
+                    SubordinateAuthUserId = request.GestorId
+                });
+                Snackbar.Add("Subordinado asignado exitosamente", Severity.Success);
+                await LoadData();
+            }
+            catch (Exception ex)
+            {
+                Snackbar.Add($"Error al asignar subordinado: {ex.Message}", Severity.Error);
+            }
+        }
+    }
+
+    private async Task ViewSubordinates(SupervisorListItem item)
+    {
+        var parameters = new DialogParameters
+        {
+            ["SupervisorAuthUserId"] = item.AuthUserId,
+            ["SupervisorName"] = item.NombreCompleto
+        };
+        var options = new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true };
+        await DialogService.ShowAsync<SupervisorSubordinatesDialog>("Subordinados", parameters, options);
+    }
+
+    private class SupervisorListItem : SupervisorDto
+    {
+        public SupervisorListItem(SupervisorDto dto)
+        {
+            Id = dto.Id;
+            AuthUserId = dto.AuthUserId;
+            NombreCompleto = dto.NombreCompleto;
+            Telefono = dto.Telefono;
+            Email = dto.Email;
+            IsActive = dto.IsActive;
+            AuthUserName = dto.AuthUserName;
+            AuthUserEmail = dto.AuthUserEmail;
+            AuthUserIsActive = dto.AuthUserIsActive;
+        }
+
+        public int SubordinateCount { get; set; }
+
+        public SupervisorDto ToDto() => new()
+        {
+            Id = Id,
+            AuthUserId = AuthUserId,
+            NombreCompleto = NombreCompleto,
+            Telefono = Telefono,
+            Email = Email,
+            IsActive = IsActive,
+            AuthUserName = AuthUserName,
+            AuthUserEmail = AuthUserEmail,
+            AuthUserIsActive = AuthUserIsActive
+        };
+    }
+}

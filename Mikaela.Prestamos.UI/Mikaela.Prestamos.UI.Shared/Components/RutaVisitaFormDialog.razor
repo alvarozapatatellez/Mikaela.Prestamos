@@ -1,5 +1,7 @@
 @using Mikaela.Prestamos.UI.Shared.Models.DTOs
 @inject IGestorCobranzaService GestorService
+@inject IGestionCobranzaService GestionService
+@inject ICatalogoService CatalogoService
 
 <MudDialog>
     <TitleContent>
@@ -8,16 +10,17 @@
     <DialogContent>
         <MudForm @ref="_form" @bind-IsValid="_formValid">
             <MudStack Spacing="3">
-                <MudSelect @bind-Value="_selectedGestorId"
+                <MudSelect Value="_selectedGestorId"
+                           ValueChanged="@(async (string? v) => await OnGestorChanged(v))"
                            Label="Gestor"
                            Variant="Variant.Outlined"
                            Required="true"
                            RequiredError="Debe seleccionar un gestor"
                            Placeholder="Seleccione el gestor"
-                           ToStringFunc="@(c => _gestores?.FirstOrDefault(x => x.Id.ToString() == c)?.NombreCompleto ?? "")">
+                           ToStringFunc="@(c => _gestores?.FirstOrDefault(x => x.AuthUserId == c)?.NombreCompleto ?? "")">
                     @foreach (var g in _gestores ?? new())
                     {
-                        <MudSelectItem Value="g.Id.ToString()">@g.NombreCompleto</MudSelectItem>
+                        <MudSelectItem Value="g.AuthUserId">@g.NombreCompleto</MudSelectItem>
                     }
                 </MudSelect>
                 <MudTextField @bind-Value="_model.Nombre"
@@ -28,6 +31,57 @@
                 <MudDatePicker @bind-Value="_model.Fecha"
                                Label="Fecha"
                                Variant="Variant.Outlined" />
+
+                <MudDivider />
+                <MudText Typo="Typo.subtitle1">Visitas de la Ruta</MudText>
+
+                @if (_gestionesDisponibles?.Any() != true)
+                {
+                    <MudAlert Severity="Severity.Info">No hay gestiones de cobranza disponibles para este gestor.</MudAlert>
+                }
+                else
+                {
+                    <MudSelect @bind-Value="_gestionSeleccionadaId"
+                               Label="Gestion de cobranza"
+                               Variant="Variant.Outlined"
+                               Placeholder="Seleccione una gestion"
+                               ToStringFunc="@(c => _gestionesDisponibles?.FirstOrDefault(x => x.Id == c)?.ClienteNombre ?? "")">
+                        @foreach (var g in _gestionesDisponibles)
+                        {
+                            <MudSelectItem Value="g.Id">@g.ClienteNombre - @g.EstadoNombre</MudSelectItem>
+                        }
+                    </MudSelect>
+                    <MudSelect @bind-Value="_tipoVisitaSeleccionadoId"
+                               Label="Tipo de visita"
+                               Variant="Variant.Outlined"
+                               Required="true"
+                               RequiredError="Debe seleccionar un tipo de visita"
+                               ToStringFunc="@(c => _tiposVisita?.FirstOrDefault(x => x.Id == c)?.Nombre ?? "")">
+                        @foreach (var tv in _tiposVisita ?? new())
+                        {
+                            <MudSelectItem Value="tv.Id">@tv.Nombre</MudSelectItem>
+                        }
+                    </MudSelect>
+                    <MudDatePicker @bind-Value="_fechaProgramada"
+                                   Label="Fecha programada"
+                                   Variant="Variant.Outlined" />
+                    <MudTextField @bind-Value="_direccionVisita"
+                                  Label="Direccion de visita"
+                                  Variant="Variant.Outlined" />
+                    <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="AgregarVisita" Disabled="@(_gestionSeleccionadaId == null || _tipoVisitaSeleccionadoId == null)">Agregar Visita</MudButton>
+
+                    <MudList T="CrearVisitaEnRuta" Dense="true">
+                        @foreach (var visita in _model.Visitas)
+                        {
+                            <MudListItem T="CrearVisitaEnRuta">
+                                <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
+                                    <MudText Typo="Typo.body2">@(_gestionesDisponibles?.FirstOrDefault(x => x.Id == visita.GestionCobranzaId)?.ClienteNombre) - @(_tiposVisita?.FirstOrDefault(x => x.Id == visita.TipoVisitaId)?.Nombre)</MudText>
+                                    <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" OnClick="() => EliminarVisita(visita)" />
+                                </MudStack>
+                            </MudListItem>
+                        }
+                    </MudList>
+                }
             </MudStack>
         </MudForm>
     </DialogContent>
@@ -43,13 +97,53 @@
     private MudForm? _form;
     private bool _formValid;
     private List<GestorCobranzaDto>? _gestores;
+    private List<GestionCobranzaDto>? _gestionesDisponibles;
+    private List<CatalogoItemDto>? _tiposVisita;
     private string? _selectedGestorId;
-    private CreateRutaVisitaRequest _model = new();
+    private Guid? _gestionSeleccionadaId;
+    private Guid? _tipoVisitaSeleccionadoId;
+    private DateTime? _fechaProgramada = DateTime.Now;
+    private string? _direccionVisita;
+    private CreateRutaVisitaRequest _model = new() { Fecha = DateOnly.FromDateTime(DateTime.Today) };
 
     protected override async Task OnInitializedAsync()
     {
         _gestores = await GestorService.GetAllAsync();
+        _tiposVisita = await CatalogoService.GetTiposVisitaAsync();
     }
+
+    private async Task OnGestorChanged(string? gestorId)
+    {
+        _selectedGestorId = gestorId;
+        _gestionesDisponibles = null;
+        _gestionSeleccionadaId = null;
+        if (!string.IsNullOrEmpty(gestorId))
+        {
+            _gestionesDisponibles = await GestionService.GetByGestorAsync(gestorId);
+        }
+    }
+
+    private void AgregarVisita()
+    {
+        if (_gestionSeleccionadaId == null || _tipoVisitaSeleccionadoId == null)
+            return;
+
+        var gestion = _gestionesDisponibles?.FirstOrDefault(x => x.Id == _gestionSeleccionadaId);
+        _model.Visitas.Add(new CrearVisitaEnRuta
+        {
+            GestionCobranzaId = _gestionSeleccionadaId.Value,
+            FechaProgramada = _fechaProgramada ?? DateTime.Now,
+            TipoVisitaId = _tipoVisitaSeleccionadoId.Value,
+            DireccionVisita = _direccionVisita ?? gestion?.ClienteNombre
+        });
+
+        _gestionSeleccionadaId = null;
+        _tipoVisitaSeleccionadoId = null;
+        _direccionVisita = null;
+        _fechaProgramada = DateTime.Now;
+    }
+
+    private void EliminarVisita(CrearVisitaEnRuta visita) => _model.Visitas.Remove(visita);
 
     private void Cancel() => MudDialog.Cancel();
 

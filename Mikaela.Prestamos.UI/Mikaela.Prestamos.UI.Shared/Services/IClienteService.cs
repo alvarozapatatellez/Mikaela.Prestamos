@@ -9,5 +9,6 @@ namespace Mikaela.Prestamos.UI.Shared.Services
         Task<ClienteDto?> CreateAsync(CreateClienteRequest request);
         Task<ClienteDto?> UpdateAsync(Guid id, UpdateClienteRequest request);
         Task<bool> DeleteAsync(Guid id);
+        Task<bool> AssignGestorAsync(Guid id, AsignarGestorRequest request);
     }
 }

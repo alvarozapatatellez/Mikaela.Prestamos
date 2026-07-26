@@ -24,6 +24,8 @@ namespace Mikaela.Prestamos.Core.Domain.Entities
 
         public Point? Ubicacion { get; set; }
 
+        public string? GestorId { get; set; }
+
         public Prestamo? Prestamo { get; set; }
     }
 }

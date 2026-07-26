@@ -1,7 +1,9 @@
 using Mikaela.Prestamos.Core.Application.DTOs;
 using Mikaela.Prestamos.Core.Application.Helpers;
+using Mikaela.Prestamos.Core.Application.Interfaces;
 using Mikaela.Prestamos.Core.Domain.Catalogos;
 using Mikaela.Prestamos.Core.Domain.Entities;
+using Mikaela.Prestamos.Core.Infrastructure.Interfaces;
 using Mikaela.Prestamos.Core.Infrastructure.Repository;
 
 namespace Mikaela.Prestamos.Core.Application.Services
@@ -13,24 +15,36 @@ namespace Mikaela.Prestamos.Core.Application.Services
         private readonly IClienteRepository _clienteRepo;
         private readonly ICatalogoLookup _catalogoLookup;
         private readonly IUnitOfWork _unitOfWork;
+        private readonly ICurrentUserContext _currentUser;
+        private readonly IUserSupervisionAssignmentRepository _supervisorRepo;
+        private readonly ITenantContext _tenantContext;
 
         public SolicitudPrestamoService(
             ISolicitudPrestamoRepository solicitudRepo,
             IPrestamoRepository prestamoRepo,
             IClienteRepository clienteRepo,
             ICatalogoLookup catalogoLookup,
-            IUnitOfWork unitOfWork)
+            IUnitOfWork unitOfWork,
+            ICurrentUserContext currentUser,
+            IUserSupervisionAssignmentRepository supervisorRepo,
+            ITenantContext tenantContext)
         {
             _solicitudRepo = solicitudRepo;
             _prestamoRepo = prestamoRepo;
             _clienteRepo = clienteRepo;
             _catalogoLookup = catalogoLookup;
             _unitOfWork = unitOfWork;
+            _currentUser = currentUser;
+            _supervisorRepo = supervisorRepo;
+            _tenantContext = tenantContext;
         }
 
         public async Task<List<SolicitudPrestamoDto>> GetAllAsync(CancellationToken cancellationToken = default)
         {
-            var solicitudes = await _solicitudRepo.GetAllWithDetailsAsync(cancellationToken);
+            var ids = await _supervisorRepo.GetAllSubordinateAuthUserIdsRecursiveAsync(_currentUser.UserId, cancellationToken);
+            var solicitudes = _currentUser.Permissions.Contains("Solicitudes.ReadAll")
+                ? await _solicitudRepo.GetAllWithDetailsAsync(cancellationToken)
+                : await _solicitudRepo.GetAllWithDetailsAsync(s => s.GestorId == _currentUser.UserId || (s.GestorId != null && ids.Contains(s.GestorId)), cancellationToken);
             return solicitudes.Select(MapToDto).ToList();
         }
 
@@ -49,6 +63,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
 
             var solicitud = new SolicitudPrestamo
             {
+                TenantId = _tenantContext.TenantId ?? throw new InvalidOperationException("TenantId no disponible"),
                 ClienteId = request.ClienteId,
                 TipoPrestamoId = request.TipoPrestamoId,
                 MontoSolicitado = request.MontoSolicitado,
@@ -58,6 +73,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 MonedaId = request.MonedaId,
                 EstadoId = estadoBorrador.Id,
                 Ubicacion = request.Latitud.ToPoint(request.Longitud),
+                GestorId = _currentUser.UserId,
                 CreatedBy = userId,
             };
 
@@ -135,6 +151,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
 
                 var prestamo = new Prestamo
                 {
+                    TenantId = _tenantContext.TenantId ?? throw new InvalidOperationException("TenantId no disponible"),
                     SolicitudId = solicitud.Id,
                     ClienteId = solicitud.ClienteId,
                     TipoPrestamoId = solicitud.TipoPrestamoId,
@@ -147,6 +164,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
                     SaldoCapital = request.MontoAprobado,
                     MonedaId = request.MonedaId,
                     EstadoId = estadoActivo.Id,
+                    GestorId = solicitud.GestorId,
                     CreatedBy = userId,
                 };
 
@@ -154,6 +172,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 await _unitOfWork.SaveChangesAsync(cancellationToken);
 
                 var planPagos = CalcularAmortizacion(
+                    _tenantContext.TenantId ?? throw new InvalidOperationException("TenantId no disponible"),
                     prestamo.Id,
                     request.MontoAprobado,
                     request.TasaInteres,
@@ -172,6 +191,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 {
                     prestamo.Contrato = new Contrato
                     {
+                        TenantId = _tenantContext.TenantId ?? throw new InvalidOperationException("TenantId no disponible"),
                         PrestamoId = prestamo.Id,
                         NumeroContrato = request.NumeroContrato,
                         CreatedBy = userId,
@@ -226,7 +246,21 @@ namespace Mikaela.Prestamos.Core.Application.Services
             return true;
         }
 
+        public async Task<SolicitudPrestamoDto?> AssignGestorAsync(Guid id, string gestorId, CancellationToken cancellationToken = default)
+        {
+            var solicitud = await _solicitudRepo.GetWithDetailsAsync(id, cancellationToken);
+            if (solicitud is null) return null;
+
+            solicitud.GestorId = gestorId;
+            solicitud.UpdatedAt = DateTime.UtcNow;
+            _solicitudRepo.Update(solicitud);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+            return MapToDto(solicitud);
+        }
+
         internal static List<PlanPago> CalcularAmortizacion(
+            Guid tenantId,
             Guid prestamoId,
             decimal monto,
             decimal tasaInteresAnual,
@@ -249,6 +283,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
 
                 cuotas.Add(new PlanPago
                 {
+                    TenantId = tenantId,
                     PrestamoId = prestamoId,
                     NumeroCuota = i,
                     FechaVencimiento = fechaDesembolso.AddMonths(i),
@@ -284,6 +319,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 MonedaSimbolo = s.Moneda?.Simbolo ?? string.Empty,
                 Latitud = s.Ubicacion.GetLatitud(),
                 Longitud = s.Ubicacion.GetLongitud(),
+                GestorId = s.GestorId,
                 CreatedAt = s.CreatedAt,
             };
         }

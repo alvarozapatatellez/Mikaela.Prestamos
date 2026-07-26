@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Mikaela.Prestamos.Core.Application.DTOs;
 using Mikaela.Prestamos.Core.Domain.Entities;
+using Mikaela.Prestamos.Core.Infrastructure.Interfaces;
 using Mikaela.Prestamos.Core.Infrastructure.Persistence;
 using Mikaela.Prestamos.Core.Infrastructure.Repository;
 
@@ -10,11 +11,13 @@ namespace Mikaela.Prestamos.Core.Application.Services
     {
         private readonly PrestamosDbContext _context;
         private readonly IUnitOfWork _unitOfWork;
+        private readonly ITenantContext _tenantContext;
 
-        public ContratoService(PrestamosDbContext context, IUnitOfWork unitOfWork)
+        public ContratoService(PrestamosDbContext context, IUnitOfWork unitOfWork, ITenantContext tenantContext)
         {
             _context = context;
             _unitOfWork = unitOfWork;
+            _tenantContext = tenantContext;
         }
 
         public async Task<ContratoDto?> GetByPrestamoAsync(Guid prestamoId, CancellationToken cancellationToken = default)
@@ -35,6 +38,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
 
             var firma = new FirmaDigital
             {
+                TenantId = _tenantContext.TenantId ?? throw new InvalidOperationException("TenantId no disponible"),
                 ContratoId = contratoId,
                 PersonaNombre = request.PersonaNombre,
                 Rol = request.Rol,

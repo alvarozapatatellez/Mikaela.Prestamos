@@ -12,5 +12,6 @@ namespace Mikaela.Prestamos.UI.Shared.Services
         Task<PrestamoResultDto?> ApproveAsync(Guid id, AprobarSolicitudRequest request);
         Task<bool> RejectAsync(Guid id, RejectSolicitudRequest request);
         Task<bool> CancelAsync(Guid id);
+        Task<bool> AssignGestorAsync(Guid id, AsignarGestorRequest request);
     }
 }

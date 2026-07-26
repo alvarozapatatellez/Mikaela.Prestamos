@@ -22,10 +22,24 @@ namespace Mikaela.Prestamos.UI.Web.Controllers
         [HttpGet]
         public async Task<IActionResult> GetNavigation()
         {
+            return await ProxyGetAsync("api/navigation");
+        }
+
+        [HttpGet("for-assignment")]
+        public async Task<IActionResult> GetNavigationForAssignment([FromQuery] Guid? tenantId)
+        {
+            var query = $"api/navigation/for-assignment";
+            if (tenantId.HasValue)
+                query += $"?tenantId={tenantId}";
+            return await ProxyGetAsync(query);
+        }
+
+        private async Task<IActionResult> ProxyGetAsync(string path)
+        {
             try
             {
                 var token = Request.Cookies["access_token"];
-                var request = new HttpRequestMessage(HttpMethod.Get, "api/navigation");
+                var request = new HttpRequestMessage(HttpMethod.Get, path);
                 if (!string.IsNullOrEmpty(token))
                     request.Headers.Authorization = new("Bearer", token);
 
@@ -33,10 +47,7 @@ namespace Mikaela.Prestamos.UI.Web.Controllers
                 var content = await response.Content.ReadFromJsonAsync<JsonElement>(_jsonOptions);
 
                 if (content.TryGetProperty("data", out var data))
-                {
-                    var modules = JsonSerializer.Deserialize<List<NavigationModuleDto>>(data.GetRawText(), _jsonOptions);
-                    return Ok(new { success = true, data = modules });
-                }
+                    return Ok(new { success = true, data });
 
                 return StatusCode(503, new { success = false, error = "No se pudo obtener navegación" });
             }

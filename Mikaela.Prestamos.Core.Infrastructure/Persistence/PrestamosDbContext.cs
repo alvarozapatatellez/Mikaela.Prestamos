@@ -40,6 +40,7 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence
         public DbSet<Contrato> Contratos => Set<Contrato>();
         public DbSet<FirmaDigital> FirmasDigitales => Set<FirmaDigital>();
         public DbSet<GestorCobranza> GestoresCobranza => Set<GestorCobranza>();
+        public DbSet<Supervisor> Supervisores => Set<Supervisor>();
         public DbSet<RutaVisita> RutasVisita => Set<RutaVisita>();
         public DbSet<GestionCobranza> GestionesCobranza => Set<GestionCobranza>();
         public DbSet<RegistroGestion> RegistrosGestion => Set<RegistroGestion>();
@@ -53,6 +54,7 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence
         public DbSet<Consecutivo> Consecutivos => Set<Consecutivo>();
         public DbSet<SolicitudCredito> SolicitudesCredito => Set<SolicitudCredito>();
         public DbSet<ReglaNegocioClasificacion> ReglasNegocioClasificacion => Set<ReglaNegocioClasificacion>();
+        public DbSet<UserSupervisionAssignment> UserSupervisionAssignments => Set<UserSupervisionAssignment>();
 
         public PrestamosDbContext(DbContextOptions<PrestamosDbContext> options, ITenantContext tenantContext) : base(options)
         {
@@ -79,6 +81,12 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence
             ApplyCatalogConfig<TipoCuota>(modelBuilder);
             ApplyCatalogConfig<TipoPrestamo>(modelBuilder);
             ApplyCatalogConfig<ClasificacionCliente>(modelBuilder);
+
+            modelBuilder.Entity<TipoCuota>(entity =>
+            {
+                entity.Property(e => e.DiasPeriodo).IsRequired();
+                entity.Property(e => e.PeriodosPorAnio).IsRequired();
+            });
 
             modelBuilder.Entity<EntidadConsecutivo>(entity =>
             {
@@ -119,8 +127,10 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence
                 entity.Property(e => e.Email).HasMaxLength(200);
                 entity.Property(e => e.Telefono).HasMaxLength(20);
                 entity.Property(e => e.Direccion).HasMaxLength(500);
+                entity.Property(e => e.GestorId).HasMaxLength(100);
                 entity.Property(e => e.Ubicacion).HasColumnType("geometry (point, 4326)");
                 entity.HasIndex(e => new { e.TipoDocumentoId, e.NumeroDocumento }).IsUnique();
+                entity.HasIndex(e => e.GestorId);
 
                 entity.HasOne(e => e.TipoDocumento).WithMany().HasForeignKey(e => e.TipoDocumentoId).OnDelete(DeleteBehavior.Restrict);
                 entity.HasOne(e => e.TipoPersona).WithMany().HasForeignKey(e => e.TipoPersonaId).OnDelete(DeleteBehavior.Restrict);
@@ -135,7 +145,9 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence
                 entity.HasKey(e => e.Id);
                 entity.Property(e => e.MontoSolicitado).HasPrecision(18, 2);
                 entity.Property(e => e.TasaInteres).HasPrecision(5, 2);
+                entity.Property(e => e.GestorId).HasMaxLength(100);
                 entity.Property(e => e.Ubicacion).HasColumnType("geometry (point, 4326)");
+                entity.HasIndex(e => e.GestorId);
 
                 entity.HasOne(e => e.Cliente).WithMany(c => c.Solicitudes).HasForeignKey(e => e.ClienteId).OnDelete(DeleteBehavior.Restrict);
                 entity.HasOne(e => e.TipoPrestamo).WithMany().HasForeignKey(e => e.TipoPrestamoId).OnDelete(DeleteBehavior.Restrict);
@@ -197,6 +209,19 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence
             });
 
             modelBuilder.Entity<GestorCobranza>(entity =>
+            {
+                entity.HasKey(e => e.Id);
+                entity.Property(e => e.AuthUserId).HasMaxLength(100).IsRequired();
+                entity.Property(e => e.NombreCompleto).HasMaxLength(200).IsRequired();
+                entity.Property(e => e.Telefono).HasMaxLength(20);
+                entity.Property(e => e.Email).HasMaxLength(200);
+                entity.HasIndex(e => e.AuthUserId).IsUnique();
+
+                entity.HasIndex(e => e.TenantId);
+                entity.HasQueryFilter(e => e.TenantId == CurrentTenantId);
+            });
+
+            modelBuilder.Entity<Supervisor>(entity =>
             {
                 entity.HasKey(e => e.Id);
                 entity.Property(e => e.AuthUserId).HasMaxLength(100).IsRequired();
@@ -345,6 +370,7 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence
                 entity.Property(e => e.PlazoAprobado);
                 entity.Property(e => e.TasaInteresAprobada).HasPrecision(5, 2);
                 entity.Property(e => e.MotivoRechazo).HasMaxLength(500);
+                entity.Property(e => e.FirmaBase64).HasColumnType("text");
                 entity.HasIndex(e => e.CodigoSolicitud).IsUnique();
 
                 entity.HasOne(e => e.Cliente).WithMany().HasForeignKey(e => e.ClienteId).OnDelete(DeleteBehavior.Restrict);
@@ -384,6 +410,8 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence
                 entity.Property(e => e.TasaInteres).HasPrecision(5, 2);
                 entity.Property(e => e.SaldoPendiente).HasPrecision(18, 2);
                 entity.Property(e => e.SaldoCapital).HasPrecision(18, 2);
+                entity.Property(e => e.GestorId).HasMaxLength(100);
+                entity.HasIndex(e => e.GestorId);
 
                 entity.HasOne(e => e.Solicitud).WithOne(s => s.Prestamo).HasForeignKey<Prestamo>(e => e.SolicitudId).OnDelete(DeleteBehavior.Restrict);
                 entity.HasOne(e => e.SolicitudCredito).WithOne(s => s.Prestamo).HasForeignKey<Prestamo>(e => e.SolicitudCreditoId).OnDelete(DeleteBehavior.Restrict);
@@ -393,6 +421,19 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence
                 entity.HasOne(e => e.TipoPrestamo).WithMany().HasForeignKey(e => e.TipoPrestamoId).OnDelete(DeleteBehavior.Restrict);
                 entity.HasOne(e => e.Estado).WithMany().HasForeignKey(e => e.EstadoId).OnDelete(DeleteBehavior.Restrict);
                 entity.HasOne(e => e.Moneda).WithMany().HasForeignKey(e => e.MonedaId).OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasIndex(e => e.TenantId);
+                entity.HasQueryFilter(e => e.TenantId == CurrentTenantId);
+            });
+
+            modelBuilder.Entity<UserSupervisionAssignment>(entity =>
+            {
+                entity.HasKey(e => e.Id);
+                entity.Property(e => e.SupervisorAuthUserId).HasMaxLength(100).IsRequired();
+                entity.Property(e => e.SubordinateAuthUserId).HasMaxLength(100).IsRequired();
+                entity.HasIndex(e => new { e.SupervisorAuthUserId, e.SubordinateAuthUserId }).IsUnique();
+                entity.HasIndex(e => e.SupervisorAuthUserId);
+                entity.HasIndex(e => e.SubordinateAuthUserId);
 
                 entity.HasIndex(e => e.TenantId);
                 entity.HasQueryFilter(e => e.TenantId == CurrentTenantId);

@@ -1,0 +1,114 @@
+# Documentación de Mikaela.Prestamos
+
+Este directorio contiene los casos de uso, roadmaps y decisiones técnicas del proyecto.
+
+## Índice de Casos de Uso
+
+| # | Documento | Estado | Descripción |
+|---|-----------|--------|-------------|
+| 1 | [GESTOR-USUARIO.md](./GESTOR-USUARIO.md) | **Completado** | Vinculación entre `GestorCobranza` (Prestamos) y `User` (Auth). Crear usuario de acceso al crear gestor, vincular con usuario existente, cambiar contraseña y asignar supervisor. |
+| 2 | [SUPERVISOR-GESTOR.md](./SUPERVISOR-GESTOR.md) | **Completado** | Asignación de supervisores a gestores. RF9–RF11 de GESTOR-USUARIO.md. |
+| 3 | [SUPERVISORES.md](./SUPERVISORES.md) | **Completado** | Entidad `Supervisor` propia en Prestamos con tabla, perfil y usuario Auth. |
+| 4 | [CLIENTES.md](./CLIENTES.md) | **Completado** | Alta, baja, edición y consulta de clientes. Georreferenciación para mapas. |
+| 5 | [CONFIGURACION-PRESTAMOS.md](./CONFIGURACION-PRESTAMOS.md) | **Completado** | Configuración de productos de crédito, parámetros generales, reglas por clasificación, controles de tasa/plazo/monto. UI de clasificaciones/reglas completada. |
+| 6 | [SOLICITUDES.md](./SOLICITUDES.md) | **En progreso** | Solicitudes de préstamo, simulador avanzado, vencimiento, notificaciones, aprobación/rechazo y generación de préstamo. Pendiente: fotos de documentos. |
+| 7 | [PRESTAMOS.md](./PRESTAMOS.md) | **Completado** | Administración de préstamos vigentes, plan de pagos, asignación de gestor y cálculo de mora. |
+| 8 | [PAGOS.md](./PAGOS.md) | **Completado** | Registro de pagos, distribución en cuotas, recibos y anulaciones. |
+| 9 | [COBRANZA.md](./COBRANZA.md) | **Completado** | Dashboard de cobranza, gestiones, asignación de cuentas y compromisos de pago. |
+| 10 | [RUTAS.md](./RUTAS.md) | **Completado** | Creación y ejecución de rutas de visita. Visitas a clientes con inicio/fin. |
+| 11 | [TORRE-CONTROL.md](./TORRE-CONTROL.md) | **PENDIENTE** | Dashboard web de supervisión en tiempo real: mapa, actividades, alertas, recorridos y reportes. |
+| 12 | [ROADMAP-MAUI-TORRE-CONTROL.md](./ROADMAP-MAUI-TORRE-CONTROL.md) | **En progreso** | Roadmap técnico MAUI offline-first + Torre de Control. Fase 0 completada, Fase 1 en cola. |
+
+## Leyenda de Estados
+
+| Estado | Significado |
+|--------|-------------|
+| **Completado** | Implementado y verificado. |
+| **En progreso** | Implementación parcial; tiene elementos pendientes dentro del documento. |
+| **PENDIENTE** | Aún no se ha comenzado la implementación. |
+
+## Estrategia General: Web primero, luego MAUI
+
+1. **Completar la web** para los módulos de Gestión y Cobranza.
+2. **Validar que las páginas compartidas se rendericen correctamente en MAUI** (tablet y teléfono).
+3. **Agregar detalles MAUI** (offline, GPS, sync, notificaciones) siguiendo el [ROADMAP-MAUI-TORRE-CONTROL.md](./ROADMAP-MAUI-TORRE-CONTROL.md).
+4. La **Torre de Control** es principalmente web; MAUI participa como origen de datos (visitas GPS) y receptor de notificaciones.
+
+---
+
+## Orden de Trabajo — Cola de Prioridad
+
+### ✅ FASE 1 — Completada
+
+| # | Tarea | Documento | Estado |
+|---|-------|-----------|--------|
+| 1.1 | Gestor ↔ Usuario (Auth) | GESTOR-USUARIO.md | ✅ |
+| 1.2 | Supervisor ↔ Gestor | SUPERVISOR-GESTOR.md | ✅ |
+| 1.3 | Supervisores (CRUD) | SUPERVISORES.md | ✅ |
+| 1.4 | Clientes (CRUD) | CLIENTES.md | ✅ |
+| 1.5 | Configuración de préstamos | CONFIGURACION-PRESTAMOS.md | ✅ |
+| 1.6 | UI Clasificaciones y Reglas de Negocio | CONFIGURACION-PRESTAMOS.md §2.4 | ✅ |
+| 1.7 | Solicitudes (flujo básico) | SOLICITUDES.md | ✅ |
+| 1.8 | Préstamos (CRUD + plan de pagos) | PRESTAMOS.md | ✅ |
+| 1.9 | Pagos | PAGOS.md | ✅ |
+| 1.10 | Cobranza | COBRANZA.md | ✅ |
+| 1.11 | Rutas de visita | RUTAS.md | ✅ |
+
+### ✅ FASE 2 — Simulador Avanzado de Crédito (COMPLETADA)
+
+| # | Tarea | Documento | Estado |
+|---|-------|-----------|--------|
+| 2.1 | `CalculadoraAvanzadaHelper` — 3 métodos de interés | SOLICITUDES.md | ✅ |
+| 2.2 | Frecuencias: Manual + Días Específicos | SOLICITUDES.md | ✅ |
+| 2.3 | `SimuladorCreditoDialog.razor` — UI completa con reporte | SOLICITUDES.md | ✅ |
+| 2.4 | Integrar en `SolicitudCreditoFormDialog.razor` | SOLICITUDES.md | ✅ |
+
+### ✅ FASE 3 — Solicitudes: Vencimiento, Notificaciones y Tasas por Clasificación
+
+| # | Tarea | Documento | Estado |
+|---|-------|-----------|--------|
+| 3.1 | Vencimiento automático de solicitudes (`Solicitud.DiasVencimiento`) | SOLICITUDES.md RF12 | ✅ |
+| 3.2 | Notificación de solicitud pendiente al crear | SOLICITUDES.md RF13 | ✅ |
+| 3.3 | Listado: resaltar solicitudes próximas a vencer/vencidas | SOLICITUDES.md RF14 | ✅ |
+| 3.4 | Captura y almacenamiento de fotos de cédula (pendiente definir estrategia de almacenamiento) | SOLICITUDES.md RF15 | 📋 Pendiente |
+| 3.5 | Crear/registrar los nuevos `ParametroGeneral` en seed | CONFIGURACION-PRESTAMOS.md §2.3 | ✅ |
+| 3.6 | Tasas de interés por clasificación (`TasasDisponibles` — select no editable) | CONFIGURACION-PRESTAMOS.md §2.5, SOLICITUDES.md RF16 | ✅ |
+
+### 🔧 FASE 4 — Pruebas y Cookie
+
+| # | Tarea | Documento | Estado |
+|---|-------|-----------|--------|
+| 4.1 | Probar UI web completa (login → solicitud → aprobación) | SOLICITUDES.md | 🔄 |
+| 4.2 | ~~Recrear DB de Prestamos (nuevas entidades)~~ | — | ✅ No aplica: se eliminó la validación de techo `TasaDefecto`; `TasasDisponibles` gobierna las tasas. |
+| 4.3 | Resolver problema de cookie grande (access_token JWT ~5KB) | — | 🔜 |
+
+### 📋 FASE 5 — Torre de Control (PENDIENTE)
+
+| # | Tarea | Documento | Estado |
+|---|-------|-----------|--------|
+| 5.1 | Mapa con clientes + visitas activas | TORRE-CONTROL.md | 🔜 |
+| 5.2 | Dashboard de supervisión en tiempo real | TORRE-CONTROL.md | 🔜 |
+| 5.3 | Alertas y reportes | TORRE-CONTROL.md | 🔜 |
+
+### 📋 FASE 6 — MAUI Offline-First (PENDIENTE)
+
+| # | Tarea | Documento | Estado |
+|---|-------|-----------|--------|
+| 6.1 | Fase 1 MAUI: Visitas Offline + GPS + Geocerca | ROADMAP-MAUI-TORRE-CONTROL.md | 🔜 |
+| 6.2 | Validar rendering de Cobranza y Rutas en MAUI | — | 🔜 |
+| 6.3 | Sincronización SQLite ↔ API | ROADMAP-MAUI-TORRE-CONTROL.md | 🔜 |
+
+---
+
+## Resumen Rápido
+
+```
+FASE 1 ✅  Gestión + Cobranza + Rutas (completado)
+FASE 2 ✅  Simulador Avanzado de Crédito (completado)
+FASE 3 ✅  Vencimiento + Notificaciones + Tasas por Clasificación (completado, pendiente RF15 fotos)
+FASE 4 🔄  Pruebas web + Cookie fix (en progreso)
+FASE 5 📋  Torre de Control
+FASE 6 📋  MAUI Offline-First
+```
+
+> **Regla:** Completar una fase antes de pasar a la siguiente. Cada fase puede tener tareas paralelas dentro de ella, pero no mezclar fases.

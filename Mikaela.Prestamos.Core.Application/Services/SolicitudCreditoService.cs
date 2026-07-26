@@ -20,6 +20,8 @@ namespace Mikaela.Prestamos.Core.Application.Services
         private readonly ICatalogoLookup _catalogoLookup;
         private readonly IUnitOfWork _unitOfWork;
         private readonly ITenantContext _tenantContext;
+        private readonly ICurrentUserContext _currentUser;
+        private readonly IUserSupervisionAssignmentRepository _supervisorRepo;
 
         public SolicitudCreditoService(
             ISolicitudCreditoRepository solicitudRepo,
@@ -29,7 +31,9 @@ namespace Mikaela.Prestamos.Core.Application.Services
             IReglaNegocioService reglaNegocioService,
             ICatalogoLookup catalogoLookup,
             IUnitOfWork unitOfWork,
-            ITenantContext tenantContext)
+            ITenantContext tenantContext,
+            ICurrentUserContext currentUser,
+            IUserSupervisionAssignmentRepository supervisorRepo)
         {
             _solicitudRepo = solicitudRepo;
             _clienteRepo = clienteRepo;
@@ -39,11 +43,16 @@ namespace Mikaela.Prestamos.Core.Application.Services
             _catalogoLookup = catalogoLookup;
             _unitOfWork = unitOfWork;
             _tenantContext = tenantContext;
+            _currentUser = currentUser;
+            _supervisorRepo = supervisorRepo;
         }
 
         public async Task<List<SolicitudCreditoDto>> GetAllAsync(CancellationToken cancellationToken = default)
         {
-            var items = await _solicitudRepo.GetAllWithDetailsAsync(cancellationToken);
+            var ids = await _supervisorRepo.GetAllSubordinateAuthUserIdsRecursiveAsync(_currentUser.UserId, cancellationToken);
+            var items = _currentUser.Permissions.Contains("Solicitudes.ReadAll")
+                ? await _solicitudRepo.GetAllWithDetailsAsync(cancellationToken)
+                : await _solicitudRepo.GetAllWithDetailsAsync(s => s.GestorId == _currentUser.UserId || (s.GestorId != null && ids.Contains(s.GestorId)), cancellationToken);
             return items.Select(MapToDto).ToList();
         }
 
@@ -93,7 +102,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 MonedaId = request.MonedaId,
                 TipoPrestamoId = request.TipoPrestamoId,
                 EstadoId = estadoBorrador.Id,
-                GestorId = request.GestorId,
+                GestorId = request.GestorId ?? _currentUser.UserId,
                 FirmaBase64 = request.FirmaBase64,
                 CreatedBy = userId,
             };
@@ -176,6 +185,15 @@ namespace Mikaela.Prestamos.Core.Application.Services
             if (solicitud.Estado.Nombre != "EnRevisión")
                 throw new InvalidOperationException("Solo se puede aprobar solicitudes en estado EnRevisión");
 
+            var tipoPrestamo = await _catalogoLookup.GetByIdAsync<TipoPrestamo>(solicitud.TipoPrestamoId, cancellationToken)
+                ?? throw new InvalidOperationException("Tipo de préstamo de la solicitud no encontrado");
+
+            if (request.PlazoAprobado > tipoPrestamo.PlazoMaximoMeses)
+                throw new InvalidOperationException($"El plazo aprobado no puede exceder {tipoPrestamo.PlazoMaximoMeses} meses para '{tipoPrestamo.Nombre}'");
+
+            if (request.MontoAprobado > solicitud.MontoSolicitado)
+                throw new InvalidOperationException("El monto aprobado no puede exceder el monto solicitado");
+
             using var transaction = await _unitOfWork.BeginTransactionAsync(cancellationToken);
             try
             {
@@ -200,7 +218,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 var tipoCuotaAprobado = await _catalogoLookup.GetByIdAsync<TipoCuota>(request.TipoCuotaAprobadoId, cancellationToken)
                     ?? throw new InvalidOperationException("Tipo de cuota aprobado no encontrado");
 
-                var fechaVencimiento = CalcularFechaVencimiento(request.FechaDesembolso, request.PlazoAprobado, tipoCuotaAprobado.Nombre);
+                var fechaVencimiento = CalcularFechaVencimiento(request.FechaDesembolso, request.PlazoAprobado, tipoCuotaAprobado.DiasPeriodo);
                 var codigoPrestamo = await _consecutivoService.GenerarSiguienteParaEntidadAsync("Prestamo", cancellationToken);
 
                 var prestamo = new Prestamo
@@ -228,17 +246,20 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 await _unitOfWork.SaveChangesAsync(cancellationToken);
 
                 var planPagos = AmortizacionHelper.CalcularAmortizacion(
+                    _tenantContext.TenantId ?? throw new InvalidOperationException("TenantId no disponible"),
                     prestamo.Id,
                     request.MontoAprobado,
                     request.TasaInteresAprobada,
                     request.PlazoAprobado,
-                    tipoCuotaAprobado.Nombre,
+                    tipoCuotaAprobado.DiasPeriodo,
+                    tipoCuotaAprobado.PeriodosPorAnio,
                     request.FechaDesembolso,
                     estadoPendiente.Id);
 
                 foreach (var plan in planPagos)
-                    prestamo.PlanPagos.Add(plan);
+                    plan.Prestamo = prestamo;
 
+                await _unitOfWork.AddRangeAsync(planPagos, cancellationToken);
                 await _unitOfWork.SaveChangesAsync(cancellationToken);
 
                 if (prestamoAnterior is not null)
@@ -252,9 +273,10 @@ namespace Mikaela.Prestamos.Core.Application.Services
                     ? request.NumeroContrato
                     : await _consecutivoService.GenerarSiguienteParaEntidadAsync("Contrato", cancellationToken);
 
-                var contratoHtml = GenerarContratoHtml(solicitud, cliente, prestamo, planPagos, prestamoAnterior, numeroContrato);
+                var tasaMoratoria = await _reglaNegocioService.ObtenerValorAsync(cliente.ClasificacionId, "Prestamo", "TasaMoraDefault", 2.0m, cancellationToken);
+                var contratoHtml = GenerarContratoHtml(solicitud, cliente, prestamo, planPagos, prestamoAnterior, numeroContrato, tasaMoratoria);
 
-                prestamo.Contrato = new Contrato
+                var contrato = new Contrato
                 {
                     TenantId = solicitud.TenantId,
                     PrestamoId = prestamo.Id,
@@ -264,6 +286,8 @@ namespace Mikaela.Prestamos.Core.Application.Services
                     CreatedBy = userId,
                 };
 
+                prestamo.Contrato = contrato;
+                await _unitOfWork.AddRangeAsync(new[] { contrato }, cancellationToken);
                 await _unitOfWork.SaveChangesAsync(cancellationToken);
 
                 solicitud.EstadoId = estadoAprobado.Id;
@@ -325,6 +349,34 @@ namespace Mikaela.Prestamos.Core.Application.Services
             return true;
         }
 
+        public async Task<SolicitudCreditoDto?> AssignGestorAsync(Guid id, string gestorId, CancellationToken cancellationToken = default)
+        {
+            var solicitud = await _solicitudRepo.GetWithDetailsAsync(id, cancellationToken);
+            if (solicitud is null) return null;
+
+            solicitud.GestorId = gestorId;
+            solicitud.UpdatedAt = DateTime.UtcNow;
+            _solicitudRepo.Update(solicitud);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+            return MapToDto(solicitud);
+        }
+
+        public async Task<SolicitudPendienteDto?> TieneSolicitudPendienteAsync(Guid clienteId, CancellationToken cancellationToken = default)
+        {
+            var tenantId = _tenantContext.TenantId;
+            var solicitudes = await _solicitudRepo.GetAllAsync(
+                s => s.TenantId == tenantId
+                    && s.ClienteId == clienteId
+                    && (s.Estado.Nombre == "Borrador" || s.Estado.Nombre == "EnRevisión"),
+                cancellationToken);
+
+            var solicitud = solicitudes.OrderByDescending(s => s.CreatedAt).FirstOrDefault();
+            if (solicitud is null) return null;
+
+            return new SolicitudPendienteDto(solicitud.CodigoSolicitud, solicitud.Estado.Nombre, solicitud.CreatedAt);
+        }
+
         #region Validaciones
 
         private async Task ValidarDatosCreacionAsync(CreateSolicitudCreditoRequest request, string tipoOperacion, CancellationToken cancellationToken)
@@ -354,6 +406,15 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 _ = await _clienteRepo.GetByIdAsync(request.ClienteId.Value, cancellationToken)
                     ?? throw new InvalidOperationException("Cliente no encontrado");
             }
+
+            await ValidarCondicionesProductoAsync(
+                request.TipoPrestamoId,
+                request.MontoSolicitado,
+                request.Plazo,
+                request.TasaInteres,
+                request.ClienteId,
+                request.PrestamoId,
+                cancellationToken);
         }
 
         private async Task ValidarDatosActualizacionAsync(UpdateSolicitudCreditoRequest request, SolicitudCredito solicitud, string tipoOperacion, CancellationToken cancellationToken)
@@ -381,6 +442,74 @@ namespace Mikaela.Prestamos.Core.Application.Services
                         ?? throw new InvalidOperationException("Cliente no encontrado");
                 }
             }
+
+            var tipoPrestamoId = request.TipoPrestamoId ?? solicitud.TipoPrestamoId;
+            var monto = request.MontoSolicitado ?? solicitud.MontoSolicitado;
+            var plazo = request.Plazo ?? solicitud.Plazo;
+            var tasa = request.TasaInteres ?? solicitud.TasaInteres;
+            var clienteSolicitudId = request.ClienteId ?? solicitud.ClienteId;
+            var prestamoSolicitudId = request.PrestamoId ?? solicitud.PrestamoId;
+
+            await ValidarCondicionesProductoAsync(
+                tipoPrestamoId,
+                monto,
+                plazo,
+                tasa,
+                clienteSolicitudId,
+                prestamoSolicitudId,
+                cancellationToken);
+        }
+
+        private async Task ValidarCondicionesProductoAsync(
+            Guid tipoPrestamoId,
+            decimal montoSolicitado,
+            int plazo,
+            decimal tasaInteres,
+            Guid? clienteId,
+            Guid? prestamoId,
+            CancellationToken cancellationToken)
+        {
+            var tipoPrestamo = await _catalogoLookup.GetByIdAsync<TipoPrestamo>(tipoPrestamoId, cancellationToken)
+                ?? throw new InvalidOperationException("Tipo de préstamo no encontrado");
+
+            if (plazo <= 0)
+                throw new InvalidOperationException("El plazo debe ser mayor a cero");
+
+            if (plazo > tipoPrestamo.PlazoMaximoMeses)
+                throw new InvalidOperationException($"El plazo máximo para '{tipoPrestamo.Nombre}' es {tipoPrestamo.PlazoMaximoMeses} meses");
+
+            if (tasaInteres <= 0)
+                throw new InvalidOperationException("La tasa de interés debe ser mayor a cero");
+
+            if (montoSolicitado <= 0)
+                throw new InvalidOperationException("El monto solicitado debe ser mayor a cero");
+
+            var clasificacionId = await ObtenerClasificacionClienteIdAsync(clienteId, prestamoId, cancellationToken);
+            var montoMaximo = await _reglaNegocioService.ObtenerValorAsync(clasificacionId, "Solicitud", "MontoMaximo", 0m, cancellationToken);
+            var montoMinimo = await _reglaNegocioService.ObtenerValorAsync(clasificacionId, "Solicitud", "MontoMinimo", 0m, cancellationToken);
+
+            if (montoMinimo > 0 && montoSolicitado < montoMinimo)
+                throw new InvalidOperationException($"El monto solicitado debe ser al menos {montoMinimo:C}");
+
+            if (montoMaximo > 0 && montoSolicitado > montoMaximo)
+                throw new InvalidOperationException($"El monto solicitado excede el límite permitido de {montoMaximo:C}");
+        }
+
+        private async Task<Guid?> ObtenerClasificacionClienteIdAsync(Guid? clienteId, Guid? prestamoId, CancellationToken cancellationToken)
+        {
+            Guid? clienteObjetivoId = clienteId;
+
+            if (!clienteObjetivoId.HasValue && prestamoId.HasValue)
+            {
+                var prestamo = await _prestamoRepo.GetByIdAsync(prestamoId.Value, cancellationToken);
+                clienteObjetivoId = prestamo?.ClienteId;
+            }
+
+            if (!clienteObjetivoId.HasValue)
+                return null;
+
+            var cliente = await _clienteRepo.GetByIdAsync(clienteObjetivoId.Value, cancellationToken);
+            return cliente?.ClasificacionId;
         }
 
         private async Task<Prestamo> ValidarYPrepararRenovacionAsync(SolicitudCredito solicitud, AprobarSolicitudCreditoRequest request, CancellationToken cancellationToken)
@@ -464,15 +593,12 @@ namespace Mikaela.Prestamos.Core.Application.Services
 
         #region Helpers
 
-        private static DateTime CalcularFechaVencimiento(DateTime fechaInicio, int plazo, string tipoCuotaNombre)
+        private static DateTime CalcularFechaVencimiento(DateTime fechaInicio, int plazo, int diasPeriodo)
         {
-            return tipoCuotaNombre.ToLowerInvariant() switch
+            return diasPeriodo switch
             {
-                "diario" => fechaInicio.AddDays(plazo),
-                "semanal" => fechaInicio.AddDays(plazo * 7),
-                "quincenal" => fechaInicio.AddDays(plazo * 15),
-                "mensual" => fechaInicio.AddMonths(plazo),
-                _ => fechaInicio.AddMonths(plazo),
+                30 => fechaInicio.AddMonths(plazo),
+                _ => fechaInicio.AddDays(plazo * diasPeriodo),
             };
         }
 
@@ -494,7 +620,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
             return (DateTime.UtcNow.Date - primeraVencida.FechaVencimiento.Date).Days;
         }
 
-        private string GenerarContratoHtml(SolicitudCredito solicitud, Cliente cliente, Prestamo prestamo, List<PlanPago> planPagos, Prestamo? prestamoAnterior, string numeroContrato)
+        private string GenerarContratoHtml(SolicitudCredito solicitud, Cliente cliente, Prestamo prestamo, List<PlanPago> planPagos, Prestamo? prestamoAnterior, string numeroContrato, decimal tasaMoratoria)
         {
             var ultimaCuota = planPagos.LastOrDefault();
             var modelo = new ContratoModeloDto
@@ -517,7 +643,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 {
                     MontoCordobas = prestamo.MontoAprobado,
                     TasaInteresMensual = prestamo.TasaInteres,
-                    TasaMoratoria = 2.0m,
+                    TasaMoratoria = tasaMoratoria,
                     MontoCuota = planPagos.FirstOrDefault()?.MontoCuota ?? 0,
                     PlazoDiasOSemanas = prestamo.PlazoMeses,
                     FechaInicio = prestamo.FechaDesembolso,

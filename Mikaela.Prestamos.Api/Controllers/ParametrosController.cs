@@ -39,6 +39,10 @@ namespace Mikaela.Prestamos.Api.Controllers
             if (exists)
                 return Conflict(ApiResponse.Failure("Ya existe un parámetro con esa clave"));
 
+            var systemPrefixes = new[] { "Consecutivo.", "ReglaNegocio." };
+            if (request.EsSistema && !systemPrefixes.Any(p => request.Clave.StartsWith(p)))
+                return BadRequest(ApiResponse.Failure("Solo se pueden crear parámetros de sistema con prefijos: Consecutivo.*, ReglaNegocio.*"));
+
             _context.ParametrosGenerales.Add(request);
             await _context.SaveChangesAsync();
             return CreatedAtAction(nameof(GetByClave), new { clave = request.Clave },
@@ -51,6 +55,10 @@ namespace Mikaela.Prestamos.Api.Controllers
             var param = await _context.ParametrosGenerales.FirstOrDefaultAsync(p => p.Clave == clave);
             if (param is null)
                 return NotFound(ApiResponse.Failure("Parámetro no encontrado"));
+
+            if (param.EsSistema)
+                return StatusCode(StatusCodes.Status403Forbidden,
+                    ApiResponse.Failure("Este parámetro es del sistema y no puede modificarse desde la interfaz"));
 
             param.Valor = request.Valor;
             param.Descripcion = request.Descripcion;

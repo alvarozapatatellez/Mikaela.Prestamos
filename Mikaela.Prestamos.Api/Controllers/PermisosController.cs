@@ -19,9 +19,12 @@ namespace Mikaela.Prestamos.Api.Controllers
         }
 
         [HttpGet]
-        public async Task<IActionResult> GetAll(CancellationToken ct)
+        public async Task<IActionResult> GetAll([FromQuery] Guid? tenantId, CancellationToken ct)
         {
-            var result = await _auth.Permissions.GetAllAsync(null, ct);
+            var query = new PagedFilterQuery { PageSize = PagedFilterQuery.MaxPageSize };
+            if (tenantId.HasValue)
+                query.TenantId = tenantId;
+            var result = await _auth.Permissions.GetAllAsync(query, ct);
             return Ok(ApiResponse<List<PermissionDto>>.Ok(result.Data.Items.ToList()));
         }
     }

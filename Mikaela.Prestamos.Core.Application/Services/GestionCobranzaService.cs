@@ -1,7 +1,9 @@
 using Mikaela.Prestamos.Core.Application.DTOs;
 using Mikaela.Prestamos.Core.Application.Helpers;
+using Mikaela.Prestamos.Core.Application.Interfaces;
 using Mikaela.Prestamos.Core.Domain.Catalogos;
 using Mikaela.Prestamos.Core.Domain.Entities;
+using Mikaela.Prestamos.Core.Infrastructure.Interfaces;
 using Mikaela.Prestamos.Core.Infrastructure.Repository;
 
 namespace Mikaela.Prestamos.Core.Application.Services
@@ -11,27 +13,47 @@ namespace Mikaela.Prestamos.Core.Application.Services
         private readonly IGestionCobranzaRepository _gestionRepo;
         private readonly IRegistroGestionRepository _registroRepo;
         private readonly IPrestamoRepository _prestamoRepo;
+        private readonly IGestorCobranzaRepository _gestorRepo;
         private readonly ICatalogoLookup _catalogoLookup;
         private readonly IUnitOfWork _unitOfWork;
+        private readonly ITenantContext _tenantContext;
+        private readonly ICurrentUserContext _currentUser;
+        private readonly IUserSupervisionAssignmentRepository _supervisorRepo;
 
         public GestionCobranzaService(
             IGestionCobranzaRepository gestionRepo,
             IRegistroGestionRepository registroRepo,
             IPrestamoRepository prestamoRepo,
+            IGestorCobranzaRepository gestorRepo,
             ICatalogoLookup catalogoLookup,
-            IUnitOfWork unitOfWork)
+            IUnitOfWork unitOfWork,
+            ITenantContext tenantContext,
+            ICurrentUserContext currentUser,
+            IUserSupervisionAssignmentRepository supervisorRepo)
         {
             _gestionRepo = gestionRepo;
             _registroRepo = registroRepo;
             _prestamoRepo = prestamoRepo;
+            _gestorRepo = gestorRepo;
             _catalogoLookup = catalogoLookup;
             _unitOfWork = unitOfWork;
+            _tenantContext = tenantContext;
+            _currentUser = currentUser;
+            _supervisorRepo = supervisorRepo;
         }
 
         public async Task<List<GestionCobranzaDto>> GetAllAsync(CancellationToken cancellationToken = default)
         {
-            var gestiones = await _gestionRepo.GetAllAsync(cancellationToken);
-            return gestiones.Select(MapToDto).ToList();
+            if (_currentUser.Permissions.Contains("Cobranza.ReadAll"))
+            {
+                var gestiones = await _gestionRepo.GetAllAsync(cancellationToken);
+                return gestiones.Select(MapToDto).ToList();
+            }
+
+            var ids = await _supervisorRepo.GetAllSubordinateAuthUserIdsRecursiveAsync(_currentUser.UserId, cancellationToken);
+            var filtradas = await _gestionRepo.GetAllAsync(g =>
+                g.GestorId == _currentUser.UserId || (g.GestorId != null && ids.Contains(g.GestorId)), cancellationToken);
+            return filtradas.Select(MapToDto).ToList();
         }
 
         public async Task<GestionCobranzaDto?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
@@ -42,12 +64,29 @@ namespace Mikaela.Prestamos.Core.Application.Services
 
         public async Task<List<GestionCobranzaDto>> GetByGestorAsync(string gestorId, CancellationToken cancellationToken = default)
         {
+            if (!_currentUser.Permissions.Contains("Cobranza.ReadAll"))
+            {
+                var ids = await _supervisorRepo.GetAllSubordinateAuthUserIdsRecursiveAsync(_currentUser.UserId, cancellationToken);
+                if (gestorId != _currentUser.UserId && !ids.Contains(gestorId))
+                    return [];
+            }
+
             var gestiones = await _gestionRepo.GetByGestorAsync(gestorId, cancellationToken);
             return gestiones.Select(MapToDto).ToList();
         }
 
         public async Task<List<GestionCobranzaDto>> GetByPrestamoAsync(Guid prestamoId, CancellationToken cancellationToken = default)
         {
+            if (!_currentUser.Permissions.Contains("Cobranza.ReadAll"))
+            {
+                var prestamo = await _prestamoRepo.GetByIdAsync(prestamoId, cancellationToken);
+                if (prestamo is null) return [];
+
+                var ids = await _supervisorRepo.GetAllSubordinateAuthUserIdsRecursiveAsync(_currentUser.UserId, cancellationToken);
+                if (prestamo.GestorId != _currentUser.UserId && (prestamo.GestorId == null || !ids.Contains(prestamo.GestorId)))
+                    return [];
+            }
+
             var gestiones = await _gestionRepo.GetByPrestamoAsync(prestamoId, cancellationToken);
             return gestiones.Select(MapToDto).ToList();
         }
@@ -57,16 +96,20 @@ namespace Mikaela.Prestamos.Core.Application.Services
             var prestamo = await _prestamoRepo.GetByIdAsync(request.PrestamoId, cancellationToken)
                 ?? throw new InvalidOperationException("Préstamo no encontrado");
 
+            var gestor = await _gestorRepo.GetByAuthUserIdAsync(request.GestorId, cancellationToken);
             var estadoAlDia = await _catalogoLookup.GetByNameAsync<EstadoGestionCobranza>("AlDía", cancellationToken);
 
             var gestion = new GestionCobranza
             {
+                TenantId = _tenantContext.TenantId ?? throw new InvalidOperationException("TenantId no disponible"),
                 PrestamoId = request.PrestamoId,
                 GestorId = request.GestorId,
-                GestorCobranzaId = request.GestorCobranzaId,
+                GestorNombre = gestor?.NombreCompleto ?? request.GestorId,
+                GestorCobranzaId = request.GestorCobranzaId ?? gestor?.Id,
                 EstadoId = estadoAlDia.Id,
                 FechaAsignacion = DateTime.UtcNow,
                 Notas = request.Notas,
+                CreatedBy = _currentUser.UserId,
             };
 
             await _gestionRepo.AddAsync(gestion, cancellationToken);
@@ -80,10 +123,13 @@ namespace Mikaela.Prestamos.Core.Application.Services
             var gestion = await _gestionRepo.GetWithDetailsAsync(id, cancellationToken);
             if (gestion is null) return null;
 
+            var gestor = await _gestorRepo.GetByAuthUserIdAsync(request.GestorId, cancellationToken);
             gestion.GestorId = request.GestorId;
-            gestion.GestorCobranzaId = request.GestorCobranzaId;
+            gestion.GestorNombre = gestor?.NombreCompleto ?? request.GestorId;
+            gestion.GestorCobranzaId = request.GestorCobranzaId ?? gestor?.Id;
             gestion.FechaAsignacion = DateTime.UtcNow;
             gestion.UpdatedAt = DateTime.UtcNow;
+            gestion.UpdatedBy = _currentUser.UserId;
 
             _gestionRepo.Update(gestion);
             await _unitOfWork.SaveChangesAsync(cancellationToken);

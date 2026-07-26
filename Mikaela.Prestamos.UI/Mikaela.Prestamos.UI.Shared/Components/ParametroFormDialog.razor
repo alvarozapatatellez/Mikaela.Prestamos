@@ -2,7 +2,13 @@
 
 <MudDialog>
     <TitleContent>
-        <MudText Typo="Typo.h5">@(_isEdit ? "Editar Parámetro" : "Nuevo Parámetro")</MudText>
+        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+            <MudText Typo="Typo.h5">@(_isEdit ? "Editar Parámetro" : "Nuevo Parámetro")</MudText>
+            @if (_esSistema)
+            {
+                <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Filled">Sistema</MudChip>
+            }
+        </MudStack>
     </TitleContent>
     <DialogContent>
         <MudForm @ref="_form" @bind-IsValid="_formValid">
@@ -12,27 +18,72 @@
                               Variant="Variant.Outlined"
                               Required="true"
                               RequiredError="La clave es requerida"
-                              Disabled="@_isEdit" />
-                <MudTextField @bind-Value="_valor"
-                              Label="Valor"
-                              Variant="Variant.Outlined"
-                              Required="true"
-                              RequiredError="El valor es requerido" />
+                              Disabled="@(_isEdit || _esSistema)" />
+
+                @if (_isJsonArray)
+                {
+                    <MudText Typo="Typo.body2" Class="mb-1">Valor (elementos de la lista):</MudText>
+                    <MudStack Row="true" Spacing="1" Style="flex-wrap: wrap;">
+                        @foreach (var item in _jsonItems)
+                        {
+                            <MudChip T="string" Size="Size.Small" Color="Color.Primary" Variant="Variant.Outlined"
+                                     OnClose="@(_esSistema ? null : (Action)(() => RemoveJsonItem(item)))">
+                                @item
+                            </MudChip>
+                        }
+                    </MudStack>
+                    @if (!_esSistema)
+                    {
+                        <MudStack Row="true" Spacing="1" AlignItems="AlignItems.Center">
+                            <MudTextField @bind-Value="_newJsonItem"
+                                          Label="Agregar elemento"
+                                          Variant="Variant.Outlined"
+                                          Adornment="Adornment.End"
+                                          AdornmentIcon="@Icons.Material.Filled.Add"
+                                          OnAdornmentClick="AddJsonItem"
+                                          OnKeyDown="OnNewJsonItemKeyDown"
+                                          Style="flex: 1;" />
+                        </MudStack>
+                    }
+                }
+                else
+                {
+                    <MudTextField @bind-Value="_valor"
+                                  Label="Valor"
+                                  Variant="Variant.Outlined"
+                                  Required="true"
+                                  RequiredError="El valor es requerido"
+                                  Disabled="_esSistema" />
+                }
+
                 <MudTextField @bind-Value="_descripcion"
                               Label="Descripción"
                               Variant="Variant.Outlined"
-                              Lines="3" />
+                              Lines="3"
+                              Disabled="_esSistema" />
                 <MudTextField @bind-Value="_modulo"
                               Label="Módulo"
-                              Variant="Variant.Outlined" />
+                              Variant="Variant.Outlined"
+                              Disabled="_esSistema" />
+                @if (!_isEdit)
+                {
+                    <MudSwitch T="bool" @bind-Value="_esSistema"
+                               Label="Parámetro de sistema (solo lectura)"
+                               Color="Color.Warning" />
+                }
             </MudStack>
         </MudForm>
     </DialogContent>
     <DialogActions>
-        <MudButton Variant="Variant.Text" Color="Color.Default" OnClick="Cancel">Cancelar</MudButton>
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(!_formValid)" OnClick="Save">
-            @(_isEdit ? "Guardar" : "Crear")
+        <MudButton Variant="Variant.Text" Color="Color.Default" OnClick="Cancel">
+            @(_esSistema ? "Cerrar" : "Cancelar")
         </MudButton>
+        @if (!_esSistema)
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(!_formValid)" OnClick="Save">
+                @(_isEdit ? "Guardar" : "Crear")
+            </MudButton>
+        }
     </DialogActions>
 </MudDialog>
 
@@ -42,22 +93,34 @@
     private MudForm? _form;
     private bool _formValid;
     private bool _isEdit;
+    private bool _esSistema;
     private string _clave = "";
     private string _valor = "";
     private string? _descripcion;
     private string? _modulo;
 
+    private bool _isJsonArray;
+    private List<string> _jsonItems = new();
+    private string? _newJsonItem;
+
     [Parameter] public ParametroGeneralDto? Item { get; set; }
 
-    protected override void OnInitialized()
+    protected override void OnParametersSet()
     {
-        if (Item is not null)
+        if (Item is not null && !_isEdit)
         {
             _isEdit = true;
+            _esSistema = Item.EsSistema;
             _clave = Item.Clave;
             _valor = Item.Valor;
             _descripcion = Item.Descripcion;
             _modulo = Item.Modulo;
+
+            if (IsJsonArray(_valor))
+            {
+                _isJsonArray = true;
+                _jsonItems = ParseJsonArray(_valor);
+            }
         }
     }
 
@@ -65,11 +128,15 @@
 
     private void Save()
     {
+        var valorToSave = _isJsonArray
+            ? System.Text.Json.JsonSerializer.Serialize(_jsonItems)
+            : _valor;
+
         if (_isEdit)
         {
             MudDialog.Close(DialogResult.Ok(new UpdateParametroRequest
             {
-                Valor = _valor,
+                Valor = valorToSave,
                 Descripcion = _descripcion,
                 Modulo = _modulo
             }));
@@ -79,10 +146,54 @@
             MudDialog.Close(DialogResult.Ok(new CreateParametroRequest
             {
                 Clave = _clave,
-                Valor = _valor,
+                Valor = valorToSave,
                 Descripcion = _descripcion,
-                Modulo = _modulo
+                Modulo = _modulo,
+                EsSistema = _esSistema
             }));
+        }
+    }
+
+    private void AddJsonItem()
+    {
+        if (!string.IsNullOrWhiteSpace(_newJsonItem) && !_jsonItems.Contains(_newJsonItem.Trim()))
+        {
+            _jsonItems.Add(_newJsonItem.Trim());
+            _newJsonItem = "";
+            _formValid = true;
+            StateHasChanged();
+        }
+    }
+
+    private void RemoveJsonItem(string item)
+    {
+        _jsonItems.Remove(item);
+        if (_jsonItems.Count == 0 && string.IsNullOrWhiteSpace(_valor))
+            _formValid = false;
+        StateHasChanged();
+    }
+
+    private void OnNewJsonItemKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+        {
+            AddJsonItem();
+        }
+    }
+
+    private static bool IsJsonArray(string? value) =>
+        !string.IsNullOrWhiteSpace(value) && value.TrimStart().StartsWith('[');
+
+    private static List<string> ParseJsonArray(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return new();
+        try
+        {
+            return System.Text.Json.JsonSerializer.Deserialize<List<string>>(value) ?? new();
+        }
+        catch
+        {
+            return new();
         }
     }
 }

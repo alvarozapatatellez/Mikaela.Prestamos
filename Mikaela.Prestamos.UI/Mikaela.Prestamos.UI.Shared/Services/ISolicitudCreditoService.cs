@@ -12,5 +12,10 @@ namespace Mikaela.Prestamos.UI.Shared.Services
         Task<PrestamoResultDto?> ApproveAsync(Guid id, AprobarSolicitudCreditoRequest request);
         Task<bool> RejectAsync(Guid id, RejectSolicitudCreditoRequest request);
         Task<bool> CancelAsync(Guid id);
+        Task<bool> AssignGestorAsync(Guid id, AsignarGestorRequest request);
+        Task<SolicitudPendienteResponse?> TieneSolicitudPendienteAsync(Guid clienteId);
     }
+
+    public record SolicitudPendienteResponse(bool TienePendiente, SolicitudPendienteInfo? Solicitud);
+    public record SolicitudPendienteInfo(string Codigo, string EstadoNombre, DateTime CreatedAt);
 }

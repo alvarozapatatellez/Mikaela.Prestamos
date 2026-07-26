@@ -1,6 +1,14 @@
-﻿using Microsoft.Extensions.Logging;
+﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Components.Authorization;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
+using Mikaela.Prestamos.UI.Data;
 using Mikaela.Prestamos.UI.Services;
+using Mikaela.Prestamos.UI.Shared.Authorization;
 using Mikaela.Prestamos.UI.Shared.Services;
+using MudBlazor.Services;
+using System.Reflection;
 
 namespace Mikaela.Prestamos.UI
 {
@@ -16,9 +24,74 @@ namespace Mikaela.Prestamos.UI
                     fonts.AddFont("OpenSans-Regular.ttf", "OpenSansRegular");
                 });
 
-            // Add device-specific services used by the Mikaela.Prestamos.UI.Shared project
+            // Load embedded configuration (appsettings.json)
+            LoadAppSettings(builder);
+
+            // Device-specific services
             builder.Services.AddSingleton<IFormFactor, FormFactor>();
 
+            // MAUI uses JWT Bearer auth against the Prestamos API directly (no cookie proxy)
+            var configuredApiUrl = builder.Configuration["PrestamosApi:Url"] ?? "http://localhost:3031";
+            var apiBaseAddress = ResolveApiBaseAddress(configuredApiUrl);
+
+            builder.Services.AddScoped<MauiAuthMessageHandler>();
+            builder.Services.AddScoped(sp =>
+            {
+                var authHandler = sp.GetRequiredService<MauiAuthMessageHandler>();
+                var innerHandler = new HttpClientHandler();
+                authHandler.InnerHandler = innerHandler;
+                return new HttpClient(authHandler)
+                {
+                    BaseAddress = new Uri(apiBaseAddress),
+                    Timeout = TimeSpan.FromSeconds(30)
+                };
+            });
+
+            // Application services (shared between Web and MAUI)
+            builder.Services.AddScoped<IAuthService, MauiAuthService>();
+            builder.Services.AddScoped<IMenuService, MenuService>();
+            builder.Services.AddScoped<IApiService, MauiApiService>();
+            builder.Services.AddScoped<IClienteService, ClienteService>();
+            builder.Services.AddScoped<ISolicitudPrestamoService, SolicitudPrestamoService>();
+            builder.Services.AddScoped<ISolicitudCreditoService, SolicitudCreditoService>();
+            builder.Services.AddScoped<IPrestamoService, PrestamoService>();
+            builder.Services.AddScoped<IPagoService, PagoService>();
+            builder.Services.AddScoped<ITipoCambioService, TipoCambioService>();
+            builder.Services.AddScoped<IParametroGeneralService, ParametroGeneralService>();
+            builder.Services.AddScoped<IGestorCobranzaService, GestorCobranzaService>();
+            builder.Services.AddScoped<IGestionCobranzaService, GestionCobranzaService>();
+            builder.Services.AddScoped<IRutaVisitaService, RutaVisitaService>();
+            builder.Services.AddScoped<ICatalogoService, CatalogoService>();
+            builder.Services.AddScoped<ISimuladorService, SimuladorService>();
+            builder.Services.AddScoped<IConsecutivoService, ConsecutivoService>();
+            builder.Services.AddScoped<ISeedService, SeedService>();
+            builder.Services.AddScoped<IAdminUserService, AdminUserService>();
+            builder.Services.AddScoped<IAdminRoleService, AdminRoleService>();
+            builder.Services.AddScoped<IAdminPermissionService, AdminPermissionService>();
+            builder.Services.AddScoped<IAdminTenantService, AdminTenantService>();
+            builder.Services.AddScoped<IAdminClasificacionService, AdminClasificacionService>();
+            builder.Services.AddScoped<IAdminDashboardService, AdminDashboardService>();
+            builder.Services.AddScoped<ISupervisorGestorService, SupervisorGestorService>();
+            builder.Services.AddScoped<ISupervisorService, SupervisorService>();
+
+            // Authentication & authorization
+            builder.Services.AddScoped<CookieAuthenticationStateProvider>();
+            builder.Services.AddScoped<AuthenticationStateProvider>(sp => sp.GetRequiredService<CookieAuthenticationStateProvider>());
+            builder.Services.AddAuthorizationCore();
+            builder.Services.AddSingleton<IAuthorizationPolicyProvider, DynamicPermissionAuthorizationPolicyProvider>();
+
+            // SQLite local database
+            builder.Services.AddDbContextFactory<LocalDbContext>(options =>
+            {
+                var dbPath = Path.Combine(FileSystem.AppDataDirectory, "prestamos_local.db");
+                options.UseSqlite($"Data Source={dbPath}");
+            });
+
+            // Local cache services
+            builder.Services.AddSingleton<IDataServices, DataServices>();
+            builder.Services.AddScoped<ICatalogSyncService, CatalogSyncService>();
+
+            builder.Services.AddMudServices();
             builder.Services.AddMauiBlazorWebView();
 
 #if DEBUG
@@ -27,6 +100,30 @@ namespace Mikaela.Prestamos.UI
 #endif
 
             return builder.Build();
+        }
+
+        private static void LoadAppSettings(MauiAppBuilder builder)
+        {
+            var assembly = Assembly.GetExecutingAssembly();
+            var resourceName = "Mikaela.Prestamos.UI.appsettings.json";
+            using var stream = assembly.GetManifestResourceStream(resourceName);
+            if (stream != null)
+            {
+                builder.Configuration.AddJsonStream(stream);
+            }
+        }
+
+        private static string ResolveApiBaseAddress(string configuredUrl)
+        {
+            // Android emulator: localhost from the host is 10.0.2.2 inside the emulator
+            if (DeviceInfo.Platform == DevicePlatform.Android)
+            {
+                return configuredUrl.Replace("localhost", "10.0.2.2", StringComparison.OrdinalIgnoreCase)
+                                    .Replace("127.0.0.1", "10.0.2.2", StringComparison.OrdinalIgnoreCase);
+            }
+
+            // iOS simulator and Windows use localhost directly
+            return configuredUrl;
         }
     }
 }

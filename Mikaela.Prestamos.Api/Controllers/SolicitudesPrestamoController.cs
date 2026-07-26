@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Mikaela.Prestamos.Api.Authorization;
 using Mikaela.Prestamos.Api.DTOs;
 using Mikaela.Prestamos.Api.Services;
 using Mikaela.Prestamos.Core.Application.DTOs;
@@ -22,6 +23,7 @@ namespace Mikaela.Prestamos.Api.Controllers
         }
 
         [HttpGet]
+        [Authorize(Policy = Permissions.Solicitudes_Read)]
         public async Task<IActionResult> GetAll(CancellationToken cancellationToken)
         {
             var solicitudes = await _solicitudService.GetAllAsync(cancellationToken);
@@ -29,6 +31,7 @@ namespace Mikaela.Prestamos.Api.Controllers
         }
 
         [HttpGet("{id:guid}")]
+        [Authorize(Policy = Permissions.Solicitudes_Read)]
         public async Task<IActionResult> GetById(Guid id, CancellationToken cancellationToken)
         {
             var solicitud = await _solicitudService.GetByIdAsync(id, cancellationToken);
@@ -38,6 +41,7 @@ namespace Mikaela.Prestamos.Api.Controllers
         }
 
         [HttpPost]
+        [Authorize(Policy = Permissions.Solicitudes_Create)]
         public async Task<IActionResult> Create([FromBody] CreateSolicitudRequest request, CancellationToken cancellationToken)
         {
             try
@@ -53,6 +57,7 @@ namespace Mikaela.Prestamos.Api.Controllers
         }
 
         [HttpPut("{id:guid}")]
+        [Authorize(Policy = Permissions.Solicitudes_Update)]
         public async Task<IActionResult> Update(Guid id, [FromBody] UpdateSolicitudRequest request, CancellationToken cancellationToken)
         {
             try
@@ -69,6 +74,7 @@ namespace Mikaela.Prestamos.Api.Controllers
         }
 
         [HttpPost("{id:guid}/submit")]
+        [Authorize(Policy = Permissions.Solicitudes_Update)]
         public async Task<IActionResult> Submit(Guid id, CancellationToken cancellationToken)
         {
             try
@@ -85,6 +91,7 @@ namespace Mikaela.Prestamos.Api.Controllers
         }
 
         [HttpPost("{id:guid}/approve")]
+        [Authorize(Policy = Permissions.Solicitudes_Approve)]
         public async Task<IActionResult> Approve(Guid id, [FromBody] AprobarSolicitudRequest request, CancellationToken cancellationToken)
         {
             try
@@ -101,6 +108,7 @@ namespace Mikaela.Prestamos.Api.Controllers
         }
 
         [HttpPost("{id:guid}/reject")]
+        [Authorize(Policy = Permissions.Solicitudes_Reject)]
         public async Task<IActionResult> Reject(Guid id, [FromBody] RejectSolicitudRequest request, CancellationToken cancellationToken)
         {
             try
@@ -117,6 +125,7 @@ namespace Mikaela.Prestamos.Api.Controllers
         }
 
         [HttpPost("{id:guid}/cancel")]
+        [Authorize(Policy = Permissions.Solicitudes_Update)]
         public async Task<IActionResult> Cancel(Guid id, CancellationToken cancellationToken)
         {
             try
@@ -130,6 +139,16 @@ namespace Mikaela.Prestamos.Api.Controllers
             {
                 return BadRequest(ApiResponse.Failure(ex.Message, HttpContext.TraceIdentifier));
             }
+        }
+
+        [HttpPost("{id:guid}/assign")]
+        [Authorize(Policy = Permissions.Solicitudes_Assign)]
+        public async Task<IActionResult> AssignGestor(Guid id, [FromBody] AssignGestorRequest request, CancellationToken cancellationToken)
+        {
+            var solicitud = await _solicitudService.AssignGestorAsync(id, request.GestorId, cancellationToken);
+            if (solicitud is null)
+                return NotFound(ApiResponse.Failure("Solicitud no encontrada", HttpContext.TraceIdentifier));
+            return Ok(ApiResponse<SolicitudPrestamoDto>.Ok(solicitud, "Solicitud reasignada exitosamente"));
         }
     }
 }

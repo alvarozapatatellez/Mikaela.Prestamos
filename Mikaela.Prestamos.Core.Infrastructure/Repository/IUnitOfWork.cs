@@ -8,5 +8,6 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Repository
         Task<IDbContextTransaction> BeginTransactionAsync(CancellationToken cancellationToken = default);
         Task CommitAsync(IDbContextTransaction transaction, CancellationToken cancellationToken = default);
         Task RollbackAsync(IDbContextTransaction transaction, CancellationToken cancellationToken = default);
+        Task AddRangeAsync<T>(IEnumerable<T> entities, CancellationToken cancellationToken = default) where T : class;
     }
 }

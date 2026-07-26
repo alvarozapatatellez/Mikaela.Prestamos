@@ -1,0 +1,167 @@
+@page "/clasificaciones/reglas"
+@attribute [Authorize(Policy = "ClasificacionesCliente.Read")]
+@using Mikaela.Prestamos.UI.Shared.Models.DTOs
+@inject IAdminReglaNegocioService ReglaNegocioService
+@inject IAdminClasificacionService ClasificacionService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<PageTitle>Reglas de Negocio por Clasificacion</PageTitle>
+
+<MudLink Href="/clasificaciones" StartIcon="@Icons.Material.Filled.Label" Typo="Typo.body2" Class="mb-2">/clasificaciones</MudLink>
+
+<MudPaper Elevation="2" Class="mt-3 pt-2">
+    <MudStack Row="true" AlignItems="AlignItems.Center" Class="px-4 pt-2" Spacing="3">
+        <MudSelect T="Guid?" @bind-Value="_clasificacionFiltroId"
+                   Label="Clasificacion"
+                   Variant="Variant.Outlined"
+                   Placeholder="Todas las clasificaciones"
+                   Clearable="true"
+                   Style="width: 250px;"
+                   ToStringFunc="@(c => _clasificaciones?.FirstOrDefault(x => x.Id == c)?.Nombre ?? "Todas")">
+            <MudSelectItem T="Guid?" Value="@((Guid?)null)">Todas las clasificaciones</MudSelectItem>
+            @foreach (var clas in _clasificaciones ?? new())
+            {
+                <MudSelectItem T="Guid?" Value="(Guid?)clas.Id">@clas.Nombre</MudSelectItem>
+            }
+        </MudSelect>
+
+        <MudSelect T="string" @bind-Value="_categoriaFiltro"
+                   Label="Categoria"
+                   Variant="Variant.Outlined"
+                   Placeholder="Todas"
+                   Clearable="true"
+                   Style="width: 200px;">
+            <MudSelectItem T="string" Value="@("")">Todas</MudSelectItem>
+            <MudSelectItem T="string" Value="@("Solicitud")">Solicitud</MudSelectItem>
+            <MudSelectItem T="string" Value="@("Renovacion")">Renovacion</MudSelectItem>
+            <MudSelectItem T="string" Value="@("Prestamo")">Prestamo</MudSelectItem>
+        </MudSelect>
+
+        <MudTooltip Text="Refrescar">
+            <MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="LoadData" />
+        </MudTooltip>
+
+        <MudSpacer />
+
+        <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                   StartIcon="@Icons.Material.Filled.Add" OnClick="OpenCreateDialog">
+            Nueva Regla
+        </MudButton>
+    </MudStack>
+
+    <MudDataGrid Items="@_filteredItems"
+                 Hover="true" Striped="true" Dense="true"
+                 Loading="@_isLoading" RowsPerPage="15">
+        <Columns>
+            <PropertyColumn Property="x => x.ClasificacionNombre" Title="Clasificacion" />
+            <PropertyColumn Property="x => x.Categoria" Title="Categoria" />
+            <PropertyColumn Property="x => x.Clave" Title="Clave" />
+            <PropertyColumn Property="x => x.Valor" Title="Valor" />
+            <PropertyColumn Property="x => x.Descripcion" Title="Descripcion" />
+            <TemplateColumn Title="Acciones">
+                <CellTemplate>
+                    <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" Color="Color.Primary"
+                                   OnClick="() => OpenEditDialog(context.Item)" Title="Editar" />
+                    <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error"
+                                   OnClick="() => ConfirmDelete(context.Item)" Title="Eliminar" />
+                </CellTemplate>
+            </TemplateColumn>
+        </Columns>
+        <NoRecordsContent>
+            <MudText Class="pa-4" Align="Align.Center">No se encontraron reglas. Cree una nueva con el boton superior.</MudText>
+        </NoRecordsContent>
+        <PagerContent>
+            <MudDataGridPager T="ReglaNegocioClasificacionDto" />
+        </PagerContent>
+    </MudDataGrid>
+</MudPaper>
+
+@code {
+    private List<ReglaNegocioClasificacionDto> _items = new();
+    private List<ClasificacionDto>? _clasificaciones;
+    private Guid? _clasificacionFiltroId;
+    private string _categoriaFiltro = "";
+    private bool _isLoading;
+
+    private IEnumerable<ReglaNegocioClasificacionDto> _filteredItems => _items.Where(x =>
+        (!_clasificacionFiltroId.HasValue || x.ClasificacionId == _clasificacionFiltroId.Value) &&
+        (string.IsNullOrEmpty(_categoriaFiltro) || x.Categoria == _categoriaFiltro));
+
+    protected override async Task OnInitializedAsync()
+    {
+        _clasificaciones = (await ClasificacionService.GetAllAsync()).Where(c => c.IsActive).ToList();
+        await LoadData();
+    }
+
+    private async Task LoadData()
+    {
+        _isLoading = true;
+        _items = new();
+        foreach (var cat in new[] { "Solicitud", "Renovacion", "Prestamo" })
+        {
+            var items = await ReglaNegocioService.GetByCategoriaAsync(cat);
+            _items.AddRange(items);
+        }
+        _isLoading = false;
+    }
+
+    private async Task OpenCreateDialog()
+    {
+        var options = new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true };
+        var parameters = new DialogParameters
+        {
+            ["PreselectedClasificacionId"] = _clasificacionFiltroId
+        };
+        var dialog = await DialogService.ShowAsync<ReglaNegocioFormDialog>("Nueva Regla de Negocio", parameters, options);
+        var result = await dialog.Result;
+        if (!result.Canceled && result.Data is CreateReglaNegocioClasificacionRequest request)
+        {
+            var created = await ReglaNegocioService.CreateAsync(request);
+            if (created is not null)
+                Snackbar.Add("Regla creada exitosamente", Severity.Success);
+            else
+                Snackbar.Add("Error al crear la regla", Severity.Error);
+            await LoadData();
+        }
+    }
+
+    private async Task OpenEditDialog(ReglaNegocioClasificacionDto item)
+    {
+        var options = new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true };
+        var parameters = new DialogParameters { ["Item"] = item };
+        var dialog = await DialogService.ShowAsync<ReglaNegocioFormDialog>("Editar Regla de Negocio", parameters, options);
+        var result = await dialog.Result;
+        if (!result.Canceled && result.Data is UpdateReglaNegocioClasificacionRequest request)
+        {
+            var updated = await ReglaNegocioService.UpdateAsync(item.Id, request);
+            if (updated is not null)
+                Snackbar.Add("Regla actualizada exitosamente", Severity.Success);
+            else
+                Snackbar.Add("Error al actualizar la regla", Severity.Error);
+            await LoadData();
+        }
+    }
+
+    private async Task ConfirmDelete(ReglaNegocioClasificacionDto item)
+    {
+        var parameters = new DialogParameters
+        {
+            ["ContentText"] = $"Desea eliminar la regla '{item.Clave}' de '{item.ClasificacionNombre}'?",
+            ["YesText"] = "Eliminar",
+            ["CancelText"] = "Cancelar",
+            ["Color"] = Color.Error
+        };
+        var options = new DialogOptions { MaxWidth = MaxWidth.ExtraSmall, FullWidth = true };
+        var dialog = await DialogService.ShowAsync<MudMessageBox>("Confirmar eliminacion", parameters, options);
+        var result = await dialog.Result;
+        if (result.Canceled) return;
+
+        var deleted = await ReglaNegocioService.DeleteAsync(item.Id);
+        if (deleted)
+            Snackbar.Add("Regla eliminada exitosamente", Severity.Success);
+        else
+            Snackbar.Add("Error al eliminar la regla", Severity.Error);
+        await LoadData();
+    }
+}

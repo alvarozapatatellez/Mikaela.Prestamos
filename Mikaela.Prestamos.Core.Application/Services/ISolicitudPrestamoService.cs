@@ -13,5 +13,6 @@ namespace Mikaela.Prestamos.Core.Application.Services
         Task<PrestamoResultDto?> ApproveAsync(Guid id, AprobarSolicitudRequest request, string userId, CancellationToken cancellationToken = default);
         Task<bool> RejectAsync(Guid id, string? motivo, CancellationToken cancellationToken = default);
         Task<bool> CancelAsync(Guid id, CancellationToken cancellationToken = default);
+        Task<SolicitudPrestamoDto?> AssignGestorAsync(Guid id, string gestorId, CancellationToken cancellationToken = default);
     }
 }

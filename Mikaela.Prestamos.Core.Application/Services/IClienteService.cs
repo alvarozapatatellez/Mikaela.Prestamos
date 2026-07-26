@@ -9,5 +9,6 @@ namespace Mikaela.Prestamos.Core.Application.Services
         Task<ClienteDto> CreateAsync(CreateClienteRequest request, CancellationToken cancellationToken = default);
         Task<ClienteDto?> UpdateAsync(Guid id, UpdateClienteRequest request, CancellationToken cancellationToken = default);
         Task<bool> DeleteAsync(Guid id, CancellationToken cancellationToken = default);
+        Task<ClienteDto?> AssignGestorAsync(Guid id, string gestorId, CancellationToken cancellationToken = default);
     }
 }

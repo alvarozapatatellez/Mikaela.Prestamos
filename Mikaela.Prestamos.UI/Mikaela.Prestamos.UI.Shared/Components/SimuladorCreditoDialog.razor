@@ -1,0 +1,454 @@
+@using Mikaela.Prestamos.UI.Shared.Helpers
+@inject ISnackbar Snackbar
+
+<MudDialog>
+    <TitleContent>
+        <MudText Typo="Typo.h5">
+            <MudIcon Icon="@Icons.Material.Filled.Calculate" Class="mr-2" /> Simulador de Crédito
+        </MudText>
+    </TitleContent>
+    <DialogContent>
+        <MudGrid Spacing="3">
+            <MudItem xs="12" md="6">
+                <MudNumericField Value="_monto"
+                                 ValueChanged="@((decimal v) => { _monto = v; OnFieldChanged(); })"
+                                 Label="Monto del préstamo"
+                                 Variant="Variant.Outlined"
+                                 Adornment="Adornment.Start"
+                                 AdornmentText="@SimboloMoneda"
+                                 Min="1" />
+            </MudItem>
+            <MudItem xs="12" md="6">
+                <MudSelect T="TipoTasa" Value="_tipoTasa"
+                           ValueChanged="@((TipoTasa v) => OnTipoTasaChanged(v))"
+                           Label="Tipo de tasa"
+                           Variant="Variant.Outlined"
+                           HelperText="Define cómo se expresa la tasa de interés">
+                    <MudSelectItem T="TipoTasa" Value="TipoTasa.Anual">
+                        <MudStack Spacing="0">
+                            <MudText Typo="Typo.body2"><strong>Anual</strong></MudText>
+                            <MudText Typo="Typo.caption" Color="Color.Secondary">Tasa porcentual anual. Métodos: Francés, Alemán, Americano.</MudText>
+                        </MudStack>
+                    </MudSelectItem>
+                    <MudSelectItem T="TipoTasa" Value="TipoTasa.Flat">
+                        <MudStack Spacing="0">
+                            <MudText Typo="Typo.body2"><strong>Flat</strong></MudText>
+                            <MudText Typo="Typo.caption" Color="Color.Secondary">% fijo sobre el monto total. Ideal para préstamos informales. Método: Flat Fijo.</MudText>
+                        </MudStack>
+                    </MudSelectItem>
+                    <MudSelectItem T="TipoTasa" Value="TipoTasa.Periodica">
+                        <MudStack Spacing="0">
+                            <MudText Typo="Typo.body2"><strong>Periódica</strong></MudText>
+                            <MudText Typo="Typo.caption" Color="Color.Secondary">% por período de pago. Ideal para cobro recurrente sin amortizar. Método: Solo Interés.</MudText>
+                        </MudStack>
+                    </MudSelectItem>
+                </MudSelect>
+            </MudItem>
+            <MudItem xs="12" md="6">
+                @if (TasasDisponibles.Count > 0)
+                {
+                    <MudSelect T="decimal" Value="_tasaInteres"
+                               ValueChanged="@((decimal v) => { _tasaInteres = v; OnFieldChanged(); })"
+                               Label="@CalculadoraAvanzadaHelper.GetTasaLabel(_tipoTasa)"
+                               Variant="Variant.Outlined"
+                               Adornment="Adornment.End"
+                               AdornmentText="@CalculadoraAvanzadaHelper.GetTasaAdornmentText(_tipoTasa)"
+                               Required="true"
+                               Placeholder="Seleccione la tasa"
+                               HelperText="@CalculadoraAvanzadaHelper.GetTasaHelperText(_tipoTasa)">
+                        @foreach (var tasa in TasasDisponibles)
+                        {
+                            <MudSelectItem T="decimal" Value="tasa">@tasa.ToString("N2")%</MudSelectItem>
+                        }
+                    </MudSelect>
+                }
+                else
+                {
+                    <MudNumericField Value="_tasaInteres"
+                                     ValueChanged="@((decimal v) => { _tasaInteres = v; OnFieldChanged(); })"
+                                     Label="@CalculadoraAvanzadaHelper.GetTasaLabel(_tipoTasa)"
+                                     Variant="Variant.Outlined"
+                                     Adornment="Adornment.End"
+                                     AdornmentText="@CalculadoraAvanzadaHelper.GetTasaAdornmentText(_tipoTasa)"
+                                     Min="0.01m"
+                                     Step="0.5m"
+                                     HelperText="No hay tasas configuradas — capture manualmente" />
+                }
+            </MudItem>
+            @if (_tipoTasa == TipoTasa.Periodica)
+            {
+                <MudItem xs="12" md="6">
+                    <MudSelect T="FrecuenciaPago" Value="_frecuenciaPeriodica"
+                               ValueChanged="@((FrecuenciaPago v) => { _frecuenciaPeriodica = v; OnFieldChanged(); })"
+                               Label="Frecuencia de la tasa"
+                               Variant="Variant.Outlined"
+                               HelperText="Cada cuánto se cobra la tasa periódica">
+                        <MudSelectItem T="FrecuenciaPago" Value="FrecuenciaPago.Diario">Diaria</MudSelectItem>
+                        <MudSelectItem T="FrecuenciaPago" Value="FrecuenciaPago.Semanal">Semanal</MudSelectItem>
+                        <MudSelectItem T="FrecuenciaPago" Value="FrecuenciaPago.Quincenal">Quincenal</MudSelectItem>
+                        <MudSelectItem T="FrecuenciaPago" Value="FrecuenciaPago.Mensual">Mensual</MudSelectItem>
+                        <MudSelectItem T="FrecuenciaPago" Value="FrecuenciaPago.Manual">Personalizada</MudSelectItem>
+                    </MudSelect>
+                </MudItem>
+            }
+            <MudItem xs="12" md="6">
+                <MudSelect T="MetodoInteres" Value="_metodo"
+                           ValueChanged="@((MetodoInteres v) => { _metodo = v; OnFieldChanged(); })"
+                           Label="Método de cálculo"
+                           Variant="Variant.Outlined"
+                           HelperText="Cómo se calcula el interés en cada cuota">
+                    @foreach (var metodo in _metodosDisponibles)
+                    {
+                        <MudSelectItem T="MetodoInteres" Value="metodo">
+                            <MudStack Spacing="0">
+                                <MudText Typo="Typo.body2"><strong>@GetMetodoNombre(metodo)</strong></MudText>
+                                <MudText Typo="Typo.caption" Color="Color.Secondary">@GetMetodoDescripcion(metodo)</MudText>
+                            </MudStack>
+                        </MudSelectItem>
+                    }
+                </MudSelect>
+            </MudItem>
+            <MudItem xs="12" md="6">
+                <MudSelect T="FrecuenciaPago" Value="_frecuencia"
+                           ValueChanged="@((FrecuenciaPago v) => { _frecuencia = v; OnFieldChanged(); })"
+                           Label="Frecuencia de pago"
+                           Variant="Variant.Outlined"
+                           HelperText="Cada cuánto tiempo se paga una cuota">
+                    <MudSelectItem T="FrecuenciaPago" Value="FrecuenciaPago.Diario">Diario</MudSelectItem>
+                    <MudSelectItem T="FrecuenciaPago" Value="FrecuenciaPago.Semanal">Semanal</MudSelectItem>
+                    <MudSelectItem T="FrecuenciaPago" Value="FrecuenciaPago.Quincenal">Quincenal</MudSelectItem>
+                    <MudSelectItem T="FrecuenciaPago" Value="FrecuenciaPago.Mensual">Mensual</MudSelectItem>
+                    <MudSelectItem T="FrecuenciaPago" Value="FrecuenciaPago.Manual">Personalizado (días)</MudSelectItem>
+                    <MudSelectItem T="FrecuenciaPago" Value="FrecuenciaPago.DiasEspecificos">Días específicos del mes</MudSelectItem>
+                </MudSelect>
+            </MudItem>
+
+            @if (_frecuencia == FrecuenciaPago.Manual)
+            {
+                <MudItem xs="12" md="6">
+                    <MudNumericField Value="_diasManual"
+                                     ValueChanged="@((int v) => { _diasManual = v; OnFieldChanged(); })"
+                                     Label="Días entre cuotas"
+                                     Variant="Variant.Outlined"
+                                     Min="1"
+                                     Max="365" />
+                </MudItem>
+            }
+
+            @if (_frecuencia == FrecuenciaPago.DiasEspecificos)
+            {
+                <MudItem xs="12" md="6">
+                    <MudTextField Value="_diasEspecificosTexto"
+                                  ValueChanged="@((string? v) => { _diasEspecificosTexto = v ?? ""; OnFieldChanged(); })"
+                                  Label="Días del mes (separados por coma)"
+                                  Variant="Variant.Outlined"
+                                  Placeholder="Ej: 1, 15" />
+                </MudItem>
+            }
+
+            <MudItem xs="12" md="6">
+                <MudSwitch Value="_calcularPorCuota"
+                           ValueChanged="@((bool v) => { _calcularPorCuota = v; StateHasChanged(); })"
+                           Color="Color.Primary"
+                           Label="Calcular por cuota deseada"
+                           Disabled="@(_metodo == MetodoInteres.Americano || _metodo == MetodoInteres.SoloInteres)" />
+            </MudItem>
+
+            @if (_calcularPorCuota)
+            {
+                <MudItem xs="12" md="6">
+                    <MudNumericField Value="_cuotaDeseada"
+                                     ValueChanged="@((decimal? v) => _cuotaDeseada = v)"
+                                     Label="Cuota deseada"
+                                     Variant="Variant.Outlined"
+                                     Adornment="Adornment.Start"
+                                     AdornmentText="@SimboloMoneda"
+                                     Min="1" />
+                </MudItem>
+                @if (_plazoCalculado > 0)
+                {
+                    <MudItem xs="12">
+                        <MudText Typo="Typo.body2" Color="Color.Primary">
+                            <MudIcon Icon="@Icons.Material.Filled.Info" Size="Size.Small" Class="mr-1" />
+                            Esta cuota generaría un plazo de <strong>@_plazoCalculado cuotas</strong>
+                        </MudText>
+                    </MudItem>
+                }
+            }
+            else
+            {
+                <MudItem xs="12" md="6">
+                    <MudNumericField Value="_plazo"
+                                     ValueChanged="@((int v) => _plazo = v)"
+                                     Label="Plazo (número de cuotas)"
+                                     Variant="Variant.Outlined"
+                                     Min="1" />
+                </MudItem>
+            }
+
+            <MudItem xs="12" md="6">
+                <MudDatePicker Date="_fechaInicio"
+                               DateChanged="@((DateTime? v) => { _fechaInicio = v; OnFieldChanged(); })"
+                               Label="Fecha de inicio"
+                               Variant="Variant.Outlined" />
+            </MudItem>
+        </MudGrid>
+
+        <MudStack Row="true" Justify="Justify.Center" Class="mt-4">
+            <MudButton Variant="Variant.Filled"
+                       Color="Color.Primary"
+                       StartIcon="@Icons.Material.Filled.Calculate"
+                       OnClick="Calcular">
+                Calcular
+            </MudButton>
+        </MudStack>
+
+        @if (_resultado is not null && _resultado.TablaAmortizacion.Count > 0)
+        {
+            <MudDivider Class="my-4" />
+
+            <MudText Typo="Typo.h6" Class="mb-3">
+                <MudIcon Icon="@Icons.Material.Filled.Assessment" Class="mr-1" /> Resumen
+            </MudText>
+
+            <MudGrid Spacing="2" Class="mb-4">
+                <MudItem xs="6" md="3">
+                    <MudPaper Class="pa-3" Elevation="1">
+                        <MudText Typo="Typo.caption" Color="Color.Secondary">Préstamo</MudText>
+                        <MudText Typo="Typo.h6">@SimboloMoneda @_resultado.MontoPrestamo.ToString("N2")</MudText>
+                    </MudPaper>
+                </MudItem>
+                <MudItem xs="6" md="3">
+                    <MudPaper Class="pa-3" Elevation="1">
+                        <MudText Typo="Typo.caption" Color="Color.Secondary">Total Intereses</MudText>
+                        <MudText Typo="Typo.h6" Color="Color.Warning">@SimboloMoneda @_resultado.TotalIntereses.ToString("N2")</MudText>
+                    </MudPaper>
+                </MudItem>
+                <MudItem xs="6" md="3">
+                    <MudPaper Class="pa-3" Elevation="1">
+                        <MudText Typo="Typo.caption" Color="Color.Secondary">Total a Pagar</MudText>
+                        <MudText Typo="Typo.h6" Color="Color.Error">@SimboloMoneda @_resultado.TotalPagar.ToString("N2")</MudText>
+                    </MudPaper>
+                </MudItem>
+                <MudItem xs="6" md="3">
+                    <MudPaper Class="pa-3" Elevation="1">
+                        <MudText Typo="Typo.caption" Color="Color.Secondary">Cuotas</MudText>
+                        <MudText Typo="Typo.h6">@_resultado.CantidadCuotas</MudText>
+                    </MudPaper>
+                </MudItem>
+                <MudItem xs="6" md="3">
+                    <MudPaper Class="pa-3" Elevation="1">
+                        <MudText Typo="Typo.caption" Color="Color.Secondary">Cuota Promedio</MudText>
+                        <MudText Typo="Typo.h6" Color="Color.Primary">@SimboloMoneda @_resultado.CuotaMensual.ToString("N2")</MudText>
+                    </MudPaper>
+                </MudItem>
+                <MudItem xs="6" md="3">
+                    <MudPaper Class="pa-3" Elevation="1">
+                        <MudText Typo="Typo.caption" Color="Color.Secondary">Cuota Mínima</MudText>
+                        <MudText Typo="Typo.h6">@SimboloMoneda @_resultado.CuotaMinima.ToString("N2")</MudText>
+                    </MudPaper>
+                </MudItem>
+                <MudItem xs="6" md="3">
+                    <MudPaper Class="pa-3" Elevation="1">
+                        <MudText Typo="Typo.caption" Color="Color.Secondary">Cuota Máxima</MudText>
+                        <MudText Typo="Typo.h6">@SimboloMoneda @_resultado.CuotaMaxima.ToString("N2")</MudText>
+                    </MudPaper>
+                </MudItem>
+                <MudItem xs="6" md="3">
+                    <MudPaper Class="pa-3" Elevation="1">
+                        <MudText Typo="Typo.caption" Color="Color.Secondary">Fecha Fin</MudText>
+                        <MudText Typo="Typo.h6">@_resultado.FechaFin.ToString("dd/MM/yyyy")</MudText>
+                    </MudPaper>
+                </MudItem>
+            </MudGrid>
+
+            <MudText Typo="Typo.h6" Class="mb-2">
+                <MudIcon Icon="@Icons.Material.Filled.TableChart" Class="mr-1" /> Tabla de Amortización
+            </MudText>
+
+            <MudDataGrid Items="@_resultado.TablaAmortizacion"
+                         Hover="true"
+                         Striped="true"
+                         Dense="true"
+                         FixedHeader="true"
+                         Height="350px">
+                <Columns>
+                    <PropertyColumn Property="x => x.Numero" Title="#" Width="60px" />
+                    <PropertyColumn Property="x => x.Fecha" Title="Fecha">
+                        <CellTemplate>@context.Item.Fecha.ToString("dd/MM/yyyy")</CellTemplate>
+                    </PropertyColumn>
+                    <PropertyColumn Property="x => x.Capital" Title="Capital" Format="N2" />
+                    <PropertyColumn Property="x => x.Interes" Title="Interés" Format="N2" />
+                    <PropertyColumn Property="x => x.TotalCuota" Title="Cuota" Format="N2" />
+                    <PropertyColumn Property="x => x.SaldoRestante" Title="Saldo" Format="N2" />
+                </Columns>
+            </MudDataGrid>
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton Variant="Variant.Text" OnClick="Cancel">Cerrar</MudButton>
+        <MudButton Variant="Variant.Filled"
+                   Color="Color.Primary"
+                   StartIcon="@Icons.Material.Filled.Check"
+                   Disabled="@(!_resultadoValido)"
+                   OnClick="Aplicar">
+            Aplicar a la solicitud
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    [Parameter] public decimal MontoInicial { get; set; }
+    [Parameter] public decimal TasaInicial { get; set; }
+    [Parameter] public int PlazoInicial { get; set; }
+    [Parameter] public List<decimal> TasasDisponibles { get; set; } = new();
+    [Parameter] public string SimboloMoneda { get; set; } = "C$";
+    [Parameter] public TipoTasa TipoTasaInicial { get; set; } = TipoTasa.Anual;
+    [Parameter] public MetodoInteres MetodoInicial { get; set; } = MetodoInteres.Frances;
+    [Parameter] public FrecuenciaPago FrecuenciaInicial { get; set; } = FrecuenciaPago.Mensual;
+
+    private decimal _monto;
+    private decimal _tasaInteres;
+    private int _plazo;
+    private TipoTasa _tipoTasa = TipoTasa.Anual;
+    private MetodoInteres _metodo = MetodoInteres.Frances;
+    private FrecuenciaPago _frecuencia = FrecuenciaPago.Mensual;
+    private FrecuenciaPago _frecuenciaPeriodica = FrecuenciaPago.Mensual;
+    private int _diasManual = 30;
+    private string _diasEspecificosTexto = "1, 15";
+    private bool _calcularPorCuota;
+    private decimal? _cuotaDeseada;
+    private DateTime? _fechaInicio = DateTime.Today;
+    private List<MetodoInteres> _metodosDisponibles = new();
+    private int _plazoCalculado;
+
+    private ResultadoSimulacion? _resultado;
+    private bool _resultadoValido;
+
+    protected override void OnInitialized()
+    {
+        _monto = MontoInicial > 0 ? MontoInicial : 0;
+        _tasaInteres = TasaInicial > 0 ? TasaInicial : 0;
+        _plazo = PlazoInicial > 0 ? PlazoInicial : 12;
+        _tipoTasa = TipoTasaInicial;
+        _metodo = MetodoInicial;
+        _frecuencia = FrecuenciaInicial;
+        ActualizarMetodosDisponibles();
+        Recalcular();
+    }
+
+    private void OnTipoTasaChanged(TipoTasa tipo)
+    {
+        _tipoTasa = tipo;
+        ActualizarMetodosDisponibles();
+        var metodos = CalculadoraAvanzadaHelper.MetodosPorTipoTasa(tipo);
+        _metodo = metodos.First();
+        OnFieldChanged();
+    }
+
+    private void ActualizarMetodosDisponibles()
+    {
+        _metodosDisponibles = CalculadoraAvanzadaHelper.MetodosPorTipoTasa(_tipoTasa);
+        if (!_metodosDisponibles.Contains(_metodo))
+            _metodo = _metodosDisponibles.First();
+    }
+
+    private static string GetMetodoNombre(MetodoInteres metodo) => metodo switch
+    {
+        MetodoInteres.Frances => "Francés (Cuota fija)",
+        MetodoInteres.Aleman => "Alemán (Capital fijo)",
+        MetodoInteres.Americano => "Americano (Solo intereses)",
+        MetodoInteres.FlatFijo => "Flat Fijo (Cuota fija, interés sobre total)",
+        MetodoInteres.SoloInteres => "Solo Interés (Recurrente, sin amortizar)",
+        _ => metodo.ToString()
+    };
+
+    private static string GetMetodoDescripcion(MetodoInteres metodo) => metodo switch
+    {
+        MetodoInteres.Frances => "La cuota total es siempre igual. El interés baja y el capital sube con cada pago.",
+        MetodoInteres.Aleman => "Paga siempre la misma parte de capital. La cuota total disminuye con el tiempo.",
+        MetodoInteres.Americano => "Paga solo intereses periódicamente. El capital completo se paga al final.",
+        MetodoInteres.FlatFijo => "Interés calculado sobre monto total. Cuota = (capital + interes total) / plazo. Común en préstamos informales.",
+        MetodoInteres.SoloInteres => "Cobra solo el interés en cada período. El capital se cobra al final o se renueva. Común en microfinanciera.",
+        _ => ""
+    };
+
+    private void OnFieldChanged()
+    {
+        Recalcular();
+        StateHasChanged();
+    }
+
+    private void Calcular()
+    {
+        Recalcular();
+        StateHasChanged();
+    }
+
+    private void Recalcular()
+    {
+        if (_monto <= 0 || _tasaInteres <= 0 || !_fechaInicio.HasValue)
+            return;
+
+        if (_calcularPorCuota)
+        {
+            if (!_cuotaDeseada.HasValue || _cuotaDeseada.Value <= 0)
+                return;
+        }
+        else
+        {
+            if (_plazo <= 0)
+                return;
+        }
+
+        var diasEspecificos = ParseDiasEspecificos();
+        var frecuenciaCalculo = _tipoTasa == TipoTasa.Periodica ? _frecuenciaPeriodica : _frecuencia;
+
+        _resultado = CalculadoraAvanzadaHelper.Simular(
+            _monto,
+            _tasaInteres,
+            _calcularPorCuota ? 999 : _plazo,
+            _metodo,
+            frecuenciaCalculo,
+            _fechaInicio.Value,
+            _tipoTasa,
+            _diasManual,
+            diasEspecificos,
+            _cuotaDeseada);
+
+        if (_calcularPorCuota)
+        {
+            if (_resultado.CantidadCuotas > 0)
+            {
+                _plazoCalculado = _resultado.CantidadCuotas;
+            }
+            else
+            {
+                _plazoCalculado = 0;
+                Snackbar.Add("La cuota es demasiado baja para calcular un plazo. Intente con un monto mayor.", Severity.Warning);
+            }
+        }
+
+        _resultadoValido = _resultado.TablaAmortizacion.Count > 0;
+    }
+
+    private List<int>? ParseDiasEspecificos()
+    {
+        if (string.IsNullOrWhiteSpace(_diasEspecificosTexto)) return null;
+        return _diasEspecificosTexto.Split(',', StringSplitOptions.RemoveEmptyEntries)
+            .Select(s => int.TryParse(s.Trim(), out var d) ? d : 0)
+            .Where(d => d >= 1 && d <= 31)
+            .OrderBy(d => d)
+            .ToList();
+    }
+
+    private void Aplicar()
+    {
+        if (_resultado is null) return;
+        MudDialog.Close(DialogResult.Ok(_resultado));
+    }
+
+    private void Cancel() => MudDialog.Cancel();
+}

@@ -24,6 +24,8 @@ namespace Mikaela.Prestamos.Core.Domain.Entities
         public Guid? ClasificacionId { get; set; }
         public ClasificacionCliente? Clasificacion { get; set; }
 
+        public string? GestorId { get; set; }
+
         public ICollection<SolicitudPrestamo> Solicitudes { get; set; } = new List<SolicitudPrestamo>();
         public ICollection<Prestamo> Prestamos { get; set; } = new List<Prestamo>();
     }

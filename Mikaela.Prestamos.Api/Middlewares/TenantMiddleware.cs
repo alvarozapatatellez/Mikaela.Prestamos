@@ -45,23 +45,13 @@ namespace Mikaela.Prestamos.Api.Middlewares
         {
             try
             {
-                var hasConsecutivos = await db.Consecutivos
-                    .IgnoreQueryFilters()
-                    .AnyAsync(c => c.TenantId == tenantId);
-
-                logger.LogInformation("TenantMiddleware: tenant {TenantId} tiene consecutivos = {HasConsecutivos}", tenantId, hasConsecutivos);
-
-                if (!hasConsecutivos)
-                {
-                    logger.LogInformation("TenantMiddleware: creando datos por defecto para tenant {TenantId}", tenantId);
-                    DbInitializer.SeedTenantDefaults(db, tenantId);
-                    logger.LogInformation("TenantMiddleware: datos por defecto creados para tenant {TenantId}", tenantId);
-                }
+                logger.LogInformation("TenantMiddleware: ejecutando seed idempotente para tenant {TenantId}", tenantId);
+                DbInitializer.SeedTenantDefaults(db, tenantId);
+                logger.LogInformation("TenantMiddleware: seed completado para tenant {TenantId}", tenantId);
             }
             catch (Exception ex)
             {
                 logger.LogError(ex, "TenantMiddleware: error al crear datos por defecto para tenant {TenantId}", tenantId);
-                // No bloquear la petición si el seeding falla; se puede usar el endpoint manual.
             }
         }
     }

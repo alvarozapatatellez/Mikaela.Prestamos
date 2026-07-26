@@ -1,0 +1,289 @@
+@using Mikaela.Prestamos.UI.Shared.Models.DTOs
+
+<MudDialog>
+    <TitleContent>
+        <MudText Typo="Typo.h5">@(_isEdit ? "Editar Regla de Negocio" : "Nueva Regla de Negocio")</MudText>
+    </TitleContent>
+    <DialogContent>
+        <MudForm @ref="_form" @bind-IsValid="_formValid">
+            <MudStack Spacing="3">
+                @if (_isEdit)
+                {
+                    <MudTextField Value="_clasificacionNombre" Label="Clasificacion" Variant="Variant.Outlined" Disabled="true" />
+                    <MudTextField Value="_categoria" Label="Categoria" Variant="Variant.Outlined" Disabled="true" />
+                    <MudTextField Value="_clave" Label="Clave" Variant="Variant.Outlined" Disabled="true" />
+                }
+                else
+                {
+                    @if (PreselectedClasificacionId.HasValue)
+                    {
+                        <MudTextField Value="@(_clasificaciones?.FirstOrDefault(x => x.Id == PreselectedClasificacionId)?.Nombre ?? "")"
+                                      Label="Clasificacion de cliente"
+                                      Variant="Variant.Outlined"
+                                      Disabled="true" />
+                    }
+                    else
+                    {
+                        <MudSelect T="Guid?" @bind-Value="_clasificacionId"
+                                   Label="Clasificacion de cliente *"
+                                   Variant="Variant.Outlined"
+                                   Required="true"
+                                   RequiredError="Debe seleccionar una clasificacion"
+                                   Placeholder="Seleccione la clasificacion"
+                                   ToStringFunc="@(c => _clasificaciones?.FirstOrDefault(x => x.Id == c)?.Nombre ?? "")">
+                            @foreach (var clas in _clasificaciones ?? new())
+                            {
+                                <MudSelectItem T="Guid?" Value="(Guid?)clas.Id">@clas.Nombre</MudSelectItem>
+                            }
+                        </MudSelect>
+                    }
+
+                    <MudSelect T="string" @bind-Value="_categoria"
+                               Label="Categoria *"
+                               Variant="Variant.Outlined"
+                               Required="true"
+                               RequiredError="Debe seleccionar una categoria"
+                               Placeholder="Seleccione la categoria">
+                        @foreach (var cat in _categorias)
+                        {
+                            <MudSelectItem T="string" Value="@cat">@cat</MudSelectItem>
+                        }
+                    </MudSelect>
+
+                    <MudSelect T="string" Value="_clave"
+                               ValueChanged="@((string v) => OnClaveChanged(v))"
+                               Label="Clave *"
+                               Variant="Variant.Outlined"
+                               Required="true"
+                               RequiredError="Debe seleccionar una clave"
+                               Placeholder="Seleccione la clave"
+                               Disabled="@string.IsNullOrEmpty(_categoria)">
+                        @foreach (var key in ClavesDisponibles)
+                        {
+                            <MudSelectItem T="string" Value="@key">@GetClaveDisplay(key)</MudSelectItem>
+                        }
+                    </MudSelect>
+                }
+
+                @if (_isJsonArray)
+                {
+                    <MudText Typo="Typo.body2" Class="mb-1">Valor (elementos de la lista):</MudText>
+                    <MudStack Row="true" Spacing="1" Style="flex-wrap: wrap;">
+                        @foreach (var item in _jsonItems)
+                        {
+                            <MudChip T="string" Size="Size.Small" Color="Color.Primary" Variant="Variant.Outlined"
+                                     OnClose="@((Action)(() => RemoveJsonItem(item)))">
+                                @item
+                            </MudChip>
+                        }
+                    </MudStack>
+                    <MudStack Row="true" Spacing="1" AlignItems="AlignItems.Center">
+                        <MudTextField @bind-Value="_newJsonItem"
+                                      Label="Agregar elemento"
+                                      Variant="Variant.Outlined"
+                                      Adornment="Adornment.End"
+                                      AdornmentIcon="@Icons.Material.Filled.Add"
+                                      OnAdornmentClick="AddJsonItem"
+                                      OnKeyDown="OnNewJsonItemKeyDown"
+                                      Style="flex: 1;" />
+                    </MudStack>
+                }
+                else
+                {
+                    <MudTextField @bind-Value="_valor"
+                                  Label="Valor *"
+                                  Variant="Variant.Outlined"
+                                  Required="true"
+                                  RequiredError="El valor es requerido"
+                                  Placeholder="Ej: 50000, 2.0, true, 15" />
+                }
+
+                <MudTextField @bind-Value="_descripcion"
+                              Label="Descripcion"
+                              Variant="Variant.Outlined"
+                              Lines="2"
+                              Placeholder="Descripcion opcional de la regla" />
+            </MudStack>
+        </MudForm>
+    </DialogContent>
+    <DialogActions>
+        <MudButton Variant="Variant.Text" Color="Color.Default" OnClick="Cancel">Cancelar</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(!_formValid)" OnClick="Save">
+            @(_isEdit ? "Guardar" : "Crear")
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+    [Parameter] public ReglaNegocioClasificacionDto? Item { get; set; }
+    [Parameter] public Guid? PreselectedClasificacionId { get; set; }
+
+    private MudForm? _form;
+    private bool _formValid;
+    //private bool _isEdit;
+    private bool _isEdit => Item is not null;
+
+    private Guid? _clasificacionId;
+    private string _clasificacionNombre = "";
+    private string _categoria = "";
+    private string _clave = "";
+    private string _valor = "";
+    private string? _descripcion;
+
+    private bool _isJsonArray;
+    private List<string> _jsonItems = new();
+    private string? _newJsonItem;
+
+    private List<ClasificacionDto>? _clasificaciones;
+    private List<string> _categorias = new();
+    private Dictionary<string, List<string>> _clavesPorCategoria = new();
+    private Dictionary<string, string> _descripcionesClaves = new();
+
+    [Inject] private IAdminClasificacionService ClasificacionService { get; set; } = null!;
+    [Inject] private IParametroGeneralService ParametroService { get; set; } = null!;
+
+    private List<string> ClavesDisponibles =>
+        _clavesPorCategoria.TryGetValue(_categoria, out var keys) ? keys : new();
+
+    protected override void OnInitialized()
+    {
+        // 1. Asignación SÍNCRONA e INMEDIATA antes de cualquier await.
+        // Esto evita el parpadeo de la UI al abrir.
+        if (Item is not null)
+        {
+            _clasificacionId = Item.ClasificacionId;
+            _clasificacionNombre = Item.ClasificacionNombre;
+            _categoria = Item.Categoria;
+            _clave = Item.Clave;
+            _valor = Item.Valor;
+            _descripcion = Item.Descripcion;
+
+            if (IsJsonArray(_valor))
+            {
+                _isJsonArray = true;
+                _jsonItems = ParseJsonArray(_valor);
+            }
+        }
+        else if (PreselectedClasificacionId.HasValue)
+        {
+            _clasificacionId = PreselectedClasificacionId;
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        // 2. Las llamadas asíncronas lentas ocurren después, sin bloquear la UI inicial.
+        _clasificaciones = (await ClasificacionService.GetAllAsync()).Where(c => c.IsActive).ToList();
+        await LoadCategoriasAsync();
+    }
+
+    private async Task LoadCategoriasAsync()
+    {
+        var catParam = await ParametroService.GetByClaveAsync("ReglaNegocio.Categorias");
+        if (catParam is not null)
+        {
+            _categorias = ParseJsonArray(catParam.Valor);
+        }
+
+        foreach (var cat in _categorias)
+        {
+            var keyParam = await ParametroService.GetByClaveAsync($"ReglaNegocio.Claves.{cat}");
+            _clavesPorCategoria[cat] = keyParam is not null ? ParseJsonArray(keyParam.Valor) : new();
+
+            foreach (var key in _clavesPorCategoria[cat])
+            {
+                var descParam = await ParametroService.GetByClaveAsync($"ReglaNegocio.Descripciones.{key}");
+                if (descParam is not null)
+                    _descripcionesClaves[key] = descParam.Valor;
+            }
+        }
+    }
+
+    private string GetClaveDisplay(string clave)
+    {
+        return _descripcionesClaves.TryGetValue(clave, out var desc) ? $"{clave} - {desc}" : clave;
+    }
+
+    private void Cancel() => MudDialog.Cancel();
+
+    private void Save()
+    {
+        var valorToSave = _isJsonArray
+            ? System.Text.Json.JsonSerializer.Serialize(_jsonItems)
+            : _valor;
+
+        if (_isEdit)
+        {
+            MudDialog.Close(DialogResult.Ok(new UpdateReglaNegocioClasificacionRequest
+            {
+                Valor = valorToSave,
+                Descripcion = _descripcion
+            }));
+        }
+        else
+        {
+            MudDialog.Close(DialogResult.Ok(new CreateReglaNegocioClasificacionRequest
+            {
+                ClasificacionId = _clasificacionId!.Value,
+                Categoria = _categoria,
+                Clave = _clave,
+                Valor = valorToSave,
+                Descripcion = _descripcion
+            }));
+        }
+    }
+
+    private static List<string> ParseJsonArray(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return new();
+        try
+        {
+            return System.Text.Json.JsonSerializer.Deserialize<List<string>>(value) ?? new();
+        }
+        catch
+        {
+            return new();
+        }
+    }
+
+    private static bool IsJsonArray(string? value) =>
+        !string.IsNullOrWhiteSpace(value) && value.TrimStart().StartsWith('[');
+
+    private void AddJsonItem()
+    {
+        if (!string.IsNullOrWhiteSpace(_newJsonItem) && !_jsonItems.Contains(_newJsonItem.Trim()))
+        {
+            _jsonItems.Add(_newJsonItem.Trim());
+            _newJsonItem = "";
+            _formValid = true;
+            StateHasChanged();
+        }
+    }
+
+    private void RemoveJsonItem(string item)
+    {
+        _jsonItems.Remove(item);
+        StateHasChanged();
+    }
+
+    private void OnNewJsonItemKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+        {
+            AddJsonItem();
+        }
+    }
+
+    private async Task OnClaveChanged(string clave)
+    {
+        _clave = clave;
+        _isJsonArray = clave == "TasasDisponibles";
+        if (_isJsonArray && _jsonItems.Count == 0)
+        {
+            var param = await ParametroService.GetByClaveAsync("Solicitud.TasasDisponibles");
+            _jsonItems = param is not null ? ParseJsonArray(param.Valor) : new();
+        }
+        StateHasChanged();
+    }
+}

@@ -69,6 +69,7 @@ builder.Services.AddAuthorization(options =>
 builder.Services.AddSingleton<IAuthorizationPolicyProvider, DynamicPermissionAuthorizationPolicyProvider>();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUserService, CurrentUserService>();
+builder.Services.AddScoped<ICurrentUserContext, CurrentUserContext>();
 builder.Services.AddTransient<ForwardTokenHandler>();
 
 var authApiUrl = Environment.GetEnvironmentVariable("AUTH_API_URL") ?? "http://localhost:3030";
@@ -99,6 +100,16 @@ builder.Services.AddHttpClient<AuthApiPaisProvider>()
     .AddHttpMessageHandler<ForwardTokenHandler>();
 
 builder.Services.AddScoped<IAuthPaisProvider>(sp => sp.GetRequiredService<AuthApiPaisProvider>());
+
+builder.Services.AddHttpClient<AuthApiSubscriptionLimitService>(client =>
+{
+    client.BaseAddress = new Uri(authApiUrl);
+    client.Timeout = TimeSpan.FromSeconds(10);
+}).AddHttpMessageHandler<ForwardTokenHandler>();
+
+builder.Services.AddScoped<ISubscriptionLimitService>(sp => sp.GetRequiredService<AuthApiSubscriptionLimitService>());
+
+builder.Services.AddHostedService<SolicitudVencimientoBackgroundService>();
 
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
@@ -192,15 +203,13 @@ using (var scope = app.Services.CreateScope())
     if ((environment == "development" || environment == "qa") && dbRecreation == "true")
     {
         db.Database.EnsureDeleted();
-        db.Database.Migrate();
-    }
-    else
-    {
-        db.Database.Migrate();
     }
 
-    var runSeed = Environment.GetEnvironmentVariable("RUN_SEED")?.ToLowerInvariant() == "true";
-    if (environment == "development" || runSeed)
+    db.Database.EnsureCreated();
+
+    var runSeed = Environment.GetEnvironmentVariable("RUN_SEED")?.ToLowerInvariant();
+    var shouldSeed = runSeed == "true" || (environment == "development" && runSeed != "false");
+    if (shouldSeed)
     {
         DbInitializer.Initialize(db);
     }

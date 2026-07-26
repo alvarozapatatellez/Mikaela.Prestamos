@@ -1,0 +1,90 @@
+@using Mikaela.Prestamos.UI.Shared.Models.DTOs
+@inject ISupervisorGestorService SupervisorGestorService
+@inject ISnackbar Snackbar
+
+<MudDialog>
+    <TitleContent>
+        <MudText Typo="Typo.h6">Subordinados de @SupervisorName</MudText>
+    </TitleContent>
+    <DialogContent>
+        <MudDataGrid Items="@_items"
+                     Hover="true"
+                     Striped="true"
+                     Dense="true"
+                     Loading="@_isLoading"
+                     RowsPerPage="5">
+            <Columns>
+                <PropertyColumn Property="x => x.SubordinateNombre" Title="Subordinado" />
+                <PropertyColumn Property="x => x.FechaAsignacion" Title="Asignado Desde">
+                    <CellTemplate>
+                        @context.Item.FechaAsignacion.ToString("dd/MM/yyyy")
+                    </CellTemplate>
+                </PropertyColumn>
+                <TemplateColumn Title="Acciones">
+                    <CellTemplate Context="row">
+                        <AuthorizeView Policy="Supervisores.Manage">
+                            <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" OnClick="() => Remove(row.Item)" Title="Remover" />
+                        </AuthorizeView>
+                    </CellTemplate>
+                </TemplateColumn>
+            </Columns>
+            <NoRecordsContent>
+                <MudText Align="Align.Center" Class="pa-4">Este supervisor no tiene subordinados asignados.</MudText>
+            </NoRecordsContent>
+            <PagerContent>
+                <MudDataGridPager T="SupervisorAsignacionDto" />
+            </PagerContent>
+        </MudDataGrid>
+    </DialogContent>
+    <DialogActions>
+        <MudButton Variant="Variant.Text" Color="Color.Default" OnClick="Close">Cerrar</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    [Parameter] public string SupervisorAuthUserId { get; set; } = string.Empty;
+    [Parameter] public string SupervisorName { get; set; } = string.Empty;
+
+    private List<SupervisorAsignacionDto> _items = new();
+    private bool _isLoading;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadData();
+    }
+
+    private async Task LoadData()
+    {
+        _isLoading = true;
+        try
+        {
+            _items = (await SupervisorGestorService.GetBySupervisorAsync(SupervisorAuthUserId)).ToList();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error al cargar subordinados: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private async Task Remove(SupervisorAsignacionDto item)
+    {
+        try
+        {
+            await SupervisorGestorService.RemoveAssignmentAsync(item.Id);
+            Snackbar.Add("Subordinado removido exitosamente", Severity.Success);
+            await LoadData();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error al remover subordinado: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private void Close() => MudDialog.Close();
+}

@@ -38,9 +38,9 @@
 
     [Parameter] public ClasificacionDto? Item { get; set; }
 
-    protected override void OnInitialized()
+    protected override void OnParametersSet()
     {
-        if (Item is not null)
+        if (Item is not null && !_isEdit)
         {
             _isEdit = true;
             _nombre = Item.Nombre;

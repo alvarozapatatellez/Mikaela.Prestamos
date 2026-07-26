@@ -32,7 +32,7 @@ namespace Mikaela.Prestamos.Core.Application.DTOs
     {
         public decimal MontoCordobas { get; set; }
         public decimal TasaInteresMensual { get; set; }
-        public decimal TasaMoratoria { get; set; } = 2.0m;
+        public decimal TasaMoratoria { get; set; }
         public decimal MontoCuota { get; set; }
         public int PlazoDiasOSemanas { get; set; }
         public DateTime FechaInicio { get; set; }

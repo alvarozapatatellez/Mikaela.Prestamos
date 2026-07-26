@@ -3,6 +3,7 @@ using Merakodesoft.Auth.Contracts.DTOs;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Mikaela.Prestamos.Api.DTOs;
+using Mikaela.Prestamos.Core.Application.Interfaces;
 
 namespace Mikaela.Prestamos.Api.Controllers
 {
@@ -12,10 +13,12 @@ namespace Mikaela.Prestamos.Api.Controllers
     public class UsuariosController : ControllerBase
     {
         private readonly IAuthApiClient _auth;
+        private readonly ISubscriptionLimitService _limitService;
 
-        public UsuariosController(IAuthApiClient auth)
+        public UsuariosController(IAuthApiClient auth, ISubscriptionLimitService limitService)
         {
             _auth = auth;
+            _limitService = limitService;
         }
 
         [HttpGet]
@@ -23,6 +26,16 @@ namespace Mikaela.Prestamos.Api.Controllers
         {
             var result = await _auth.Users.GetAllAsync(null, ct);
             return Ok(ApiResponse<List<UserDto>>.Ok(result.Data.Items.ToList()));
+        }
+
+        [HttpGet("by-role")]
+        public async Task<IActionResult> GetByRoleName([FromQuery] string roleName, CancellationToken ct)
+        {
+            if (string.IsNullOrWhiteSpace(roleName))
+                return BadRequest(ApiResponse.Failure("El nombre del rol es requerido", HttpContext.TraceIdentifier));
+
+            var result = await _auth.Users.GetByRoleNameAsync(roleName, ct);
+            return Ok(ApiResponse<List<UserDto>>.Ok(result.Data.ToList()));
         }
 
         [HttpGet("{id:guid}")]
@@ -37,6 +50,15 @@ namespace Mikaela.Prestamos.Api.Controllers
         [HttpPost]
         public async Task<IActionResult> Create([FromBody] CreateUserRequest request, CancellationToken ct)
         {
+            var maxUsers = await _limitService.GetLimitAsync("Prestamos.MaxUsers");
+            if (maxUsers.HasValue)
+            {
+                var allUsers = await _auth.Users.GetAllAsync(null, ct);
+                var currentCount = allUsers.Data.Items.Count();
+                if (currentCount >= maxUsers.Value)
+                    return BadRequest(ApiResponse.Failure($"Se ha alcanzado el límite máximo de usuarios ({maxUsers.Value})", HttpContext.TraceIdentifier));
+            }
+
             var result = await _auth.Users.CreateAsync(request, ct);
             return CreatedAtAction(nameof(GetById), new { id = result.Data.UserId },
                 ApiResponse<UserDto>.Ok(result.Data, "Usuario creado exitosamente"));
@@ -63,6 +85,13 @@ namespace Mikaela.Prestamos.Api.Controllers
         {
             await _auth.Users.AssignRolesAsync(id, request.RoleIds, ct);
             return Ok(ApiResponse.Ok("Roles asignados exitosamente"));
+        }
+
+        [HttpPost("{id:guid}/change-password")]
+        public async Task<IActionResult> ChangePassword(Guid id, [FromBody] ChangePasswordRequest request, CancellationToken ct)
+        {
+            await _auth.Users.ChangePasswordAsync(id, request, ct);
+            return Ok(ApiResponse.Ok("Contraseña actualizada exitosamente"));
         }
     }
 }

@@ -23,6 +23,7 @@ namespace Mikaela.Prestamos.Api.Controllers
         }
 
         [HttpGet]
+        [Authorize(Policy = Permissions.Solicitudes_Read)]
         public async Task<IActionResult> GetAll(CancellationToken cancellationToken)
         {
             var solicitudes = await _solicitudService.GetAllAsync(cancellationToken);
@@ -30,6 +31,7 @@ namespace Mikaela.Prestamos.Api.Controllers
         }
 
         [HttpGet("{id:guid}")]
+        [Authorize(Policy = Permissions.Solicitudes_Read)]
         public async Task<IActionResult> GetById(Guid id, CancellationToken cancellationToken)
         {
             var solicitud = await _solicitudService.GetByIdAsync(id, cancellationToken);
@@ -39,6 +41,7 @@ namespace Mikaela.Prestamos.Api.Controllers
         }
 
         [HttpPost]
+        [Authorize(Policy = Permissions.Solicitudes_Create)]
         public async Task<IActionResult> Create([FromBody] CreateSolicitudCreditoRequest request, CancellationToken cancellationToken)
         {
             try
@@ -54,6 +57,7 @@ namespace Mikaela.Prestamos.Api.Controllers
         }
 
         [HttpPut("{id:guid}")]
+        [Authorize(Policy = Permissions.Solicitudes_Update)]
         public async Task<IActionResult> Update(Guid id, [FromBody] UpdateSolicitudCreditoRequest request, CancellationToken cancellationToken)
         {
             try
@@ -70,6 +74,7 @@ namespace Mikaela.Prestamos.Api.Controllers
         }
 
         [HttpPost("{id:guid}/submit")]
+        [Authorize(Policy = Permissions.Solicitudes_Update)]
         public async Task<IActionResult> Submit(Guid id, CancellationToken cancellationToken)
         {
             try
@@ -103,6 +108,7 @@ namespace Mikaela.Prestamos.Api.Controllers
         }
 
         [HttpPost("{id:guid}/reject")]
+        [Authorize(Policy = Permissions.Solicitudes_Reject)]
         public async Task<IActionResult> Reject(Guid id, [FromBody] RejectSolicitudCreditoRequest request, CancellationToken cancellationToken)
         {
             try
@@ -119,6 +125,7 @@ namespace Mikaela.Prestamos.Api.Controllers
         }
 
         [HttpPost("{id:guid}/cancel")]
+        [Authorize(Policy = Permissions.Solicitudes_Update)]
         public async Task<IActionResult> Cancel(Guid id, CancellationToken cancellationToken)
         {
             try
@@ -132,6 +139,37 @@ namespace Mikaela.Prestamos.Api.Controllers
             {
                 return BadRequest(ApiResponse.Failure(ex.Message, HttpContext.TraceIdentifier));
             }
+        }
+
+        [HttpPost("{id:guid}/assign")]
+        [Authorize(Policy = Permissions.Solicitudes_Assign)]
+        public async Task<IActionResult> AssignGestor(Guid id, [FromBody] AssignGestorRequest request, CancellationToken cancellationToken)
+        {
+            var solicitud = await _solicitudService.AssignGestorAsync(id, request.GestorId, cancellationToken);
+            if (solicitud is null)
+                return NotFound(ApiResponse.Failure("Solicitud de crédito no encontrada", HttpContext.TraceIdentifier));
+            return Ok(ApiResponse<SolicitudCreditoDto>.Ok(solicitud, "Solicitud reasignada exitosamente"));
+        }
+
+        [HttpPost("vencer")]
+        [Authorize(Policy = Permissions.Solicitudes_Update)]
+        public async Task<IActionResult> VencerSolicitudes(CancellationToken cancellationToken)
+        {
+            var service = HttpContext.RequestServices.GetRequiredService<ISolicitudVencimientoService>();
+            var vencidas = await service.VerificarYVencerSolicitudesAsync(cancellationToken);
+            return Ok(ApiResponse<object>.Ok(new { vencidas }, $"{vencidas} solicitud(es) vencida(s)"));
+        }
+
+        [HttpGet("pendientes-por-cliente/{clienteId:guid}")]
+        [Authorize(Policy = Permissions.Solicitudes_Read)]
+        public async Task<IActionResult> TieneSolicitudPendiente(Guid clienteId, CancellationToken cancellationToken)
+        {
+            var resultado = await _solicitudService.TieneSolicitudPendienteAsync(clienteId, cancellationToken);
+            return Ok(ApiResponse<object>.Ok(new
+            {
+                tienePendiente = resultado is not null,
+                solicitud = resultado
+            }));
         }
     }
 }

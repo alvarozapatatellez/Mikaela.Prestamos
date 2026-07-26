@@ -1,5 +1,6 @@
 using Mikaela.Prestamos.Core.Application.DTOs;
 using Mikaela.Prestamos.Core.Application.Helpers;
+using Mikaela.Prestamos.Core.Application.Interfaces;
 using Mikaela.Prestamos.Core.Domain.Entities;
 using Mikaela.Prestamos.Core.Infrastructure.Interfaces;
 using Mikaela.Prestamos.Core.Infrastructure.Repository;
@@ -9,26 +10,42 @@ namespace Mikaela.Prestamos.Core.Application.Services
     public class ClienteService : IClienteService
     {
         private readonly IClienteRepository _clienteRepository;
+        private readonly IGestorCobranzaRepository _gestorRepo;
         private readonly IUnitOfWork _unitOfWork;
         private readonly ITenantContext _tenantContext;
+        private readonly ICurrentUserContext _currentUser;
+        private readonly IUserSupervisionAssignmentRepository _supervisorRepo;
 
-        public ClienteService(IClienteRepository clienteRepository, IUnitOfWork unitOfWork, ITenantContext tenantContext)
+        public ClienteService(IClienteRepository clienteRepository, IGestorCobranzaRepository gestorRepo, IUnitOfWork unitOfWork, ITenantContext tenantContext, ICurrentUserContext currentUser, IUserSupervisionAssignmentRepository supervisorRepo)
         {
             _clienteRepository = clienteRepository;
+            _gestorRepo = gestorRepo;
             _unitOfWork = unitOfWork;
             _tenantContext = tenantContext;
+            _currentUser = currentUser;
+            _supervisorRepo = supervisorRepo;
         }
 
         public async Task<List<ClienteDto>> GetAllAsync(CancellationToken cancellationToken = default)
         {
-            var clientes = await _clienteRepository.GetAllAsync(cancellationToken);
-            return clientes.Select(MapToDto).ToList();
+            var ids = await _supervisorRepo.GetAllSubordinateAuthUserIdsRecursiveAsync(_currentUser.UserId, cancellationToken);
+            var clientes = _currentUser.Permissions.Contains("Clientes.ReadAll")
+                ? await _clienteRepository.GetAllAsync(cancellationToken)
+                : await _clienteRepository.GetAllAsync(c => c.GestorId == _currentUser.UserId || (c.GestorId != null && ids.Contains(c.GestorId)), cancellationToken);
+
+            var gestores = await _gestorRepo.GetAllAsync(cancellationToken);
+            var gestorLookup = gestores.ToDictionary(g => g.AuthUserId, g => g.NombreCompleto, StringComparer.Ordinal);
+
+            var results = new List<ClienteDto>();
+            foreach (var c in clientes)
+                results.Add(await MapToDtoAsync(c, gestorLookup, cancellationToken));
+            return results;
         }
 
         public async Task<ClienteDto?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
         {
             var cliente = await _clienteRepository.GetByIdAsync(id, cancellationToken);
-            return cliente is null ? null : MapToDto(cliente);
+            return cliente is null ? null : await MapToDtoAsync(cliente, null, cancellationToken);
         }
 
         public async Task<ClienteDto> CreateAsync(CreateClienteRequest request, CancellationToken cancellationToken = default)
@@ -42,6 +59,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
             {
                 TenantId = _tenantContext.TenantId ?? throw new InvalidOperationException("TenantId no disponible"),
                 NombreCompleto = request.NombreCompleto,
+                GestorId = request.GestorId ?? _currentUser.UserId,
                 TipoDocumentoId = request.TipoDocumentoId,
                 NumeroDocumento = request.NumeroDocumento,
                 TipoPersonaId = request.TipoPersonaId,
@@ -56,7 +74,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
             await _clienteRepository.AddAsync(cliente, cancellationToken);
             await _unitOfWork.SaveChangesAsync(cancellationToken);
 
-            return MapToDto(cliente);
+            return await MapToDtoAsync(cliente, null, cancellationToken);
         }
 
         public async Task<ClienteDto?> UpdateAsync(Guid id, UpdateClienteRequest request, CancellationToken cancellationToken = default)
@@ -84,12 +102,14 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 cliente.ClasificacionId = request.ClasificacionId;
             if (request.EsNacional.HasValue)
                 cliente.EsNacional = request.EsNacional.Value;
+            if (request.GestorId is not null)
+                cliente.GestorId = request.GestorId;
 
             cliente.UpdatedAt = DateTime.UtcNow;
             _clienteRepository.Update(cliente);
             await _unitOfWork.SaveChangesAsync(cancellationToken);
 
-            return MapToDto(cliente);
+            return await MapToDtoAsync(cliente, null, cancellationToken);
         }
 
         public async Task<bool> DeleteAsync(Guid id, CancellationToken cancellationToken = default)
@@ -104,8 +124,26 @@ namespace Mikaela.Prestamos.Core.Application.Services
             return true;
         }
 
-        private static ClienteDto MapToDto(Cliente cliente)
+        public async Task<ClienteDto?> AssignGestorAsync(Guid id, string gestorId, CancellationToken cancellationToken = default)
         {
+            var cliente = await _clienteRepository.GetByIdAsync(id, cancellationToken);
+            if (cliente is null) return null;
+
+            cliente.GestorId = gestorId;
+            cliente.UpdatedAt = DateTime.UtcNow;
+            _clienteRepository.Update(cliente);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+            return await MapToDtoAsync(cliente, null, cancellationToken);
+        }
+
+        private async Task<ClienteDto> MapToDtoAsync(Cliente cliente, Dictionary<string, string>? gestorLookup = null, CancellationToken cancellationToken = default)
+        {
+            var gestorNombre = cliente.GestorId != null
+                ? gestorLookup?.GetValueOrDefault(cliente.GestorId)
+                    ?? (await _gestorRepo.GetByAuthUserIdAsync(cliente.GestorId, cancellationToken))?.NombreCompleto
+                : null;
+
             return new ClienteDto
             {
                 Id = cliente.Id,
@@ -123,6 +161,8 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 ClasificacionId = cliente.ClasificacionId,
                 ClasificacionNombre = cliente.Clasificacion?.Nombre,
                 EsNacional = cliente.EsNacional,
+                GestorId = cliente.GestorId,
+                GestorNombre = gestorNombre,
                 IsActive = cliente.IsActive,
                 CreatedAt = cliente.CreatedAt,
             };

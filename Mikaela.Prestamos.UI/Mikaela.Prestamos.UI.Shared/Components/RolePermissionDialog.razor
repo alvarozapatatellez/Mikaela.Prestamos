@@ -1,70 +1,453 @@
 @using Merakodesoft.Auth.Contracts.DTOs
+@using MudBlazor
+@inject IMenuService MenuService
+@inject IApiService Api
 <MudDialog>
     <TitleContent>
         <MudText Typo="Typo.h5">Asignar Permisos - @Role?.Name</MudText>
     </TitleContent>
     <DialogContent>
-        <MudTextField @bind-Value="_filter"
-                      Label="Buscar permiso..."
-                      Variant="Variant.Outlined"
-                      Immediate="true"
-                      Class="mb-3" />
-        @if (Permissions is not null)
+        @if (_isLoading)
         {
-            <MudText Typo="Typo.body2" Class="mb-2">@_filteredPermissions.Count() permisos disponibles</MudText>
-            <MudContainer Style="max-height: 400px; overflow-y: auto;">
-                @foreach (var perm in _filteredPermissions)
-                {
-                    <MudItem>
-                        <MudSwitch T="bool" @bind-Checked="_selectedPermissionIds[perm.PermissionId]"
-                                   Color="Color.Primary"
-                                   Label="@perm.Name" />
-                        @if (!string.IsNullOrEmpty(perm.Description))
+            <MudProgressLinear Indeterminate="true" />
+        }
+        else
+        {
+            <MudTabs Border="true" Rounded="true">
+                <MudTabPanel Text="Lista detallada" Icon="@Icons.Material.Filled.List">
+                    <MudTextField Value="@_searchTerm"
+                                  ValueChanged="@((string v) => OnSearchChanged(v))"
+                                  Placeholder="Buscar permisos..."
+                                  Immediate="true"
+                                  Variant="Variant.Outlined"
+                                  Margin="Margin.Dense"
+                                  Class="mt-2 mb-2"
+                                  Adornment="Adornment.Start"
+                                  AdornmentIcon="@Icons.Material.Filled.Search" />
+                    @if (_searchTerm.Length > 0 && _filteredGroups.Count == 0)
+                    {
+                        <MudAlert Severity="Severity.Info" Dense="true">Sin resultados para "<strong>@_searchTerm</strong>"</MudAlert>
+                    }
+                    <MudGrid>
+                        @foreach (var group in _filteredGroups.Where(g => !g.IsOrphan))
                         {
-                            <MudText Typo="Typo.caption" Class="ml-8 text-muted">@perm.Description</MudText>
+                            <MudItem xs="12" sm="6" md="4" lg="3">
+                                <MudPaper Class="pa-3 d-flex flex-column" Elevation="0" Outlined="true">
+                                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1" Class="mb-1">
+                                        <MudIcon Icon="@group.Icon" Size="Size.Small" Color="@group.IconColor" />
+                                        <MudText Typo="Typo.subtitle2" Class="flex-grow-1">@group.Label</MudText>
+                                        <MudText Typo="Typo.caption" Color="Color.Secondary">
+                                            @group.SelectedCount/@group.Permissions.Count
+                                        </MudText>
+                                    </MudStack>
+                                    <MudCheckBox T="bool"
+                                                 Value="@(group.SelectedCount == group.Permissions.Count)"
+                                                 ValueChanged="@(v => ToggleGroup(group, v))"
+                                                 Label="Seleccionar todo"
+                                                 Dense="true" />
+                                    <MudDivider Class="my-1" />
+                                    <MudStack Spacing="0">
+                                        @foreach (var perm in group.Permissions)
+                                        {
+                                            <MudCheckBox T="bool"
+                                                         Value="@_selectedIds.Contains(perm.Id)"
+                                                         ValueChanged="@(v => TogglePermission(perm.Id, v))"
+                                                         Label="@perm.Label"
+                                                         Color="Color.Primary"
+                                                         Dense="true" />
+                                        }
+                                    </MudStack>
+                                </MudPaper>
+                            </MudItem>
                         }
-                    </MudItem>
+                    </MudGrid>
+                    @{
+                        var orphan = _filteredGroups.FirstOrDefault(g => g.IsOrphan);
+                    }
+                    @if (orphan != null)
+                    {
+                        <MudPaper Class="pa-3 mt-4 d-flex flex-column" Elevation="0" Outlined="true">
+                            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1" Class="mb-1">
+                                <MudIcon Icon="@orphan.Icon" Size="Size.Small" Color="@orphan.IconColor" />
+                                <MudText Typo="Typo.subtitle2" Class="flex-grow-1">@orphan.Label</MudText>
+                                <MudText Typo="Typo.caption" Color="Color.Secondary">
+                                    @orphan.SelectedCount/@orphan.Permissions.Count
+                                </MudText>
+                            </MudStack>
+                            <MudCheckBox T="bool"
+                                         Value="@(orphan.SelectedCount == orphan.Permissions.Count)"
+                                         ValueChanged="@(v => ToggleGroup(orphan, v))"
+                                         Label="Seleccionar todo"
+                                         Dense="true" />
+                            <MudDivider Class="my-1" />
+                            <MudGrid>
+                                @foreach (var perm in orphan.Permissions)
+                                {
+                                    <MudItem xs="12" sm="6">
+                                        <MudCheckBox T="bool"
+                                                     Value="@_selectedIds.Contains(perm.Id)"
+                                                     ValueChanged="@(v => TogglePermission(perm.Id, v))"
+                                                     Label="@perm.Label"
+                                                     Color="Color.Primary"
+                                                     Dense="true" />
+                                    </MudItem>
+                                }
+                            </MudGrid>
+                        </MudPaper>
+                    }
+                </MudTabPanel>
+                <MudTabPanel Text="Árbol de menú" Icon="@Icons.Material.Filled.AccountTree">
+                    <MudStack Spacing="2" Class="mt-2">
+                        <MudText Typo="Typo.caption" Color="Color.Secondary">
+                            Marca una ruta para otorgar o quitar todos los permisos asociados a esa rama (los mismos que en la lista detallada).
+                        </MudText>
+                        @if (_productGroups == null || _productGroups.Count == 0)
+                        {
+                            <MudAlert Severity="Severity.Info" Dense="true">No hay árbol de menú para esta empresa o no se pudo cargar.</MudAlert>
+                        }
+                        else
+                        {
+                            @foreach (var group in _productGroups.OrderBy(g => g.Order))
+                            {
+                                <MudPaper Class="pa-2 mb-2" Elevation="0" Outlined="true">
+                                    <MudText Typo="Typo.subtitle2" Class="mb-1">@group.ProductName</MudText>
+                                    @foreach (var module in group.Modules.OrderBy(m => m.Order))
+                                    {
+                                        <MudText Typo="Typo.body2" Class="ml-2 mb-1 text-muted">@module.Name</MudText>
+                                        @foreach (var item in module.Items.OrderBy(i => i.Order))
+                                        {
+                                            <RoleNavNode Node="item"
+                                                         Depth="0"
+                                                         SelectedIds="_selectedIds"
+                                                         NodeToggled="OnNodeToggled" />
+                                        }
+                                    }
+                                </MudPaper>
+                            }
+                        }
+                    </MudStack>
+                </MudTabPanel>
+            </MudTabs>
+            <MudStack Spacing="0" Class="mt-3">
+                <MudText Typo="Typo.caption" Color="Color.Warning">Resumen de cambios:</MudText>
+                @{
+                    var changes = GetChanges();
                 }
-            </MudContainer>
+                @if (changes.toAdd.Any())
+                {
+                    <MudText Typo="Typo.caption" Color="Color.Success">
+                        <MudIcon Icon="@Icons.Material.Filled.Add" Size="Size.Small" Class="mr-1" />
+                        @changes.toAdd.Count permiso(s) a agregar
+                    </MudText>
+                }
+                @if (changes.toRemove.Any())
+                {
+                    <MudText Typo="Typo.caption" Color="Color.Error">
+                        <MudIcon Icon="@Icons.Material.Filled.Remove" Size="Size.Small" Class="mr-1" />
+                        @changes.toRemove.Count permiso(s) a quitar
+                    </MudText>
+                }
+                @if (!changes.toAdd.Any() && !changes.toRemove.Any())
+                {
+                    <MudText Typo="Typo.caption" Color="Color.Warning">Sin cambios</MudText>
+                }
+            </MudStack>
         }
     </DialogContent>
     <DialogActions>
         <MudButton Variant="Variant.Text" Color="Color.Default" OnClick="Cancel">Cancelar</MudButton>
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="Save">Guardar</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(_isSaving || _selectedIds.SetEquals(_originalIds))" OnClick="Save">Guardar</MudButton>
     </DialogActions>
 </MudDialog>
 
 @code {
     [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
 
-    private string _filter = "";
-    private Dictionary<Guid, bool> _selectedPermissionIds = new();
+    private string _searchTerm = "";
+    private HashSet<Guid> _selectedIds = new();
+    private HashSet<Guid> _originalIds = new();
+    private Dictionary<Guid, string> _permLabels = new();
+    private bool _isLoading;
+    private bool _isSaving;
+    private List<ResourceGroup> _groups = new();
+    private List<ResourceGroup> _filteredGroups => string.IsNullOrWhiteSpace(_searchTerm)
+        ? _groups
+        : _groups
+            .Select(g =>
+            {
+                var filtered = g.Permissions
+                    .Where(p => p.Label.Contains(_searchTerm, StringComparison.OrdinalIgnoreCase)
+                             || p.Name.Contains(_searchTerm, StringComparison.OrdinalIgnoreCase))
+                    .ToList();
+                return new ResourceGroup
+                {
+                    Label = g.Label,
+                    Icon = g.Icon,
+                    IconColor = g.IconColor,
+                    Permissions = filtered,
+                    SelectedCount = filtered.Count(p => _selectedIds.Contains(p.Id))
+                };
+            })
+            .Where(g => g.Permissions.Any())
+            .ToList();
+    private List<NavigationProductGroupDto> _productGroups = new();
 
     [Parameter] public RoleDto? Role { get; set; }
     [Parameter] public List<PermissionDto>? Permissions { get; set; }
 
-    private IEnumerable<PermissionDto> _filteredPermissions =>
-        Permissions?.Where(p => string.IsNullOrWhiteSpace(_filter) ||
-            p.Name.Contains(_filter, StringComparison.OrdinalIgnoreCase) ||
-            (p.Description?.Contains(_filter, StringComparison.OrdinalIgnoreCase) ?? false))
-        ?? Enumerable.Empty<PermissionDto>();
-
-    protected override void OnInitialized()
+    protected override async Task OnInitializedAsync()
     {
-        if (Permissions is not null)
+        try
         {
-            foreach (var perm in Permissions)
+            _isLoading = true;
+
+            if (Role != null)
             {
-                _selectedPermissionIds[perm.PermissionId] = Role?.PermissionIds.Contains(perm.PermissionId) ?? false;
+                _selectedIds = new HashSet<Guid>(Role.PermissionIds ?? new());
+                _originalIds = new HashSet<Guid>(Role.PermissionIds ?? new());
             }
+
+            var allPerms = new List<(Guid Id, string Name)>();
+            if (Permissions != null)
+            {
+                allPerms.AddRange(Permissions.Select(p => (p.PermissionId, p.Name)));
+                foreach (var p in Permissions)
+                    _permLabels[p.PermissionId] = $"{p.Name} — {GetActionLabel(p.Name)}";
+            }
+
+            try
+            {
+                var roleTenantId = Role?.TenantId;
+                _productGroups = await MenuService.GetNavigationForAssignmentAsync(roleTenantId);
+            }
+            catch
+            {
+                _productGroups = new();
+            }
+
+            BuildGroups(allPerms);
+        }
+        catch
+        {
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private void BuildGroups(List<(Guid Id, string Name)> allPerms)
+    {
+        _groups = new();
+        var coveredIds = new HashSet<Guid>();
+
+        void WalkTree(List<NavigationNodeDto> nodes, string? moduleName)
+        {
+            foreach (var node in nodes)
+            {
+                if (!node.IsGroup && node.PermissionIds.Count > 0)
+                {
+                    var resource = node.PermissionNames
+                        .Select(n => n.Contains('.') ? n[..n.IndexOf('.')] : n)
+                        .FirstOrDefault() ?? node.Name;
+
+                    foreach (var id in node.PermissionIds)
+                        coveredIds.Add(id);
+
+                    var perms = node.PermissionNames
+                        .Zip(node.PermissionIds, (name, id) => new PermItem
+                        {
+                            Id = id,
+                            Name = name,
+                            Label = GetActionLabel(name)
+                        })
+                        .OrderBy(p => p.Label)
+                        .ToList();
+
+                    _groups.Add(new ResourceGroup
+                    {
+                        Label = node.Name,
+                        Icon = string.IsNullOrEmpty(node.Icon) ? Icons.Material.Filled.Label : node.Icon,
+                        IconColor = string.IsNullOrEmpty(node.IconColor) ? Color.Default : ParseColor(node.IconColor),
+                        Permissions = perms,
+                        SelectedCount = perms.Count(p => _selectedIds.Contains(p.Id))
+                    });
+                }
+
+                if (node.Children.Count > 0)
+                    WalkTree(node.Children, moduleName);
+            }
+        }
+
+        foreach (var group in _productGroups)
+            foreach (var module in group.Modules)
+                WalkTree(module.Items, module.Name);
+
+        var orphanPerms = allPerms
+            .Where(p => !coveredIds.Contains(p.Id))
+            .Select(p => new PermItem
+            {
+                Id = p.Id,
+                Name = p.Name,
+                Label = $"{p.Name} — {GetActionLabel(p.Name)}"
+            })
+            .OrderBy(p => p.Label)
+            .ToList();
+
+        if (orphanPerms.Count > 0)
+        {
+            _groups.Add(new ResourceGroup
+            {
+                Label = "Otros permisos",
+                Icon = Icons.Material.Filled.MoreHoriz,
+                IconColor = Color.Default,
+                Permissions = orphanPerms,
+                SelectedCount = orphanPerms.Count(p => _selectedIds.Contains(p.Id)),
+                IsOrphan = true
+            });
+        }
+    }
+
+    private Task OnSearchChanged(string value)
+    {
+        _searchTerm = value;
+        StateHasChanged();
+        return Task.CompletedTask;
+    }
+
+    private void TogglePermission(Guid permId, bool selected)
+    {
+        if (selected) _selectedIds.Add(permId);
+        else _selectedIds.Remove(permId);
+        RefreshCounts();
+        StateHasChanged();
+    }
+
+    private void ToggleGroup(ResourceGroup group, bool selected)
+    {
+        foreach (var perm in group.Permissions)
+        {
+            if (selected) _selectedIds.Add(perm.Id);
+            else _selectedIds.Remove(perm.Id);
+        }
+        RefreshCounts();
+        StateHasChanged();
+    }
+
+    private void RefreshCounts()
+    {
+        foreach (var g in _groups)
+            g.SelectedCount = g.Permissions.Count(p => _selectedIds.Contains(p.Id));
+    }
+
+    private void OnNodeToggled((NavigationNodeDto Node, bool Selected) args)
+    {
+        foreach (var id in args.Node.PermissionIds)
+        {
+            if (args.Selected) _selectedIds.Add(id);
+            else _selectedIds.Remove(id);
+        }
+        RefreshCounts();
+        StateHasChanged();
+    }
+
+    private (List<string> toAdd, List<string> toRemove) GetChanges()
+    {
+        var toAdd = new List<string>();
+        var toRemove = new List<string>();
+
+        foreach (var id in _selectedIds)
+        {
+            if (!_originalIds.Contains(id))
+                toAdd.Add(_permLabels.TryGetValue(id, out var label) ? label : id.ToString());
+        }
+
+        foreach (var id in _originalIds)
+        {
+            if (!_selectedIds.Contains(id))
+                toRemove.Add(_permLabels.TryGetValue(id, out var label) ? label : id.ToString());
+        }
+
+        return (toAdd, toRemove);
+    }
+
+    private async Task Save()
+    {
+        _isSaving = true;
+        try
+        {
+            await Api.PostAsync<object>($"roles/{Role!.RoleId}/permissions", new { permissionIds = _selectedIds.ToList() });
+            MudDialog.Close(DialogResult.Ok(_selectedIds.ToList()));
+        }
+        catch
+        {
+        }
+        finally
+        {
+            _isSaving = false;
         }
     }
 
     private void Cancel() => MudDialog.Cancel();
 
-    private void Save()
+    private static string GetActionLabel(string permissionName)
     {
-        var selectedIds = _selectedPermissionIds.Where(kv => kv.Value).Select(kv => kv.Key).ToList();
-        MudDialog.Close(DialogResult.Ok(selectedIds));
+        var parts = permissionName.Split('.');
+        if (parts.Length < 2) return permissionName;
+        var action = parts[1];
+        return action switch
+        {
+            "Read" => "Ver",
+            "Create" => "Crear",
+            "Update" => "Editar",
+            "Delete" => "Eliminar",
+            "AssignRoles" => "Asignar roles",
+            "AssignPermissions" => "Asignar permisos",
+            "Logout" => "Cerrar sesión",
+            "LogoutAll" => "Cerrar todas las sesiones",
+            "Activate" => "Activar",
+            "Deactivate" => "Desactivar",
+            "Approve" => "Aprobar",
+            "Reject" => "Rechazar",
+            "Assign" => "Asignar",
+            "Manage" => "Gestionar",
+            "Register" => "Registrar",
+            "Authorize" => "Autorizar",
+            "ReadAll" => "Ver todo",
+            "CopyPermissions" => "Copiar permisos",
+            _ => action
+        };
+    }
+
+    private static Color ParseColor(string? color)
+    {
+        return color?.ToLowerInvariant() switch
+        {
+            "primary" => Color.Primary,
+            "secondary" => Color.Secondary,
+            "info" => Color.Info,
+            "success" => Color.Success,
+            "warning" => Color.Warning,
+            "error" => Color.Error,
+            "default" => Color.Default,
+            _ => Color.Default
+        };
+    }
+
+    private class PermItem
+    {
+        public Guid Id { get; set; }
+        public string Name { get; set; } = "";
+        public string Label { get; set; } = "";
+    }
+
+    private class ResourceGroup
+    {
+        public string Label { get; set; } = "";
+        public string Icon { get; set; } = "";
+        public Color IconColor { get; set; } = Color.Default;
+        public List<PermItem> Permissions { get; set; } = new();
+        public int SelectedCount { get; set; }
+        public bool IsOrphan { get; set; }
     }
 }

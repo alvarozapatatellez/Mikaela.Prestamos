@@ -22,6 +22,7 @@ namespace Mikaela.Prestamos.Core.Application.DTOs
         public Guid MonedaId { get; set; }
         public string MonedaCodigo { get; set; } = string.Empty;
         public string MonedaSimbolo { get; set; } = string.Empty;
+        public string? GestorId { get; set; }
         public DateTime CreatedAt { get; set; }
     }
 
@@ -49,6 +50,7 @@ namespace Mikaela.Prestamos.Core.Application.DTOs
         public Guid MonedaId { get; set; }
         public string MonedaCodigo { get; set; } = string.Empty;
         public string MonedaSimbolo { get; set; } = string.Empty;
+        public string? GestorId { get; set; }
         public ContratoDto? Contrato { get; set; }
         public List<PlanPagoDto> PlanPagos { get; set; } = [];
         public List<PagoDto> UltimosPagos { get; set; } = [];

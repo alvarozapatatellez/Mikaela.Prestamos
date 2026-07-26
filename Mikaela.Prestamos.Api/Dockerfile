@@ -1,5 +1,10 @@
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS base
+
+# Npgsql requiere libgssapi_krb5 para autenticación GSSAPI/SSPI en Linux
+USER root
+RUN apt-get update && apt-get install -y --no-install-recommends libkrb5-3 && rm -rf /var/lib/apt/lists/*
 USER $APP_UID
+
 WORKDIR /app
 EXPOSE 8080
 EXPOSE 8081

@@ -6,7 +6,7 @@ namespace Mikaela.Prestamos.UI.Shared.Services
     {
         Task<List<GestionCobranzaDto>> GetAllAsync();
         Task<GestionCobranzaDto?> GetByIdAsync(Guid id);
-        Task<List<GestionCobranzaDto>> GetByGestorAsync(Guid gestorId);
+        Task<List<GestionCobranzaDto>> GetByGestorAsync(string gestorId);
         Task<List<GestionCobranzaDto>> GetByPrestamoAsync(Guid prestamoId);
         Task<GestionCobranzaDto?> CreateAsync(CreateGestionCobranzaRequest request);
         Task<bool> AsignarGestorAsync(Guid id, AsignarGestorRequest request);

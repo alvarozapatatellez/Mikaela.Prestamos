@@ -1,12 +1,18 @@
+@using Mikaela.Prestamos.UI.Shared.Helpers
 @using Mikaela.Prestamos.UI.Shared.Models.DTOs
 @using Mikaela.Prestamos.UI.Shared.Services
 @inject IClienteService ClienteService
 @inject IPrestamoService PrestamoService
 @inject ICatalogoService CatalogoService
+@inject ISolicitudCreditoService SolicitudService
+@inject IParametroGeneralService ParametroService
+@inject IAdminReglaNegocioService ReglaNegocioService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
 
 <MudDialog>
     <TitleContent>
-        <MudText Typo="Typo.h5">Nueva Solicitud de Crédito</MudText>
+        <MudText Typo="Typo.h5">@_titulo</MudText>
     </TitleContent>
     <DialogContent>
         <MudForm @ref="_form" @bind-IsValid="_formValid">
@@ -15,6 +21,7 @@
                            Label="Tipo de Operación"
                            Variant="Variant.Outlined"
                            Required="true"
+                           ReadOnly="@_soloLectura"
                            Placeholder="Seleccione el tipo de operación">
                     <MudSelectItem T="string" Value="@("Nuevo")">Nuevo cliente / cliente existente</MudSelectItem>
                     <MudSelectItem T="string" Value="@("Renovacion")">Renovación de préstamo</MudSelectItem>
@@ -27,6 +34,7 @@
                                Label="Cliente"
                                Variant="Variant.Outlined"
                                Required="true"
+                               ReadOnly="@_soloLectura"
                                RequiredError="Debe seleccionar un cliente"
                                Placeholder="Seleccione el cliente"
                                ToStringFunc="@(c => _clientes?.FirstOrDefault(x => x.Id == c)?.NombreCompleto ?? "")">
@@ -40,6 +48,7 @@
                                Label="Préstamo a renovar"
                                Variant="Variant.Outlined"
                                Required="true"
+                               ReadOnly="@_soloLectura"
                                RequiredError="Debe seleccionar un préstamo"
                                Placeholder="Seleccione el préstamo"
                                ToStringFunc="@(p => _prestamos?.FirstOrDefault(x => x.Id == p)?.NumeroContrato ?? "")">
@@ -53,14 +62,17 @@
                 {
                     <MudSwitch @bind-Value="_esClienteExistente"
                                Color="Color.Primary"
+                               Disabled="@_soloLectura"
                                Label="Cliente existente" />
 
                     @if (_esClienteExistente)
                     {
-                        <MudSelect T="Guid?" @bind-Value="_model.ClienteId"
+                        <MudSelect T="Guid?" Value="_model.ClienteId"
+                                   ValueChanged="@((Guid? v) => { _model.ClienteId = v; _form?.Validate(); VerificarSolicitudPendiente(v).ConfigureAwait(false); })"
                                    Label="Cliente"
                                    Variant="Variant.Outlined"
                                    Required="true"
+                                   ReadOnly="@_soloLectura"
                                    RequiredError="Debe seleccionar un cliente"
                                    Placeholder="Seleccione el cliente"
                                    ToStringFunc="@(c => _clientes?.FirstOrDefault(x => x.Id == c)?.NombreCompleto ?? "")">
@@ -72,6 +84,16 @@
                     }
                 }
 
+                @if (_solicitudPendiente is not null)
+                {
+                    <MudAlert Severity="Severity.Warning" Class="mt-2" Dense="true" CloseIconClicked="(() => _solicitudPendiente = null)">
+                        <MudText Typo="Typo.body2">
+                            <strong>Este cliente ya tiene una solicitud activa:</strong> @_solicitudPendiente.Codigo — @_solicitudPendiente.EstadoNombre (desde @_solicitudPendiente.CreatedAt.ToString("dd/MM/yyyy")).
+                            Puede continuar si desea crear una nueva solicitud.
+                        </MudText>
+                    </MudAlert>
+                }
+
                 <MudTabs Elevation="2" Rounded="true" ApplyEffectsToContainer="true" PanelClass="pa-4">
                     <MudTabPanel Text="Persona" Icon="@Icons.Material.Filled.Person">
                         <MudGrid Spacing="2">
@@ -80,6 +102,7 @@
                                               Label="Nombre completo"
                                               Variant="Variant.Outlined"
                                               Required="@RequiereDatosPersona"
+                                              ReadOnly="@_soloLectura"
                                               RequiredError="El nombre es requerido" />
                             </MudItem>
                             <MudItem xs="12" md="6">
@@ -87,6 +110,7 @@
                                            Label="Tipo de documento"
                                            Variant="Variant.Outlined"
                                            Required="@RequiereDatosPersona"
+                                           ReadOnly="@_soloLectura"
                                            RequiredError="El tipo de documento es requerido"
                                            Placeholder="Seleccione el tipo de documento">
                                     @foreach (var td in _tiposDocumento ?? new())
@@ -100,22 +124,26 @@
                                               Label="Número de documento"
                                               Variant="Variant.Outlined"
                                               Required="@RequiereDatosPersona"
+                                              ReadOnly="@_soloLectura"
                                               RequiredError="El número de documento es requerido" />
                             </MudItem>
                             <MudItem xs="12" md="6">
                                 <MudTextField @bind-Value="_model.Telefono"
                                               Label="Teléfono"
-                                              Variant="Variant.Outlined" />
+                                              Variant="Variant.Outlined"
+                                              ReadOnly="@_soloLectura" />
                             </MudItem>
                             <MudItem xs="12" md="6">
                                 <MudTextField @bind-Value="_model.Email"
                                               Label="Correo electrónico"
-                                              Variant="Variant.Outlined" />
+                                              Variant="Variant.Outlined"
+                                              ReadOnly="@_soloLectura" />
                             </MudItem>
                             <MudItem xs="12" md="6">
                                 <MudSelect T="string" @bind-Value="_model.EstadoCivil"
                                            Label="Estado civil"
                                            Variant="Variant.Outlined"
+                                           ReadOnly="@_soloLectura"
                                            Placeholder="Seleccione el estado civil">
                                     <MudSelectItem T="string" Value="@("Soltero")">Soltero</MudSelectItem>
                                     <MudSelectItem T="string" Value="@("Casado")">Casado</MudSelectItem>
@@ -125,30 +153,34 @@
                                 <MudTextField @bind-Value="_model.Direccion"
                                               Label="Dirección de vivienda"
                                               Variant="Variant.Outlined"
+                                              ReadOnly="@_soloLectura"
                                               Lines="2" />
                             </MudItem>
                             <MudItem xs="12" md="6">
                                 <MudTextField @bind-Value="_model.TiempoResidencia"
                                               Label="Tiempo de residir en la vivienda"
                                               Variant="Variant.Outlined"
+                                              ReadOnly="@_soloLectura"
                                               Placeholder="Ej: 5 años" />
                             </MudItem>
                         </MudGrid>
                     </MudTabPanel>
 
-                    @if (_model.EstadoCivil == "Casado")
+                    @if (_model.EstadoCivil == "Casado" || _soloLectura)
                     {
                         <MudTabPanel Text="Cónyuge" Icon="@Icons.Material.Filled.People">
                             <MudGrid Spacing="2">
                                 <MudItem xs="12" md="6">
                                     <MudTextField @bind-Value="_model.NombreConyugue"
                                                   Label="Nombre del cónyuge"
-                                                  Variant="Variant.Outlined" />
+                                                  Variant="Variant.Outlined"
+                                                  ReadOnly="@_soloLectura" />
                                 </MudItem>
                                 <MudItem xs="12" md="6">
                                     <MudTextField @bind-Value="_model.TelefonoConyugue"
                                                   Label="Teléfono del cónyuge"
-                                                  Variant="Variant.Outlined" />
+                                                  Variant="Variant.Outlined"
+                                                  ReadOnly="@_soloLectura" />
                                 </MudItem>
                             </MudGrid>
                         </MudTabPanel>
@@ -159,6 +191,7 @@
                             <MudItem xs="12">
                                 <MudSwitch @bind-Value="_model.TieneNegocio"
                                            Color="Color.Primary"
+                                           Disabled="@_soloLectura"
                                            Label="¿Tiene negocio?" />
                             </MudItem>
                             @if (_model.TieneNegocio)
@@ -166,23 +199,27 @@
                                 <MudItem xs="12" md="6">
                                     <MudTextField @bind-Value="_model.NombreNegocio"
                                                   Label="Nombre del negocio"
-                                                  Variant="Variant.Outlined" />
+                                                  Variant="Variant.Outlined"
+                                                  ReadOnly="@_soloLectura" />
                                 </MudItem>
                                 <MudItem xs="12" md="6">
                                     <MudNumericField @bind-Value="_model.AntiguedadNegocioMeses"
                                                      Label="Antigüedad (meses)"
                                                      Variant="Variant.Outlined"
+                                                     ReadOnly="@_soloLectura"
                                                      Min="0" />
                                 </MudItem>
                                 <MudItem xs="12" md="6">
                                     <MudTextField @bind-Value="_model.DireccionNegocio"
                                                   Label="Dirección del negocio"
-                                                  Variant="Variant.Outlined" />
+                                                  Variant="Variant.Outlined"
+                                                  ReadOnly="@_soloLectura" />
                                 </MudItem>
                                 <MudItem xs="12" md="6">
                                     <MudTextField @bind-Value="_model.TelefonoNegocio"
                                                   Label="Teléfono del negocio"
-                                                  Variant="Variant.Outlined" />
+                                                  Variant="Variant.Outlined"
+                                                  ReadOnly="@_soloLectura" />
                                 </MudItem>
                             }
                         </MudGrid>
@@ -190,47 +227,33 @@
 
                     <MudTabPanel Text="Crédito" Icon="@Icons.Material.Filled.AttachMoney">
                         <MudGrid Spacing="2">
+                            @if (!_soloLectura)
+                            {
+                                <MudItem xs="12">
+                                    <MudButton Variant="Variant.Outlined"
+                                               Color="Color.Secondary"
+                                               StartIcon="@Icons.Material.Filled.Calculate"
+                                               OnClick="OpenSimulador">
+                                        Simular Crédito
+                                    </MudButton>
+                                </MudItem>
+                            }
                             <MudItem xs="12" md="6">
                                 <MudNumericField @bind-Value="_model.MontoSolicitado"
                                                  Label="Monto solicitado"
                                                  Variant="Variant.Outlined"
                                                  Required="true"
+                                                 ReadOnly="@_soloLectura"
                                                  RequiredError="El monto es requerido"
                                                  Min="1" />
                             </MudItem>
                             <MudItem xs="12" md="6">
-                                <MudSelect T="Guid?" @bind-Value="_tipoCuotaId"
-                                           Label="Tipo de cuota"
-                                           Variant="Variant.Outlined"
-                                           Required="true"
-                                           RequiredError="El tipo de cuota es requerido"
-                                           Placeholder="Seleccione el tipo de cuota">
-                                    @foreach (var tc in _tiposCuota ?? new())
-                                    {
-                                        <MudSelectItem T="Guid?" Value="(Guid?)tc.Id">@tc.Nombre</MudSelectItem>
-                                    }
-                                </MudSelect>
-                            </MudItem>
-                            <MudItem xs="12" md="6">
-                                <MudNumericField @bind-Value="_model.Plazo"
-                                                 Label="Plazo (número de cuotas)"
-                                                 Variant="Variant.Outlined"
-                                                 Required="true"
-                                                 RequiredError="El plazo es requerido"
-                                                 Min="1" />
-                            </MudItem>
-                            <MudItem xs="12" md="6">
-                                <MudNumericField @bind-Value="_model.TasaInteres"
-                                                 Label="Tasa de interés (%)"
-                                                 Variant="Variant.Outlined"
-                                                 Required="true"
-                                                 RequiredError="La tasa es requerida" />
-                            </MudItem>
-                            <MudItem xs="12" md="6">
-                                <MudSelect T="Guid?" @bind-Value="_tipoPrestamoId"
+                                <MudSelect T="Guid?" Value="_tipoPrestamoId"
+                                           ValueChanged="OnTipoPrestamoChanged"
                                            Label="Tipo de préstamo"
                                            Variant="Variant.Outlined"
                                            Required="true"
+                                           ReadOnly="@_soloLectura"
                                            RequiredError="El tipo de préstamo es requerido"
                                            Placeholder="Seleccione el tipo de préstamo">
                                     @foreach (var tp in _tiposPrestamo ?? new())
@@ -240,10 +263,12 @@
                                 </MudSelect>
                             </MudItem>
                             <MudItem xs="12" md="6">
-                                <MudSelect T="Guid" @bind-Value="_model.MonedaId"
+                                <MudSelect T="Guid" Value="_model.MonedaId"
+                                           ValueChanged="OnMonedaChanged"
                                            Label="Moneda"
                                            Variant="Variant.Outlined"
                                            Required="true"
+                                           ReadOnly="@_soloLectura"
                                            RequiredError="La moneda es requerida"
                                            Placeholder="Seleccione la moneda">
                                     @foreach (var m in _monedas ?? new())
@@ -252,14 +277,107 @@
                                     }
                                 </MudSelect>
                             </MudItem>
+                            <MudItem xs="12" md="6">
+                                @if (_tasasDisponibles.Count > 0 && !_soloLectura)
+                                {
+                                    <MudSelect T="decimal" @bind-Value="_model.TasaInteres"
+                                               Label="Tasa de interés"
+                                               Variant="Variant.Outlined"
+                                               Required="true"
+                                               ReadOnly="@_soloLectura"
+                                               RequiredError="Seleccione una tasa"
+                                               Placeholder="Seleccione la tasa">
+                                        @foreach (var tasa in _tasasDisponibles)
+                                        {
+                                            <MudSelectItem T="decimal" Value="tasa">@tasa.ToString("N2")%</MudSelectItem>
+                                        }
+                                    </MudSelect>
+                                }
+                                else
+                                {
+                                    <MudNumericField @bind-Value="_model.TasaInteres"
+                                                     Label="Tasa de interés (%)"
+                                                     Variant="Variant.Outlined"
+                                                     Required="true"
+                                                     ReadOnly="@_soloLectura"
+                                                     RequiredError="La tasa es requerida"
+                                                     Min="0.01m"
+                                                     Step="0.01m" />
+                                }
+                            </MudItem>
+
+                            @if (_simulacionAplicada is not null)
+                            {
+                                <MudItem xs="12">
+                                    <MudDivider Class="my-2" />
+                                    <MudText Typo="Typo.subtitle2" Class="mb-2">
+                                        <MudIcon Icon="@Icons.Material.Filled.Assessment" Size="Size.Small" Class="mr-1" />
+                                        Resultado del Simulador
+                                    </MudText>
+                                </MudItem>
+                                <MudItem xs="6" md="3">
+                                    <MudPaper Class="pa-2" Elevation="1">
+                                        <MudText Typo="Typo.caption" Color="Color.Secondary">Método</MudText>
+                                        <MudText Typo="Typo.body2"><strong>@GetMetodoDisplay(_simulacionAplicada.Metodo)</strong></MudText>
+                                    </MudPaper>
+                                </MudItem>
+                                <MudItem xs="6" md="3">
+                                    <MudPaper Class="pa-2" Elevation="1">
+                                        <MudText Typo="Typo.caption" Color="Color.Secondary">Frecuencia</MudText>
+                                        <MudText Typo="Typo.body2"><strong>@_simulacionAplicada.Frecuencia</strong></MudText>
+                                    </MudPaper>
+                                </MudItem>
+                                <MudItem xs="6" md="3">
+                                    <MudPaper Class="pa-2" Elevation="1">
+                                        <MudText Typo="Typo.caption" Color="Color.Secondary">Plazo</MudText>
+                                        <MudText Typo="Typo.body2"><strong>@_simulacionAplicada.CantidadCuotas cuotas</strong></MudText>
+                                    </MudPaper>
+                                </MudItem>
+                                <MudItem xs="6" md="3">
+                                    <MudPaper Class="pa-2" Elevation="1">
+                                        <MudText Typo="Typo.caption" Color="Color.Secondary">Cuota</MudText>
+                                        <MudText Typo="Typo.body2" Color="Color.Primary"><strong>@_simboloMoneda @_simulacionAplicada.CuotaMensual.ToString("N2")</strong></MudText>
+                                    </MudPaper>
+                                </MudItem>
+                                <MudItem xs="6" md="3">
+                                    <MudPaper Class="pa-2" Elevation="1">
+                                        <MudText Typo="Typo.caption" Color="Color.Secondary">Total Intereses</MudText>
+                                        <MudText Typo="Typo.body2" Color="Color.Warning"><strong>@_simboloMoneda @_simulacionAplicada.TotalIntereses.ToString("N2")</strong></MudText>
+                                    </MudPaper>
+                                </MudItem>
+                                <MudItem xs="6" md="3">
+                                    <MudPaper Class="pa-2" Elevation="1">
+                                        <MudText Typo="Typo.caption" Color="Color.Secondary">Total a Pagar</MudText>
+                                        <MudText Typo="Typo.body2" Color="Color.Error"><strong>@_simboloMoneda @_simulacionAplicada.TotalPagar.ToString("N2")</strong></MudText>
+                                    </MudPaper>
+                                </MudItem>
+                                <MudItem xs="6" md="3">
+                                    <MudPaper Class="pa-2" Elevation="1">
+                                        <MudText Typo="Typo.caption" Color="Color.Secondary">Inicio</MudText>
+                                        <MudText Typo="Typo.body2">@_simulacionAplicada.FechaInicio.ToString("dd/MM/yyyy")</MudText>
+                                    </MudPaper>
+                                </MudItem>
+                                <MudItem xs="6" md="3">
+                                    <MudPaper Class="pa-2" Elevation="1">
+                                        <MudText Typo="Typo.caption" Color="Color.Secondary">Fin</MudText>
+                                        <MudText Typo="Typo.body2">@_simulacionAplicada.FechaFin.ToString("dd/MM/yyyy")</MudText>
+                                    </MudPaper>
+                                </MudItem>
+                            }
+                            else if (!_soloLectura)
+                            {
+                                <MudItem xs="12">
+                                    <MudAlert Severity="Severity.Info" Dense="true" Class="mt-2">
+                                        Configure monto, tasa y moneda, luego presione <strong>Simular Crédito</strong> para calcular el plan de pagos.
+                                    </MudAlert>
+                                </MudItem>
+                            }
                         </MudGrid>
                     </MudTabPanel>
 
                     <MudTabPanel Text="Firma" Icon="@Icons.Material.Filled.Draw">
-                        <MudTextField @bind-Value="_model.FirmaBase64"
-                                      Label="Firma del solicitante (base64)"
-                                      Variant="Variant.Outlined"
-                                      Lines="3" />
+                        <MudText Typo="Typo.body2" Class="mb-2">Firma del solicitante</MudText>
+                        <SignaturePad @bind-Base64Value="_model.FirmaBase64" ReadOnly="@_soloLectura" />
                     </MudTabPanel>
                 </MudTabs>
             </MudStack>
@@ -267,12 +385,17 @@
     </DialogContent>
     <DialogActions>
         <MudButton Variant="Variant.Text" Color="Color.Default" OnClick="Cancel">Cancelar</MudButton>
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(!_formValid)" OnClick="Save">Crear Solicitud</MudButton>
+        @if (!SoloLectura)
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(!_formValid)" OnClick="Save">@_textoGuardar</MudButton>
+        }
     </DialogActions>
 </MudDialog>
 
 @code {
     [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+    [Parameter] public bool SoloLectura { get; set; }
+    [Parameter] public SolicitudCreditoDto? SolicitudExistente { get; set; }
 
     private MudForm? _form;
     private bool _formValid;
@@ -283,14 +406,33 @@
     private List<ClienteDto>? _clientes;
     private List<PrestamoListDto>? _prestamos;
     private List<CatalogoItemDto>? _tiposDocumento;
-    private List<CatalogoItemDto>? _tiposCuota;
-    private List<CatalogoItemDto>? _tiposPrestamo;
+    private List<TipoCuotaDto>? _tiposCuota;
+    private List<TipoPrestamoDto>? _tiposPrestamo;
     private List<CatalogoItemDto>? _monedas;
 
     private Guid? _tipoCuotaId;
     private Guid? _tipoPrestamoId;
 
+    private ResultadoSimulacion? _simulacionAplicada;
+    private SolicitudPendienteInfo? _solicitudPendiente;
+    private List<decimal> _tasasDisponibles = new();
+    private string _simboloMoneda = "C$";
+    private TipoTasa _ultimoTipoTasa = TipoTasa.Anual;
+    private MetodoInteres _ultimoMetodo = MetodoInteres.Frances;
+    private FrecuenciaPago _ultimaFrecuencia = FrecuenciaPago.Mensual;
+
     private CreateSolicitudCreditoRequest _model = new();
+
+    private string _titulo => (SolicitudExistente, SoloLectura) switch
+    {
+        (null, _) => "Nueva Solicitud de Crédito",
+        (_, true) => "Revisar Solicitud de Crédito",
+        (_, false) => "Editar Solicitud de Crédito",
+    };
+
+    private string _textoGuardar => SolicitudExistente is null ? "Crear Solicitud" : "Actualizar Solicitud";
+
+    private bool _soloLectura => SoloLectura;
 
     private bool RequiereDatosPersona => _tipoOperacion != "Renovacion" && !_esClienteExistente;
 
@@ -302,11 +444,172 @@
         _tiposPrestamo = await CatalogoService.GetTiposPrestamoAsync();
         _monedas = await CatalogoService.GetMonedasAsync();
 
-        _model.TipoOperacion = _tipoOperacion;
-        var monedaNio = _monedas?.FirstOrDefault(m => m.Codigo == "NIO")?.Id;
-        if (monedaNio.HasValue)
-            _model.MonedaId = monedaNio.Value;
+        if (SolicitudExistente is not null)
+        {
+            await CargarSolicitudExistenteAsync(SolicitudExistente);
+        }
+        else
+        {
+            _model.TipoOperacion = _tipoOperacion;
+            var monedaNio = _monedas?.FirstOrDefault(m => m.Codigo == "NIO");
+            if (monedaNio is not null)
+            {
+                _model.MonedaId = monedaNio.Id;
+                _simboloMoneda = monedaNio.Simbolo ?? "C$";
+            }
+
+            await CargarTasasDisponiblesAsync(null);
+        }
     }
+
+    private async Task CargarSolicitudExistenteAsync(SolicitudCreditoDto dto)
+    {
+        _model = new CreateSolicitudCreditoRequest
+        {
+            TipoOperacion = dto.TipoOperacion,
+            ClienteId = dto.ClienteId,
+            PrestamoId = dto.PrestamoId,
+            NombreSolicitante = dto.NombreSolicitante,
+            TipoDocumentoId = dto.TipoDocumentoId,
+            NumeroDocumento = dto.NumeroDocumento,
+            Direccion = dto.Direccion,
+            Telefono = dto.Telefono,
+            Email = dto.Email,
+            EstadoCivil = dto.EstadoCivil,
+            TiempoResidencia = dto.TiempoResidencia,
+            NombreConyugue = dto.NombreConyugue,
+            TelefonoConyugue = dto.TelefonoConyugue,
+            TieneNegocio = dto.TieneNegocio,
+            NombreNegocio = dto.NombreNegocio,
+            AntiguedadNegocioMeses = dto.AntiguedadNegocioMeses,
+            DireccionNegocio = dto.DireccionNegocio,
+            TelefonoNegocio = dto.TelefonoNegocio,
+            MontoSolicitado = dto.MontoSolicitado,
+            TipoCuotaId = dto.TipoCuotaId,
+            Plazo = dto.Plazo,
+            TasaInteres = dto.TasaInteres,
+            MonedaId = dto.MonedaId,
+            TipoPrestamoId = dto.TipoPrestamoId,
+            FirmaBase64 = dto.FirmaBase64,
+        };
+
+        _tipoOperacion = dto.TipoOperacion;
+        _esClienteExistente = dto.ClienteId.HasValue;
+        _selectedClienteId = dto.ClienteId;
+        _tipoPrestamoId = dto.TipoPrestamoId;
+        _tipoCuotaId = dto.TipoCuotaId;
+
+        var moneda = _monedas?.FirstOrDefault(m => m.Id == dto.MonedaId);
+        _simboloMoneda = moneda?.Simbolo ?? moneda?.Codigo ?? "C$";
+
+        if (dto.ClienteId.HasValue)
+        {
+            _prestamos = await PrestamoService.GetByClienteAsync(dto.ClienteId.Value);
+        }
+
+        await CargarTasasDisponiblesAsync(dto.ClienteId.HasValue ? _clientes?.FirstOrDefault(c => c.Id == dto.ClienteId.Value)?.ClasificacionId : null);
+
+        if (SolicitudExistente is not null)
+        {
+            _formValid = true;
+        }
+    }
+
+    private async Task CargarTasasDisponiblesAsync(Guid? clasificacionId)
+    {
+        _tasasDisponibles.Clear();
+
+        try
+        {
+            List<ReglaNegocioClasificacionDto>? reglas = null;
+            if (clasificacionId.HasValue)
+            {
+                var todasReglas = await ReglaNegocioService.GetByCategoriaAsync("Solicitud");
+                reglas = todasReglas.Where(r => r.ClasificacionId == clasificacionId.Value && r.Clave == "TasasDisponibles").ToList();
+            }
+
+            var valor = reglas?.FirstOrDefault()?.Valor;
+            if (string.IsNullOrEmpty(valor))
+            {
+                var global = await ParametroService.GetByClaveAsync("Solicitud.TasasDisponibles");
+                valor = global?.Valor;
+            }
+
+            if (!string.IsNullOrEmpty(valor))
+            {
+                _tasasDisponibles = System.Text.Json.JsonSerializer.Deserialize<List<string>>(valor)
+                    ?.Where(s => decimal.TryParse(s, out _))
+                    .Select(s => decimal.Parse(s))
+                    .OrderBy(x => x)
+                    .ToList() ?? new();
+            }
+        }
+        catch
+        {
+            _tasasDisponibles = new();
+        }
+    }
+
+    private void OnTipoPrestamoChanged(Guid? tipoPrestamoId)
+    {
+        _tipoPrestamoId = tipoPrestamoId;
+        _model.TasaInteres = _tasasDisponibles.Count > 0 ? _tasasDisponibles.First() : 0;
+        _form?.Validate();
+        StateHasChanged();
+    }
+
+    private void OnMonedaChanged(Guid monedaId)
+    {
+        _model.MonedaId = monedaId;
+        var moneda = _monedas?.FirstOrDefault(m => m.Id == monedaId);
+        _simboloMoneda = moneda?.Simbolo ?? moneda?.Codigo ?? "$";
+        _form?.Validate();
+        StateHasChanged();
+    }
+
+    private async Task OpenSimulador()
+    {
+        var parameters = new DialogParameters
+        {
+            ["MontoInicial"] = _model.MontoSolicitado,
+            ["TasaInicial"] = _model.TasaInteres,
+            ["PlazoInicial"] = _model.Plazo > 0 ? _model.Plazo : 12,
+            ["TasasDisponibles"] = _tasasDisponibles,
+            ["SimboloMoneda"] = _simboloMoneda,
+            ["TipoTasaInicial"] = _ultimoTipoTasa,
+            ["MetodoInicial"] = _ultimoMetodo,
+            ["FrecuenciaInicial"] = _ultimaFrecuencia
+        };
+        var options = new DialogOptions { MaxWidth = MaxWidth.Large, FullWidth = true };
+        var dialog = await DialogService.ShowAsync<SimuladorCreditoDialog>("Simulador de Crédito", parameters, options);
+        var result = await dialog.Result;
+        if (!result.Canceled && result.Data is ResultadoSimulacion simulacion)
+        {
+            _simulacionAplicada = simulacion;
+            _model.Plazo = simulacion.CantidadCuotas;
+            _model.TasaInteres = simulacion.TasaInteres;
+            _ultimoTipoTasa = simulacion.TipoTasa;
+            _ultimoMetodo = simulacion.Metodo;
+            _ultimaFrecuencia = simulacion.Frecuencia;
+
+            var periodos = CalculadoraAvanzadaHelper.ObtenerPeriodosPorAnio(simulacion.Frecuencia);
+            _tipoCuotaId = _tiposCuota?.FirstOrDefault(tc => tc.PeriodosPorAnio == periodos)?.Id
+                           ?? _tiposCuota?.FirstOrDefault()?.Id;
+
+            StateHasChanged();
+            Snackbar.Add($"Simulador aplicado: {simulacion.CantidadCuotas} cuotas de {_simboloMoneda} {simulacion.CuotaMensual:N2}", Severity.Success);
+        }
+    }
+
+    private string GetMetodoDisplay(MetodoInteres metodo) => metodo switch
+    {
+        MetodoInteres.Frances => "Francés",
+        MetodoInteres.Aleman => "Alemán",
+        MetodoInteres.Americano => "Americano",
+        MetodoInteres.FlatFijo => "Flat Fijo",
+        MetodoInteres.SoloInteres => "Solo Interés",
+        _ => metodo.ToString()
+    };
 
     private async Task OnClienteChanged(Guid? clienteId)
     {
@@ -316,6 +619,34 @@
         _prestamos = clienteId.HasValue
             ? await PrestamoService.GetByClienteAsync(clienteId.Value)
             : null;
+
+        Guid? clasificacionId = null;
+        if (clienteId.HasValue)
+        {
+            var cliente = _clientes?.FirstOrDefault(c => c.Id == clienteId.Value);
+            clasificacionId = cliente?.ClasificacionId;
+        }
+        await CargarTasasDisponiblesAsync(clasificacionId);
+        await VerificarSolicitudPendiente(clienteId);
+        _form?.Validate();
+        StateHasChanged();
+    }
+
+    private async Task VerificarSolicitudPendiente(Guid? clienteId)
+    {
+        _solicitudPendiente = null;
+        if (!clienteId.HasValue) return;
+
+        try
+        {
+            var resultado = await SolicitudService.TieneSolicitudPendienteAsync(clienteId.Value);
+            if (resultado?.Solicitud is not null)
+                _solicitudPendiente = resultado.Solicitud;
+        }
+        catch
+        {
+            // Silently ignore - this is just a warning check
+        }
     }
 
     private void Cancel() => MudDialog.Cancel();
@@ -338,6 +669,53 @@
             _model.PrestamoId = null;
         }
 
-        MudDialog.Close(DialogResult.Ok(_model));
+        if (SolicitudExistente is null)
+        {
+            MudDialog.Close(DialogResult.Ok(_model));
+            return;
+        }
+
+        if (!SoloLectura)
+        {
+            var updateRequest = new UpdateSolicitudCreditoRequest
+            {
+                TipoOperacion = _model.TipoOperacion,
+                ClienteId = _model.ClienteId,
+                PrestamoId = _model.PrestamoId,
+                NombreSolicitante = _model.NombreSolicitante,
+                TipoDocumentoId = _model.TipoDocumentoId,
+                NumeroDocumento = _model.NumeroDocumento,
+                Direccion = _model.Direccion,
+                Telefono = _model.Telefono,
+                Email = _model.Email,
+                EstadoCivil = _model.EstadoCivil,
+                TiempoResidencia = _model.TiempoResidencia,
+                NombreConyugue = _model.NombreConyugue,
+                TelefonoConyugue = _model.TelefonoConyugue,
+                TieneNegocio = _model.TieneNegocio,
+                NombreNegocio = _model.NombreNegocio,
+                AntiguedadNegocioMeses = _model.AntiguedadNegocioMeses,
+                DireccionNegocio = _model.DireccionNegocio,
+                TelefonoNegocio = _model.TelefonoNegocio,
+                MontoSolicitado = _model.MontoSolicitado,
+                TipoCuotaId = _model.TipoCuotaId,
+                Plazo = _model.Plazo,
+                TasaInteres = _model.TasaInteres,
+                MonedaId = _model.MonedaId,
+                TipoPrestamoId = _model.TipoPrestamoId,
+                FirmaBase64 = _model.FirmaBase64,
+            };
+
+            var updated = await SolicitudService.UpdateAsync(SolicitudExistente.Id, updateRequest);
+            if (updated is not null)
+            {
+                Snackbar.Add("Solicitud actualizada exitosamente", Severity.Success);
+                MudDialog.Close(DialogResult.Ok(true));
+            }
+            else
+            {
+                Snackbar.Add("No se pudo actualizar la solicitud", Severity.Error);
+            }
+        }
     }
 }

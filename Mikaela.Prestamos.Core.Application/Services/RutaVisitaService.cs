@@ -1,7 +1,9 @@
 using Mikaela.Prestamos.Core.Application.DTOs;
 using Mikaela.Prestamos.Core.Application.Helpers;
+using Mikaela.Prestamos.Core.Application.Interfaces;
 using Mikaela.Prestamos.Core.Domain.Catalogos;
 using Mikaela.Prestamos.Core.Domain.Entities;
+using Mikaela.Prestamos.Core.Infrastructure.Interfaces;
 using Mikaela.Prestamos.Core.Infrastructure.Repository;
 
 namespace Mikaela.Prestamos.Core.Application.Services
@@ -12,35 +14,86 @@ namespace Mikaela.Prestamos.Core.Application.Services
         private readonly IGestorCobranzaRepository _gestorRepo;
         private readonly ICatalogoLookup _catalogoLookup;
         private readonly IUnitOfWork _unitOfWork;
+        private readonly ITenantContext _tenantContext;
+        private readonly ICurrentUserContext _currentUser;
+        private readonly IUserSupervisionAssignmentRepository _supervisorRepo;
 
         public RutaVisitaService(
             IRutaVisitaRepository rutaRepo,
             IGestorCobranzaRepository gestorRepo,
             ICatalogoLookup catalogoLookup,
-            IUnitOfWork unitOfWork)
+            IUnitOfWork unitOfWork,
+            ITenantContext tenantContext,
+            ICurrentUserContext currentUser,
+            IUserSupervisionAssignmentRepository supervisorRepo)
         {
             _rutaRepo = rutaRepo;
             _gestorRepo = gestorRepo;
             _catalogoLookup = catalogoLookup;
             _unitOfWork = unitOfWork;
+            _tenantContext = tenantContext;
+            _currentUser = currentUser;
+            _supervisorRepo = supervisorRepo;
         }
 
         public async Task<List<RutaVisitaDto>> GetByGestorAsync(string gestorId, CancellationToken cancellationToken = default)
         {
+            if (!_currentUser.Permissions.Contains("Rutas.ReadAll"))
+            {
+                var ids = await _supervisorRepo.GetAllSubordinateAuthUserIdsRecursiveAsync(_currentUser.UserId, cancellationToken);
+                if (gestorId != _currentUser.UserId && !ids.Contains(gestorId))
+                    return [];
+            }
+
             var rutas = await _rutaRepo.GetByGestorAsync(gestorId, cancellationToken);
-            return rutas.Select(MapToRutaDto).ToList();
+            return await MapToRutaDtosAsync(rutas, cancellationToken);
         }
 
         public async Task<List<RutaVisitaDto>> GetByFechaAsync(DateOnly fecha, CancellationToken cancellationToken = default)
         {
-            var rutas = await _rutaRepo.GetByFechaAsync(fecha, cancellationToken);
-            return rutas.Select(MapToRutaDto).ToList();
+            List<RutaVisita> rutas;
+            if (_currentUser.Permissions.Contains("Rutas.ReadAll"))
+            {
+                rutas = await _rutaRepo.GetByFechaAsync(fecha, cancellationToken);
+            }
+            else
+            {
+                var ids = await _supervisorRepo.GetAllSubordinateAuthUserIdsRecursiveAsync(_currentUser.UserId, cancellationToken);
+                rutas = await _rutaRepo.GetAllAsync(r =>
+                    r.Fecha == fecha &&
+                    (r.GestorId == _currentUser.UserId || (r.GestorId != null && ids.Contains(r.GestorId))), cancellationToken);
+            }
+
+            return await MapToRutaDtosAsync(rutas, cancellationToken);
         }
 
         public async Task<RutaVisitaDto?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
         {
             var ruta = await _rutaRepo.GetWithVisitasAsync(id, cancellationToken);
-            return ruta is null ? null : MapToRutaDto(ruta);
+            if (ruta is null) return null;
+
+            var names = await GetGestorNamesAsync([ruta], cancellationToken);
+            return MapToRutaDto(ruta, names);
+        }
+
+        private async Task<Dictionary<string, string>> GetGestorNamesAsync(IEnumerable<RutaVisita> rutas, CancellationToken cancellationToken)
+        {
+            var authIds = rutas.Select(r => r.GestorId).Where(id => !string.IsNullOrEmpty(id)).Distinct().ToList();
+            var names = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+            foreach (var id in authIds)
+            {
+                var gestor = await _gestorRepo.GetByAuthUserIdAsync(id, cancellationToken);
+                names[id] = gestor?.NombreCompleto ?? id;
+            }
+
+            return names;
+        }
+
+        private async Task<List<RutaVisitaDto>> MapToRutaDtosAsync(List<RutaVisita> rutas, CancellationToken cancellationToken)
+        {
+            var names = await GetGestorNamesAsync(rutas, cancellationToken);
+            return rutas.Select(r => MapToRutaDto(r, names)).ToList();
         }
 
         public async Task<RutaVisitaDto> CreateAsync(CreateRutaVisitaRequest request, string userId, CancellationToken cancellationToken = default)
@@ -57,6 +110,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
             {
                 var ruta = new RutaVisita
                 {
+                    TenantId = _tenantContext.TenantId ?? throw new InvalidOperationException("TenantId no disponible"),
                     GestorId = request.GestorId,
                     Nombre = request.Nombre ?? $"Ruta - {request.Fecha:yyyy-MM-dd}",
                     Fecha = request.Fecha,
@@ -71,6 +125,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 {
                     var agenda = new AgendaGestion
                     {
+                        TenantId = _tenantContext.TenantId ?? throw new InvalidOperationException("TenantId no disponible"),
                         GestionCobranzaId = visitaReq.GestionCobranzaId,
                         RutaVisitaId = ruta.Id,
                         GestorId = request.GestorId,
@@ -227,13 +282,19 @@ namespace Mikaela.Prestamos.Core.Application.Services
             throw new InvalidOperationException("Visita no encontrada en ninguna ruta");
         }
 
-        private static RutaVisitaDto MapToRutaDto(RutaVisita r)
+        private static RutaVisitaDto MapToRutaDto(RutaVisita r, Dictionary<string, string>? names = null)
         {
+            var gestorNombre = r.GestorId;
+            if (names is not null && names.TryGetValue(r.GestorId, out var name))
+            {
+                gestorNombre = name;
+            }
+
             return new RutaVisitaDto
             {
                 Id = r.Id,
                 GestorId = r.GestorId,
-                GestorNombre = r.GestorId,
+                GestorNombre = gestorNombre,
                 Nombre = r.Nombre,
                 Fecha = r.Fecha,
                 EstadoRutaId = r.EstadoRutaId,

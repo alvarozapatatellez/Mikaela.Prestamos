@@ -3,7 +3,7 @@
 
 <MudDialog>
     <TitleContent>
-        <MudText Typo="Typo.h5">Asignar Gestor de Cobranza</MudText>
+        <MudText Typo="Typo.h5">@Title</MudText>
     </TitleContent>
     <DialogContent>
         <MudForm @ref="_form" @bind-IsValid="_formValid">
@@ -14,10 +14,10 @@
                            Required="true"
                            RequiredError="Debe seleccionar un gestor"
                            Placeholder="Seleccione el gestor"
-                           ToStringFunc="@(c => _gestores?.FirstOrDefault(x => x.Id.ToString() == c)?.NombreCompleto ?? "")">
+                           ToStringFunc="@(c => _gestores?.FirstOrDefault(x => x.AuthUserId == c)?.NombreCompleto ?? "")">
                     @foreach (var g in _gestores ?? new())
                     {
-                        <MudSelectItem Value="g.Id.ToString()">@g.NombreCompleto</MudSelectItem>
+                        <MudSelectItem Value="g.AuthUserId">@g.NombreCompleto</MudSelectItem>
                     }
                 </MudSelect>
             </MudStack>
@@ -25,7 +25,7 @@
     </DialogContent>
     <DialogActions>
         <MudButton Variant="Variant.Text" Color="Color.Default" OnClick="Cancel">Cancelar</MudButton>
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(!_formValid)" OnClick="Save">Asignar</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(!IsFormValid())" OnClick="Save">Asignar</MudButton>
     </DialogActions>
 </MudDialog>
 
@@ -37,17 +37,22 @@
     private List<GestorCobranzaDto>? _gestores;
     private string? _selectedGestorId;
 
-    [Parameter] public Guid GestionId { get; set; }
+    [Parameter] public string Title { get; set; } = "Asignar Gestor";
+    [Parameter] public List<string> ExcludedGestorIds { get; set; } = new();
 
     protected override async Task OnInitializedAsync()
     {
-        _gestores = await GestorService.GetAllAsync();
+        var allGestores = await GestorService.GetAllAsync();
+        _gestores = allGestores.Where(g => !ExcludedGestorIds.Contains(g.AuthUserId)).ToList();
     }
+
+    private bool IsFormValid() => !string.IsNullOrWhiteSpace(_selectedGestorId);
 
     private void Cancel() => MudDialog.Cancel();
 
     private void Save()
     {
+        if (!IsFormValid()) return;
         MudDialog.Close(DialogResult.Ok(new AsignarGestorRequest
         {
             GestorId = _selectedGestorId ?? ""

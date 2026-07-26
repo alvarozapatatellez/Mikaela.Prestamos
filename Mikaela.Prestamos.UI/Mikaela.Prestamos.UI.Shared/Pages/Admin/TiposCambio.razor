@@ -1,42 +1,99 @@
 @page "/tipos-cambio"
-@attribute [Authorize]
+@attribute [Authorize(Policy = "TiposCambio.Read")]
 @inject ITipoCambioService TipoCambioService
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
+@inject NavigationManager Navigation
 
 <PageTitle>Tipos de Cambio</PageTitle>
 
-<MudText Typo="Typo.h4" Class="mb-4">Tipos de Cambio</MudText>
+<MudLink Href="/tipos-cambio" StartIcon="@Icons.Material.Filled.CurrencyExchange" EndIcon="@Icons.Material.Filled.OpenInNew" Typo="Typo.body2" Class="mb-4 d-block">/tipos-cambio</MudLink>
 
-<MudButton Variant="Variant.Filled" Color="Color.Primary" Class="mb-4" OnClick="OpenCreateDialog">
-    Nuevo Tipo de Cambio
-</MudButton>
-
-<MudDataGrid ServerData="@(async (GridState<TipoCambioDto> state, CancellationToken ct) => await LoadData())" @bind-RowsPerPage="_pageSize" Elevation="1" Hover="true">
-    <Columns>
-        <PropertyColumn Property="x => x.MonedaOrigenCodigo" Title="Moneda Origen" />
-        <PropertyColumn Property="x => x.MonedaDestinoCodigo" Title="Moneda Destino" />
-        <PropertyColumn Property="x => x.Tasa" Title="Tasa" />
-        <PropertyColumn Property="x => x.FechaInicio" Title="Inicio" />
-        <PropertyColumn Property="x => x.FechaFin" Title="Fin" />
-        <TemplateColumn Title="Acciones">
-            <CellTemplate>
-                <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" Color="Color.Primary" OnClick="() => OpenEditDialog(context.Item)" Title="Editar" />
-                <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" OnClick="() => ConfirmDelete(context.Item)" Title="Eliminar" />
-            </CellTemplate>
-        </TemplateColumn>
-    </Columns>
-</MudDataGrid>
+<MudPaper Elevation="2" Class="mt-3 pt-2">
+    <MudDataGrid Items="@_filteredItems"
+                 Hover="true"
+                 Striped="true"
+                 Dense="true"
+                 Loading="@_isLoading"
+                 RowsPerPage="10"
+                 @ref="_grid">
+        <ToolBarContent>
+            <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Style="width:100%;">
+                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                    <MudTextField Value="_searchString"
+                                  ValueChanged="@((string? v) => OnSearchChanged(v))"
+                                  Placeholder="Buscar..."
+                                  Adornment="Adornment.Start"
+                                  AdornmentIcon="@Icons.Material.Filled.Search"
+                                  Immediate="true"
+                                  DebounceInterval="300"
+                                  Style="width: 300px;" />
+                    <MudTooltip Text="Refrescar">
+                        <MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="ReloadGrid" />
+                    </MudTooltip>
+                </MudStack>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                           StartIcon="@Icons.Material.Filled.Add"
+                           OnClick="OpenCreateDialog">
+                    Nuevo Tipo de Cambio
+                </MudButton>
+            </MudStack>
+        </ToolBarContent>
+        <Columns>
+            <PropertyColumn Property="x => x.MonedaOrigenCodigo" Title="Moneda Origen" />
+            <PropertyColumn Property="x => x.MonedaDestinoCodigo" Title="Moneda Destino" />
+            <PropertyColumn Property="x => x.Tasa" Title="Tasa" />
+            <PropertyColumn Property="x => x.FechaInicio" Title="Inicio" />
+            <PropertyColumn Property="x => x.FechaFin" Title="Fin" />
+            <TemplateColumn Title="Acciones">
+                <CellTemplate>
+                    <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" Color="Color.Primary" OnClick="() => OpenEditDialog(context.Item)" Title="Editar" />
+                    <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" OnClick="() => ConfirmDelete(context.Item)" Title="Eliminar" />
+                </CellTemplate>
+            </TemplateColumn>
+        </Columns>
+        <NoRecordsContent>
+            <MudText Class="pa-4" Align="Align.Center">No se encontraron registros</MudText>
+        </NoRecordsContent>
+        <PagerContent>
+            <MudDataGridPager T="TipoCambioDto" />
+        </PagerContent>
+    </MudDataGrid>
+</MudPaper>
 
 @code {
+    private MudDataGrid<TipoCambioDto>? _grid;
     private List<TipoCambioDto> _items = new();
-    private int _pageSize = 10;
+    private string? _searchString;
+    private bool _isLoading;
 
-    private async Task<GridData<TipoCambioDto>> LoadData()
+    private IEnumerable<TipoCambioDto> _filteredItems => string.IsNullOrEmpty(_searchString)
+        ? _items
+        : _items.Where(x =>
+            (x.MonedaOrigenCodigo?.Contains(_searchString, StringComparison.OrdinalIgnoreCase) ?? false) ||
+            (x.MonedaDestinoCodigo?.Contains(_searchString, StringComparison.OrdinalIgnoreCase) ?? false));
+
+    protected override async Task OnInitializedAsync()
     {
-        var items = await TipoCambioService.GetAllAsync();
-        _items = items.ToList();
-        return new GridData<TipoCambioDto> { Items = _items, TotalItems = _items.Count };
+        await LoadData();
+    }
+
+    private async Task LoadData()
+    {
+        _isLoading = true;
+        _items = (await TipoCambioService.GetAllAsync()).ToList();
+        _isLoading = false;
+    }
+
+    private async Task ReloadGrid()
+    {
+        await LoadData();
+    }
+
+    private async Task OnSearchChanged(string? value)
+    {
+        _searchString = value;
+        StateHasChanged();
     }
 
     private async Task OpenCreateDialog()
@@ -48,6 +105,7 @@
         {
             await TipoCambioService.CreateAsync(request);
             Snackbar.Add("Tipo de cambio creado exitosamente", Severity.Success);
+            await LoadData();
         }
     }
 
@@ -61,6 +119,7 @@
         {
             await TipoCambioService.UpdateAsync(item.Id, request);
             Snackbar.Add("Tipo de cambio actualizado exitosamente", Severity.Success);
+            await LoadData();
         }
     }
 
@@ -68,5 +127,6 @@
     {
         await TipoCambioService.DeleteAsync(item.Id);
         Snackbar.Add("Tipo de cambio eliminado exitosamente", Severity.Success);
+        await LoadData();
     }
 }

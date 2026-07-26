@@ -1,17 +1,24 @@
 @using Merakodesoft.Auth.Contracts.DTOs
+@inject IAdminUserService UserService
 
 <MudDialog>
     <TitleContent>
-        <MudText Typo="Typo.h5">Asignar Roles - @User?.Email</MudText>
+        <MudText Typo="Typo.h5">Asignar Roles - @_userEmail</MudText>
     </TitleContent>
     <DialogContent>
-        <MudText Typo="Typo.body2" Class="mb-3">Seleccione los roles que desea asignar al usuario:</MudText>
-        @if (Roles is not null)
+        @if (_loading)
         {
+            <MudProgressLinear Indeterminate="true" />
+        }
+        else if (Roles is not null)
+        {
+            <MudText Typo="Typo.body2" Class="mb-3">Seleccione los roles que desea asignar al usuario:</MudText>
             @foreach (var role in Roles)
             {
                 <MudItem>
-                    <MudSwitch T="bool" @bind-Checked="_selectedRoleIds[role.RoleId]"
+                    <MudSwitch T="bool"
+                               Value="_selectedRoleIds[role.RoleId]"
+                               ValueChanged="@((bool val) => _selectedRoleIds[role.RoleId] = val)"
                                Color="Color.Primary"
                                Label="@role.Name" />
                     @if (!string.IsNullOrEmpty(role.Description))
@@ -32,19 +39,51 @@
     [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
 
     private Dictionary<Guid, bool> _selectedRoleIds = new();
+    private string _userEmail = "";
+    private bool _loading = true;
 
-    [Parameter] public UserDto? User { get; set; }
+    [Parameter] public Guid UserId { get; set; }
+    [Parameter] public string UserEmail { get; set; } = "";
     [Parameter] public List<RoleDto>? Roles { get; set; }
 
-    protected override void OnInitialized()
+    protected override async Task OnInitializedAsync()
     {
+        _userEmail = UserEmail;
+
+        // 1. Primero, asegúrate de inicializar TODOS los switches en falso para evitar nulos
         if (Roles is not null)
         {
             foreach (var role in Roles)
             {
-                _selectedRoleIds[role.RoleId] = User?.Roles.Contains(role.Name) ?? false;
+                _selectedRoleIds[role.RoleId] = false;
+            }
+
+            UserDto? user;
+            try
+            {
+                user = await UserService.GetByIdAsync(UserId);
+            }
+            catch
+            {
+                user = null;
+            }
+
+            // Tu JSON muestra que viene en minúsculas en el objeto "data.roles"
+            var userRoles = user?.Roles ?? new List<string>();
+
+            // 2. Mapeamos las coincidencias limpiando espacios
+            foreach (var role in Roles)
+            {
+                if (!string.IsNullOrEmpty(role.Name))
+                {
+                    _selectedRoleIds[role.RoleId] = userRoles.Any(r =>
+                        r.Trim().Equals(role.Name.Trim(), StringComparison.OrdinalIgnoreCase));
+                }               
             }
         }
+
+        _loading = false;
+        
     }
 
     private void Cancel() => MudDialog.Cancel();

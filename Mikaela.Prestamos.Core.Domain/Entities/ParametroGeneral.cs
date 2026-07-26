@@ -8,5 +8,6 @@ namespace Mikaela.Prestamos.Core.Domain.Entities
         public string Valor { get; set; } = string.Empty;
         public string? Descripcion { get; set; }
         public string? Modulo { get; set; }
+        public bool EsSistema { get; set; }
     }
 }

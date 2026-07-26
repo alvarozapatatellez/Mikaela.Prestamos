@@ -1,6 +1,7 @@
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
+using Merakodesoft.Auth.Contracts.DTOs;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -38,23 +39,8 @@ namespace Mikaela.Prestamos.UI.Web.Controllers
         {
             try
             {
-                var client = _httpClientFactory.CreateClient("PrestamosApi");
-                var accessToken = Request.Cookies["access_token"];
-                if (!string.IsNullOrEmpty(accessToken))
-                    client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
-
-                var queryString = Request.QueryString.Value ?? "";
-                var requestUri = $"api/{path}{queryString}";
-                var request = new HttpRequestMessage(method, requestUri);
-
-                if (method != HttpMethod.Get && method != HttpMethod.Delete)
-                {
-                    using var reader = new StreamReader(Request.Body, Encoding.UTF8);
-                    var body = await reader.ReadToEndAsync();
-                    request.Content = new StringContent(body, Encoding.UTF8, "application/json");
-                }
-
-                var response = await client.SendAsync(request);
+                var request = await BuildRequestAsync(method, path);
+                var response = await SendWithRefreshAsync(request);
                 var responseBody = await response.Content.ReadAsStringAsync();
                 return Content(responseBody, response.Content.Headers.ContentType?.ToString() ?? "application/json");
             }
@@ -62,6 +48,120 @@ namespace Mikaela.Prestamos.UI.Web.Controllers
             {
                 return StatusCode(503, new { success = false, error = "Servicio no disponible" });
             }
+        }
+
+        private async Task<HttpRequestMessage> BuildRequestAsync(HttpMethod method, string path)
+        {
+            var queryString = Request.QueryString.Value ?? "";
+            var requestUri = $"api/{path}{queryString}";
+            var request = new HttpRequestMessage(method, requestUri);
+
+            if (method != HttpMethod.Get && method != HttpMethod.Delete)
+            {
+                using var reader = new StreamReader(Request.Body, Encoding.UTF8);
+                var body = await reader.ReadToEndAsync();
+                request.Content = new StringContent(body, Encoding.UTF8, "application/json");
+            }
+
+            return request;
+        }
+
+        private async Task<HttpResponseMessage> SendWithRefreshAsync(HttpRequestMessage request)
+        {
+            var client = _httpClientFactory.CreateClient("PrestamosApi");
+            var accessToken = Request.Cookies["access_token"];
+            if (!string.IsNullOrEmpty(accessToken))
+                client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+
+            var response = await client.SendAsync(request);
+
+            if (response.StatusCode != System.Net.HttpStatusCode.Unauthorized)
+                return response;
+
+            // Try refresh
+            var refreshed = await TryRefreshAsync();
+            if (!refreshed)
+            {
+                Response.Cookies.Delete("access_token");
+                Response.Cookies.Delete("refresh_token");
+                return response;
+            }
+
+            // Retry original request with new token
+            var retryRequest = CloneRequest(request);
+            var newAccessToken = Request.Cookies["access_token"];
+            client.DefaultRequestHeaders.Authorization = null;
+            if (!string.IsNullOrEmpty(newAccessToken))
+                client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", newAccessToken);
+
+            return await client.SendAsync(retryRequest);
+        }
+
+        private async Task<bool> TryRefreshAsync()
+        {
+            var refreshToken = Request.Cookies["refresh_token"];
+            if (string.IsNullOrEmpty(refreshToken))
+                return false;
+
+            try
+            {
+                var client = _httpClientFactory.CreateClient("PrestamosApi");
+                var refreshResponse = await client.PostAsJsonAsync("api/auth/refresh", new RefreshTokenRequest { RefreshToken = refreshToken });
+                if (!refreshResponse.IsSuccessStatusCode)
+                    return false;
+
+                var wrapper = await refreshResponse.Content.ReadFromJsonAsync<ApiResponse<RefreshTokenResponse>>(_jsonOptions);
+                if (wrapper?.Success != true || wrapper.Data == null)
+                    return false;
+
+                var data = wrapper.Data;
+                Response.Cookies.Append("access_token", data.AccessToken, new CookieOptions
+                {
+                    HttpOnly = true,
+                    Secure = Request.IsHttps,
+                    SameSite = SameSiteMode.Lax,
+                    Expires = data.ExpiresAt
+                });
+
+                Response.Cookies.Append("refresh_token", data.RefreshToken, new CookieOptions
+                {
+                    HttpOnly = true,
+                    Secure = Request.IsHttps,
+                    SameSite = SameSiteMode.Lax,
+                    Expires = DateTimeOffset.UtcNow.AddDays(7)
+                });
+
+                return true;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        private static HttpRequestMessage CloneRequest(HttpRequestMessage request)
+        {
+            var clone = new HttpRequestMessage(request.Method, request.RequestUri);
+
+            foreach (var header in request.Headers)
+                clone.Headers.TryAddWithoutValidation(header.Key, header.Value);
+
+            if (request.Content != null)
+            {
+                var content = request.Content.ReadAsStringAsync().Result;
+                clone.Content = new StringContent(content, Encoding.UTF8, request.Content.Headers.ContentType?.MediaType ?? "application/json");
+                foreach (var header in request.Content.Headers)
+                    clone.Content.Headers.TryAddWithoutValidation(header.Key, header.Value);
+            }
+
+            return clone;
+        }
+
+        private class ApiResponse<T>
+        {
+            public bool Success { get; set; }
+            public T? Data { get; set; }
+            public string? Error { get; set; }
         }
     }
 }

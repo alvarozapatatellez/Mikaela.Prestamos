@@ -39,6 +39,14 @@ namespace Mikaela.Prestamos.ApiClient.Clients.Implementations
                 ?? throw new ApiException("Respuesta inválida");
         }
 
+        public async Task<ApiResponse<GestorCobranzaDto>> CreateWithUserAsync(CreateGestorWithUserRequest request, CancellationToken ct = default)
+        {
+            var response = await _http.PostAsJsonAsync("api/gestorescobranza/with-user", request, ct);
+            if (!response.IsSuccessStatusCode) throw await response.ToApiExceptionAsync("Error al crear gestor con usuario");
+            return await response.Content.ReadFromJsonAsync<ApiResponse<GestorCobranzaDto>>(_json, ct)
+                ?? throw new ApiException("Respuesta inválida");
+        }
+
         public async Task<ApiResponse<GestorCobranzaDto>> UpdateAsync(Guid id, UpdateGestorCobranzaRequest request, CancellationToken ct = default)
         {
             var response = await _http.PutAsJsonAsync($"api/gestorescobranza/{id}", request, ct);

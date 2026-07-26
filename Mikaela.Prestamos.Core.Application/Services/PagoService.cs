@@ -1,6 +1,8 @@
 using Mikaela.Prestamos.Core.Application.DTOs;
+using Mikaela.Prestamos.Core.Application.Interfaces;
 using Mikaela.Prestamos.Core.Domain.Catalogos;
 using Mikaela.Prestamos.Core.Domain.Entities;
+using Mikaela.Prestamos.Core.Infrastructure.Interfaces;
 using Mikaela.Prestamos.Core.Infrastructure.Repository;
 
 namespace Mikaela.Prestamos.Core.Application.Services
@@ -11,17 +13,26 @@ namespace Mikaela.Prestamos.Core.Application.Services
         private readonly IPrestamoRepository _prestamoRepo;
         private readonly ICatalogoLookup _catalogoLookup;
         private readonly IUnitOfWork _unitOfWork;
+        private readonly ITenantContext _tenantContext;
+        private readonly ICurrentUserContext _currentUser;
+        private readonly IUserSupervisionAssignmentRepository _supervisorRepo;
 
         public PagoService(
             IPagoRepository pagoRepo,
             IPrestamoRepository prestamoRepo,
             ICatalogoLookup catalogoLookup,
-            IUnitOfWork unitOfWork)
+            IUnitOfWork unitOfWork,
+            ITenantContext tenantContext,
+            ICurrentUserContext currentUser,
+            IUserSupervisionAssignmentRepository supervisorRepo)
         {
             _pagoRepo = pagoRepo;
             _prestamoRepo = prestamoRepo;
             _catalogoLookup = catalogoLookup;
             _unitOfWork = unitOfWork;
+            _tenantContext = tenantContext;
+            _currentUser = currentUser;
+            _supervisorRepo = supervisorRepo;
         }
 
         public async Task<PagoResultDto> RegistrarPagoAsync(CreatePagoRequest request, string usuario, CancellationToken cancellationToken = default)
@@ -50,6 +61,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
 
                 var pago = new Pago
                 {
+                    TenantId = _tenantContext.TenantId ?? throw new InvalidOperationException("TenantId no disponible"),
                     PrestamoId = request.PrestamoId,
                     MontoPagado = request.MontoPagado,
                     MonedaId = request.MonedaId,
@@ -160,6 +172,16 @@ namespace Mikaela.Prestamos.Core.Application.Services
 
         public async Task<List<PagoDto>> GetByPrestamoAsync(Guid prestamoId, CancellationToken cancellationToken = default)
         {
+            var prestamo = await _prestamoRepo.GetByIdAsync(prestamoId, cancellationToken);
+            if (prestamo is null) return [];
+
+            if (!_currentUser.Permissions.Contains("Pagos.ReadAll"))
+            {
+                var ids = await _supervisorRepo.GetAllSubordinateAuthUserIdsRecursiveAsync(_currentUser.UserId, cancellationToken);
+                if (prestamo.GestorId != _currentUser.UserId && (prestamo.GestorId == null || !ids.Contains(prestamo.GestorId)))
+                    return [];
+            }
+
             var pagos = await _pagoRepo.GetByPrestamoAsync(prestamoId, cancellationToken);
             return pagos.Select(MapToDto).ToList();
         }

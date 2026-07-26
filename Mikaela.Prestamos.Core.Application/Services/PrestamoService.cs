@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Mikaela.Prestamos.Core.Application.DTOs;
+using Mikaela.Prestamos.Core.Application.Interfaces;
 using Mikaela.Prestamos.Core.Domain.Entities;
 using Mikaela.Prestamos.Core.Infrastructure.Persistence;
 using Mikaela.Prestamos.Core.Infrastructure.Repository;
@@ -9,20 +10,33 @@ namespace Mikaela.Prestamos.Core.Application.Services
     public class PrestamoService : IPrestamoService
     {
         private readonly PrestamosDbContext _context;
+        private readonly ICurrentUserContext _currentUser;
+        private readonly IUserSupervisionAssignmentRepository _supervisorRepo;
 
-        public PrestamoService(PrestamosDbContext context)
+        public PrestamoService(PrestamosDbContext context, ICurrentUserContext currentUser, IUserSupervisionAssignmentRepository supervisorRepo)
         {
             _context = context;
+            _currentUser = currentUser;
+            _supervisorRepo = supervisorRepo;
         }
 
         public async Task<List<PrestamoListDto>> GetAllAsync(CancellationToken cancellationToken = default)
         {
-            var prestamos = await _context.Prestamos
+            var query = _context.Prestamos
                 .Include(p => p.Cliente)
                 .Include(p => p.TipoPrestamo)
                 .Include(p => p.Estado)
                 .Include(p => p.Contrato)
                 .Include(p => p.Moneda)
+                .AsQueryable();
+
+            if (!_currentUser.Permissions.Contains("Prestamos.ReadAll"))
+            {
+                var ids = await _supervisorRepo.GetAllSubordinateAuthUserIdsRecursiveAsync(_currentUser.UserId, cancellationToken);
+                query = query.Where(p => p.GestorId == _currentUser.UserId || (p.GestorId != null && ids.Contains(p.GestorId)));
+            }
+
+            var prestamos = await query
                 .OrderByDescending(p => p.CreatedAt)
                 .ToListAsync(cancellationToken);
 
@@ -52,17 +66,40 @@ namespace Mikaela.Prestamos.Core.Application.Services
 
         public async Task<List<PrestamoListDto>> GetByClienteAsync(Guid clienteId, CancellationToken cancellationToken = default)
         {
-            var prestamos = await _context.Prestamos
+            var query = _context.Prestamos
                 .Include(p => p.Cliente)
                 .Include(p => p.TipoPrestamo)
                 .Include(p => p.Estado)
                 .Include(p => p.Contrato)
                 .Include(p => p.Moneda)
-                .Where(p => p.ClienteId == clienteId)
+                .Where(p => p.ClienteId == clienteId);
+
+            if (!_currentUser.Permissions.Contains("Prestamos.ReadAll"))
+            {
+                var ids = await _supervisorRepo.GetAllSubordinateAuthUserIdsRecursiveAsync(_currentUser.UserId, cancellationToken);
+                query = query.Where(p => p.GestorId == _currentUser.UserId || (p.GestorId != null && ids.Contains(p.GestorId)));
+            }
+
+            var prestamos = await query
                 .OrderByDescending(p => p.CreatedAt)
                 .ToListAsync(cancellationToken);
 
             return prestamos.Select(MapToListDto).ToList();
+        }
+
+        public async Task<PrestamoDetalleDto?> AssignGestorAsync(Guid id, string gestorId, CancellationToken cancellationToken = default)
+        {
+            var prestamo = await GetByIdAsync(id, cancellationToken);
+            if (prestamo is null) return null;
+
+            var entity = await _context.Prestamos.FindAsync([id], cancellationToken);
+            if (entity is null) return null;
+
+            entity.GestorId = gestorId;
+            entity.UpdatedAt = DateTime.UtcNow;
+            await _context.SaveChangesAsync(cancellationToken);
+
+            return await GetByIdAsync(id, cancellationToken);
         }
 
         private static PrestamoListDto MapToListDto(Prestamo p)
@@ -89,6 +126,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 MonedaId = p.MonedaId,
                 MonedaCodigo = p.Moneda?.Codigo ?? string.Empty,
                 MonedaSimbolo = p.Moneda?.Simbolo ?? string.Empty,
+                GestorId = p.GestorId,
                 CreatedAt = p.CreatedAt,
             };
         }
@@ -119,6 +157,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 MonedaId = p.MonedaId,
                 MonedaCodigo = p.Moneda?.Codigo ?? string.Empty,
                 MonedaSimbolo = p.Moneda?.Simbolo ?? string.Empty,
+                GestorId = p.GestorId,
                 Contrato = p.Contrato is null ? null : new ContratoDto
                 {
                     Id = p.Contrato.Id,

@@ -17,6 +17,7 @@ namespace Mikaela.Prestamos.Core.Application.DependencyInjection
             services.AddScoped<IConsecutivoService, ConsecutivoService>();
             services.AddScoped<IReglaNegocioService, ReglaNegocioService>();
             services.AddScoped<ISolicitudCreditoService, SolicitudCreditoService>();
+            services.AddScoped<ISimuladorService, SimuladorService>();
             services.AddScoped<IGestorCobranzaService, GestorCobranzaService>();
             services.AddScoped<IRutaVisitaService, RutaVisitaService>();
             services.AddScoped<IGestionCobranzaService, GestionCobranzaService>();
@@ -26,6 +27,9 @@ namespace Mikaela.Prestamos.Core.Application.DependencyInjection
             services.AddScoped<ManualTipoCambioProvider>();
             services.AddScoped<ITipoCambioProviderFactory, TipoCambioProviderFactory>();
             services.AddScoped<ITipoCambioService, TipoCambioService>();
+            services.AddScoped<ISupervisorGestorService, SupervisorGestorService>();
+            services.AddScoped<ISupervisorService, SupervisorService>();
+            services.AddScoped<ISolicitudVencimientoService, SolicitudVencimientoService>();
 
             return services;
         }

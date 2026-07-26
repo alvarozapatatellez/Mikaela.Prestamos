@@ -10,7 +10,7 @@ namespace Mikaela.Prestamos.UI.Shared.Services
         Task<List<CatalogoItemDto>> GetEstadosPrestamoAsync();
         Task<List<CatalogoItemDto>> GetEstadosCuotaAsync();
         Task<List<CatalogoItemDto>> GetMetodosPagoAsync();
-        Task<List<CatalogoItemDto>> GetTiposPrestamoAsync();
+        Task<List<TipoPrestamoDto>> GetTiposPrestamoAsync();
         Task<List<CatalogoItemDto>> GetClasificacionesClienteAsync();
         Task<List<CatalogoItemDto>> GetEstadosGestionCobranzaAsync();
         Task<List<CatalogoItemDto>> GetTiposGestionAsync();
@@ -18,7 +18,7 @@ namespace Mikaela.Prestamos.UI.Shared.Services
         Task<List<CatalogoItemDto>> GetTiposVisitaAsync();
         Task<List<CatalogoItemDto>> GetEstadosRutaAsync();
         Task<List<CatalogoItemDto>> GetMonedasAsync();
-        Task<List<CatalogoItemDto>> GetTiposCuotaAsync();
+        Task<List<TipoCuotaDto>> GetTiposCuotaAsync();
         Task<List<CatalogoItemDto>> GetEntidadesConsecutivoAsync();
     }
 }

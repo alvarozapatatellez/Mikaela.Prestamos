@@ -1,46 +1,108 @@
 @page "/clasificaciones"
-@attribute [Authorize]
+@attribute [Authorize(Policy = "ClasificacionesCliente.Read")]
 @using Mikaela.Prestamos.UI.Shared.Models.DTOs
 @inject IAdminClasificacionService ClasificacionService
+@inject IAdminReglaNegocioService ReglaNegocioService
+@inject IParametroGeneralService ParametroService
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
+@inject NavigationManager Navigation
 
 <PageTitle>Clasificaciones de Clientes</PageTitle>
 
-<MudText Typo="Typo.h4" Class="mb-4">Clasificaciones de Clientes</MudText>
+<MudLink Href="/clasificaciones" StartIcon="@Icons.Material.Filled.Label" EndIcon="@Icons.Material.Filled.OpenInNew" Typo="Typo.body2" Class="mb-4 d-block">/clasificaciones</MudLink>
 
-<MudButton Variant="Variant.Filled" Color="Color.Primary" Class="mb-4" OnClick="OpenCreateDialog">
-    Nueva Clasificación
-</MudButton>
-
-<MudDataGrid ServerData="@(async (GridState<ClasificacionDto> state, CancellationToken ct) => await LoadData())" Elevation="1" Hover="true">
-    <Columns>
-        <PropertyColumn Property="x => x.Nombre" Title="Nombre" />
-        <PropertyColumn Property="x => x.Descripcion" Title="Descripción" />
-        <TemplateColumn Title="Activo">
-            <CellTemplate>
-                <MudChip Size="Size.Small" Color="@(context.Item.IsActive ? Color.Success : Color.Error)">
-                    @(context.Item.IsActive ? "Sí" : "No")
-                </MudChip>
-            </CellTemplate>
-        </TemplateColumn>
-        <TemplateColumn Title="Acciones">
-            <CellTemplate>
-                <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" Color="Color.Primary" OnClick="() => OpenEditDialog(context.Item)" Title="Editar" />
-                <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" OnClick="() => ConfirmDelete(context.Item)" Title="Eliminar" />
-            </CellTemplate>
-        </TemplateColumn>
-    </Columns>
-</MudDataGrid>
+<MudPaper Elevation="2" Class="mt-3 pt-2">
+    <MudDataGrid Items="@_filteredItems"
+                 Hover="true"
+                 Striped="true"
+                 Dense="true"
+                 Loading="@_isLoading"
+                 RowsPerPage="10"
+                 @ref="_grid">
+        <ToolBarContent>
+            <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Style="width:100%;">
+                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                    <MudTextField Value="_searchString"
+                                  ValueChanged="@((string? v) => OnSearchChanged(v))"
+                                  Placeholder="Buscar..."
+                                  Adornment="Adornment.Start"
+                                  AdornmentIcon="@Icons.Material.Filled.Search"
+                                  Immediate="true"
+                                  DebounceInterval="300"
+                                  Style="width: 300px;" />
+                    <MudTooltip Text="Refrescar">
+                        <MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="ReloadGrid" />
+                    </MudTooltip>
+                </MudStack>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                           StartIcon="@Icons.Material.Filled.Add"
+                           OnClick="OpenCreateDialog">
+                    Nueva Clasificación
+                </MudButton>
+            </MudStack>
+        </ToolBarContent>
+        <Columns>
+            <PropertyColumn Property="x => x.Nombre" Title="Nombre" />
+            <PropertyColumn Property="x => x.Descripcion" Title="Descripción" />
+            <TemplateColumn Title="Activo">
+                <CellTemplate>
+                    <MudChip Size="Size.Small" Color="@(context.Item.IsActive ? Color.Success : Color.Error)">
+                        @(context.Item.IsActive ? "Sí" : "No")
+                    </MudChip>
+                </CellTemplate>
+            </TemplateColumn>
+            <TemplateColumn Title="Acciones">
+                <CellTemplate>
+                    <MudIconButton Icon="@Icons.Material.Filled.Rule" Size="Size.Small" Color="Color.Secondary"
+                                   OnClick="() => OpenReglasDialog(context.Item)" Title="Reglas de negocio" />
+                    <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" Color="Color.Primary" OnClick="() => OpenEditDialog(context.Item)" Title="Editar" />
+                    <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" OnClick="() => ConfirmDelete(context.Item)" Title="Eliminar" />
+                </CellTemplate>
+            </TemplateColumn>
+        </Columns>
+        <NoRecordsContent>
+            <MudText Class="pa-4" Align="Align.Center">No se encontraron registros</MudText>
+        </NoRecordsContent>
+        <PagerContent>
+            <MudDataGridPager T="ClasificacionDto" />
+        </PagerContent>
+    </MudDataGrid>
+</MudPaper>
 
 @code {
+    private MudDataGrid<ClasificacionDto>? _grid;
     private List<ClasificacionDto> _items = new();
+    private string? _searchString;
+    private bool _isLoading;
 
-    private async Task<GridData<ClasificacionDto>> LoadData()
+    private IEnumerable<ClasificacionDto> _filteredItems => string.IsNullOrEmpty(_searchString)
+        ? _items
+        : _items.Where(x =>
+            (x.Nombre?.Contains(_searchString, StringComparison.OrdinalIgnoreCase) ?? false) ||
+            (x.Descripcion?.Contains(_searchString, StringComparison.OrdinalIgnoreCase) ?? false));
+
+    protected override async Task OnInitializedAsync()
     {
-        var items = await ClasificacionService.GetAllAsync();
-        _items = items.ToList();
-        return new GridData<ClasificacionDto> { Items = _items, TotalItems = _items.Count };
+        await LoadData();
+    }
+
+    private async Task LoadData()
+    {
+        _isLoading = true;
+        _items = (await ClasificacionService.GetAllAsync()).ToList();
+        _isLoading = false;
+    }
+
+    private async Task ReloadGrid()
+    {
+        await LoadData();
+    }
+
+    private async Task OnSearchChanged(string? value)
+    {
+        _searchString = value;
+        StateHasChanged();
     }
 
     private async Task OpenCreateDialog()
@@ -50,8 +112,41 @@
         var result = await dialog.Result;
         if (!result.Canceled && result.Data is CreateClasificacionRequest request)
         {
-            await ClasificacionService.CreateAsync(request);
+            var nueva = await ClasificacionService.CreateAsync(request);
+            if (nueva is not null)
+            {
+                await CrearReglasPorDefecto(nueva.Id);
+            }
             Snackbar.Add("Clasificación creada exitosamente", Severity.Success);
+            await LoadData();
+        }
+    }
+
+    private async Task CrearReglasPorDefecto(Guid clasificacionId)
+    {
+        var reglasExistentes = await ReglaNegocioService.GetByCategoriaAsync("Solicitud");
+
+        var clavesParam = await ParametroService.GetByClaveAsync("ReglaNegocio.Claves.Solicitud");
+        if (clavesParam is null) return;
+
+        var claves = System.Text.Json.JsonSerializer.Deserialize<List<string>>(clavesParam.Valor) ?? new();
+
+        foreach (var clave in claves)
+        {
+            if (reglasExistentes.Any(r => r.ClasificacionId == clasificacionId && r.Clave == clave))
+                continue;
+
+            var globalParam = await ParametroService.GetByClaveAsync($"Solicitud.{clave}");
+            var descParam = await ParametroService.GetByClaveAsync($"ReglaNegocio.Descripciones.{clave}");
+
+            await ReglaNegocioService.CreateAsync(new CreateReglaNegocioClasificacionRequest
+            {
+                ClasificacionId = clasificacionId,
+                Categoria = "Solicitud",
+                Clave = clave,
+                Valor = globalParam?.Valor ?? "",
+                Descripcion = descParam?.Valor
+            });
         }
     }
 
@@ -65,6 +160,7 @@
         {
             await ClasificacionService.UpdateAsync(item.Id, request);
             Snackbar.Add("Clasificación actualizada exitosamente", Severity.Success);
+            await LoadData();
         }
     }
 
@@ -72,5 +168,22 @@
     {
         await ClasificacionService.DeleteAsync(item.Id);
         Snackbar.Add("Clasificación desactivada exitosamente", Severity.Success);
+        await LoadData();
+    }
+
+    private async Task OpenReglasDialog(ClasificacionDto item)
+    {
+        var items = await ReglaNegocioService.GetByCategoriaAsync("Solicitud");
+        items.AddRange(await ReglaNegocioService.GetByCategoriaAsync("Renovacion"));
+        items.AddRange(await ReglaNegocioService.GetByCategoriaAsync("Prestamo"));
+        var reglasClasificacion = items.Where(r => r.ClasificacionId == item.Id).ToList();
+
+        var parameters = new DialogParameters
+        {
+            ["Clasificacion"] = item,
+            ["Reglas"] = reglasClasificacion
+        };
+        var options = new DialogOptions { MaxWidth = MaxWidth.Large, FullWidth = true };
+        await DialogService.ShowAsync<ReglaNegocioClasificacionDialog>($"Reglas — {item.Nombre}", parameters, options);
     }
 }

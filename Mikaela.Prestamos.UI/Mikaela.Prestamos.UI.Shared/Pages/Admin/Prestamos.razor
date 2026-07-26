@@ -1,36 +1,120 @@
 @page "/prestamos"
-@attribute [Authorize]
+@attribute [Authorize(Policy = "Prestamos.Read")]
 @inject IPrestamoService PrestamoService
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
+@inject NavigationManager Navigation
 
 <PageTitle>Préstamos</PageTitle>
 
-<MudText Typo="Typo.h4" Class="mb-4">Préstamos</MudText>
+<MudLink Href="/prestamos" StartIcon="@Icons.Material.Filled.CreditCard" EndIcon="@Icons.Material.Filled.OpenInNew" Typo="Typo.body2" Class="mb-4 d-block">/prestamos</MudLink>
 
-<MudDataGrid ServerData="@(async (GridState<PrestamoListDto> state, CancellationToken ct) => await LoadData())" @bind-RowsPerPage="_pageSize" Elevation="1" Hover="true">
-    <Columns>
-        <PropertyColumn Property="x => x.ClienteNombre" Title="Cliente" />
-        <PropertyColumn Property="x => x.MontoAprobado" Title="Monto" />
-        <PropertyColumn Property="x => x.SaldoPendiente" Title="Saldo Pendiente" />
-        <PropertyColumn Property="x => x.TasaInteres" Title="Tasa %" />
-        <PropertyColumn Property="x => x.EstadoNombre" Title="Estado" />
-        <PropertyColumn Property="x => x.FechaDesembolso" Title="Inicio">
-            <CellTemplate>
-                @context.Item.FechaDesembolso.ToString("dd/MM/yyyy")
-            </CellTemplate>
-        </PropertyColumn>
-    </Columns>
-</MudDataGrid>
+<MudPaper Elevation="2" Class="mt-3 pt-2">
+    <MudDataGrid Items="@_filteredItems"
+                 Hover="true"
+                 Striped="true"
+                 Dense="true"
+                 Loading="@_isLoading"
+                 RowsPerPage="10"
+                 @ref="_grid">
+        <ToolBarContent>
+            <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Style="width:100%;">
+                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                    <MudTextField Value="_searchString"
+                                  ValueChanged="@((string? v) => OnSearchChanged(v))"
+                                  Placeholder="Buscar..."
+                                  Adornment="Adornment.Start"
+                                  AdornmentIcon="@Icons.Material.Filled.Search"
+                                  Immediate="true"
+                                  DebounceInterval="300"
+                                  Style="width: 300px;" />
+                    <MudTooltip Text="Refrescar">
+                        <MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="ReloadGrid" />
+                    </MudTooltip>
+                </MudStack>
+            </MudStack>
+        </ToolBarContent>
+        <Columns>
+            <PropertyColumn Property="x => x.Codigo" Title="Código" />
+            <PropertyColumn Property="x => x.ClienteNombre" Title="Cliente" />
+            <PropertyColumn Property="x => x.TipoPrestamoNombre" Title="Tipo" />
+            <PropertyColumn Property="x => x.MontoAprobado" Title="Monto" />
+            <PropertyColumn Property="x => x.SaldoPendiente" Title="Saldo Pendiente" />
+            <PropertyColumn Property="x => x.TasaInteres" Title="Tasa %" />
+            <PropertyColumn Property="x => x.EstadoNombre" Title="Estado" />
+            <PropertyColumn Property="x => x.FechaDesembolso" Title="Inicio">
+                <CellTemplate>
+                    @context.Item.FechaDesembolso.ToString("dd/MM/yyyy")
+                </CellTemplate>
+            </PropertyColumn>
+            <TemplateColumn Title="Acciones">
+                <CellTemplate Context="row">
+                    <AuthorizeView Policy="Prestamos.Assign">
+                        <MudIconButton Icon="@Icons.Material.Filled.Person" Size="Size.Small" Color="Color.Tertiary" OnClick="() => OpenAssignGestorDialog(row.Item)" Title="Asignar Gestor" />
+                    </AuthorizeView>
+                </CellTemplate>
+            </TemplateColumn>
+        </Columns>
+        <NoRecordsContent>
+            <MudText Class="pa-4" Align="Align.Center">No se encontraron registros</MudText>
+        </NoRecordsContent>
+        <PagerContent>
+            <MudDataGridPager T="PrestamoListDto" />
+        </PagerContent>
+    </MudDataGrid>
+</MudPaper>
 
 @code {
+    private MudDataGrid<PrestamoListDto>? _grid;
     private List<PrestamoListDto> _items = new();
-    private int _pageSize = 10;
+    private string? _searchString;
+    private bool _isLoading;
 
-    private async Task<GridData<PrestamoListDto>> LoadData()
+    private IEnumerable<PrestamoListDto> _filteredItems => string.IsNullOrEmpty(_searchString)
+        ? _items
+        : _items.Where(x =>
+            (x.Codigo?.Contains(_searchString, StringComparison.OrdinalIgnoreCase) ?? false) ||
+            (x.ClienteNombre?.Contains(_searchString, StringComparison.OrdinalIgnoreCase) ?? false) ||
+            (x.TipoPrestamoNombre?.Contains(_searchString, StringComparison.OrdinalIgnoreCase) ?? false) ||
+            (x.EstadoNombre?.Contains(_searchString, StringComparison.OrdinalIgnoreCase) ?? false));
+
+    protected override async Task OnInitializedAsync()
     {
-        var items = await PrestamoService.GetAllAsync();
-        _items = items.ToList();
-        return new GridData<PrestamoListDto> { Items = _items, TotalItems = _items.Count };
+        await LoadData();
+    }
+
+    private async Task LoadData()
+    {
+        _isLoading = true;
+        _items = (await PrestamoService.GetAllAsync()).ToList();
+        _isLoading = false;
+    }
+
+    private async Task ReloadGrid()
+    {
+        await LoadData();
+    }
+
+    private async Task OnSearchChanged(string? value)
+    {
+        _searchString = value;
+        StateHasChanged();
+    }
+
+    private async Task OpenAssignGestorDialog(PrestamoListDto item)
+    {
+        var parameters = new DialogParameters { ["Title"] = "Asignar Gestor - Préstamo" };
+        var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true };
+        var dialog = await DialogService.ShowAsync<AsignarGestorDialog>("Asignar Gestor", parameters, options);
+        var result = await dialog.Result;
+        if (!result.Canceled && result.Data is AsignarGestorRequest request)
+        {
+            var success = await PrestamoService.AssignGestorAsync(item.Id, request);
+            if (success)
+            {
+                Snackbar.Add("Gestor asignado exitosamente", Severity.Success);
+                await LoadData();
+            }
+        }
     }
 }

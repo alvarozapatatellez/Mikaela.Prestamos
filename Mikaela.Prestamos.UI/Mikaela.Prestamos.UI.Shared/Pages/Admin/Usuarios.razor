@@ -1,78 +1,152 @@
 @page "/usuarios"
-@attribute [Authorize]
+@attribute [Authorize(Policy = "Users.Read")]
 @using Merakodesoft.Auth.Contracts.DTOs
 @inject IAdminUserService UserService
 @inject IAdminRoleService RoleService
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
+@inject NavigationManager Navigation
+@inject IAuthService AuthService
 
 <PageTitle>Usuarios</PageTitle>
 
-<MudText Typo="Typo.h4" Class="mb-4">Usuarios</MudText>
+<MudLink Href="/usuarios" StartIcon="@Icons.Material.Filled.People" EndIcon="@Icons.Material.Filled.OpenInNew" Typo="Typo.body2" Class="mb-4 d-block">/usuarios</MudLink>
 
-<MudButton Variant="Variant.Filled" Color="Color.Primary" Class="mb-4" OnClick="OpenCreateDialog">
-    Nuevo Usuario
-</MudButton>
-
-<MudDataGrid ServerData="@(async (GridState<UserDto> state, CancellationToken ct) => await LoadData())" Elevation="1" Hover="true">
-    <Columns>
-        <PropertyColumn Property="x => x.Email" Title="Correo" />
-        <PropertyColumn Property="x => x.UserName" Title="Usuario" />
-        <PropertyColumn Property="x => x.FullName" Title="Nombre Completo" />
-        <PropertyColumn Property="x => x.PhoneNumber" Title="Teléfono" />
-        <TemplateColumn Title="Roles">
-            <CellTemplate>
-                <MudText Typo="Typo.body2">@string.Join(", ", context.Item.Roles)</MudText>
-            </CellTemplate>
-        </TemplateColumn>
-        <TemplateColumn Title="Activo">
-            <CellTemplate>
-                <MudChip Size="Size.Small" Color="@(context.Item.IsActive ? Color.Success : Color.Error)">
-                    @(context.Item.IsActive ? "Sí" : "No")
-                </MudChip>
-            </CellTemplate>
-        </TemplateColumn>
-        <TemplateColumn Title="Acciones">
-            <CellTemplate>
-                <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" Color="Color.Primary" OnClick="() => OpenEditDialog(context.Item)" Title="Editar" />
-                <MudIconButton Icon="@Icons.Material.Filled.ManageAccounts" Size="Size.Small" Color="Color.Info" OnClick="() => OpenAssignRolesDialog(context.Item)" Title="Asignar Roles" />
-                <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" OnClick="() => ConfirmDelete(context.Item)" Title="Eliminar" />
-            </CellTemplate>
-        </TemplateColumn>
-    </Columns>
-</MudDataGrid>
+<MudPaper Elevation="2" Class="mt-3 pt-2">
+    <MudDataGrid Items="@_filteredItems"
+                 Hover="true"
+                 Striped="true"
+                 Dense="true"
+                 Loading="@_isLoading"
+                 RowsPerPage="10"
+                 @ref="_grid">
+        <ToolBarContent>
+            <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Style="width:100%;">
+                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                    <MudTextField Value="_searchString"
+                                  ValueChanged="@((string? v) => OnSearchChanged(v))"
+                                  Placeholder="Buscar..."
+                                  Adornment="Adornment.Start"
+                                  AdornmentIcon="@Icons.Material.Filled.Search"
+                                  Immediate="true"
+                                  DebounceInterval="300"
+                                  Style="width: 300px;" />
+                    <MudTooltip Text="Refrescar">
+                        <MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="ReloadGrid" />
+                    </MudTooltip>
+                </MudStack>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                           StartIcon="@Icons.Material.Filled.Add"
+                           OnClick="OpenCreateDialog">
+                    Nuevo Usuario
+                </MudButton>
+            </MudStack>
+        </ToolBarContent>
+        <Columns>
+            <PropertyColumn Property="x => x.Email" Title="Correo" />
+            <PropertyColumn Property="x => x.UserName" Title="Usuario" />
+            <PropertyColumn Property="x => x.FullName" Title="Nombre Completo" />
+            <PropertyColumn Property="x => x.PhoneNumber" Title="Teléfono" />
+            <TemplateColumn Title="Roles">
+                <CellTemplate>
+                    <MudText Typo="Typo.body2">@string.Join(", ", context.Item.Roles)</MudText>
+                </CellTemplate>
+            </TemplateColumn>
+            <TemplateColumn Title="Activo">
+                <CellTemplate>
+                    <MudChip Size="Size.Small" Color="@(context.Item.IsActive ? Color.Success : Color.Error)">
+                        @(context.Item.IsActive ? "Sí" : "No")
+                    </MudChip>
+                </CellTemplate>
+            </TemplateColumn>
+            <TemplateColumn Title="Acciones">
+                <CellTemplate>
+                    <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" Color="Color.Primary" OnClick="() => OpenEditDialog(context.Item)" Title="Editar" />
+                    <MudIconButton Icon="@Icons.Material.Filled.ManageAccounts" Size="Size.Small" Color="Color.Info" OnClick="() => OpenAssignRolesDialog(context.Item)" Title="Asignar Roles" />
+                    <MudIconButton Icon="@Icons.Material.Filled.Lock" Size="Size.Small" Color="Color.Warning" OnClick="() => OpenChangePasswordDialog(context.Item)" Title="Cambiar Contraseña" />
+                    <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" OnClick="() => ConfirmDelete(context.Item)" Title="Eliminar" />
+                </CellTemplate>
+            </TemplateColumn>
+        </Columns>
+        <NoRecordsContent>
+            <MudText Class="pa-4" Align="Align.Center">No se encontraron registros</MudText>
+        </NoRecordsContent>
+        <PagerContent>
+            <MudDataGridPager T="UserDto" />
+        </PagerContent>
+    </MudDataGrid>
+</MudPaper>
 
 @code {
+    private MudDataGrid<UserDto>? _grid;
     private List<UserDto> _items = new();
+    private string? _searchString;
+    private bool _isLoading;
     private List<RoleDto> _roles = new();
+    private string _tenantEmailDomain = "";
+
+    private IEnumerable<UserDto> _filteredItems => string.IsNullOrEmpty(_searchString)
+        ? _items
+        : _items.Where(x =>
+            (x.Email?.Contains(_searchString, StringComparison.OrdinalIgnoreCase) ?? false) ||
+            (x.UserName?.Contains(_searchString, StringComparison.OrdinalIgnoreCase) ?? false) ||
+            (x.FullName?.Contains(_searchString, StringComparison.OrdinalIgnoreCase) ?? false) ||
+            (x.PhoneNumber?.Contains(_searchString, StringComparison.OrdinalIgnoreCase) ?? false));
 
     protected override async Task OnInitializedAsync()
     {
         _roles = await RoleService.GetAllAsync();
+        await LoadData();
+
+        var user = await AuthService.GetCurrentUserAsync();
+        if (user?.Email.Contains('@') == true)
+        {
+            _tenantEmailDomain = "@" + user.Email.Split('@')[1];
+        }
     }
 
-    private async Task<GridData<UserDto>> LoadData()
+    private async Task LoadData()
     {
-        var items = await UserService.GetAllAsync();
-        _items = items.ToList();
-        return new GridData<UserDto> { Items = _items, TotalItems = _items.Count };
+        _isLoading = true;
+        _items = (await UserService.GetAllAsync()).ToList();
+        _isLoading = false;
+    }
+
+    private async Task ReloadGrid()
+    {
+        await LoadData();
+    }
+
+    private async Task OnSearchChanged(string? value)
+    {
+        _searchString = value;
+        StateHasChanged();
     }
 
     private async Task OpenCreateDialog()
     {
         var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true };
-        var dialog = await DialogService.ShowAsync<UserFormDialog>("Nuevo Usuario", options);
+        var parameters = new DialogParameters
+        {
+            ["TenantEmailDomain"] = _tenantEmailDomain
+        };
+        var dialog = await DialogService.ShowAsync<UserFormDialog>("Nuevo Usuario", parameters, options);
         var result = await dialog.Result;
         if (!result.Canceled && result.Data is CreateUserRequest request)
         {
             await UserService.CreateAsync(request);
             Snackbar.Add("Usuario creado exitosamente", Severity.Success);
+            await LoadData();
         }
     }
 
     private async Task OpenEditDialog(UserDto item)
     {
-        var parameters = new DialogParameters { ["Item"] = item };
+        var parameters = new DialogParameters
+        {
+            ["Item"] = item,
+            ["TenantEmailDomain"] = _tenantEmailDomain
+        };
         var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true };
         var dialog = await DialogService.ShowAsync<UserFormDialog>("Editar Usuario", parameters, options);
         var result = await dialog.Result;
@@ -80,6 +154,7 @@
         {
             await UserService.UpdateAsync(item.UserId, request);
             Snackbar.Add("Usuario actualizado exitosamente", Severity.Success);
+            await LoadData();
         }
     }
 
@@ -87,7 +162,8 @@
     {
         var parameters = new DialogParameters
         {
-            ["User"] = item,
+            ["UserId"] = item.UserId,
+            ["UserEmail"] = item.Email,
             ["Roles"] = _roles
         };
         var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true };
@@ -100,9 +176,26 @@
         }
     }
 
+    private async Task OpenChangePasswordDialog(UserDto item)
+    {
+        var parameters = new DialogParameters
+        {
+            ["User"] = item
+        };
+        var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true };
+        var dialog = await DialogService.ShowAsync<ChangePasswordDialog>("Cambiar Contraseña", parameters, options);
+        var result = await dialog.Result;
+        if (!result.Canceled && result.Data is ChangePasswordRequest request)
+        {
+            await UserService.ChangePasswordAsync(item.UserId, request);
+            Snackbar.Add("Contraseña cambiada exitosamente", Severity.Success);
+        }
+    }
+
     private async Task ConfirmDelete(UserDto item)
     {
         await UserService.DeleteAsync(item.UserId);
         Snackbar.Add("Usuario desactivado exitosamente", Severity.Success);
+        await LoadData();
     }
 }

@@ -21,6 +21,17 @@ namespace Mikaela.Prestamos.Api.Services
         public string? Email =>
             _httpContextAccessor.HttpContext?.User.FindFirstValue(ClaimTypes.Email);
 
+        public string? EmailDomain
+        {
+            get
+            {
+                var email = Email;
+                if (string.IsNullOrWhiteSpace(email)) return null;
+                var atIndex = email.LastIndexOf('@');
+                return atIndex > 0 && atIndex < email.Length - 1 ? email[(atIndex + 1)..] : null;
+            }
+        }
+
         public List<string> Permissions =>
             _httpContextAccessor.HttpContext?.User
                 .FindAll("permission")

@@ -1,0 +1,48 @@
+@using Merakodesoft.Auth.Contracts.DTOs
+<MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1" Style="@($"margin-left: {Depth * 24}px;")">
+    @if (Node.IsGroup)
+    {
+        <MudIcon Icon="@Icons.Material.Filled.Folder" Size="Size.Small" Color="Color.Warning" />
+        <MudText Typo="Typo.body2">@Node.Name</MudText>
+    }
+    else
+    {
+        <MudCheckBox T="bool"
+                     Value="@_isChecked"
+                     ValueChanged="@(v => Toggle(v))"
+                     Dense="true" />
+        <MudText Typo="Typo.body2">@Node.Name</MudText>
+        @if (!string.IsNullOrEmpty(Node.Path))
+        {
+            <MudText Typo="Typo.caption" Color="Color.Secondary" Class="ml-1">@Node.Path</MudText>
+        }
+    }
+</MudStack>
+@if (Node.Children is not null && Node.Children.Any())
+{
+    @foreach (var child in Node.Children.OrderBy(c => c.Order))
+    {
+        <RoleNavNode Node="child"
+                     Depth="Depth + 1"
+                     SelectedIds="SelectedIds"
+                     NodeToggled="NodeToggled" />
+    }
+}
+
+@code {
+    [Parameter] public NavigationNodeDto Node { get; set; } = null!;
+    [Parameter] public int Depth { get; set; }
+    [Parameter] public HashSet<Guid> SelectedIds { get; set; } = new();
+    [Parameter] public EventCallback<(NavigationNodeDto Node, bool Selected)> NodeToggled { get; set; }
+
+    private bool _isChecked
+    {
+        get => Node.PermissionIds.Count > 0 && Node.PermissionIds.All(id => SelectedIds.Contains(id));
+        set { }
+    }
+
+    private async Task Toggle(bool selected)
+    {
+        await NodeToggled.InvokeAsync((Node, selected));
+    }
+}

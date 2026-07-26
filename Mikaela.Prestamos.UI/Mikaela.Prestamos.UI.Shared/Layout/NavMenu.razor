@@ -1,12 +1,14 @@
 ﻿@using Merakodesoft.Auth.Contracts.DTOs
+@using System.Security.Claims
 @inject IMenuService MenuService
+@inject AuthenticationStateProvider AuthenticationStateProvider
 
 <MudNavMenu Class="px-0 m-0" Dense="true">
-    @if (_modules is not null)
+    @if (_filteredModules is not null)
     {
-        @foreach (var module in _modules.OrderBy(m => m.Order))
+        @foreach (var module in _filteredModules.OrderBy(m => m.Order))
         {
-            @if (_modules.Count > 1)
+            @if (_filteredModules.Count > 1)
             {
                 <MudText Typo="Typo.caption" Class="px-3 py-2 mt-0" Color="Color.Secondary">@module.Name</MudText>
             }
@@ -42,9 +44,126 @@
 
 @code {
     private List<NavigationModuleDto>? _modules;
+    private List<NavigationModuleDto>? _filteredModules;
 
     protected override async Task OnInitializedAsync()
     {
         _modules = await MenuService.GetNavigationAsync();
+        var userPerms = await GetUserPermissionsAsync();
+        _filteredModules = FilterModules(_modules, userPerms);
+    }
+
+    private async Task<HashSet<string>> GetUserPermissionsAsync()
+    {
+        var authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+        return authState.User.Claims
+            .Where(c => c.Type == "permission")
+            .Select(c => c.Value)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+    }
+
+    private static List<NavigationModuleDto> FilterModules(List<NavigationModuleDto>? modules, HashSet<string> userPerms)
+    {
+        if (modules is null) return new();
+
+        var result = new List<NavigationModuleDto>();
+        foreach (var module in modules)
+        {
+            var visibleItems = module.Items
+                .Select(n => FilterNode(n, userPerms))
+                .Where(n => n != null)
+                .Cast<NavigationNodeDto>()
+                .ToList();
+
+            if (visibleItems.Count == 0)
+                continue;
+
+            result.Add(new NavigationModuleDto
+            {
+                ModuleId = module.ModuleId,
+                Name = module.Name,
+                Icon = module.Icon,
+                Order = module.Order,
+                ProductCode = module.ProductCode,
+                ProductName = module.ProductName,
+                Items = visibleItems
+            });
+        }
+        return result;
+    }
+
+    private static NavigationNodeDto? FilterNode(NavigationNodeDto node, HashSet<string> userPerms)
+    {
+        if (node.IsGroup)
+        {
+            var visibleChildren = node.Children
+                .Select(c => FilterNode(c, userPerms))
+                .Where(c => c != null)
+                .Cast<NavigationNodeDto>()
+                .ToList();
+
+            if (visibleChildren.Count == 0)
+                return null;
+
+            return new NavigationNodeDto
+            {
+                MenuId = node.MenuId,
+                Name = node.Name,
+                Path = node.Path,
+                Resource = node.Resource,
+                Icon = node.Icon,
+                IconColor = node.IconColor,
+                IsGroup = true,
+                Order = node.Order,
+                Children = visibleChildren
+            };
+        }
+
+        return IsLeafVisible(node, userPerms) ? CloneLeaf(node) : null;
+    }
+
+    private static bool IsLeafVisible(NavigationNodeDto node, HashSet<string> userPerms)
+    {
+        if (string.IsNullOrWhiteSpace(node.Resource))
+            return true;
+
+        var resource = node.Resource;
+        var menuViewName = $"{resource}.MenuView";
+        var prefix = $"{resource}.";
+
+        // Wildcard super-admin
+        if (userPerms.Contains("*.*"))
+            return true;
+
+        // Resource-level wildcard
+        if (userPerms.Contains(resource, StringComparer.OrdinalIgnoreCase) ||
+            userPerms.Any(p => p.Equals(resource, StringComparison.OrdinalIgnoreCase)))
+            return true;
+
+        // Tiene permiso de ver el menú específico del recurso
+        if (userPerms.Contains(menuViewName, StringComparer.OrdinalIgnoreCase))
+            return true;
+
+        // Tiene algún permiso funcional del recurso (p.ej. Clientes.Read) -> suele implicar acceso a la página
+        if (userPerms.Any(p => p.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)))
+            return true;
+
+        return false;
+    }
+
+    private static NavigationNodeDto CloneLeaf(NavigationNodeDto node)
+    {
+        return new NavigationNodeDto
+        {
+            MenuId = node.MenuId,
+            Name = node.Name,
+            Path = node.Path,
+            Resource = node.Resource,
+            Icon = node.Icon,
+            IconColor = node.IconColor,
+            IsGroup = false,
+            Order = node.Order,
+            Children = new List<NavigationNodeDto>()
+        };
     }
 }

@@ -1,44 +1,106 @@
 @page "/cobranza"
-@attribute [Authorize]
+@attribute [Authorize(Policy = "Cobranza.Read")]
 @inject IGestionCobranzaService GestionService
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
+@inject NavigationManager Navigation
 
 <PageTitle>Cobranza</PageTitle>
 
-<MudText Typo="Typo.h4" Class="mb-4">Gestión de Cobranza</MudText>
+<MudLink Href="/cobranza" StartIcon="@Icons.Material.Filled.Assignment" EndIcon="@Icons.Material.Filled.OpenInNew" Typo="Typo.body2" Class="mb-4 d-block">/cobranza</MudLink>
 
-<MudButton Variant="Variant.Filled" Color="Color.Primary" Class="mb-4" OnClick="OpenCreateDialog">
-    Nueva Gestión de Cobranza
-</MudButton>
-
-<MudDataGrid ServerData="@(async (GridState<GestionCobranzaDto> state, CancellationToken ct) => await LoadData())" @bind-RowsPerPage="_pageSize" Elevation="1" Hover="true">
-    <Columns>
-        <PropertyColumn Property="x => x.ClienteNombre" Title="Cliente" />
-        <PropertyColumn Property="x => x.GestorNombre" Title="Gestor" />
-        <PropertyColumn Property="x => x.FechaAsignacion" Title="Fecha Asignación">
-            <CellTemplate>
-                @context.Item.FechaAsignacion?.ToString("dd/MM/yyyy")
-            </CellTemplate>
-        </PropertyColumn>
-        <PropertyColumn Property="x => x.EstadoNombre" Title="Estado" />
-        <TemplateColumn Title="Acciones">
-            <CellTemplate>
-                <MudIconButton Icon="@Icons.Material.Filled.Visibility" Size="Size.Small" Color="Color.Info" OnClick="() => OpenRegistrosDialog(context.Item)" Title="Ver Gestiones" />
-            </CellTemplate>
-        </TemplateColumn>
-    </Columns>
-</MudDataGrid>
+<MudPaper Elevation="2" Class="mt-3 pt-2">
+    <MudDataGrid Items="@_filteredItems"
+                 Hover="true"
+                 Striped="true"
+                 Dense="true"
+                 Loading="@_isLoading"
+                 RowsPerPage="10"
+                 @ref="_grid">
+        <ToolBarContent>
+            <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Style="width:100%;">
+                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                    <MudTextField Value="_searchString"
+                                  ValueChanged="@((string? v) => OnSearchChanged(v))"
+                                  Placeholder="Buscar..."
+                                  Adornment="Adornment.Start"
+                                  AdornmentIcon="@Icons.Material.Filled.Search"
+                                  Immediate="true"
+                                  DebounceInterval="300"
+                                  Style="width: 300px;" />
+                    <MudTooltip Text="Refrescar">
+                        <MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="ReloadGrid" />
+                    </MudTooltip>
+                </MudStack>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                           StartIcon="@Icons.Material.Filled.Add"
+                           OnClick="OpenCreateDialog">
+                    Nueva Gestión de Cobranza
+                </MudButton>
+            </MudStack>
+        </ToolBarContent>
+        <Columns>
+            <PropertyColumn Property="x => x.ClienteNombre" Title="Cliente" />
+            <PropertyColumn Property="x => x.GestorNombre" Title="Gestor" />
+            <PropertyColumn Property="x => x.FechaAsignacion" Title="Fecha Asignación">
+                <CellTemplate>
+                    @context.Item.FechaAsignacion?.ToString("dd/MM/yyyy")
+                </CellTemplate>
+            </PropertyColumn>
+            <PropertyColumn Property="x => x.EstadoNombre" Title="Estado" />
+                <TemplateColumn Title="Acciones">
+                <CellTemplate Context="row">
+                    <AuthorizeView Policy="Cobranza.Assign">
+                        <MudIconButton Icon="@Icons.Material.Filled.Person" Size="Size.Small" Color="Color.Tertiary" OnClick="() => OpenAssignGestorDialog(row.Item)" Title="Asignar Gestor" />
+                    </AuthorizeView>
+                    <MudIconButton Icon="@Icons.Material.Filled.AddComment" Size="Size.Small" Color="Color.Success" OnClick="() => OpenCreateRegistroDialog(row.Item)" Title="Nuevo Registro" />
+                    <MudIconButton Icon="@Icons.Material.Filled.Visibility" Size="Size.Small" Color="Color.Info" OnClick="() => OpenRegistrosDialog(row.Item)" Title="Ver Gestiones" />
+                </CellTemplate>
+            </TemplateColumn>
+        </Columns>
+        <NoRecordsContent>
+            <MudText Class="pa-4" Align="Align.Center">No se encontraron registros</MudText>
+        </NoRecordsContent>
+        <PagerContent>
+            <MudDataGridPager T="GestionCobranzaDto" />
+        </PagerContent>
+    </MudDataGrid>
+</MudPaper>
 
 @code {
+    private MudDataGrid<GestionCobranzaDto>? _grid;
     private List<GestionCobranzaDto> _items = new();
-    private int _pageSize = 10;
+    private string? _searchString;
+    private bool _isLoading;
 
-    private async Task<GridData<GestionCobranzaDto>> LoadData()
+    private IEnumerable<GestionCobranzaDto> _filteredItems => string.IsNullOrEmpty(_searchString)
+        ? _items
+        : _items.Where(x =>
+            (x.ClienteNombre?.Contains(_searchString, StringComparison.OrdinalIgnoreCase) ?? false) ||
+            (x.GestorNombre?.Contains(_searchString, StringComparison.OrdinalIgnoreCase) ?? false) ||
+            (x.EstadoNombre?.Contains(_searchString, StringComparison.OrdinalIgnoreCase) ?? false));
+
+    protected override async Task OnInitializedAsync()
     {
-        var items = await GestionService.GetAllAsync();
-        _items = items.ToList();
-        return new GridData<GestionCobranzaDto> { Items = _items, TotalItems = _items.Count };
+        await LoadData();
+    }
+
+    private async Task LoadData()
+    {
+        _isLoading = true;
+        _items = (await GestionService.GetAllAsync()).ToList();
+        _isLoading = false;
+    }
+
+    private async Task ReloadGrid()
+    {
+        await LoadData();
+    }
+
+    private async Task OnSearchChanged(string? value)
+    {
+        _searchString = value;
+        StateHasChanged();
     }
 
     private async Task OpenCreateDialog()
@@ -50,21 +112,54 @@
         {
             await GestionService.CreateAsync(request);
             Snackbar.Add("Gestión de cobranza creada exitosamente", Severity.Success);
+            await LoadData();
+        }
+    }
+
+    private async Task OpenCreateRegistroDialog(GestionCobranzaDto item)
+    {
+        var parameters = new DialogParameters { ["GestionId"] = item.Id };
+        var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true };
+        var dialog = await DialogService.ShowAsync<CreateRegistroGestionDialog>("Nuevo Registro de Gestión", parameters, options);
+        var result = await dialog.Result;
+        if (!result.Canceled && result.Data is CreateRegistroGestionRequest request)
+        {
+            var created = await GestionService.CreateRegistroAsync(item.Id, request);
+            if (created is not null)
+            {
+                Snackbar.Add("Registro creado exitosamente", Severity.Success);
+            }
         }
     }
 
     private async Task OpenRegistrosDialog(GestionCobranzaDto item)
     {
         var registros = await GestionService.GetRegistrosAsync(item.Id);
-        foreach (var registro in registros)
-        {
-            var parameters = new DialogParameters { ["Item"] = registro };
-            var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true };
-            await DialogService.ShowAsync<RegistroGestionDialog>("Detalle de Gestión", parameters, options);
-        }
         if (!registros.Any())
         {
             Snackbar.Add("No hay registros de gestión para esta cobranza", Severity.Info);
+            return;
+        }
+
+        var parameters = new DialogParameters { ["Registros"] = registros };
+        var options = new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true };
+        await DialogService.ShowAsync<RegistrosGestionListDialog>("Registros de Gestión", parameters, options);
+    }
+
+    private async Task OpenAssignGestorDialog(GestionCobranzaDto item)
+    {
+        var parameters = new DialogParameters { ["Title"] = "Asignar Gestor - Cobranza" };
+        var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true };
+        var dialog = await DialogService.ShowAsync<AsignarGestorDialog>("Asignar Gestor", parameters, options);
+        var result = await dialog.Result;
+        if (!result.Canceled && result.Data is AsignarGestorRequest request)
+        {
+            var success = await GestionService.AsignarGestorAsync(item.Id, request);
+            if (success)
+            {
+                Snackbar.Add("Gestor asignado exitosamente", Severity.Success);
+                await LoadData();
+            }
         }
     }
 }

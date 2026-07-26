@@ -56,6 +56,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
         {
             var entity = new TipoCambio
             {
+                TenantId = _tenantContext.TenantId ?? throw new InvalidOperationException("TenantId no disponible"),
                 MonedaOrigenId = request.MonedaOrigenId,
                 MonedaDestinoId = request.MonedaDestinoId,
                 Tasa = request.Tasa,

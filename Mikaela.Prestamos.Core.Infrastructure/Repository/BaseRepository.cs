@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Mikaela.Prestamos.Core.Infrastructure.Persistence;
+using System.Linq.Expressions;
 
 namespace Mikaela.Prestamos.Core.Infrastructure.Repository
 {
@@ -22,6 +23,11 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Repository
         public virtual async Task<List<T>> GetAllAsync(CancellationToken cancellationToken = default)
         {
             return await _dbSet.ToListAsync(cancellationToken);
+        }
+
+        public virtual async Task<List<T>> GetAllAsync(Expression<Func<T, bool>> predicate, CancellationToken cancellationToken = default)
+        {
+            return await _dbSet.Where(predicate).ToListAsync(cancellationToken);
         }
 
         public virtual async Task AddAsync(T entity, CancellationToken cancellationToken = default)
