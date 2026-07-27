@@ -40,6 +40,7 @@ namespace Mikaela.Prestamos.UI.Shared.Helpers
     {
         public decimal MontoPrestamo { get; set; }
         public decimal TasaInteres { get; set; }
+        public decimal TasaOriginal { get; set; }
         public decimal TotalIntereses { get; set; }
         public decimal TotalPagar { get; set; }
         public int CantidadCuotas { get; set; }
@@ -252,6 +253,7 @@ namespace Mikaela.Prestamos.UI.Shared.Helpers
             {
                 MontoPrestamo = monto,
                 TasaInteres = tasaAnualDisplay,
+                TasaOriginal = tasaInteres,
                 TipoTasa = tipoTasa,
                 Metodo = metodo,
                 Frecuencia = frecuencia,

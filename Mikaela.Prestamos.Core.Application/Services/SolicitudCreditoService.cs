@@ -99,6 +99,9 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 TipoCuotaId = request.TipoCuotaId,
                 Plazo = request.Plazo,
                 TasaInteres = request.TasaInteres,
+                TipoTasa = request.TipoTasa,
+                MetodoInteres = request.MetodoInteres,
+                FrecuenciaPago = request.FrecuenciaPago,
                 MonedaId = request.MonedaId,
                 TipoPrestamoId = request.TipoPrestamoId,
                 EstadoId = estadoBorrador.Id,
@@ -148,6 +151,9 @@ namespace Mikaela.Prestamos.Core.Application.Services
             if (request.TipoCuotaId.HasValue) solicitud.TipoCuotaId = request.TipoCuotaId.Value;
             if (request.Plazo.HasValue) solicitud.Plazo = request.Plazo.Value;
             if (request.TasaInteres.HasValue) solicitud.TasaInteres = request.TasaInteres.Value;
+            if (request.TipoTasa.HasValue) solicitud.TipoTasa = request.TipoTasa.Value;
+            if (request.MetodoInteres.HasValue) solicitud.MetodoInteres = request.MetodoInteres.Value;
+            if (request.FrecuenciaPago.HasValue) solicitud.FrecuenciaPago = request.FrecuenciaPago.Value;
             if (request.MonedaId.HasValue) solicitud.MonedaId = request.MonedaId.Value;
             if (request.TipoPrestamoId.HasValue) solicitud.TipoPrestamoId = request.TipoPrestamoId.Value;
             if (request.GestorId is not null) solicitud.GestorId = request.GestorId;
@@ -717,6 +723,9 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 TipoCuotaNombre = s.TipoCuota?.Nombre ?? string.Empty,
                 Plazo = s.Plazo,
                 TasaInteres = s.TasaInteres,
+                TipoTasa = s.TipoTasa,
+                MetodoInteres = s.MetodoInteres,
+                FrecuenciaPago = s.FrecuenciaPago,
                 MonedaId = s.MonedaId,
                 MonedaCodigo = s.Moneda?.Codigo ?? string.Empty,
                 MonedaSimbolo = s.Moneda?.Simbolo ?? string.Empty,

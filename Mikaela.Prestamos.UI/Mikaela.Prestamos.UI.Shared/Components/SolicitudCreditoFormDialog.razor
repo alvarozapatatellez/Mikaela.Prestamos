@@ -488,6 +488,9 @@
             TipoCuotaId = dto.TipoCuotaId,
             Plazo = dto.Plazo,
             TasaInteres = dto.TasaInteres,
+            TipoTasa = dto.TipoTasa,
+            MetodoInteres = dto.MetodoInteres,
+            FrecuenciaPago = dto.FrecuenciaPago,
             MonedaId = dto.MonedaId,
             TipoPrestamoId = dto.TipoPrestamoId,
             FirmaBase64 = dto.FirmaBase64,
@@ -499,6 +502,13 @@
         _tipoPrestamoId = dto.TipoPrestamoId;
         _tipoCuotaId = dto.TipoCuotaId;
 
+        if (dto.TipoTasa.HasValue)
+            _ultimoTipoTasa = (TipoTasa)dto.TipoTasa.Value;
+        if (dto.MetodoInteres.HasValue)
+            _ultimoMetodo = (MetodoInteres)dto.MetodoInteres.Value;
+        if (dto.FrecuenciaPago.HasValue)
+            _ultimaFrecuencia = (FrecuenciaPago)dto.FrecuenciaPago.Value;
+
         var moneda = _monedas?.FirstOrDefault(m => m.Id == dto.MonedaId);
         _simboloMoneda = moneda?.Simbolo ?? moneda?.Codigo ?? "C$";
 
@@ -509,10 +519,19 @@
 
         await CargarTasasDisponiblesAsync(dto.ClienteId.HasValue ? _clientes?.FirstOrDefault(c => c.Id == dto.ClienteId.Value)?.ClasificacionId : null);
 
-        if (SolicitudExistente is not null)
+        if (dto.TipoTasa.HasValue && dto.MetodoInteres.HasValue && dto.FrecuenciaPago.HasValue && dto.Plazo > 0)
         {
-            _formValid = true;
+            _simulacionAplicada = CalculadoraAvanzadaHelper.Simular(
+                dto.MontoSolicitado,
+                dto.TasaInteres,
+                dto.Plazo,
+                (MetodoInteres)dto.MetodoInteres.Value,
+                (FrecuenciaPago)dto.FrecuenciaPago.Value,
+                dto.CreatedAt,
+                (TipoTasa)dto.TipoTasa.Value);
         }
+
+        _formValid = true;
     }
 
     private async Task CargarTasasDisponiblesAsync(Guid? clasificacionId)
@@ -586,8 +605,12 @@
         if (!result.Canceled && result.Data is ResultadoSimulacion simulacion)
         {
             _simulacionAplicada = simulacion;
+            _model.MontoSolicitado = simulacion.MontoPrestamo;
             _model.Plazo = simulacion.CantidadCuotas;
-            _model.TasaInteres = simulacion.TasaInteres;
+            _model.TasaInteres = simulacion.TasaOriginal;
+            _model.TipoTasa = (int)simulacion.TipoTasa;
+            _model.MetodoInteres = (int)simulacion.Metodo;
+            _model.FrecuenciaPago = (int)simulacion.Frecuencia;
             _ultimoTipoTasa = simulacion.TipoTasa;
             _ultimoMetodo = simulacion.Metodo;
             _ultimaFrecuencia = simulacion.Frecuencia;
@@ -659,52 +682,55 @@
             if (!_form.IsValid) return;
         }
 
-        _model.TipoOperacion = _tipoOperacion;
-        _model.TipoCuotaId = _tipoCuotaId!.Value;
-        _model.TipoPrestamoId = _tipoPrestamoId!.Value;
+            _model.TipoOperacion = _tipoOperacion;
+            _model.TipoCuotaId = _tipoCuotaId!.Value;
+            _model.TipoPrestamoId = _tipoPrestamoId!.Value;
 
-        if (_tipoOperacion != "Renovacion" && !_esClienteExistente)
-        {
-            _model.ClienteId = null;
-            _model.PrestamoId = null;
-        }
-
-        if (SolicitudExistente is null)
-        {
-            MudDialog.Close(DialogResult.Ok(_model));
-            return;
-        }
-
-        if (!SoloLectura)
-        {
-            var updateRequest = new UpdateSolicitudCreditoRequest
+            if (_tipoOperacion != "Renovacion" && !_esClienteExistente)
             {
-                TipoOperacion = _model.TipoOperacion,
-                ClienteId = _model.ClienteId,
-                PrestamoId = _model.PrestamoId,
-                NombreSolicitante = _model.NombreSolicitante,
-                TipoDocumentoId = _model.TipoDocumentoId,
-                NumeroDocumento = _model.NumeroDocumento,
-                Direccion = _model.Direccion,
-                Telefono = _model.Telefono,
-                Email = _model.Email,
-                EstadoCivil = _model.EstadoCivil,
-                TiempoResidencia = _model.TiempoResidencia,
-                NombreConyugue = _model.NombreConyugue,
-                TelefonoConyugue = _model.TelefonoConyugue,
-                TieneNegocio = _model.TieneNegocio,
-                NombreNegocio = _model.NombreNegocio,
-                AntiguedadNegocioMeses = _model.AntiguedadNegocioMeses,
-                DireccionNegocio = _model.DireccionNegocio,
-                TelefonoNegocio = _model.TelefonoNegocio,
-                MontoSolicitado = _model.MontoSolicitado,
-                TipoCuotaId = _model.TipoCuotaId,
-                Plazo = _model.Plazo,
-                TasaInteres = _model.TasaInteres,
-                MonedaId = _model.MonedaId,
-                TipoPrestamoId = _model.TipoPrestamoId,
-                FirmaBase64 = _model.FirmaBase64,
-            };
+                _model.ClienteId = null;
+                _model.PrestamoId = null;
+            }
+
+            if (SolicitudExistente is null)
+            {
+                MudDialog.Close(DialogResult.Ok(_model));
+                return;
+            }
+
+            if (!SoloLectura)
+            {
+                var updateRequest = new UpdateSolicitudCreditoRequest
+                {
+                    TipoOperacion = _model.TipoOperacion,
+                    ClienteId = _model.ClienteId,
+                    PrestamoId = _model.PrestamoId,
+                    NombreSolicitante = _model.NombreSolicitante,
+                    TipoDocumentoId = _model.TipoDocumentoId,
+                    NumeroDocumento = _model.NumeroDocumento,
+                    Direccion = _model.Direccion,
+                    Telefono = _model.Telefono,
+                    Email = _model.Email,
+                    EstadoCivil = _model.EstadoCivil,
+                    TiempoResidencia = _model.TiempoResidencia,
+                    NombreConyugue = _model.NombreConyugue,
+                    TelefonoConyugue = _model.TelefonoConyugue,
+                    TieneNegocio = _model.TieneNegocio,
+                    NombreNegocio = _model.NombreNegocio,
+                    AntiguedadNegocioMeses = _model.AntiguedadNegocioMeses,
+                    DireccionNegocio = _model.DireccionNegocio,
+                    TelefonoNegocio = _model.TelefonoNegocio,
+                    MontoSolicitado = _model.MontoSolicitado,
+                    TipoCuotaId = _model.TipoCuotaId,
+                    Plazo = _model.Plazo,
+                    TasaInteres = _model.TasaInteres,
+                    TipoTasa = _model.TipoTasa,
+                    MetodoInteres = _model.MetodoInteres,
+                    FrecuenciaPago = _model.FrecuenciaPago,
+                    MonedaId = _model.MonedaId,
+                    TipoPrestamoId = _model.TipoPrestamoId,
+                    FirmaBase64 = _model.FirmaBase64,
+                };
 
             var updated = await SolicitudService.UpdateAsync(SolicitudExistente.Id, updateRequest);
             if (updated is not null)

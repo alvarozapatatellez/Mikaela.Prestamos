@@ -39,6 +39,9 @@ namespace Mikaela.Prestamos.UI.Shared.Models.DTOs
         public string TipoCuotaNombre { get; set; } = string.Empty;
         public int Plazo { get; set; }
         public decimal TasaInteres { get; set; }
+        public int? TipoTasa { get; set; }
+        public int? MetodoInteres { get; set; }
+        public int? FrecuenciaPago { get; set; }
         public Guid MonedaId { get; set; }
         public string MonedaCodigo { get; set; } = string.Empty;
         public string MonedaSimbolo { get; set; } = string.Empty;
@@ -93,6 +96,9 @@ namespace Mikaela.Prestamos.UI.Shared.Models.DTOs
         public Guid TipoCuotaId { get; set; }
         public int Plazo { get; set; }
         public decimal TasaInteres { get; set; }
+        public int? TipoTasa { get; set; }
+        public int? MetodoInteres { get; set; }
+        public int? FrecuenciaPago { get; set; }
         public Guid MonedaId { get; set; }
         public Guid TipoPrestamoId { get; set; }
 
@@ -130,6 +136,9 @@ namespace Mikaela.Prestamos.UI.Shared.Models.DTOs
         public Guid? TipoCuotaId { get; set; }
         public int? Plazo { get; set; }
         public decimal? TasaInteres { get; set; }
+        public int? TipoTasa { get; set; }
+        public int? MetodoInteres { get; set; }
+        public int? FrecuenciaPago { get; set; }
         public Guid? MonedaId { get; set; }
         public Guid? TipoPrestamoId { get; set; }
 

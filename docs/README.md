@@ -11,13 +11,14 @@ Este directorio contiene los casos de uso, roadmaps y decisiones técnicas del p
 | 3 | [SUPERVISORES.md](./SUPERVISORES.md) | **Completado** | Entidad `Supervisor` propia en Prestamos con tabla, perfil y usuario Auth. |
 | 4 | [CLIENTES.md](./CLIENTES.md) | **Completado** | Alta, baja, edición y consulta de clientes. Georreferenciación para mapas. |
 | 5 | [CONFIGURACION-PRESTAMOS.md](./CONFIGURACION-PRESTAMOS.md) | **Completado** | Configuración de productos de crédito, parámetros generales, reglas por clasificación, controles de tasa/plazo/monto. UI de clasificaciones/reglas completada. |
-| 6 | [SOLICITUDES.md](./SOLICITUDES.md) | **En progreso** | Solicitudes de préstamo, simulador avanzado, vencimiento, notificaciones, aprobación/rechazo y generación de préstamo. Pendiente: fotos de documentos. |
+| 6 | [SOLICITUDES.md](./SOLICITUDES.md) | **En progreso** | Solicitudes de préstamo, simulador avanzado, vencimiento, notificaciones, aprobación/rechazo y generación de préstamo. Pendiente: fotos de documentos, plantillas de documentos. |
 | 7 | [PRESTAMOS.md](./PRESTAMOS.md) | **Completado** | Administración de préstamos vigentes, plan de pagos, asignación de gestor y cálculo de mora. |
 | 8 | [PAGOS.md](./PAGOS.md) | **Completado** | Registro de pagos, distribución en cuotas, recibos y anulaciones. |
 | 9 | [COBRANZA.md](./COBRANZA.md) | **Completado** | Dashboard de cobranza, gestiones, asignación de cuentas y compromisos de pago. |
 | 10 | [RUTAS.md](./RUTAS.md) | **Completado** | Creación y ejecución de rutas de visita. Visitas a clientes con inicio/fin. |
-| 11 | [TORRE-CONTROL.md](./TORRE-CONTROL.md) | **PENDIENTE** | Dashboard web de supervisión en tiempo real: mapa, actividades, alertas, recorridos y reportes. |
-| 12 | [ROADMAP-MAUI-TORRE-CONTROL.md](./ROADMAP-MAUI-TORRE-CONTROL.md) | **En progreso** | Roadmap técnico MAUI offline-first + Torre de Control. Fase 0 completada, Fase 1 en cola. |
+| 11 | [PLANTILLAS-DOCUMENTOS.md](./PLANTILLAS-DOCUMENTOS.md) | **PENDIENTE** | Generación de documentos: Solicitud de Crédito, Recibo de Desembolso y Contrato con Garantía Mobiliaria. Plantillas con datos dinámicos y vista previa. |
+| 12 | [TORRE-CONTROL.md](./TORRE-CONTROL.md) | **PENDIENTE** | Dashboard web de supervisión en tiempo real: mapa, actividades, alertas, recorridos y reportes. |
+| 13 | [ROADMAP-MAUI-TORRE-CONTROL.md](./ROADMAP-MAUI-TORRE-CONTROL.md) | **En progreso** | Roadmap técnico MAUI offline-first + Torre de Control. Fase 0 completada, Fase 1 en cola. |
 
 ## Leyenda de Estados
 
@@ -107,8 +108,9 @@ FASE 1 ✅  Gestión + Cobranza + Rutas (completado)
 FASE 2 ✅  Simulador Avanzado de Crédito (completado)
 FASE 3 ✅  Vencimiento + Notificaciones + Tasas por Clasificación (completado, pendiente RF15 fotos)
 FASE 4 🔄  Pruebas web + Cookie fix (en progreso)
-FASE 5 📋  Torre de Control
-FASE 6 📋  MAUI Offline-First
+FASE 5 📋  Plantillas de Documentos
+FASE 6 📋  Torre de Control
+FASE 7 📋  MAUI Offline-First
 ```
 
 > **Regla:** Completar una fase antes de pasar a la siguiente. Cada fase puede tener tareas paralelas dentro de ella, pero no mezclar fases.

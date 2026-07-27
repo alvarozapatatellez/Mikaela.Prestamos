@@ -41,6 +41,9 @@ namespace Mikaela.Prestamos.Core.Domain.Entities
         public TipoCuota TipoCuota { get; set; } = null!;
         public int Plazo { get; set; }
         public decimal TasaInteres { get; set; }
+        public int? TipoTasa { get; set; }
+        public int? MetodoInteres { get; set; }
+        public int? FrecuenciaPago { get; set; }
         public Guid MonedaId { get; set; }
         public Moneda Moneda { get; set; } = null!;
         public Guid TipoPrestamoId { get; set; }

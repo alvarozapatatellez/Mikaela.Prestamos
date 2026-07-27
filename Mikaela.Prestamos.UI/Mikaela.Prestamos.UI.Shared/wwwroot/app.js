@@ -87,9 +87,12 @@ window.appInterop = {
         var canvas = document.getElementById(canvasId);
         if (!canvas) return '';
         var ctx = canvas.getContext('2d');
-        var pixel = ctx.getImageData(0, 0, 1, 1).data;
-        if (pixel[3] === 0) return '';
-        return canvas.toDataURL('image/png');
+        var imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        var data = imageData.data;
+        for (var i = 3; i < data.length; i += 4) {
+            if (data[i] !== 0) return canvas.toDataURL('image/png');
+        }
+        return '';
     },
 
     clearCanvas: function (canvasId) {

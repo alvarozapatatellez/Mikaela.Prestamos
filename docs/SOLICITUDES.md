@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |-------|-------|
-| **Estado** | **En progreso** (core implementado; pendiente RF15 fotos de documentos) |
+| **Estado** | **En progreso** (core implementado; pendiente RF15 fotos, plantillas de documentos) |
 | **Módulo** | Gestión |
 | **Página** | `/solicitudes` |
 | **Permisos clave** | `Solicitudes.Read`, `Solicitudes.Create`, `Solicitudes.Update`, `Solicitudes.Submit`, `Solicitudes.Approve`, `Solicitudes.Reject`, `Solicitudes.Assign` |
