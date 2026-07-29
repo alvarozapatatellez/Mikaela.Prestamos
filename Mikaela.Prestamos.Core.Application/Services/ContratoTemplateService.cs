@@ -47,6 +47,8 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 Nombre = request.Nombre,
                 Descripcion = request.Descripcion,
                 TipoContrato = request.TipoContrato,
+                TipoPlantilla = request.TipoPlantilla,
+                ModuloAplicacion = request.ModuloAplicacion,
                 ContenidoPlantilla = request.ContenidoPlantilla,
                 EstaActiva = request.EstaActiva,
                 Orden = request.Orden,
@@ -67,6 +69,8 @@ namespace Mikaela.Prestamos.Core.Application.Services
             if (request.Nombre is not null) entity.Nombre = request.Nombre;
             if (request.Descripcion is not null) entity.Descripcion = request.Descripcion;
             if (request.TipoContrato is not null) entity.TipoContrato = request.TipoContrato;
+            if (request.TipoPlantilla is not null) entity.TipoPlantilla = request.TipoPlantilla;
+            if (request.ModuloAplicacion is not null) entity.ModuloAplicacion = request.ModuloAplicacion;
             if (request.ContenidoPlantilla is not null) entity.ContenidoPlantilla = request.ContenidoPlantilla;
             if (request.EstaActiva.HasValue) entity.EstaActiva = request.EstaActiva.Value;
             if (request.Orden.HasValue) entity.Orden = request.Orden.Value;
@@ -101,6 +105,8 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 Nombre = t.Nombre,
                 Descripcion = t.Descripcion,
                 TipoContrato = t.TipoContrato,
+                TipoPlantilla = t.TipoPlantilla,
+                ModuloAplicacion = t.ModuloAplicacion,
                 ContenidoPlantilla = t.ContenidoPlantilla,
                 EstaActiva = t.EstaActiva,
                 Orden = t.Orden,

@@ -6,6 +6,8 @@ namespace Mikaela.Prestamos.Core.Application.DTOs
         public string Nombre { get; set; } = string.Empty;
         public string Descripcion { get; set; } = string.Empty;
         public string TipoContrato { get; set; } = string.Empty;
+        public string TipoPlantilla { get; set; } = "Contrato";
+        public string ModuloAplicacion { get; set; } = "Prestamos";
         public string ContenidoPlantilla { get; set; } = string.Empty;
         public bool EstaActiva { get; set; }
         public int Orden { get; set; }
@@ -17,6 +19,8 @@ namespace Mikaela.Prestamos.Core.Application.DTOs
         public string Nombre { get; set; } = string.Empty;
         public string Descripcion { get; set; } = string.Empty;
         public string TipoContrato { get; set; } = string.Empty;
+        public string TipoPlantilla { get; set; } = "Contrato";
+        public string ModuloAplicacion { get; set; } = "Prestamos";
         public string ContenidoPlantilla { get; set; } = string.Empty;
         public bool EstaActiva { get; set; } = true;
         public int Orden { get; set; } = 0;
@@ -27,6 +31,8 @@ namespace Mikaela.Prestamos.Core.Application.DTOs
         public string? Nombre { get; set; }
         public string? Descripcion { get; set; }
         public string? TipoContrato { get; set; }
+        public string? TipoPlantilla { get; set; }
+        public string? ModuloAplicacion { get; set; }
         public string? ContenidoPlantilla { get; set; }
         public bool? EstaActiva { get; set; }
         public int? Orden { get; set; }

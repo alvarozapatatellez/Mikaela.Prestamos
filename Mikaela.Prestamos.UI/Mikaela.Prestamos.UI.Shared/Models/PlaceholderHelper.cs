@@ -1,0 +1,107 @@
+namespace Mikaela.Prestamos.UI.Shared.Models
+{
+    public class PlaceholderGroup
+    {
+        public string Category { get; set; } = string.Empty;
+        public List<PlaceholderItem> Items { get; set; } = [];
+    }
+
+    public class PlaceholderItem
+    {
+        public string Label { get; set; } = string.Empty;
+        public string Value { get; set; } = string.Empty;
+    }
+
+    public static class PlaceholderHelper
+    {
+        public static readonly List<PlaceholderGroup> ContractPlaceholders =
+        [
+            new()
+            {
+                Category = "Empresa / Acreedor",
+                Items =
+                [
+                    new() { Label = "Nombre de la Empresa", Value = "{{nombre_empresa}}" },
+                    new() { Label = "Slogan", Value = "{{slogan_empresa}}" },
+                    new() { Label = "Nombre del Acreedor", Value = "{{acreedor_nombre}}" },
+                    new() { Label = "Cédula del Acreedor", Value = "{{acreedor_cedula}}" },
+                    new() { Label = "Domicilio del Acreedor", Value = "{{acreedor_domicilio}}" },
+                ]
+            },
+            new()
+            {
+                Category = "Deudor",
+                Items =
+                [
+                    new() { Label = "Nombre del Deudor", Value = "{{deudor_nombre}}" },
+                    new() { Label = "Cédula del Deudor", Value = "{{deudor_cedula}}" },
+                    new() { Label = "Estado Civil", Value = "{{deudor_estado_civil}}" },
+                    new() { Label = "Profesión / Oficio", Value = "{{deudor_profesion}}" },
+                    new() { Label = "Domicilio del Deudor", Value = "{{deudor_domicilio}}" },
+                ]
+            },
+            new()
+            {
+                Category = "Monto y Cuotas",
+                Items =
+                [
+                    new() { Label = "Monto (número)", Value = "{{monto_numero}}" },
+                    new() { Label = "Monto (letras)", Value = "{{monto_letras}}" },
+                    new() { Label = "Cuota (número)", Value = "{{cuota_numero}}" },
+                    new() { Label = "Cuota (letras)", Value = "{{cuota_letras}}" },
+                    new() { Label = "Tipo de Cuota", Value = "{{tipo_cuota}}" },
+                    new() { Label = "Períodos", Value = "{{periodos}}" },
+                ]
+            },
+            new()
+            {
+                Category = "Intereses",
+                Items =
+                [
+                    new() { Label = "Interés Corriente %", Value = "{{interes_corriente}}" },
+                    new() { Label = "Interés Moratorio %", Value = "{{interes_moratorio}}" },
+                ]
+            },
+            new()
+            {
+                Category = "Fechas",
+                Items =
+                [
+                    new() { Label = "Ciudad", Value = "{{ciudad}}" },
+                    new() { Label = "Día", Value = "{{dia}}" },
+                    new() { Label = "Mes", Value = "{{mes}}" },
+                    new() { Label = "Año", Value = "{{anio}}" },
+                    new() { Label = "Fecha de Inicio", Value = "{{fecha_inicio}}" },
+                    new() { Label = "Fecha de Fin", Value = "{{fecha_fin}}" },
+                ]
+            },
+            new()
+            {
+                Category = "Garantías",
+                Items =
+                [
+                    new() { Label = "Ubicación Casa", Value = "{{ubicacion_casa}}" },
+                    new() { Label = "Ubicación Negocio", Value = "{{ubicacion_negocio}}" },
+                    new() { Label = "Tabla de Bienes", Value = "{{tabla_bienes}}" },
+                ]
+            },
+            new()
+            {
+                Category = "Especiales",
+                Items =
+                [
+                    new() { Label = "Nota de Renovación", Value = "{{renovacion_nota}}" },
+                ]
+            },
+        ];
+
+        public static List<PlaceholderGroup> GetPlaceholders(string tipoPlantilla, string moduloAplicacion)
+        {
+            return (tipoPlantilla, moduloAplicacion) switch
+            {
+                ("Contrato", "Prestamos") => ContractPlaceholders,
+                _ => ContractPlaceholders,
+            };
+        }
+    }
+}

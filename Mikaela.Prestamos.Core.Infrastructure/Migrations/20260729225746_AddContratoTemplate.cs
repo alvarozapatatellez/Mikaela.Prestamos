@@ -117,6 +117,8 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Migrations
                     nombre = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
                     descripcion = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: false),
                     tipo_contrato = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false),
+                    tipo_plantilla = table.Column<string>(type: "character varying(50)", maxLength: 50, nullable: false, defaultValue: "Contrato"),
+                    modulo_aplicacion = table.Column<string>(type: "character varying(50)", maxLength: 50, nullable: false, defaultValue: "Prestamos"),
                     contenido_plantilla = table.Column<string>(type: "text", nullable: false),
                     esta_activa = table.Column<bool>(type: "boolean", nullable: false),
                     orden = table.Column<int>(type: "integer", nullable: false),

@@ -408,6 +408,8 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence
                 Nombre = "Contrato de Préstamo Personal",
                 Descripcion = "Plantilla predeterminada para préstamos personales con garantía mobiliaria",
                 TipoContrato = "Personal",
+                TipoPlantilla = "Contrato",
+                ModuloAplicacion = "Prestamos",
                 ContenidoPlantilla = DefaultContractTemplate.Html,
                 EstaActiva = true,
                 Orden = 1,

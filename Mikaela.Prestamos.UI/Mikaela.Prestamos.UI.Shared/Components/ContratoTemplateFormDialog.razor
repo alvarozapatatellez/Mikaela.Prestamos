@@ -1,9 +1,9 @@
-@using Mikaela.Prestamos.UI.Shared.Models.DTOs
+@using Mikaela.Prestamos.UI.Shared.Models
 @inject IContratoTemplateService TemplateService
 
 <MudDialog>
     <TitleContent>
-        <MudText Typo="Typo.h5">@(Item is null ? "Nueva Plantilla de Contrato" : "Editar Plantilla de Contrato")</MudText>
+        <MudText Typo="Typo.h5">@(Item is null ? "Nueva Plantilla" : "Editar Plantilla")</MudText>
     </TitleContent>
     <DialogContent>
         <MudForm @ref="_form" @bind-IsValid="_formValid">
@@ -17,26 +17,55 @@
                               Label="Descripción"
                               Variant="Variant.Outlined"
                               Lines="2" />
-                <MudTextField @bind-Value="_model.TipoContrato"
-                              Label="Tipo de Contrato"
-                              Variant="Variant.Outlined"
-                              Required="true"
-                              RequiredError="El tipo de contrato es requerido"
-                              HelperText="Corresponde al nombre del Tipo de Préstamo (ej: CreditoPersonal)" />
-                <MudTextField @bind-Value="_model.ContenidoPlantilla"
-                              Label="Plantilla HTML"
-                              Variant="Variant.Outlined"
-                              Lines="12"
-                              Required="true"
-                              RequiredError="El contenido de la plantilla es requerido"
-                              HelperText="Use {{placeholders}} como {{cliente_nombre}}, {{monto}}, {{tabla_bienes}}, etc." />
-                <MudSwitch @bind-Value="_model.EstaActiva"
-                           Label="Activa"
-                           Color="Color.Primary" />
-                <MudNumericField @bind-Value="_model.Orden"
-                                 Label="Orden"
-                                 Variant="Variant.Outlined"
-                                 Min="0" />
+                <MudStack Spacing="3" Row="true">
+                    <MudSelect @bind-Value="_model.TipoPlantilla"
+                               Label="Tipo de Plantilla"
+                               Variant="Variant.Outlined"
+                               Required="true"
+                               RequiredError="Seleccione un tipo"
+                               Style="min-width: 200px;">
+                        @foreach (var t in _tipoPlantillaOptions)
+                        {
+                            <MudSelectItem Value="@t">@t</MudSelectItem>
+                        }
+                    </MudSelect>
+                    <MudSelect @bind-Value="_model.ModuloAplicacion"
+                               Label="Módulo"
+                               Variant="Variant.Outlined"
+                               Required="true"
+                               RequiredError="Seleccione un módulo"
+                               Style="min-width: 200px;">
+                        @foreach (var m in _moduloOptions)
+                        {
+                            <MudSelectItem Value="@m">@m</MudSelectItem>
+                        }
+                    </MudSelect>
+                    <MudTextField @bind-Value="_model.TipoContrato"
+                                  Label="Tipo de Contrato"
+                                  Variant="Variant.Outlined"
+                                  Required="true"
+                                  RequiredError="El tipo de contrato es requerido"
+                                  HelperText="Ej: CreditoPersonal, CreditoHipotecario"
+                                  Style="min-width: 200px;" />
+                </MudStack>
+                <MudText Typo="Typo.body2" Class="mt-2">
+                    <MudIcon Icon="@Icons.Material.Filled.Code" Size="Size.Small" />
+                    Editor de Plantilla
+                </MudText>
+                <RichTextEditor @ref="_editor"
+                                @bind-Value="_model.ContenidoPlantilla"
+                                Placeholders="_placeholders"
+                                Height="350px" />
+                <MudStack Spacing="3" Row="true" AlignItems="AlignItems.Center">
+                    <MudSwitch @bind-Value="_model.EstaActiva"
+                               Label="Activa"
+                               Color="Color.Primary" />
+                    <MudNumericField @bind-Value="_model.Orden"
+                                     Label="Orden"
+                                     Variant="Variant.Outlined"
+                                     Min="0"
+                                     Style="max-width: 120px;" />
+                </MudStack>
             </MudStack>
         </MudForm>
     </DialogContent>
@@ -51,6 +80,10 @@
 
     private MudForm? _form;
     private bool _formValid;
+    private RichTextEditor _editor = null!;
+    private readonly List<string> _tipoPlantillaOptions = ["Contrato", "Reporte", "Carta", "General"];
+    private readonly List<string> _moduloOptions = ["Prestamos", "Cobranza", "General"];
+    private List<PlaceholderGroup> _placeholders = [];
 
     [Parameter] public ContratoTemplateDto? Item { get; set; }
 
@@ -58,6 +91,8 @@
 
     protected override async Task OnInitializedAsync()
     {
+        _placeholders = PlaceholderHelper.GetPlaceholders("Contrato", "Prestamos");
+
         if (Item is not null)
         {
             _model = new ContratoTemplateFormModel
@@ -65,6 +100,8 @@
                 Nombre = Item.Nombre,
                 Descripcion = Item.Descripcion,
                 TipoContrato = Item.TipoContrato,
+                TipoPlantilla = Item.TipoPlantilla,
+                ModuloAplicacion = Item.ModuloAplicacion,
                 ContenidoPlantilla = Item.ContenidoPlantilla,
                 EstaActiva = Item.EstaActiva,
                 Orden = Item.Orden,
@@ -80,8 +117,11 @@
 
     private void Cancel() => MudDialog.Cancel();
 
-    private void Save()
+    private async void Save()
     {
+        var html = await _editor.GetContentAsync();
+        _model.ContenidoPlantilla = html ?? string.Empty;
+
         if (Item is null)
         {
             MudDialog.Close(DialogResult.Ok(new CreateContratoTemplateRequest
@@ -89,6 +129,8 @@
                 Nombre = _model.Nombre,
                 Descripcion = _model.Descripcion,
                 TipoContrato = _model.TipoContrato,
+                TipoPlantilla = _model.TipoPlantilla,
+                ModuloAplicacion = _model.ModuloAplicacion,
                 ContenidoPlantilla = _model.ContenidoPlantilla,
                 EstaActiva = _model.EstaActiva,
                 Orden = _model.Orden,
@@ -101,6 +143,8 @@
                 Nombre = _model.Nombre,
                 Descripcion = _model.Descripcion,
                 TipoContrato = _model.TipoContrato,
+                TipoPlantilla = _model.TipoPlantilla,
+                ModuloAplicacion = _model.ModuloAplicacion,
                 ContenidoPlantilla = _model.ContenidoPlantilla,
                 EstaActiva = _model.EstaActiva,
                 Orden = _model.Orden,
@@ -113,6 +157,8 @@
         public string Nombre { get; set; } = string.Empty;
         public string Descripcion { get; set; } = string.Empty;
         public string TipoContrato { get; set; } = string.Empty;
+        public string TipoPlantilla { get; set; } = "Contrato";
+        public string ModuloAplicacion { get; set; } = "Prestamos";
         public string ContenidoPlantilla { get; set; } = string.Empty;
         public bool EstaActiva { get; set; } = true;
         public int Orden { get; set; } = 0;
