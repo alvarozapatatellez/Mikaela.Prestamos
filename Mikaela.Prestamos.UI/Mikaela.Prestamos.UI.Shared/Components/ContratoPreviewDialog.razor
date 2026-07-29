@@ -1,0 +1,110 @@
+@inject IContratoTemplateService TemplateService
+
+<MudDialog>
+    <TitleContent>
+        <MudText Typo="Typo.h6">
+            <MudIcon Icon="@Icons.Material.Filled.Preview" Class="mr-2" />
+            Vista Previa — @TemplateNombre
+        </MudText>
+    </TitleContent>
+    <DialogContent>
+        @if (_isLoading)
+        {
+            <MudProgressCircular Indeterminate="true" />
+        }
+        else if (!string.IsNullOrEmpty(_previewHtml))
+        {
+            <div style="border: 1px solid #ddd; border-radius: 4px; padding: 10px; background: white; overflow-y: auto; max-height: 70vh;">
+                @((MarkupString)_previewHtml)
+            </div>
+        }
+        else
+        {
+            <MudAlert Severity="Severity.Info">No se pudo generar la vista previa.</MudAlert>
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton Variant="Variant.Text" OnClick="Close">Cerrar</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    [Parameter] public string TemplateHtml { get; set; } = string.Empty;
+    [Parameter] public string TemplateNombre { get; set; } = string.Empty;
+
+    private string _previewHtml = string.Empty;
+    private bool _isLoading = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _isLoading = true;
+
+        // Usar la plantilla tal cual con datos de ejemplo
+        // En el futuro se puede conectar a un endpoint que genere preview con datos reales
+        _previewHtml = ReplacePlaceholdersWithSampleData(TemplateHtml);
+
+        _isLoading = false;
+    }
+
+    private static string ReplacePlaceholdersWithSampleData(string html)
+    {
+        var sampleData = new Dictionary<string, string>
+        {
+            ["nombre_empresa"] = "MerakodeSoft",
+            ["slogan_empresa"] = "Soluciones Financieras",
+            ["renovacion_nota"] = "",
+            ["acreedor_nombre"] = "Representante Legal AL INSTANTE",
+            ["acreedor_cedula"] = "000-000000-0000X",
+            ["acreedor_domicilio"] = "Chinandega, Nicaragua",
+            ["deudor_nombre"] = "Juan Carlos Pérez López",
+            ["deudor_cedula"] = "001-120590-0001A",
+            ["deudor_estado_civil"] = "Soltero",
+            ["deudor_profesion"] = "Comerciante",
+            ["deudor_domicilio"] = "Chinandega, Nicaragua",
+            ["monto_numero"] = "C$ 50,000.00",
+            ["monto_letras"] = "Cincuenta Mil",
+            ["interes_corriente"] = "2.50",
+            ["interes_moratorio"] = "5.00",
+            ["cuota_numero"] = "C$ 3,500.00",
+            ["cuota_letras"] = "Tres Mil Quinientos",
+            ["tipo_cuota"] = "Mensual",
+            ["periodos"] = "24",
+            ["plazo"] = "24 mensual",
+            ["fecha_inicio"] = DateTime.Now.ToString("dd/MM/yyyy"),
+            ["fecha_fin"] = DateTime.Now.AddMonths(24).ToString("dd/MM/yyyy"),
+            ["ciudad"] = "Chinandega",
+            ["dia"] = DateTime.Now.Day.ToString(),
+            ["mes"] = "julio",
+            ["anio"] = DateTime.Now.Year.ToString(),
+            ["ubicacion_casa"] = "☑",
+            ["ubicacion_negocio"] = "☐",
+            ["suma_total"] = "C$ 15,000.00",
+            ["tabla_bienes"] = GenerarTablaBienesEjemplo(),
+        };
+
+        var result = html;
+        foreach (var kvp in sampleData)
+            result = result.Replace($"{{{{{kvp.Key}}}}}", kvp.Value);
+
+        return result;
+    }
+
+    private static string GenerarTablaBienesEjemplo()
+    {
+        return """
+        <table style='width: 100%; border-collapse: collapse; margin-top: 10px;' border='1' cellpadding='5'>
+        <thead style='background-color: #f0f0f0;'><tr><th>Item</th><th>Descripción</th><th>Marca/Modelo</th><th>Valor Estimado</th><th>Nuevo</th><th>Usado</th></tr></thead>
+        <tbody>
+        <tr><td>1</td><td>Televisor LED 55"</td><td>Samsung UN55TU7000</td><td style='text-align: right;'>C$ 12,000.00</td><td style='text-align: center;'>☑</td><td style='text-align: center;'>☐</td></tr>
+        <tr><td>2</td><td>Refrigeradora</td><td>Whirlpool WRS325SDHZ</td><td style='text-align: right;'>C$ 18,000.00</td><td style='text-align: center;'>☐</td><td style='text-align: center;'>☑</td></tr>
+        <tr><td>3</td><td>Laptop</td><td>HP Pavilion 15</td><td style='text-align: right;'>C$ 15,000.00</td><td style='text-align: center;'>☑</td><td style='text-align: center;'>☐</td></tr>
+        <tr style='font-weight: bold;'><td colspan='3'>SUMA TOTAL ESTIMADA</td><td style='text-align: right;'>C$ 45,000.00</td><td colspan='2'></td></tr>
+        </tbody>
+        </table>
+        """;
+    }
+
+    private void Close() => MudDialog.Cancel();
+}

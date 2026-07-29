@@ -3,11 +3,8 @@
 @inject IContratoTemplateService TemplateService
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
-@inject NavigationManager Navigation
 
 <PageTitle>Plantillas de Contrato</PageTitle>
-
-<MudLink Href="/contrato-templates" StartIcon="@Icons.Material.Filled.Description" EndIcon="@Icons.Material.Filled.OpenInNew" Typo="Typo.body2" Class="mb-4 d-block">/contrato-templates</MudLink>
 
 <MudPaper Elevation="2" Class="mt-3 pt-2">
     <MudDataGrid Items="@_filteredItems"
@@ -43,8 +40,22 @@
         </ToolBarContent>
         <Columns>
             <PropertyColumn Property="x => x.Nombre" Title="Nombre" />
+            <PropertyColumn Property="x => x.TipoPlantilla" Title="Tipo">
+                <CellTemplate>
+                    <MudChip T="string" Size="Size.Small" Color="Color.Info" Variant="Variant.Outlined">
+                        @context.Item.TipoPlantilla
+                    </MudChip>
+                </CellTemplate>
+            </PropertyColumn>
+            <PropertyColumn Property="x => x.ModuloAplicacion" Title="Módulo">
+                <CellTemplate>
+                    <MudChip T="string" Size="Size.Small" Color="Color.Secondary" Variant="Variant.Outlined">
+                        @context.Item.ModuloAplicacion
+                    </MudChip>
+                </CellTemplate>
+            </PropertyColumn>
             <PropertyColumn Property="x => x.TipoContrato" Title="Tipo Contrato" />
-            <PropertyColumn Property="x => x.Descripcion" Title="Descripción" />
+            <PropertyColumn Property="x => x.Descripcion" Title="Descripción" MaxWidth="200px" />
             <TemplateColumn Title="Activa">
                 <CellTemplate>
                     <MudChip T="string" Size="Size.Small"
@@ -55,27 +66,32 @@
                 </CellTemplate>
             </TemplateColumn>
             <PropertyColumn Property="x => x.Orden" Title="Orden" />
-            <PropertyColumn Property="x => x.CreatedAt" Title="Creado">
-                <CellTemplate>
-                    @context.Item.CreatedAt.ToString("dd/MM/yyyy")
-                </CellTemplate>
-            </PropertyColumn>
             <TemplateColumn Title="Acciones">
                 <CellTemplate Context="row">
                     @{
                         var item = row.Item;
                     }
+                    <MudTooltip Text="Vista previa">
+                        <MudIconButton Icon="@Icons.Material.Filled.Preview" Size="Size.Small" Color="Color.Info"
+                                       OnClick="() => OpenPreview(item)" Title="Vista previa" />
+                    </MudTooltip>
                     <AuthorizeView Policy="Contratos.Update" Context="authEdit">
-                        <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" Color="Color.Primary" OnClick="() => OpenEditDialog(item)" Title="Editar" />
+                        <MudTooltip Text="Editar">
+                            <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" Color="Color.Primary"
+                                           OnClick="() => OpenEditDialog(item)" Title="Editar" />
+                        </MudTooltip>
                     </AuthorizeView>
                     <AuthorizeView Policy="Contratos.Delete" Context="authDelete">
-                        <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" OnClick="() => ConfirmDelete(item)" Title="Eliminar" />
+                        <MudTooltip Text="Eliminar">
+                            <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error"
+                                           OnClick="() => ConfirmDelete(item)" Title="Eliminar" />
+                        </MudTooltip>
                     </AuthorizeView>
                 </CellTemplate>
             </TemplateColumn>
         </Columns>
         <NoRecordsContent>
-            <MudText Class="pa-4" Align="Align.Center">No se encontraron registros</MudText>
+            <MudText Class="pa-4" Align="Align.Center">No se encontraron plantillas</MudText>
         </NoRecordsContent>
         <PagerContent>
             <MudDataGridPager T="ContratoTemplateDto" />
@@ -85,7 +101,7 @@
 
 @code {
     private MudDataGrid<ContratoTemplateDto>? _grid;
-    private List<ContratoTemplateDto> _items = new();
+    private List<ContratoTemplateDto> _items = [];
     private string? _searchString;
     private bool _isLoading;
 
@@ -94,6 +110,8 @@
         : _items.Where(x =>
             (x.Nombre?.Contains(_searchString, StringComparison.OrdinalIgnoreCase) ?? false) ||
             (x.TipoContrato?.Contains(_searchString, StringComparison.OrdinalIgnoreCase) ?? false) ||
+            (x.TipoPlantilla?.Contains(_searchString, StringComparison.OrdinalIgnoreCase) ?? false) ||
+            (x.ModuloAplicacion?.Contains(_searchString, StringComparison.OrdinalIgnoreCase) ?? false) ||
             (x.Descripcion?.Contains(_searchString, StringComparison.OrdinalIgnoreCase) ?? false));
 
     protected override async Task OnInitializedAsync()
@@ -108,12 +126,9 @@
         _isLoading = false;
     }
 
-    private async Task ReloadGrid()
-    {
-        await LoadData();
-    }
+    private async Task ReloadGrid() => await LoadData();
 
-    private async Task OnSearchChanged(string? value)
+    private void OnSearchChanged(string? value)
     {
         _searchString = value;
         StateHasChanged();
@@ -121,8 +136,8 @@
 
     private async Task OpenCreateDialog()
     {
-        var options = new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true };
-        var dialog = await DialogService.ShowAsync<ContratoTemplateFormDialog>("Nueva Plantilla de Contrato", options);
+        var options = new DialogOptions { MaxWidth = MaxWidth.Large, FullWidth = true };
+        var dialog = await DialogService.ShowAsync<ContratoTemplateFormDialog>("Nueva Plantilla", options);
         var result = await dialog.Result;
         if (!result.Canceled && result.Data is CreateContratoTemplateRequest request)
         {
@@ -138,8 +153,8 @@
     private async Task OpenEditDialog(ContratoTemplateDto item)
     {
         var parameters = new DialogParameters { ["Item"] = item };
-        var options = new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true };
-        var dialog = await DialogService.ShowAsync<ContratoTemplateFormDialog>("Editar Plantilla de Contrato", parameters, options);
+        var options = new DialogOptions { MaxWidth = MaxWidth.Large, FullWidth = true };
+        var dialog = await DialogService.ShowAsync<ContratoTemplateFormDialog>("Editar Plantilla", parameters, options);
         var result = await dialog.Result;
         if (!result.Canceled && result.Data is UpdateContratoTemplateRequest request)
         {
@@ -152,13 +167,35 @@
         }
     }
 
+    private async Task OpenPreview(ContratoTemplateDto item)
+    {
+        var parameters = new DialogParameters
+        {
+            ["TemplateHtml"] = item.ContenidoPlantilla,
+            ["TemplateNombre"] = item.Nombre,
+        };
+        var options = new DialogOptions { MaxWidth = MaxWidth.Large, FullWidth = true };
+        await DialogService.ShowAsync<ContratoPreviewDialog>($"Vista Previa — {item.Nombre}", parameters, options);
+    }
+
     private async Task ConfirmDelete(ContratoTemplateDto item)
     {
-        var result = await TemplateService.DeleteAsync(item.Id);
-        if (result)
+        var parameters = new DialogParameters
         {
-            Snackbar.Add("Plantilla eliminada exitosamente", Severity.Success);
-            await LoadData();
+            ["Title"] = "Confirmar eliminación",
+            ["Message"] = $"¿Está seguro que desea eliminar la plantilla \"{item.Nombre}\"?",
+        };
+        var options = new DialogOptions { MaxWidth = MaxWidth.Small };
+        var dialog = await DialogService.ShowAsync<ConfirmDialog>("Eliminar Plantilla", parameters, options);
+        var result = await dialog.Result;
+        if (result is not null && !result.Canceled)
+        {
+            var deleted = await TemplateService.DeleteAsync(item.Id);
+            if (deleted)
+            {
+                Snackbar.Add("Plantilla eliminada exitosamente", Severity.Success);
+                await LoadData();
+            }
         }
     }
 }
