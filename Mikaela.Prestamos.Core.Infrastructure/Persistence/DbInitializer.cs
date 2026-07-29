@@ -84,8 +84,10 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence
             ]);
 
             SeedCatalog(db.EstadosGestionCobranza, tenantId, [
-                new() { Nombre = "AlDía", Descripcion = "Cliente al día en sus pagos" },
+                new() { Nombre = "PendienteDesembolso", Descripcion = "Solicitud aprobada, gestor debe entregar el desembolso" },
+                new() { Nombre = "AlDía", Descripcion = "Desembolso entregado, cliente al día en sus pagos" },
                 new() { Nombre = "EnMora", Descripcion = "Cliente con cuotas vencidas" },
+                new() { Nombre = "Refinanciado", Descripcion = "Préstamo refinanciado, la deuda se trasladó a un nuevo préstamo" },
                 new() { Nombre = "Castigado", Descripcion = "Cartera castigada" },
             ]);
 

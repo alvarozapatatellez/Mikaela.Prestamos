@@ -124,3 +124,7 @@ FASE 7 📋  MAUI Offline-First
 ```
 
 > **Regla:** Completar una fase antes de pasar a la siguiente. Cada fase puede tener tareas paralelas dentro de ella, pero no mezclar fases.
+
+## Notas
+
+- **Futuro**: el menú "Cobranza" se renombrará a "Gestión de Cartera" para reflejar que cubre todo el ciclo post-aprobación (desembolso, gestión diaria, mora, refinanciación).

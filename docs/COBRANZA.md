@@ -61,22 +61,32 @@ Gestionar el ciclo de vida completo del préstamo después de la aprobación: de
     vinculada al préstamo actual.
 ```
 
-> La `GestionCobranza` se crea automáticamente al aprobar una `SolicitudCredito`, con estado inicial `AlDía`, el `GestorId` y `GestorNombre` propagados desde la solicitud. Junto con ella se crea el primer `RegistroGestion` ("Desembolso pendiente") y una `AgendaGestion` en la `FechaDesembolso`.
+> La `GestionCobranza` se crea automáticamente al aprobar una `SolicitudCredito`, con estado inicial `PendienteDesembolso`, el `GestorId` y `GestorNombre` propagados desde la solicitud. Junto con ella se crea el primer `RegistroGestion` ("Desembolso pendiente") y una `AgendaGestion` en la `FechaDesembolso`.
 
-## 5. Reglas de Negocio
+## 5. Estados de Gestión de Cartera
+
+| Estado | Descripción | Transición |
+|--------|-------------|------------|
+| **PendienteDesembolso** | Solicitud aprobada, gestor debe entregar el desembolso | → AlDía (gestor marca desembolso realizado) |
+| **AlDía** | Desembolso entregado, cliente pagando puntualmente | → EnMora (cuota vencida sin pago) |
+| **EnMora** | Una o más cuotas vencidas | → AlDía (se ponen al día) / Refinanciado / Castigado |
+| **Refinanciado** | Deuda trasladada a un nuevo préstamo | Estado terminal |
+| **Castigado** | Cartera incobrable | Estado terminal |
+
+## 6. Reglas de Negocio
 
 - Un gestor solo ve las cuentas que le están asignadas, salvo que tenga permiso `Cobranza.ReadAll`.
 - Un supervisor ve las cuentas de sus subordinados.
 - Cada gestión debe tener tipo, resultado y observación.
 - El compromiso de pago genera una alerta si no se cumple.
 - Al aprobar una solicitud se crea automáticamente:
-  - `GestionCobranza` con estado "AlDía" y gestor asignado.
+  - `GestionCobranza` con estado "PendienteDesembolso" y gestor asignado.
   - `RegistroGestion` tipo "Desembolso" como primera actividad.
   - `AgendaGestion` en la `FechaDesembolso` para que aparezca en la ruta del gestor.
-- El desembolso debe marcarse como "Realizado" por el gestor desde la ruta para que el préstamo pase a "Activo".
+- El desembolso debe marcarse como "Realizado" por el gestor desde la ruta para que la gestión pase a "AlDía" y el préstamo a "Activo".
 - La mora se activa automáticamente cuando una cuota del plan de pagos vence sin pago registrado.
 
-## 6. API Endpoints
+## 7. API Endpoints
 
 | Método | Endpoint | Descripción |
 |--------|----------|-------------|
@@ -87,7 +97,7 @@ Gestionar el ciclo de vida completo del préstamo después de la aprobación: de
 | POST | `/api/gestiones` | Registrar gestión |
 | POST | `/api/gestiones/{id}/acuerdo` | Registrar acuerdo de pago |
 
-## 7. Entidades Involucradas
+## 8. Entidades Involucradas
 
 - `Prestamo`
 - `GestionCobranza`
@@ -96,18 +106,18 @@ Gestionar el ciclo de vida completo del préstamo después de la aprobación: de
 - `Pago`
 - `RutaVisita`
 
-## 8. UI/UX
+## 9. UI/UX
 
 - **Web**: dashboard con tarjetas, grid de cuentas, formulario de gestión lateral.
 - **MAUI**: vista resumida por gestor, botón rápido "Registrar gestión".
 
-## 9. Consideraciones MAUI
+## 10. Consideraciones MAUI
 
 - Registro de gestiones offline se encola y sincroniza.
 - Las cuentas asignadas deben estar en SQLite local.
 - El dashboard puede calcularse localmente con datos sincronizados.
 
-## 10. Criterios de Aceptación
+## 11. Criterios de Aceptación
 
 - [x] CRUD base: listar, crear, asignar gestor, registrar gestiones.
 - [x] Se visualizan los registros históricos de una gestión.
@@ -118,7 +128,7 @@ Gestionar el ciclo de vida completo del préstamo después de la aprobación: de
 - [ ] Refinanciación desde préstamo actual.
 - [ ] Vista del gestor filtrando solo sus cuentas con prioridad por días sin gestión.
 
-## 11. Próximos Pasos / Mejoras
+## 12. Próximos Pasos / Mejoras
 
 ### Pendiente inmediato (FASE 5)
 - [ ] 5.1 Auto-crear RegistroGestion + AgendaGestion al aprobar solicitud.

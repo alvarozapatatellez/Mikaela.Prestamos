@@ -340,7 +340,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
 
                 if (!string.IsNullOrEmpty(solicitud.GestorId))
                 {
-                    var estadoGestionAlDia = await _catalogoLookup.GetByNameAsync<EstadoGestionCobranza>("AlDía", cancellationToken);
+                    var estadoGestion = await _catalogoLookup.GetByNameAsync<EstadoGestionCobranza>("PendienteDesembolso", cancellationToken);
                     var gestorCobranza = (await _gestorCobranzaRepo.GetAllAsync(g => g.AuthUserId == solicitud.GestorId, cancellationToken)).FirstOrDefault();
 
                     var gestion = new GestionCobranza
@@ -350,7 +350,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
                         GestorId = solicitud.GestorId,
                         GestorNombre = gestorCobranza?.NombreCompleto ?? solicitud.GestorId,
                         GestorCobranzaId = gestorCobranza?.Id,
-                        EstadoId = estadoGestionAlDia.Id,
+                        EstadoId = estadoGestion.Id,
                         FechaAsignacion = DateTime.UtcNow,
                         Notas = $"Creada automáticamente al aprobar solicitud {solicitud.CodigoSolicitud}",
                         CreatedBy = userId,
