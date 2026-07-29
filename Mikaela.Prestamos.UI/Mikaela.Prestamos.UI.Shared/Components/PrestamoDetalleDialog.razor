@@ -5,6 +5,7 @@
 @inject IJSRuntime JS
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
+@inject NavigationManager Navigation
 @implements IAsyncDisposable
 
 <MudDialog Options="_dialogOptions">
@@ -102,6 +103,14 @@
             <MudIcon Icon="@Icons.Material.Filled.Refresh" Class="mr-1" />
             Recalcular
         </MudButton>
+        @if (_puedeRefinanciar)
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                       OnClick="Refinanciar">
+                <MudIcon Icon="@Icons.Material.Filled.Autorenew" Class="mr-1" />
+                Refinanciar
+            </MudButton>
+        }
         <MudButton Variant="Variant.Text" Color="Color.Default" OnClick="Close">Cerrar</MudButton>
     </DialogActions>
 </MudDialog>
@@ -128,6 +137,10 @@
             (!string.IsNullOrEmpty(_dto.Contrato?.ContenidoHtml)) ||
             (_dto.PlanPagos?.Count > 0)
         );
+
+    private bool _puedeRefinanciar =>
+        _dto is not null &&
+        (_dto.EstadoNombre == "Activo" || _dto.EstadoNombre == "Mora");
 
     private DotNetObjectReference<PrestamoDetalleDialog>? _dotNetRef;
 
@@ -215,6 +228,45 @@
         catch (Exception ex)
         {
             Snackbar.Add($"Error al recalcular: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private async Task Refinanciar()
+    {
+        if (_dto is null) return;
+
+        var parameters = new DialogParameters
+        {
+            ["Prestamo"] = _dto,
+        };
+        var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true };
+        var dialog = await DialogService.ShowAsync<RefinanciarDialog>("Refinanciar Préstamo", parameters, options);
+        var result = await dialog.Result;
+        if (result.Canceled || result.Data is not CrearRefinanciacionRequest request)
+            return;
+
+        _isLoading = true;
+        try
+        {
+            var solicitud = await PrestamoService.RefinanciarAsync(PrestamoId, request);
+            if (solicitud is null)
+            {
+                Snackbar.Add("No se pudo crear la solicitud de refinanciación", Severity.Error);
+            }
+            else
+            {
+                Snackbar.Add($"Solicitud {solicitud.CodigoSolicitud} creada exitosamente", Severity.Success);
+                MudDialog.Close();
+                Navigation.NavigateTo("/solicitudes");
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error: {ex.Message}", Severity.Error);
         }
         finally
         {

@@ -3,6 +3,7 @@ using Mikaela.Prestamos.Core.Application.DTOs;
 using Mikaela.Prestamos.Core.Application.Helpers;
 using Mikaela.Prestamos.Core.Application.Interfaces;
 using Mikaela.Prestamos.Core.Domain.Catalogos;
+using Mikaela.Prestamos.Core.Domain.Common;
 using Mikaela.Prestamos.Core.Domain.Entities;
 using Mikaela.Prestamos.Core.Infrastructure.Interfaces;
 using Mikaela.Prestamos.Core.Infrastructure.Persistence;
@@ -20,6 +21,8 @@ namespace Mikaela.Prestamos.Core.Application.Services
         private readonly IUnitOfWork _unitOfWork;
         private readonly IContratoTemplateRepository _contratoTemplateRepo;
         private readonly ITenantContext _tenantContext;
+        private readonly IReglaNegocioService _reglaNegocioService;
+        private readonly IConsecutivoService _consecutivoService;
 
         public PrestamoService(
             PrestamosDbContext context,
@@ -29,7 +32,9 @@ namespace Mikaela.Prestamos.Core.Application.Services
             IGestionCobranzaRepository gestionCobranzaRepo,
             IUnitOfWork unitOfWork,
             IContratoTemplateRepository contratoTemplateRepo,
-            ITenantContext tenantContext)
+            ITenantContext tenantContext,
+            IReglaNegocioService reglaNegocioService,
+            IConsecutivoService consecutivoService)
         {
             _context = context;
             _currentUser = currentUser;
@@ -39,6 +44,8 @@ namespace Mikaela.Prestamos.Core.Application.Services
             _unitOfWork = unitOfWork;
             _contratoTemplateRepo = contratoTemplateRepo;
             _tenantContext = tenantContext;
+            _reglaNegocioService = reglaNegocioService;
+            _consecutivoService = consecutivoService;
         }
 
         public async Task<List<PrestamoListDto>> GetAllAsync(CancellationToken cancellationToken = default)
@@ -66,12 +73,66 @@ namespace Mikaela.Prestamos.Core.Application.Services
             return prestamos.Select(MapToListDto).ToList();
         }
 
+        public async Task<SolicitudCreditoDto?> RefinanciarAsync(Guid prestamoId, CrearRefinanciacionRequest request, string userId, CancellationToken cancellationToken = default)
+        {
+            var prestamo = await _context.Prestamos
+                .Include(p => p.Cliente)
+                .Include(p => p.TipoCuota)
+                .FirstOrDefaultAsync(p => p.Id == prestamoId, cancellationToken);
+
+            if (prestamo is null)
+                throw new InvalidOperationException("Préstamo no encontrado");
+
+            var estadoBorrador = await _catalogoLookup.GetByNameAsync<EstadoSolicitud>("Borrador", cancellationToken);
+            var codigoSolicitud = await _consecutivoService.GenerarSiguienteParaEntidadAsync("SolicitudCredito", cancellationToken);
+
+            var solicitud = new SolicitudCredito
+            {
+                TenantId = prestamo.TenantId,
+                CodigoSolicitud = codigoSolicitud,
+                TipoOperacion = SolicitudCreditoTipoOperacion.Renovacion,
+                ClienteId = prestamo.ClienteId,
+                PrestamoId = prestamo.Id,
+                MontoSolicitado = request.MontoSolicitado,
+                TipoCuotaId = request.TipoCuotaId,
+                Plazo = request.Plazo,
+                TasaInteres = request.TasaInteres,
+                MonedaId = request.MonedaId,
+                TipoPrestamoId = request.TipoPrestamoId,
+                MetodoInteres = request.MetodoInteres,
+                EstadoId = estadoBorrador.Id,
+                GestorId = prestamo.GestorId,
+                CreatedBy = userId,
+            };
+
+            _context.SolicitudesCredito.Add(solicitud);
+            await _context.SaveChangesAsync(cancellationToken);
+
+            return new SolicitudCreditoDto
+            {
+                Id = solicitud.Id,
+                CodigoSolicitud = solicitud.CodigoSolicitud,
+                TipoOperacion = solicitud.TipoOperacion,
+                ClienteId = solicitud.ClienteId,
+                PrestamoId = solicitud.PrestamoId,
+                MontoSolicitado = solicitud.MontoSolicitado,
+                TipoCuotaId = solicitud.TipoCuotaId,
+                Plazo = solicitud.Plazo,
+                TasaInteres = solicitud.TasaInteres,
+                MonedaId = solicitud.MonedaId,
+                TipoPrestamoId = solicitud.TipoPrestamoId,
+                MetodoInteres = solicitud.MetodoInteres,
+                EstadoId = solicitud.EstadoId,
+            };
+        }
+
         public async Task<PrestamoDetalleDto?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
         {
             var prestamo = await _context.Prestamos
                 .Include(p => p.Cliente)
                     .ThenInclude(c => c.TipoDocumento)
                 .Include(p => p.TipoPrestamo)
+                .Include(p => p.TipoCuota)
                 .Include(p => p.Estado)
                 .Include(p => p.Moneda)
                 .Include(p => p.Contrato)
@@ -82,6 +143,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
                     .ThenInclude(pg => pg.MetodoPago)
                 .Include(p => p.Pagos.OrderByDescending(pg => pg.FechaPago).Take(5))
                     .ThenInclude(pg => pg.Moneda)
+                .Include(p => p.SolicitudCredito)
                 .FirstOrDefaultAsync(p => p.Id == id, cancellationToken);
 
             return prestamo is null ? null : MapToDetalleDto(prestamo);
@@ -244,59 +306,52 @@ namespace Mikaela.Prestamos.Core.Application.Services
 
         private async Task<string> GenerarContratoHtmlParaRecalculoAsync(SolicitudCredito solicitud, Prestamo prestamo, List<PlanPago> planPagos, CancellationToken cancellationToken)
         {
+            var cliente = prestamo.Cliente;
+            var tasaMoratoria = cliente is not null
+                ? await _reglaNegocioService.ObtenerValorAsync(cliente.ClasificacionId, "Prestamo", "TasaMoraDefault", 2.0m, cancellationToken)
+                : 2.0m;
             var ultimaCuota = planPagos.LastOrDefault();
             var bienes = solicitud.BienesGarantia?.ToList() ?? [];
-            var modelo = new ContratoModeloDto
+            var modelo = new ContratoModeloDto();
+            ContratoInfoHelper.SetEmpresaDefaults(modelo);
+            modelo.Cliente = new ClienteContratoDto
             {
-                EmpresaNombre = "MerakodeSoft",
-                EmpresaSlogan = "Soluciones Financieras",
-                Acreedor = new AcreedorContratoDto
-                {
-                    Representante = "Representante Legal AL INSTANTE",
-                    Cedula = "000-000000-0000X",
-                    Domicilio = "Chinandega, Nicaragua",
-                },
-                Cliente = new ClienteContratoDto
-                {
-                    NombreCompleto = prestamo.Cliente?.NombreCompleto ?? string.Empty,
-                    EstadoCivil = solicitud.EstadoCivil ?? "Soltero",
-                    ProfesionOficio = "Comerciante",
-                    Direccion = prestamo.Cliente?.Direccion ?? "Chinandega",
-                    NumeroDocumento = prestamo.Cliente?.NumeroDocumento ?? string.Empty,
-                },
-                Credito = new CreditoContratoDto
-                {
-                    MontoCordobas = prestamo.MontoAprobado,
-                    TasaInteresMensual = prestamo.TasaInteres,
-                    TasaMoratoria = prestamo.TasaInteres * 0.1m,
-                    MontoCuota = planPagos.FirstOrDefault()?.MontoCuota ?? 0,
-                    PlazoDiasOSemanas = prestamo.PlazoMeses,
-                    FechaInicio = prestamo.FechaDesembolso,
-                    FechaFinalizacion = ultimaCuota?.FechaVencimiento ?? prestamo.FechaVencimiento,
-                    TipoCuota = prestamo.TipoCuota?.Nombre ?? "Mensual",
-                },
-                Garantia = new GarantiaContratoDto
-                {
-                    EsCasaHabitacion = bienes.Any(b => b.UbicacionGarantia == "Casa"),
-                    EsNegocioLocal = bienes.Any(b => b.UbicacionGarantia == "Negocio"),
-                    Items = bienes.Select(b => new GarantiaItemContratoDto
-                    {
-                        ItemNumero = b.Item,
-                        Descripcion = b.Descripcion,
-                        MarcaModelo = b.MarcaModelo ?? "",
-                        ValorEstimado = b.ValorEstimado,
-                        EsNuevo = b.Condicion == "Nuevo",
-                        EsUsado = b.Condicion == "Usado",
-                    }).ToList(),
-                    SumaTotalEstimada = bienes.Sum(b => b.ValorEstimado),
-                },
-                Cierre = new CierreContratoDto
-                {
-                    Ciudad = "Chinandega",
-                    FechaContrato = DateTime.UtcNow,
-                },
-                EsRenovacion = false,
+                NombreCompleto = prestamo.Cliente?.NombreCompleto ?? string.Empty,
+                NumeroDocumento = prestamo.Cliente?.NumeroDocumento ?? string.Empty,
             };
+            ContratoInfoHelper.SetClienteDefaults(modelo.Cliente, solicitud.EstadoCivil ?? "Soltero", prestamo.Cliente?.Direccion);
+            modelo.Credito = new CreditoContratoDto
+            {
+                MontoCordobas = prestamo.MontoAprobado,
+                TasaInteresMensual = prestamo.TasaInteres,
+                TasaMoratoria = tasaMoratoria,
+                MontoCuota = planPagos.FirstOrDefault()?.MontoCuota ?? 0,
+                PlazoDiasOSemanas = prestamo.PlazoMeses,
+                FechaInicio = prestamo.FechaDesembolso,
+                FechaFinalizacion = ultimaCuota?.FechaVencimiento ?? prestamo.FechaVencimiento,
+                TipoCuota = prestamo.TipoCuota?.Nombre ?? "Mensual",
+            };
+            modelo.Garantia = new GarantiaContratoDto
+            {
+                EsCasaHabitacion = bienes.Any(b => b.UbicacionGarantia == "Casa"),
+                EsNegocioLocal = bienes.Any(b => b.UbicacionGarantia == "Negocio"),
+                Items = bienes.Select(b => new GarantiaItemContratoDto
+                {
+                    ItemNumero = b.Item,
+                    Descripcion = b.Descripcion,
+                    MarcaModelo = b.MarcaModelo ?? "",
+                    ValorEstimado = b.ValorEstimado,
+                    EsNuevo = b.Condicion == "Nuevo",
+                    EsUsado = b.Condicion == "Usado",
+                }).ToList(),
+                SumaTotalEstimada = bienes.Sum(b => b.ValorEstimado),
+            };
+            modelo.Cierre = new CierreContratoDto
+            {
+                Ciudad = ContratoInfoHelper.GetCiudadDefault(),
+                FechaContrato = DateTime.UtcNow,
+            };
+            modelo.EsRenovacion = false;
 
             var tipoPrestamoNombre = solicitud.TipoPrestamo?.Nombre ?? "CreditoPersonal";
             var template = await _contratoTemplateRepo.GetActivaByTipoAsync(tipoPrestamoNombre, cancellationToken);
@@ -353,6 +408,8 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 TipoPrestamoNombre = p.TipoPrestamo?.Nombre ?? string.Empty,
                 MontoAprobado = p.MontoAprobado,
                 TasaInteres = p.TasaInteres,
+                TipoCuotaId = p.TipoCuotaId,
+                MetodoInteres = p.SolicitudCredito?.MetodoInteres,
                 PlazoMeses = p.PlazoMeses,
                 FechaDesembolso = p.FechaDesembolso,
                 FechaVencimiento = p.FechaVencimiento,

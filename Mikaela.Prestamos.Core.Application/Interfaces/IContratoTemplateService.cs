@@ -9,5 +9,6 @@ namespace Mikaela.Prestamos.Core.Application.Interfaces
         Task<ContratoTemplateDto> CreateAsync(CreateContratoTemplateRequest request, CancellationToken cancellationToken = default);
         Task<ContratoTemplateDto?> UpdateAsync(Guid id, UpdateContratoTemplateRequest request, CancellationToken cancellationToken = default);
         Task<bool> DeleteAsync(Guid id, CancellationToken cancellationToken = default);
+        string GetDefaultContent();
     }
 }

@@ -41,6 +41,8 @@ namespace Mikaela.Prestamos.Core.Application.DTOs
         public string TipoPrestamoNombre { get; set; } = string.Empty;
         public decimal MontoAprobado { get; set; }
         public decimal TasaInteres { get; set; }
+        public Guid? TipoCuotaId { get; set; }
+        public int? MetodoInteres { get; set; }
         public int PlazoMeses { get; set; }
         public DateTime FechaDesembolso { get; set; }
         public DateTime FechaVencimiento { get; set; }
@@ -82,5 +84,16 @@ namespace Mikaela.Prestamos.Core.Application.DTOs
         public string PersonaNombre { get; set; } = string.Empty;
         public string Rol { get; set; } = string.Empty;
         public string ImagenBase64 { get; set; } = string.Empty;
+    }
+
+    public class CrearRefinanciacionRequest
+    {
+        public decimal MontoSolicitado { get; set; }
+        public Guid TipoCuotaId { get; set; }
+        public int Plazo { get; set; }
+        public decimal TasaInteres { get; set; }
+        public Guid MonedaId { get; set; }
+        public Guid TipoPrestamoId { get; set; }
+        public int? MetodoInteres { get; set; }
     }
 }

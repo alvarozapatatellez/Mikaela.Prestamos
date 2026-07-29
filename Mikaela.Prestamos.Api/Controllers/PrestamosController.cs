@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Mikaela.Prestamos.Api.Authorization;
 using Mikaela.Prestamos.Api.DTOs;
+using Mikaela.Prestamos.Api.Services;
 using Mikaela.Prestamos.Core.Application.DTOs;
 using Mikaela.Prestamos.Core.Application.Services;
 
@@ -13,10 +14,12 @@ namespace Mikaela.Prestamos.Api.Controllers
     public class PrestamosController : ControllerBase
     {
         private readonly IPrestamoService _prestamoService;
+        private readonly ICurrentUserService _currentUser;
 
-        public PrestamosController(IPrestamoService prestamoService)
+        public PrestamosController(IPrestamoService prestamoService, ICurrentUserService currentUser)
         {
             _prestamoService = prestamoService;
+            _currentUser = currentUser;
         }
 
         [HttpGet]
@@ -65,6 +68,23 @@ namespace Mikaela.Prestamos.Api.Controllers
                 if (!cancelled)
                     return NotFound(ApiResponse.Failure("Préstamo no encontrado", HttpContext.TraceIdentifier));
                 return Ok(ApiResponse<bool>.Ok(true, "Préstamo cancelado exitosamente"));
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(ApiResponse.Failure(ex.Message, HttpContext.TraceIdentifier));
+            }
+        }
+
+        [HttpPost("{id:guid}/refinanciar")]
+        [Authorize(Policy = Permissions.Prestamos_Update)]
+        public async Task<IActionResult> Refinanciar(Guid id, [FromBody] CrearRefinanciacionRequest request, CancellationToken cancellationToken)
+        {
+            try
+            {
+                var solicitud = await _prestamoService.RefinanciarAsync(id, request, _currentUser.UserId, cancellationToken);
+                if (solicitud is null)
+                    return NotFound(ApiResponse.Failure("Préstamo no encontrado", HttpContext.TraceIdentifier));
+                return Ok(ApiResponse<SolicitudCreditoDto>.Ok(solicitud, "Solicitud de refinanciación creada exitosamente"));
             }
             catch (InvalidOperationException ex)
             {

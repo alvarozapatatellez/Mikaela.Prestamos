@@ -36,6 +36,7 @@ builder.Services.AddScoped<IAdminTenantService, AdminTenantService>();
             builder.Services.AddScoped<IAdminDashboardService, AdminDashboardService>();
             builder.Services.AddScoped<ISupervisorGestorService, SupervisorGestorService>();
             builder.Services.AddScoped<ISupervisorService, SupervisorService>();
+builder.Services.AddScoped<IContratoTemplateService, ContratoTemplateService>();
 builder.Services.AddScoped<CookieAuthenticationStateProvider>();
 builder.Services.AddScoped<AuthenticationStateProvider>(sp => sp.GetRequiredService<CookieAuthenticationStateProvider>());
 builder.Services.AddAuthorizationCore();

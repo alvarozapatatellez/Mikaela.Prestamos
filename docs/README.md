@@ -90,7 +90,7 @@ Este directorio contiene los casos de uso, roadmaps y decisiones técnicas del p
 | 5.1 | Al aprobar solicitud: auto-crear RegistroGestion ("Desembolso pendiente") + AgendaGestion en FechaDesembolso + generar PlanPago y Contrato | COBRANZA.md | ✅ |
 | 5.2 | Diálogo "Nuevo Registro de Gestión" con firma digital, evidencia fotográfica y GPS; transición automática PendienteDesembolso → AlDía al registrar desembolso | COBRANZA.md | ✅ |
 | 5.3 | Dashboard de Cobranza con métricas (cuentas por estado, gestiones del día, desembolsos pendientes) | COBRANZA.md | ✅ |
-| 5.4 | Mora automática: background service que detecta cuotas vencidas y cambia estado GestionCobranza | COBRANZA.md | 🔜 |
+| 5.4 | Mora automática: background service que detecta cuotas vencidas y cambia estado GestionCobranza a EnMora y Prestamo a Mora | COBRANZA.md | ✅ |
 | 5.5 | Refinanciación: nueva solicitud vinculada al préstamo actual cuando no puede pagar | SOLICITUDES.md | 🔜 |
 
 ### 📋 FASE 6 — Torre de Control (PENDIENTE)
@@ -118,7 +118,7 @@ FASE 1 ✅  Gestión + Cobranza + Rutas (completado)
 FASE 2 ✅  Simulador Avanzado de Crédito (completado)
 FASE 3 ✅  Vencimiento + Notificaciones + Tasas por Clasificación (completado, pendiente RF15 fotos)
 FASE 4 ✅  Pruebas web (flujo completo validado) + Cookie fix (pendiente)
-FASE 5 🔧  Gestión de Cartera (post-aprobación): 5.1 completado (auto-crear RegistroGestion, AgendaGestion, PlanPago, Contrato); 5.2 completado (desembolso web con firma/foto/GPS + transición automática); 5.3 completado (dashboard cobranza con gestiones del día, desembolsos pendientes); pendiente: mora, refinanciación
+FASE 5 🔧  Gestión de Cartera (post-aprobación): 5.1 completado; 5.2 completado; 5.3 completado; 5.4 completado (MoraBackgroundService); pendiente: 5.5 refinanciación
 FASE 6 📋  Torre de Control
 FASE 7 📋  MAUI Offline-First
 ```

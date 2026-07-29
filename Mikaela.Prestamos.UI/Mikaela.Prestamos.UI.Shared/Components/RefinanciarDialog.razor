@@ -1,0 +1,145 @@
+@using Mikaela.Prestamos.UI.Shared.Models.DTOs
+@inject ICatalogoService CatalogoService
+@inject ISnackbar Snackbar
+
+<MudDialog>
+    <TitleContent>
+        <MudText Typo="Typo.h5">Refinanciar Préstamo @Prestamo.Codigo</MudText>
+    </TitleContent>
+    <DialogContent>
+        <MudAlert Severity="Severity.Info" Dense="true" Class="mb-3">
+            Cliente: <strong>@Prestamo.ClienteNombre</strong> |
+            Saldo Pendiente: C$ @Prestamo.SaldoPendiente.ToString("N2")
+        </MudAlert>
+        <MudForm @ref="_form" @bind-IsValid="_formValid">
+            <MudStack Spacing="3">
+                <MudTextField @bind-Value="_montoSolicitado"
+                             Label="Monto a Solicitar"
+                             Variant="Variant.Outlined"
+                             Required="true"
+                             RequiredError="El monto es requerido"
+                             InputType="InputType.Number"
+                             Adornment="Adornment.Start"
+                             AdornmentText="C$" />
+                <MudSelect @bind-Value="_tipoCuotaId"
+                           Label="Tipo de Cuota"
+                           Variant="Variant.Outlined"
+                           Required="true"
+                           RequiredError="Seleccione un tipo de cuota"
+                           ToStringFunc="@(id => _tiposCuota?.FirstOrDefault(t => t.Id == id)?.Nombre ?? "")">
+                    @foreach (var tc in _tiposCuota ?? new())
+                    {
+                        <MudSelectItem Value="tc.Id">@tc.Nombre</MudSelectItem>
+                    }
+                </MudSelect>
+                <MudTextField @bind-Value="_plazo"
+                             Label="Plazo"
+                             Variant="Variant.Outlined"
+                             Required="true"
+                             RequiredError="El plazo es requerido"
+                             InputType="InputType.Number"
+                             HelperText="Días o número de cuotas según el tipo" />
+                <MudTextField @bind-Value="_tasaInteres"
+                             Label="Tasa de Interés (%)"
+                             Variant="Variant.Outlined"
+                             Required="true"
+                             RequiredError="La tasa es requerida"
+                             InputType="InputType.Number"
+                             Adornment="Adornment.End"
+                             AdornmentText="%" />
+                <MudSelect @bind-Value="_tipoPrestamoId"
+                           Label="Tipo de Préstamo"
+                           Variant="Variant.Outlined"
+                           Required="true"
+                           RequiredError="Seleccione un tipo"
+                           ToStringFunc="@(id => _tiposPrestamo?.FirstOrDefault(t => t.Id == id)?.Nombre ?? "")">
+                    @foreach (var tp in _tiposPrestamo ?? new())
+                    {
+                        <MudSelectItem Value="tp.Id">@tp.Nombre</MudSelectItem>
+                    }
+                </MudSelect>
+                <MudSelect @bind-Value="_metodoInteres"
+                           Label="Método de Interés"
+                           Variant="Variant.Outlined">
+                    <MudSelectItem Value="1">Francés</MudSelectItem>
+                    <MudSelectItem Value="2">Alemán</MudSelectItem>
+                    <MudSelectItem Value="3">Americano</MudSelectItem>
+                    <MudSelectItem Value="4">Flat</MudSelectItem>
+                    <MudSelectItem Value="5">Solo Interés</MudSelectItem>
+                </MudSelect>
+            </MudStack>
+        </MudForm>
+    </DialogContent>
+    <DialogActions>
+        <MudButton Variant="Variant.Text" Color="Color.Default" OnClick="Cancel">Cancelar</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                   Disabled="@(!_formValid)"
+                   OnClick="Save"
+                   Loading="@_isSaving">
+            Crear Solicitud de Refinanciación
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+    [Parameter] public PrestamoDetalleDto Prestamo { get; set; } = null!;
+
+    private MudForm? _form;
+    private bool _formValid;
+    private bool _isSaving;
+    private List<TipoCuotaDto>? _tiposCuota;
+    private List<TipoPrestamoDto>? _tiposPrestamo;
+
+    private decimal _montoSolicitado;
+    private Guid _tipoCuotaId;
+    private int _plazo;
+    private decimal _tasaInteres;
+    private Guid _tipoPrestamoId;
+    private int? _metodoInteres;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _montoSolicitado = Prestamo.SaldoPendiente;
+        _plazo = Prestamo.PlazoMeses;
+        _tasaInteres = Prestamo.TasaInteres;
+        _tipoPrestamoId = Prestamo.TipoPrestamoId;
+        _tipoCuotaId = Prestamo.TipoCuotaId ?? Guid.Empty;
+        _metodoInteres = Prestamo.MetodoInteres;
+
+        try
+        {
+            _tiposCuota = await CatalogoService.GetTiposCuotaAsync();
+            _tiposPrestamo = await CatalogoService.GetTiposPrestamoAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error al cargar catálogos: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private void Cancel() => MudDialog.Cancel();
+
+    private async Task Save()
+    {
+        _isSaving = true;
+        try
+        {
+            var request = new CrearRefinanciacionRequest
+            {
+                MontoSolicitado = _montoSolicitado,
+                TipoCuotaId = _tipoCuotaId,
+                Plazo = _plazo,
+                TasaInteres = _tasaInteres,
+                MonedaId = Prestamo.MonedaId,
+                TipoPrestamoId = _tipoPrestamoId,
+                MetodoInteres = _metodoInteres,
+            };
+            MudDialog.Close(DialogResult.Ok(request));
+        }
+        finally
+        {
+            _isSaving = false;
+        }
+    }
+}

@@ -165,7 +165,7 @@ Gestionar el ciclo de vida completo del préstamo después de la aprobación: de
 - [x] PrestamoCodigo y ClienteNombre visibles en el diálogo de registro.
 - [ ] Auto-crear RegistroGestion + AgendaGestion al aprobar solicitud.
 - [x] Dashboard con métricas (cuentas por estado, gestiones del día, desembolsos pendientes).
-- [ ] Background service de mora automática conectado al plan de pagos.
+- [x] Background service de mora automática conectado al plan de pagos.
 - [ ] Refinanciación desde préstamo actual.
 - [ ] Vista del gestor filtrando solo sus cuentas con prioridad por días sin gestión.
 
@@ -185,7 +185,7 @@ Gestionar el ciclo de vida completo del préstamo después de la aprobación: de
   - **Pendiente**: botón "Compartir" en PlanPago y Contrato que abra las opciones de compartir del SO (Web Share API, nativo Android/Windows)
 - [✅] 5.2 Diálogo "Nuevo Registro de Gestión" con firma digital, evidencia fotográfica y GPS; transición automática PendienteDesembolso → AlDía al registrar desembolso (COMPLETADO)
 - [✅] 5.3 Dashboard de Cobranza con métricas (cuentas por estado, gestiones del día, desembolsos pendientes)
-- [ ] 5.4 Background service de mora automática.
+- [✅] 5.4 Background service de mora automática (MoraBackgroundService cada 60min, detecta cuotas vencidas +3 días gracia, cambia Prestamo→Mora y GestionCobranza→EnMora).
 - [ ] 5.5 Refinanciación desde préstamo actual.
 
 ### Futuro

@@ -35,6 +35,7 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence
             SeedReglasMora(db, tenantId);
             SeedReglasSolicitud(db, tenantId);
             SeedParametrosReglaNegocio(db, tenantId);
+            SeedContratoTemplate(db, tenantId);
             MarkSystemParameters(db, tenantId);
             db.SaveChanges();
         }
@@ -395,6 +396,24 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence
         [
             "Consecutivo.", "ReglaNegocio."
         ];
+
+        private static void SeedContratoTemplate(PrestamosDbContext db, Guid tenantId)
+        {
+            if (db.ContratoTemplates.IgnoreQueryFilters().Any(x => x.TenantId == tenantId))
+                return;
+
+            db.ContratoTemplates.Add(new ContratoTemplate
+            {
+                TenantId = tenantId,
+                Nombre = "Contrato de Préstamo Personal",
+                Descripcion = "Plantilla predeterminada para préstamos personales con garantía mobiliaria",
+                TipoContrato = "Personal",
+                ContenidoPlantilla = DefaultContractTemplate.Html,
+                EstaActiva = true,
+                Orden = 1,
+                CreatedBy = "seed"
+            });
+        }
 
         private static void MarkSystemParameters(PrestamosDbContext db, Guid tenantId)
         {

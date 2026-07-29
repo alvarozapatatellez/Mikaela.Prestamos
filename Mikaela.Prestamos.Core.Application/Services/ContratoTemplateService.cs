@@ -90,6 +90,9 @@ namespace Mikaela.Prestamos.Core.Application.Services
             return true;
         }
 
+        public string GetDefaultContent() =>
+            Domain.Entities.DefaultContractTemplate.Html;
+
         private static ContratoTemplateDto MapToDto(ContratoTemplate t)
         {
             return new ContratoTemplateDto

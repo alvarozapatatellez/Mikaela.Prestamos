@@ -79,5 +79,13 @@ namespace Mikaela.Prestamos.Api.Controllers
                 return NotFound(ApiResponse.Failure("Plantilla de contrato no encontrada", HttpContext.TraceIdentifier));
             return Ok(ApiResponse.Ok("Plantilla de contrato eliminada exitosamente"));
         }
+
+        [HttpGet("default")]
+        [AllowAnonymous]
+        public IActionResult GetDefault()
+        {
+            var content = _templateService.GetDefaultContent();
+            return Ok(ApiResponse<string>.Ok(content));
+        }
     }
 }

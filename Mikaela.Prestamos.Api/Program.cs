@@ -110,6 +110,7 @@ builder.Services.AddHttpClient<AuthApiSubscriptionLimitService>(client =>
 builder.Services.AddScoped<ISubscriptionLimitService>(sp => sp.GetRequiredService<AuthApiSubscriptionLimitService>());
 
 builder.Services.AddHostedService<SolicitudVencimientoBackgroundService>();
+builder.Services.AddHostedService<MoraBackgroundService>();
 
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
