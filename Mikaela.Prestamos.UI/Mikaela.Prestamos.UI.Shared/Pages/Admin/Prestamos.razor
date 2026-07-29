@@ -52,6 +52,12 @@
                     <AuthorizeView Policy="Prestamos.Assign">
                         <MudIconButton Icon="@Icons.Material.Filled.Person" Size="Size.Small" Color="Color.Tertiary" OnClick="() => OpenAssignGestorDialog(row.Item)" Title="Asignar Gestor" />
                     </AuthorizeView>
+                    @if (row.Item.GestionCobranzaEstadoNombre == "PendienteDesembolso")
+                    {
+                        <AuthorizeView Policy="Prestamos.Update">
+                            <MudIconButton Icon="@Icons.Material.Filled.Cancel" Size="Size.Small" Color="Color.Error" OnClick="() => ConfirmCancel(row.Item)" Title="Cancelar préstamo" />
+                        </AuthorizeView>
+                    }
                 </CellTemplate>
             </TemplateColumn>
         </Columns>
@@ -118,6 +124,36 @@
             {
                 Snackbar.Add("Gestor asignado exitosamente", Severity.Success);
                 await LoadData();
+            }
+        }
+    }
+
+    private async Task ConfirmCancel(PrestamoListDto item)
+    {
+        var parameters = new DialogParameters
+        {
+            { "Message", $"¿Está seguro de cancelar el préstamo {item.Codigo} - {item.ClienteNombre}? Esta acción no se puede deshacer." },
+            { "Title", "Cancelar préstamo" },
+            { "YesText", "Cancelar préstamo" },
+            { "NoText", "Volver" }
+        };
+        var options = new DialogOptions { MaxWidth = MaxWidth.Small };
+        var dialog = await DialogService.ShowAsync<MudMessageBox>("Confirmar", parameters, options);
+        var result = await dialog.Result;
+        if (!result.Canceled && result.Data is bool confirmed && confirmed)
+        {
+            try
+            {
+                var success = await PrestamoService.CancelAsync(item.Id);
+                if (success)
+                {
+                    Snackbar.Add("Préstamo cancelado exitosamente", Severity.Success);
+                    await LoadData();
+                }
+            }
+            catch (InvalidOperationException ex)
+            {
+                Snackbar.Add(ex.Message, Severity.Error);
             }
         }
     }

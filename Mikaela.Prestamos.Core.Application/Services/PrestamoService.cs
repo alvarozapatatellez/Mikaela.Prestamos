@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Mikaela.Prestamos.Core.Application.DTOs;
 using Mikaela.Prestamos.Core.Application.Interfaces;
+using Mikaela.Prestamos.Core.Domain.Catalogos;
 using Mikaela.Prestamos.Core.Domain.Entities;
 using Mikaela.Prestamos.Core.Infrastructure.Persistence;
 using Mikaela.Prestamos.Core.Infrastructure.Repository;
@@ -12,12 +13,21 @@ namespace Mikaela.Prestamos.Core.Application.Services
         private readonly PrestamosDbContext _context;
         private readonly ICurrentUserContext _currentUser;
         private readonly IUserSupervisionAssignmentRepository _supervisorRepo;
+        private readonly ICatalogoLookup _catalogoLookup;
+        private readonly IGestionCobranzaRepository _gestionCobranzaRepo;
 
-        public PrestamoService(PrestamosDbContext context, ICurrentUserContext currentUser, IUserSupervisionAssignmentRepository supervisorRepo)
+        public PrestamoService(
+            PrestamosDbContext context,
+            ICurrentUserContext currentUser,
+            IUserSupervisionAssignmentRepository supervisorRepo,
+            ICatalogoLookup catalogoLookup,
+            IGestionCobranzaRepository gestionCobranzaRepo)
         {
             _context = context;
             _currentUser = currentUser;
             _supervisorRepo = supervisorRepo;
+            _catalogoLookup = catalogoLookup;
+            _gestionCobranzaRepo = gestionCobranzaRepo;
         }
 
         public async Task<List<PrestamoListDto>> GetAllAsync(CancellationToken cancellationToken = default)
@@ -28,6 +38,8 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 .Include(p => p.Estado)
                 .Include(p => p.Contrato)
                 .Include(p => p.Moneda)
+                .Include(p => p.GestionCobranza)
+                    .ThenInclude(g => g!.Estado)
                 .AsQueryable();
 
             if (!_currentUser.Permissions.Contains("Prestamos.ReadAll"))
@@ -102,6 +114,29 @@ namespace Mikaela.Prestamos.Core.Application.Services
             return await GetByIdAsync(id, cancellationToken);
         }
 
+        public async Task<bool> CancelAsync(Guid id, CancellationToken cancellationToken = default)
+        {
+            var prestamo = await _context.Prestamos
+                .Include(p => p.GestionCobranza)
+                    .ThenInclude(g => g!.Estado)
+                .FirstOrDefaultAsync(p => p.Id == id, cancellationToken);
+
+            if (prestamo is null) return false;
+
+            if (prestamo.GestionCobranza?.Estado?.Nombre != "PendienteDesembolso")
+                throw new InvalidOperationException("Solo se puede cancelar un préstamo que no haya sido desembolsado");
+
+            var estadoCancelado = await _catalogoLookup.GetByNameAsync<EstadoPrestamo>("Cancelado", cancellationToken);
+            prestamo.EstadoId = estadoCancelado.Id;
+            prestamo.UpdatedAt = DateTime.UtcNow;
+
+            var estadoGestionCancelado = await _catalogoLookup.GetByNameAsync<EstadoGestionCobranza>("Cancelado", cancellationToken);
+            prestamo.GestionCobranza.EstadoId = estadoGestionCancelado.Id;
+
+            await _context.SaveChangesAsync(cancellationToken);
+            return true;
+        }
+
         private static PrestamoListDto MapToListDto(Prestamo p)
         {
             return new PrestamoListDto
@@ -127,6 +162,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 MonedaCodigo = p.Moneda?.Codigo ?? string.Empty,
                 MonedaSimbolo = p.Moneda?.Simbolo ?? string.Empty,
                 GestorId = p.GestorId,
+                GestionCobranzaEstadoNombre = p.GestionCobranza?.Estado?.Nombre,
                 CreatedAt = p.CreatedAt,
             };
         }

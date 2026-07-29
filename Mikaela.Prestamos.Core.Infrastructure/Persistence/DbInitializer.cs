@@ -67,6 +67,7 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence
                 new() { Nombre = "Mora", Descripcion = "Préstamo con cuotas vencidas" },
                 new() { Nombre = "Castigado", Descripcion = "Préstamo incobrable" },
                 new() { Nombre = "Refinanciado", Descripcion = "Préstamo refinanciado por renovación" },
+                new() { Nombre = "Cancelado", Descripcion = "Préstamo cancelado antes del desembolso" },
             ]);
 
             SeedCatalog(db.EstadosCuota, tenantId, [
@@ -88,6 +89,7 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence
                 new() { Nombre = "AlDía", Descripcion = "Desembolso entregado, cliente al día en sus pagos" },
                 new() { Nombre = "EnMora", Descripcion = "Cliente con cuotas vencidas" },
                 new() { Nombre = "Refinanciado", Descripcion = "Préstamo refinanciado, la deuda se trasladó a un nuevo préstamo" },
+                new() { Nombre = "Cancelado", Descripcion = "Gestión cancelada antes del desembolso" },
                 new() { Nombre = "Castigado", Descripcion = "Cartera castigada" },
             ]);
 

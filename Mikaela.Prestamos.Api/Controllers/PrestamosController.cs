@@ -54,5 +54,22 @@ namespace Mikaela.Prestamos.Api.Controllers
                 return NotFound(ApiResponse.Failure("Préstamo no encontrado", HttpContext.TraceIdentifier));
             return Ok(ApiResponse<bool>.Ok(true, "Gestor asignado exitosamente"));
         }
+
+        [HttpPost("{id:guid}/cancel")]
+        [Authorize(Policy = Permissions.Prestamos_Update)]
+        public async Task<IActionResult> Cancel(Guid id, CancellationToken cancellationToken)
+        {
+            try
+            {
+                var cancelled = await _prestamoService.CancelAsync(id, cancellationToken);
+                if (!cancelled)
+                    return NotFound(ApiResponse.Failure("Préstamo no encontrado", HttpContext.TraceIdentifier));
+                return Ok(ApiResponse<bool>.Ok(true, "Préstamo cancelado exitosamente"));
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(ApiResponse.Failure(ex.Message, HttpContext.TraceIdentifier));
+            }
+        }
     }
 }

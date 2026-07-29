@@ -23,6 +23,7 @@ namespace Mikaela.Prestamos.Core.Application.DTOs
         public string MonedaCodigo { get; set; } = string.Empty;
         public string MonedaSimbolo { get; set; } = string.Empty;
         public string? GestorId { get; set; }
+        public string? GestionCobranzaEstadoNombre { get; set; }
         public DateTime CreatedAt { get; set; }
     }
 

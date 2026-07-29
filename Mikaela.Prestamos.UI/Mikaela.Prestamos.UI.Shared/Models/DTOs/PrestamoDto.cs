@@ -24,6 +24,7 @@ namespace Mikaela.Prestamos.UI.Shared.Models.DTOs
         public string MonedaSimbolo { get; set; } = string.Empty;
         public string? GestorId { get; set; }
         public string? GestorNombre { get; set; }
+        public string? GestionCobranzaEstadoNombre { get; set; }
         public DateTime CreatedAt { get; set; }
     }
 
