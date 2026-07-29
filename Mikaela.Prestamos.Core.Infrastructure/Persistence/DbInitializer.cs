@@ -97,6 +97,7 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence
                 new() { Nombre = "Correo", Descripcion = "Correo electrónico" },
                 new() { Nombre = "SMS", Descripcion = "Mensaje de texto" },
                 new() { Nombre = "WhatsApp", Descripcion = "Mensaje por WhatsApp" },
+                new() { Nombre = "Desembolso", Descripcion = "Entrega del desembolso al cliente" },
             ]);
 
             SeedCatalog(db.EstadosAgenda, tenantId, [

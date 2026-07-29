@@ -356,6 +356,31 @@ namespace Mikaela.Prestamos.Core.Application.Services
                         CreatedBy = userId,
                     };
 
+                    var tipoDesembolso = await _catalogoLookup.GetByNameAsync<TipoGestion>("Desembolso", cancellationToken);
+                    gestion.Registros.Add(new RegistroGestion
+                    {
+                        TenantId = solicitud.TenantId,
+                        TipoGestionId = tipoDesembolso.Id,
+                        FechaGestion = prestamo.FechaDesembolso,
+                        Resultado = "Pendiente",
+                        Notas = "Desembolso pendiente de entrega",
+                        CreatedBy = userId,
+                    });
+
+                    var estadoAgendaPendiente = await _catalogoLookup.GetByNameAsync<EstadoAgenda>("Pendiente", cancellationToken);
+                    var tipoVisitaDesembolso = await _catalogoLookup.GetByNameAsync<TipoVisita>("PrimeraVisita", cancellationToken);
+                    gestion.Agendas.Add(new AgendaGestion
+                    {
+                        TenantId = solicitud.TenantId,
+                        GestorId = solicitud.GestorId,
+                        FechaProgramada = prestamo.FechaDesembolso,
+                        TipoVisitaId = tipoVisitaDesembolso.Id,
+                        EstadoAgendaId = estadoAgendaPendiente.Id,
+                        DireccionVisita = solicitud.Direccion,
+                        Notas = "Entrega de desembolso",
+                        CreatedBy = userId,
+                    });
+
                     await _gestionCobranzaRepo.AddAsync(gestion, cancellationToken);
                     await _unitOfWork.SaveChangesAsync(cancellationToken);
                 }
