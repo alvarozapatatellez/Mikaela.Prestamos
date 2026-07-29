@@ -44,6 +44,8 @@ namespace Mikaela.Prestamos.Core.Domain.Entities
         public int? TipoTasa { get; set; }
         public int? MetodoInteres { get; set; }
         public int? FrecuenciaPago { get; set; }
+        public string? DiasExcluidosJson { get; set; }
+        public string? DiasEspecificosJson { get; set; }
         public Guid MonedaId { get; set; }
         public Moneda Moneda { get; set; } = null!;
         public Guid TipoPrestamoId { get; set; }
@@ -54,6 +56,8 @@ namespace Mikaela.Prestamos.Core.Domain.Entities
 
         public string? GestorId { get; set; }
         public string? FirmaBase64 { get; set; }
+
+        public List<BienGarantia> BienesGarantia { get; set; } = new();
 
         public decimal? MontoAprobado { get; set; }
         public Guid? TipoCuotaAprobadoId { get; set; }

@@ -8,9 +8,28 @@
 
 <PageTitle>Solicitudes de Crédito</PageTitle>
 
-<MudLink Href="/solicitudes" StartIcon="@Icons.Material.Filled.Description" EndIcon="@Icons.Material.Filled.OpenInNew" Typo="Typo.body2" Class="mb-4 d-block">/solicitudes</MudLink>
+<MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="mb-3" Wrap="Wrap.Wrap">
+    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+        <MudTextField Value="_searchString"
+                      ValueChanged="@((string? v) => OnSearchChanged(v))"
+                      Placeholder="Buscar..."
+                      Adornment="Adornment.Start"
+                      AdornmentIcon="@Icons.Material.Filled.Search"
+                      Immediate="true"
+                      DebounceInterval="300"
+                      Style="min-width: 200px; max-width: 300px;" />
+        <MudTooltip Text="Refrescar">
+            <MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="ReloadGrid" />
+        </MudTooltip>
+    </MudStack>
+    <MudButton Variant="Variant.Filled" Color="Color.Primary"
+               StartIcon="@Icons.Material.Filled.Add"
+               OnClick="OpenCreateDialog">
+        Nueva Solicitud
+    </MudButton>
+</MudStack>
 
-<MudPaper Elevation="2" Class="mt-3 pt-2">
+<MudPaper Elevation="2">
     <MudDataGrid Items="@_filteredItems"
                  Hover="true"
                  Striped="true"
@@ -19,26 +38,7 @@
                  RowsPerPage="10"
                  @ref="_grid">
         <ToolBarContent>
-            <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Style="width:100%;">
-                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
-                    <MudTextField Value="_searchString"
-                                  ValueChanged="@((string? v) => OnSearchChanged(v))"
-                                  Placeholder="Buscar..."
-                                  Adornment="Adornment.Start"
-                                  AdornmentIcon="@Icons.Material.Filled.Search"
-                                  Immediate="true"
-                                  DebounceInterval="300"
-                                  Style="width: 300px;" />
-                    <MudTooltip Text="Refrescar">
-                        <MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="ReloadGrid" />
-                    </MudTooltip>
-                </MudStack>
-                <MudButton Variant="Variant.Filled" Color="Color.Primary"
-                           StartIcon="@Icons.Material.Filled.Add"
-                           OnClick="OpenCreateDialog">
-                    Nueva Solicitud
-                </MudButton>
-            </MudStack>
+            <MudText Typo="Typo.subtitle1"><strong>Solicitudes de Crédito</strong></MudText>
         </ToolBarContent>
         <Columns>
             <PropertyColumn Property="x => x.CodigoSolicitud" Title="Código" />
@@ -54,17 +54,33 @@
                         var diasRestantes = CalcularDiasRestantes(context.Item);
                     }
                     <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
-                        @if (estado == "Vencida")
+                        @switch (estado)
                         {
-                            <MudChip T="string" Size="Size.Small" Color="Color.Error" Variant="Variant.Filled">Vencida</MudChip>
+                            case "Borrador":
+                                <MudChip T="string" Size="Size.Small" Color="Color.Info" Variant="Variant.Filled">Borrador</MudChip>
+                                break;
+                            case "EnRevisión":
+                                <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Filled">En Revisión</MudChip>
+                                break;
+                            case "Aprobado":
+                                <MudChip T="string" Size="Size.Small" Color="Color.Success" Variant="Variant.Filled">Aprobado</MudChip>
+                                break;
+                            case "Rechazado":
+                                <MudChip T="string" Size="Size.Small" Color="Color.Error" Variant="Variant.Filled">Rechazado</MudChip>
+                                break;
+                            case "Vencida":
+                                <MudChip T="string" Size="Size.Small" Color="Color.Error" Variant="Variant.Filled">Vencida</MudChip>
+                                break;
+                            case "Cancelado":
+                                <MudChip T="string" Size="Size.Small" Color="Color.Default" Variant="Variant.Outlined">Cancelado</MudChip>
+                                break;
+                            default:
+                                <MudChip T="string" Size="Size.Small" Color="Color.Default" Variant="Variant.Outlined">@estado</MudChip>
+                                break;
                         }
-                        else if (diasRestantes <= 2 && diasRestantes >= 0)
+                        @if (diasRestantes >= 0 && diasRestantes <= 2 && estado != "Aprobado" && estado != "Rechazado" && estado != "Vencida" && estado != "Cancelado")
                         {
-                            <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Filled">@($"{estado} ({diasRestantes}d)")</MudChip>
-                        }
-                        else
-                        {
-                            <MudChip T="string" Size="Size.Small" Color="Color.Default" Variant="Variant.Outlined">@estado</MudChip>
+                            <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined">@($"{diasRestantes}d")</MudChip>
                         }
                     </MudStack>
                 </CellTemplate>
@@ -87,9 +103,20 @@
             </TemplateColumn>
             <TemplateColumn Title="Acciones">
                 <CellTemplate Context="row">
+                    @if (row.Item.EstadoNombre == "Borrador")
+                    {
+                        <MudIconButton Icon="@Icons.Material.Filled.Send" Size="Size.Small" Color="Color.Secondary" OnClick="() => SubmitSolicitud(row.Item)" Title="Enviar a Revisión" />
+                    }
                     <AuthorizeView Policy="Solicitudes.Update">
                         <Authorized>
-                            <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" Color="Color.Primary" OnClick="() => OpenEditDialog(row.Item)" Title="Editar" />
+                            @if (row.Item.EstadoNombre == "Borrador" || row.Item.EstadoNombre == "EnRevisión")
+                            {
+                                <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" Color="Color.Primary" OnClick="() => OpenEditDialog(row.Item)" Title="Editar" />
+                            }
+                            else
+                            {
+                                <MudIconButton Icon="@Icons.Material.Filled.Visibility" Size="Size.Small" Color="Color.Info" OnClick="() => OpenViewDialog(row.Item)" Title="Ver" />
+                            }
                         </Authorized>
                         <NotAuthorized>
                             <MudIconButton Icon="@Icons.Material.Filled.Visibility" Size="Size.Small" Color="Color.Info" OnClick="() => OpenViewDialog(row.Item)" Title="Ver" />
@@ -98,12 +125,15 @@
                     <AuthorizeView Policy="Solicitudes.Assign">
                         <MudIconButton Icon="@Icons.Material.Filled.Person" Size="Size.Small" Color="Color.Tertiary" OnClick="() => OpenAssignGestorDialog(row.Item)" Title="Asignar Gestor" />
                     </AuthorizeView>
-                    <AuthorizeView Policy="Solicitudes.Approve">
-                        <MudIconButton Icon="@Icons.Material.Filled.CheckCircle" Size="Size.Small" Color="Color.Success" OnClick="() => OpenApproveDialog(row.Item)" Title="Aprobar" />
-                    </AuthorizeView>
-                    <AuthorizeView Policy="Solicitudes.Reject">
-                        <MudIconButton Icon="@Icons.Material.Filled.Cancel" Size="Size.Small" Color="Color.Error" OnClick="() => ConfirmReject(row.Item)" Title="Rechazar" />
-                    </AuthorizeView>
+                    @if (row.Item.EstadoNombre == "EnRevisión")
+                    {
+                        <AuthorizeView Policy="Solicitudes.Approve">
+                            <MudIconButton Icon="@Icons.Material.Filled.CheckCircle" Size="Size.Small" Color="Color.Success" OnClick="() => OpenApproveDialog(row.Item)" Title="Aprobar" />
+                        </AuthorizeView>
+                        <AuthorizeView Policy="Solicitudes.Reject">
+                            <MudIconButton Icon="@Icons.Material.Filled.Cancel" Size="Size.Small" Color="Color.Error" OnClick="() => ConfirmReject(row.Item)" Title="Rechazar" />
+                        </AuthorizeView>
+                    }
                 </CellTemplate>
             </TemplateColumn>
         </Columns>
@@ -140,6 +170,7 @@
         _isLoading = true;
         _items = (await SolicitudService.GetAllAsync()).ToList();
         _isLoading = false;
+        StateHasChanged();
     }
 
     private async Task ReloadGrid()
@@ -160,12 +191,9 @@
         var result = await dialog.Result;
         if (!result.Canceled && result.Data is CreateSolicitudCreditoRequest request)
         {
-            var created = await SolicitudService.CreateAsync(request);
-            if (created is not null)
-            {
-                Snackbar.Add("Solicitud creada exitosamente", Severity.Success);
-                await LoadData();
-            }
+            await EjecutarAccion(
+                async () => await SolicitudService.CreateAsync(request),
+                "Solicitud creada exitosamente");
         }
     }
 
@@ -197,6 +225,13 @@
         await dialog.Result;
     }
 
+    private async Task SubmitSolicitud(SolicitudCreditoDto item)
+    {
+        await EjecutarAccion(
+            async () => await SolicitudService.SubmitAsync(item.Id),
+            "Solicitud enviada a revisión");
+    }
+
     private async Task OpenApproveDialog(SolicitudCreditoDto item)
     {
         var parameters = new DialogParameters { ["Item"] = item };
@@ -205,40 +240,73 @@
         var result = await dialog.Result;
         if (!result.Canceled && result.Data is AprobarSolicitudCreditoRequest request)
         {
-            var prestamoResult = await SolicitudService.ApproveAsync(item.Id, request);
-            if (prestamoResult is not null)
-            {
-                Snackbar.Add("Solicitud aprobada exitosamente", Severity.Success);
-                await LoadData();
-            }
+            await EjecutarAccion(
+                async () => await SolicitudService.ApproveAsync(item.Id, request),
+                "Solicitud aprobada exitosamente");
         }
     }
 
     private async Task ConfirmReject(SolicitudCreditoDto item)
     {
-        var request = new RejectSolicitudCreditoRequest();
-        var result = await SolicitudService.RejectAsync(item.Id, request);
-        if (result)
-        {
-            Snackbar.Add("Solicitud rechazada exitosamente", Severity.Success);
-            await LoadData();
-        }
+        await EjecutarAccion(
+            async () => await SolicitudService.RejectAsync(item.Id, new RejectSolicitudCreditoRequest()),
+            "Solicitud rechazada exitosamente");
     }
 
     private async Task OpenAssignGestorDialog(SolicitudCreditoDto item)
     {
-        var parameters = new DialogParameters { ["Title"] = "Asignar Gestor - Solicitud" };
+        var parameters = new DialogParameters
+        {
+            ["Title"] = "Asignar Gestor - Solicitud",
+            ["CurrentGestorId"] = item.GestorId
+        };
         var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true };
         var dialog = await DialogService.ShowAsync<AsignarGestorDialog>("Asignar Gestor", parameters, options);
         var result = await dialog.Result;
         if (!result.Canceled && result.Data is AsignarGestorRequest request)
         {
-            var success = await SolicitudService.AssignGestorAsync(item.Id, request);
-            if (success)
+            await EjecutarAccion(
+                async () => await SolicitudService.AssignGestorAsync(item.Id, request),
+                "Gestor asignado exitosamente");
+        }
+    }
+
+    private async Task EjecutarAccion(Func<Task> accion, string mensajeExito)
+    {
+        try
+        {
+            await accion();
+            Snackbar.Add(mensajeExito, Severity.Success);
+            await LoadData();
+        }
+        catch (InvalidOperationException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error inesperado: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private async Task EjecutarAccion<T>(Func<Task<T>> accion, string mensajeExito)
+    {
+        try
+        {
+            var resultado = await accion();
+            if (resultado is not null)
             {
-                Snackbar.Add("Gestor asignado exitosamente", Severity.Success);
+                Snackbar.Add(mensajeExito, Severity.Success);
                 await LoadData();
             }
+        }
+        catch (InvalidOperationException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error inesperado: {ex.Message}", Severity.Error);
         }
     }
 

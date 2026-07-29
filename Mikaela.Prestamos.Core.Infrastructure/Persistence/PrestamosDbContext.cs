@@ -53,6 +53,7 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence
         public DbSet<EntidadConsecutivo> EntidadesConsecutivo => Set<EntidadConsecutivo>();
         public DbSet<Consecutivo> Consecutivos => Set<Consecutivo>();
         public DbSet<SolicitudCredito> SolicitudesCredito => Set<SolicitudCredito>();
+        public DbSet<BienGarantia> BienesGarantia => Set<BienGarantia>();
         public DbSet<ReglaNegocioClasificacion> ReglasNegocioClasificacion => Set<ReglaNegocioClasificacion>();
         public DbSet<UserSupervisionAssignment> UserSupervisionAssignments => Set<UserSupervisionAssignment>();
 

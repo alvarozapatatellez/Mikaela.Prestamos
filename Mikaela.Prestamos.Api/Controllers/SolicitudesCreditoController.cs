@@ -79,10 +79,10 @@ namespace Mikaela.Prestamos.Api.Controllers
         {
             try
             {
-                var submitted = await _solicitudService.SubmitAsync(id, cancellationToken);
-                if (!submitted)
+                var solicitud = await _solicitudService.SubmitAsync(id, cancellationToken);
+                if (solicitud is null)
                     return NotFound(ApiResponse.Failure("Solicitud no encontrada", HttpContext.TraceIdentifier));
-                return Ok(ApiResponse.Ok("Solicitud enviada a revisión exitosamente"));
+                return Ok(ApiResponse<SolicitudCreditoDto>.Ok(solicitud, "Solicitud enviada a revisión exitosamente"));
             }
             catch (InvalidOperationException ex)
             {

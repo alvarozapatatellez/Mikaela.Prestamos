@@ -1,4 +1,3 @@
-using System.Net.Http.Json;
 using Mikaela.Prestamos.UI.Shared.Models.DTOs;
 using Mikaela.Prestamos.UI.Shared.Services;
 
@@ -6,16 +5,10 @@ namespace Mikaela.Prestamos.UI.Shared.Services
 {
     public class AdminDashboardService : IAdminDashboardService
     {
-        private readonly HttpClient _http;
+        private readonly IApiService _api;
 
-        public AdminDashboardService(HttpClient http)
-        {
-            _http = http;
-        }
+        public AdminDashboardService(IApiService api) => _api = api;
 
-        public async Task<DashboardDto?> GetDashboardAsync()
-        {
-            return await _http.GetFromJsonAsync<DashboardDto>("api/proxy/dashboard");
-        }
+        public Task<DashboardDto?> GetDashboardAsync() => _api.GetAsync<DashboardDto>("dashboard");
     }
 }

@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |-------|-------|
-| **Estado** | **En progreso** (core implementado; pendiente RF15 fotos, plantillas de documentos) |
+| **Estado** | **Completado** (flujo base validado; pendiente RF15 fotos, plantillas de documentos) |
 | **Módulo** | Gestión |
 | **Página** | `/solicitudes` |
 | **Permisos clave** | `Solicitudes.Read`, `Solicitudes.Create`, `Solicitudes.Update`, `Solicitudes.Submit`, `Solicitudes.Approve`, `Solicitudes.Reject`, `Solicitudes.Assign` |
@@ -52,23 +52,29 @@ Registrar solicitudes de crédito desde campo o backoffice, enviarlas a revisió
    - Frecuencia de pago (Diario / Semanal / Quincenal / Mensual / Manual / Días Específicos)
    - Cuota deseada o plazo
    - Fecha del crédito
+   - Días excluidos (Diario) o Días específicos (DíasEspecíficos)
 6. El simulador muestra en vivo el reporte completo: encabezado con totales y tabla de amortización.
 7. Presiona **"Aplicar a la solicitud"** para llevar plazo, tasa y tipo de cuota al formulario.
 8. Guarda la solicitud en estado Borrador.
 9. Gestor o supervisor envía la solicitud a EnRevisión.
 10. Usuario con permiso Solicitudes.Approve revisa y aprueba/rechaza.
-11. Al aprobar, el sistema crea/actualiza cliente, genera préstamo, plan de pagos y contrato.
-12. El préstamo queda disponible en /prestamos.
+11. Al aprobar, el sistema:
+    - Crea/actualiza el cliente (con GestorId propagado desde la solicitud)
+    - Genera el préstamo (con GestorId propagado)
+    - Genera el plan de pagos
+    - Genera el contrato
+    - Crea automáticamente una GestionCobranza (con GestorId y GestorNombre del gestor)
+12. El préstamo queda disponible en /prestamos y la gestión en /cobranza.
 ```
 
 ## 5. Reglas de Negocio
 
 - Solo solicitudes en estado `EnRevisión` pueden aprobarse/rechazarse.
 - Solo solicitudes en estado `Borrador` pueden editarse o enviarse a revisión.
-- El gestor que crea la solicitud queda registrado como `GestorId`.
+- El gestor que crea la solicitud queda registrado como `GestorId` y se propaga a `Cliente`, `Prestamo` y `GestionCobranza` al aprobar.
 - Las renovaciones requieren un préstamo anterior activo o en mora.
 - Renovaciones validan: % pagado mínimo, días de mora, monto cubra saldo, factor máximo de incremento.
-- Al aprobarse se genera: `Prestamo`, `PlanPago` y `Contrato`.
+- Al aprobarse se genera: `Cliente` (si nuevo), `Prestamo`, `PlanPago`, `Contrato` y `GestionCobranza`.
 - El número de solicitud y préstamo provienen de consecutivos parametrizables.
 - **Vencimiento de solicitud**: cada solicitud tiene una fecha límite calculada como `CreatedAt + Solicitud.DiasVencimiento` (configurable en `ParametroGeneral`, default 7 días). Al vencerse, el estado cambia automáticamente a `Vencida`. Un `BackgroundService` ejecuta la verificación cada 10 minutos (configurable con `VENCIMIENTO_INTERVALO_MINUTOS`). También hay endpoint manual `POST /api/solicitudes-credito/vencer`.
 - **Notificación de solicitud pendiente**: al intentar crear una solicitud para un cliente que ya tiene una solicitud en `Borrador` o `EnRevisión`, el sistema retorna un aviso. El gestor puede decidir crear la nueva solicitud de todas formas (por ejemplo, si la anterior fue rechazada/cancelada y el cliente tiene nueva documentación).
@@ -106,11 +112,14 @@ Los siguientes controles deben configurarse en [CONFIGURACION-PRESTAMOS.md](./CO
 
 ## 8. Entidades Involucradas
 
-- `SolicitudCredito` (campos: `FotoCedulaFrontal`, `FotoCedulaPosterior`, `FechaVencimiento`)
+- `SolicitudCredito` (campos: `FotoCedulaFrontal`, `FotoCedulaPosterior`, `FechaVencimiento`, `BienesGarantia`)
+- `BienGarantia` (bienes en garantía asociados a la solicitud)
 - `Prestamo`
 - `PlanPago`
 - `Contrato`
 - `Cliente`
+- `GestionCobranza` (auto-creada al aprobar)
+- `GestorCobranza`
 - `TipoPrestamo`
 - `TipoCuota`
 - `Moneda`
@@ -119,15 +128,16 @@ Los siguientes controles deben configurarse en [CONFIGURACION-PRESTAMOS.md](./CO
 
 ## 9. UI/UX
 
-- **Web**: tabla de solicitudes, formulario con tabs (Persona/Cónyuge/Negocio/Crédito/Firma), diálogo de aprobación.
-  - El mismo diálogo `SolicitudCreditoFormDialog` se reutiliza para **crear**, **editar** y **revisar** una solicitud, según el permiso del usuario (`Solicitudes.Update` abre edición; sin él, abre solo lectura).
+- **Web**: tabla de solicitudes, formulario con tabs (Persona/Cónyuge/Negocio/Crédito/Firma/Garantía), diálogo de aprobación.
+  - El mismo diálogo `SolicitudCreditoFormDialog` se reutiliza para **crear**, **editar** y **revisar** (multi-modo controlado por `SoloLectura` booleano; sin enum `ModoSolicitud`).
   - En la pestaña **Crédito** hay un botón **"Simular crédito"** que abre el `SimuladorCreditoDialog`.
   - El simulador contiene:
-    - **Inputs**: monto, tasa interés, método de interés (5 opciones), frecuencia (6 opciones), intervalo manual o días específicos, cuota deseada o plazo, fecha del crédito.
+    - **Inputs**: monto, tasa interés, método de interés (5 opciones), frecuencia (6 opciones), intervalo manual o días específicos, cuota deseada o plazo, fecha del crédito, días excluidos (Diario), selector de 31 días (DíasEspecíficos).
     - **Reporte en vivo**: encabezado con totales (préstamo+interés, total intereses, cuotas 0/N, próx fecha, etc.) y tabla de amortización completa (#, capital, interés, total, fecha, saldo).
     - Todo se recalcula automáticamente al cambiar cualquier campo (sin botón "calcular").
   - Botón **"Aplicar a la solicitud"**: cierra el simulador y transfiere los valores seleccionados al formulario.
   - Captura de firma con `SignaturePad`; se persiste como `Base64` y se restaura al cambiar entre pestañas.
+  - Pestaña **Garantía**: tabla de bienes con Ubicación, Descripción, Marca/Modelo, Valor Estimado, Condición (Nuevo/Usado), total al pie. Se permite agregar/eliminar filas. En solo lectura se muestra sin botones.
 - **MAUI**: formulario simplificado para captura en campo; firma táctil; simulador offline con la misma lógica de cálculo local.
 
 ## 10. Consideraciones MAUI
@@ -155,6 +165,11 @@ Los siguientes controles deben configurarse en [CONFIGURACION-PRESTAMOS.md](./CO
 - [x] Listado resalta solicitudes próximas a vencer o vencidas.
 - [x] Tasas de interés por clasificación (`TasasDisponibles` — MudSelect).
 - [x] Captura y persistencia de firma del solicitante en `SolicitudCredito.FirmaBase64`.
+- [x] Firma se restaura al cambiar entre pestañas (persistencia en `SignaturePad`).
+- [x] Bienes en garantía se capturan en pestaña Garantía y se persisten.
+- [x] GestorId se propaga a Cliente, Préstamo y GestionCobranza al aprobar.
+- [x] GestionCobranza se crea automáticamente al aprobar con estado "AlDía".
+- [x] `DiasExcluidos` (Diario) y `DiasEspecificos` se serializan como JSON y se persisten en la solicitud y resultado de simulación.
 - [ ] Captura y almacenamiento de fotos de cédula (pendiente definir estrategia de almacenamiento).
 - [x] Flujo funciona en web y MAUI.
 
@@ -169,9 +184,13 @@ Ver [CONFIGURACION-PRESTAMOS.md §7.1](./CONFIGURACION-PRESTAMOS.md#71-ef-core-c
 - [x] Simulador avanzado con 5 métodos de interés, 6 frecuencias y reporte completo.
 - [x] Vencimiento automático de solicitudes (ver §5).
 - [x] Notificación de solicitud pendiente al crear y en listado (ver §5).
+- [x] Propagación de GestorId a Cliente/Prestamo/GestionCobranza.
+- [x] Auto-creación de GestionCobranza al aprobar.
+- [x] Bienes en garantía (tabla dinámica en pestaña Garantía).
 - [ ] Fotos de documentos de identidad en solicitud (ver §5).
 - [x] Tasas de interés por clasificación (`TasasDisponibles` — select por clasificación, fallback a global).
 - [x] Reutilizar formulario de solicitud para revisión/edición según permisos.
 - [ ] Adjuntar documentos adicionales a la solicitud.
-- Flujo de aprobación por múltiples niveles según monto.
-- Score crediticio interno.
+- [ ] Flujo de aprobación por múltiples niveles según monto.
+- [ ] Score crediticio interno.
+- [ ] Refinanciación: crear solicitud vinculada a préstamo activo/en mora.

@@ -4,6 +4,7 @@
              xmlns:local="clr-namespace:Mikaela.Prestamos.UI"
              xmlns:shared="clr-namespace:Mikaela.Prestamos.UI.Shared;assembly=Mikaela.Prestamos.UI.Shared"
              x:Class="Mikaela.Prestamos.UI.MainPage"
+             SafeAreaEdges="All"
              BackgroundColor="{DynamicResource PageBackgroundColor}">
 
     <BlazorWebView x:Name="blazorWebView" HostPage="wwwroot/index.html">

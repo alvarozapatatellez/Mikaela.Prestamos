@@ -123,6 +123,26 @@
                 </MudSelect>
             </MudItem>
 
+            @if (_frecuencia == FrecuenciaPago.Diario || (_tipoTasa == TipoTasa.Periodica && _frecuenciaPeriodica == FrecuenciaPago.Diario))
+            {
+                <MudItem xs="12">
+                    <MudText Typo="Typo.body2" Class="mb-1">Días a excluir (no se cobra)</MudText>
+                    <MudStack Row="true" Spacing="1" Wrap="Wrap.Wrap">
+                        @foreach (var dia in _diasSemana)
+                        {
+                            var excluido = _diasExcluidos.Contains(dia.DayOfWeek);
+                            <MudChip T="string"
+                                     Size="Size.Small"
+                                     Color="@(excluido ? Color.Error : Color.Default)"
+                                     Variant="@(excluido ? Variant.Filled : Variant.Outlined)"
+                                     OnClick="() => ToggleDiaExcluido(dia.DayOfWeek)">
+                                @dia.Label
+                            </MudChip>
+                        }
+                    </MudStack>
+                </MudItem>
+            }
+
             @if (_frecuencia == FrecuenciaPago.Manual)
             {
                 <MudItem xs="12" md="6">
@@ -137,12 +157,30 @@
 
             @if (_frecuencia == FrecuenciaPago.DiasEspecificos)
             {
-                <MudItem xs="12" md="6">
-                    <MudTextField Value="_diasEspecificosTexto"
-                                  ValueChanged="@((string? v) => { _diasEspecificosTexto = v ?? ""; OnFieldChanged(); })"
-                                  Label="Días del mes (separados por coma)"
-                                  Variant="Variant.Outlined"
-                                  Placeholder="Ej: 1, 15" />
+                <MudItem xs="12">
+                    <MudText Typo="Typo.body2" Class="mb-1">Seleccione los días del mes para cobro</MudText>
+                    <MudPaper Class="pa-2" Elevation="0" Outlined="true">
+                        <MudStack Row="true" Spacing="1" Wrap="Wrap.Wrap">
+                            @for (int dia = 1; dia <= 31; dia++)
+                            {
+                                var diaActual = dia;
+                                var seleccionado = _diasEspecificos.Contains(diaActual);
+                                <MudChip T="int"
+                                         Size="Size.Small"
+                                         Color="@(seleccionado ? Color.Primary : Color.Default)"
+                                         Variant="@(seleccionado ? Variant.Filled : Variant.Outlined)"
+                                         OnClick="() => ToggleDiaEspecifico(diaActual)">
+                                    @diaActual
+                                </MudChip>
+                            }
+                        </MudStack>
+                    </MudPaper>
+                    @if (_diasEspecificos.Count > 0)
+                    {
+                        <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-1">
+                            Días seleccionados: @string.Join(", ", _diasEspecificos.OrderBy(d => d))
+                        </MudText>
+                    }
                 </MudItem>
             }
 
@@ -308,6 +346,8 @@
     [Parameter] public TipoTasa TipoTasaInicial { get; set; } = TipoTasa.Anual;
     [Parameter] public MetodoInteres MetodoInicial { get; set; } = MetodoInteres.Frances;
     [Parameter] public FrecuenciaPago FrecuenciaInicial { get; set; } = FrecuenciaPago.Mensual;
+    [Parameter] public List<DayOfWeek>? DiasExcluidosIniciales { get; set; }
+    [Parameter] public List<int>? DiasEspecificosIniciales { get; set; }
 
     private decimal _monto;
     private decimal _tasaInteres;
@@ -317,7 +357,8 @@
     private FrecuenciaPago _frecuencia = FrecuenciaPago.Mensual;
     private FrecuenciaPago _frecuenciaPeriodica = FrecuenciaPago.Mensual;
     private int _diasManual = 30;
-    private string _diasEspecificosTexto = "1, 15";
+    private List<int> _diasEspecificos = new() { 1, 15 };
+    private List<DayOfWeek> _diasExcluidos = new();
     private bool _calcularPorCuota;
     private decimal? _cuotaDeseada;
     private DateTime? _fechaInicio = DateTime.Today;
@@ -327,6 +368,17 @@
     private ResultadoSimulacion? _resultado;
     private bool _resultadoValido;
 
+    private static readonly (string Label, DayOfWeek DayOfWeek)[] _diasSemana = new[]
+    {
+        ("Lun", DayOfWeek.Monday),
+        ("Mar", DayOfWeek.Tuesday),
+        ("Mié", DayOfWeek.Wednesday),
+        ("Jue", DayOfWeek.Thursday),
+        ("Vie", DayOfWeek.Friday),
+        ("Sáb", DayOfWeek.Saturday),
+        ("Dom", DayOfWeek.Sunday),
+    };
+
     protected override void OnInitialized()
     {
         _monto = MontoInicial > 0 ? MontoInicial : 0;
@@ -335,6 +387,10 @@
         _tipoTasa = TipoTasaInicial;
         _metodo = MetodoInicial;
         _frecuencia = FrecuenciaInicial;
+        if (DiasExcluidosIniciales is { Count: > 0 })
+            _diasExcluidos = new List<DayOfWeek>(DiasExcluidosIniciales);
+        if (DiasEspecificosIniciales is { Count: > 0 })
+            _diasEspecificos = new List<int>(DiasEspecificosIniciales);
         ActualizarMetodosDisponibles();
         Recalcular();
     }
@@ -403,7 +459,8 @@
                 return;
         }
 
-        var diasEspecificos = ParseDiasEspecificos();
+        var diasEspecificos = _frecuencia == FrecuenciaPago.DiasEspecificos && _diasEspecificos.Count > 0 ? _diasEspecificos : null;
+        var diasExcluidos = _frecuencia == FrecuenciaPago.Diario && _diasExcluidos.Count > 0 ? _diasExcluidos : null;
         var frecuenciaCalculo = _tipoTasa == TipoTasa.Periodica ? _frecuenciaPeriodica : _frecuencia;
 
         _resultado = CalculadoraAvanzadaHelper.Simular(
@@ -416,7 +473,8 @@
             _tipoTasa,
             _diasManual,
             diasEspecificos,
-            _cuotaDeseada);
+            _cuotaDeseada,
+            diasExcluidos);
 
         if (_calcularPorCuota)
         {
@@ -434,14 +492,22 @@
         _resultadoValido = _resultado.TablaAmortizacion.Count > 0;
     }
 
-    private List<int>? ParseDiasEspecificos()
+    private void ToggleDiaExcluido(DayOfWeek dia)
     {
-        if (string.IsNullOrWhiteSpace(_diasEspecificosTexto)) return null;
-        return _diasEspecificosTexto.Split(',', StringSplitOptions.RemoveEmptyEntries)
-            .Select(s => int.TryParse(s.Trim(), out var d) ? d : 0)
-            .Where(d => d >= 1 && d <= 31)
-            .OrderBy(d => d)
-            .ToList();
+        if (_diasExcluidos.Contains(dia))
+            _diasExcluidos.Remove(dia);
+        else
+            _diasExcluidos.Add(dia);
+        OnFieldChanged();
+    }
+
+    private void ToggleDiaEspecifico(int dia)
+    {
+        if (_diasEspecificos.Contains(dia))
+            _diasEspecificos.Remove(dia);
+        else
+            _diasEspecificos.Add(dia);
+        OnFieldChanged();
     }
 
     private void Aplicar()

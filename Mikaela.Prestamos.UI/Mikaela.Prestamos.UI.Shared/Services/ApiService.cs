@@ -52,6 +52,8 @@ namespace Mikaela.Prestamos.UI.Shared.Services
             var response = await _http.PostAsJsonAsync($"api/proxy/{endpoint}", data);
             response.EnsureSuccessStatusCode();
             var wrapper = await response.Content.ReadFromJsonAsync<ApiResponse<T>>(_json);
+            if (wrapper is not null && !wrapper.Success && !string.IsNullOrEmpty(wrapper.Error))
+                throw new InvalidOperationException(wrapper.Error);
             return wrapper is not null ? wrapper.Data : default;
         }
 
@@ -60,6 +62,8 @@ namespace Mikaela.Prestamos.UI.Shared.Services
             var response = await _http.PutAsJsonAsync($"api/proxy/{endpoint}", data);
             response.EnsureSuccessStatusCode();
             var wrapper = await response.Content.ReadFromJsonAsync<ApiResponse<T>>(_json);
+            if (wrapper is not null && !wrapper.Success && !string.IsNullOrEmpty(wrapper.Error))
+                throw new InvalidOperationException(wrapper.Error);
             return wrapper is not null ? wrapper.Data : default;
         }
 

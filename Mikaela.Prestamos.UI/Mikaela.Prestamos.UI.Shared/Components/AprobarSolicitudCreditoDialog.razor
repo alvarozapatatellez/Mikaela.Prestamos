@@ -87,6 +87,15 @@
         }
     }
 
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            _form?.Validate();
+            StateHasChanged();
+        }
+    }
+
     private void Cancel() => MudDialog.Cancel();
     private void Save() => MudDialog.Close(DialogResult.Ok(_model));
 }

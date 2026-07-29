@@ -16,7 +16,7 @@ namespace Mikaela.Prestamos.UI.Shared.Services
         public Task<PrestamoResultDto?> ApproveAsync(Guid id, AprobarSolicitudCreditoRequest request) => _api.PostAsync<PrestamoResultDto>($"solicitudescredito/{id}/approve", request);
         public Task<bool> RejectAsync(Guid id, RejectSolicitudCreditoRequest request) => _api.PostAsync<bool>($"solicitudescredito/{id}/reject", request);
         public Task<bool> CancelAsync(Guid id) => _api.PostAsync<bool>($"solicitudescredito/{id}/cancel", new { });
-        public Task<bool> AssignGestorAsync(Guid id, AsignarGestorRequest request) => _api.PostAsync<bool>($"solicitudescredito/{id}/assign-gestor", request);
+        public Task<bool> AssignGestorAsync(Guid id, AsignarGestorRequest request) => _api.PostAsync<bool>($"solicitudescredito/{id}/assign", request);
         public async Task<SolicitudPendienteResponse?> TieneSolicitudPendienteAsync(Guid clienteId)
         {
             var result = await _api.GetAsync<SolicitudPendienteResponse>($"solicitudescredito/pendientes-por-cliente/{clienteId}");

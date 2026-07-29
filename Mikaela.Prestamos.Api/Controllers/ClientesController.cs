@@ -80,7 +80,7 @@ namespace Mikaela.Prestamos.Api.Controllers
             var cliente = await _clienteService.AssignGestorAsync(id, request.GestorId, cancellationToken);
             if (cliente is null)
                 return NotFound(ApiResponse.Failure("Cliente no encontrado", HttpContext.TraceIdentifier));
-            return Ok(ApiResponse<ClienteDto>.Ok(cliente, "Cliente reasignado exitosamente"));
+            return Ok(ApiResponse<bool>.Ok(true, "Gestor asignado exitosamente"));
         }
     }
 }

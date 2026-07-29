@@ -52,6 +52,8 @@ namespace Mikaela.Prestamos.UI.Shared.Helpers
         public TipoTasa TipoTasa { get; set; }
         public MetodoInteres Metodo { get; set; }
         public FrecuenciaPago Frecuencia { get; set; }
+        public List<DayOfWeek>? DiasExcluidos { get; set; }
+        public List<int>? DiasEspecificos { get; set; }
         public List<CuotaTabla> TablaAmortizacion { get; set; } = new();
     }
 
@@ -61,7 +63,7 @@ namespace Mikaela.Prestamos.UI.Shared.Helpers
         {
             TipoTasa.Anual => new() { MetodoInteres.Frances, MetodoInteres.Aleman, MetodoInteres.Americano },
             TipoTasa.Flat => new() { MetodoInteres.FlatFijo },
-            TipoTasa.Periodica => new() { MetodoInteres.SoloInteres },
+            TipoTasa.Periodica => new() { MetodoInteres.Frances, MetodoInteres.Aleman, MetodoInteres.Americano, MetodoInteres.SoloInteres },
             _ => new() { MetodoInteres.Frances }
         };
 
@@ -226,7 +228,8 @@ namespace Mikaela.Prestamos.UI.Shared.Helpers
             TipoTasa tipoTasa = TipoTasa.Anual,
             int diasManual = 30,
             List<int>? diasEspecificos = null,
-            decimal? cuotaDeseada = null)
+            decimal? cuotaDeseada = null,
+            List<DayOfWeek>? diasExcluidos = null)
         {
             var periodosPorAnio = ObtenerPeriodosPorAnio(frecuencia, diasManual, diasEspecificos);
 
@@ -259,6 +262,8 @@ namespace Mikaela.Prestamos.UI.Shared.Helpers
                 Frecuencia = frecuencia,
                 FechaInicio = fechaInicio,
                 CantidadCuotas = plazo,
+                DiasExcluidos = diasExcluidos,
+                DiasEspecificos = diasEspecificos,
                 TablaAmortizacion = new List<CuotaTabla>()
             };
 
@@ -273,7 +278,7 @@ namespace Mikaela.Prestamos.UI.Shared.Helpers
 
             decimal saldo = monto;
             decimal totalInteres = 0;
-            var fechas = GenerarFechas(fechaInicio, frecuencia, plazo, diasManual, diasEspecificos);
+            var fechas = GenerarFechas(fechaInicio, frecuencia, plazo, diasManual, diasEspecificos, diasExcluidos);
             resultado.FechaFin = fechas.LastOrDefault();
 
             for (int i = 1; i <= plazo; i++)
@@ -369,13 +374,23 @@ namespace Mikaela.Prestamos.UI.Shared.Helpers
             return resultado;
         }
 
-        private static List<DateTime> GenerarFechas(DateTime inicio, FrecuenciaPago frecuencia, int cantidad, int diasManual, List<int>? diasEspecificos)
+        private static List<DateTime> GenerarFechas(DateTime inicio, FrecuenciaPago frecuencia, int cantidad, int diasManual, List<int>? diasEspecificos, List<DayOfWeek>? diasExcluidos = null)
         {
             var fechas = new List<DateTime>();
             var fechaActual = inicio;
+            var maxIteraciones = cantidad * 10;
+            var iteraciones = 0;
 
-            for (int i = 0; i < cantidad; i++)
+            while (fechas.Count < cantidad && iteraciones < maxIteraciones)
             {
+                iteraciones++;
+
+                if (frecuencia == FrecuenciaPago.Diario && diasExcluidos is { Count: > 0 })
+                {
+                    while (diasExcluidos.Contains(fechaActual.DayOfWeek))
+                        fechaActual = fechaActual.AddDays(1);
+                }
+
                 fechas.Add(fechaActual);
 
                 fechaActual = frecuencia switch

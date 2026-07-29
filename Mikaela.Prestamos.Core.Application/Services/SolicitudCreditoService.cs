@@ -22,6 +22,8 @@ namespace Mikaela.Prestamos.Core.Application.Services
         private readonly ITenantContext _tenantContext;
         private readonly ICurrentUserContext _currentUser;
         private readonly IUserSupervisionAssignmentRepository _supervisorRepo;
+        private readonly IGestorCobranzaRepository _gestorCobranzaRepo;
+        private readonly IGestionCobranzaRepository _gestionCobranzaRepo;
 
         public SolicitudCreditoService(
             ISolicitudCreditoRepository solicitudRepo,
@@ -33,7 +35,9 @@ namespace Mikaela.Prestamos.Core.Application.Services
             IUnitOfWork unitOfWork,
             ITenantContext tenantContext,
             ICurrentUserContext currentUser,
-            IUserSupervisionAssignmentRepository supervisorRepo)
+            IUserSupervisionAssignmentRepository supervisorRepo,
+            IGestorCobranzaRepository gestorCobranzaRepo,
+            IGestionCobranzaRepository gestionCobranzaRepo)
         {
             _solicitudRepo = solicitudRepo;
             _clienteRepo = clienteRepo;
@@ -45,6 +49,8 @@ namespace Mikaela.Prestamos.Core.Application.Services
             _tenantContext = tenantContext;
             _currentUser = currentUser;
             _supervisorRepo = supervisorRepo;
+            _gestorCobranzaRepo = gestorCobranzaRepo;
+            _gestionCobranzaRepo = gestionCobranzaRepo;
         }
 
         public async Task<List<SolicitudCreditoDto>> GetAllAsync(CancellationToken cancellationToken = default)
@@ -102,12 +108,24 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 TipoTasa = request.TipoTasa,
                 MetodoInteres = request.MetodoInteres,
                 FrecuenciaPago = request.FrecuenciaPago,
+                DiasExcluidosJson = request.DiasExcluidosJson,
+                DiasEspecificosJson = request.DiasEspecificosJson,
                 MonedaId = request.MonedaId,
                 TipoPrestamoId = request.TipoPrestamoId,
                 EstadoId = estadoBorrador.Id,
                 GestorId = request.GestorId ?? _currentUser.UserId,
                 FirmaBase64 = request.FirmaBase64,
                 CreatedBy = userId,
+                BienesGarantia = request.BienesGarantia.Select(b => new BienGarantia
+                {
+                    Item = b.Item,
+                    UbicacionGarantia = b.UbicacionGarantia,
+                    Descripcion = b.Descripcion,
+                    MarcaModelo = b.MarcaModelo,
+                    ValorEstimado = b.ValorEstimado,
+                    Condicion = b.Condicion,
+                    CreatedBy = userId,
+                }).ToList(),
             };
 
             await _solicitudRepo.AddAsync(solicitud, cancellationToken);
@@ -121,8 +139,8 @@ namespace Mikaela.Prestamos.Core.Application.Services
             var solicitud = await _solicitudRepo.GetWithDetailsAsync(id, cancellationToken);
             if (solicitud is null) return null;
 
-            if (solicitud.Estado.Nombre != "Borrador")
-                throw new InvalidOperationException("Solo se puede editar solicitudes en estado Borrador");
+            if (solicitud.Estado.Nombre != "Borrador" && solicitud.Estado.Nombre != "EnRevisión")
+                throw new InvalidOperationException("Solo se puede editar solicitudes en estado Borrador o EnRevisión");
 
             var tipoOperacion = request.TipoOperacion ?? solicitud.TipoOperacion;
             await ValidarDatosActualizacionAsync(request, solicitud, tipoOperacion, cancellationToken);
@@ -154,10 +172,32 @@ namespace Mikaela.Prestamos.Core.Application.Services
             if (request.TipoTasa.HasValue) solicitud.TipoTasa = request.TipoTasa.Value;
             if (request.MetodoInteres.HasValue) solicitud.MetodoInteres = request.MetodoInteres.Value;
             if (request.FrecuenciaPago.HasValue) solicitud.FrecuenciaPago = request.FrecuenciaPago.Value;
+            if (request.DiasExcluidosJson is not null) solicitud.DiasExcluidosJson = request.DiasExcluidosJson;
+            if (request.DiasEspecificosJson is not null) solicitud.DiasEspecificosJson = request.DiasEspecificosJson;
             if (request.MonedaId.HasValue) solicitud.MonedaId = request.MonedaId.Value;
             if (request.TipoPrestamoId.HasValue) solicitud.TipoPrestamoId = request.TipoPrestamoId.Value;
             if (request.GestorId is not null) solicitud.GestorId = request.GestorId;
             if (request.FirmaBase64 is not null) solicitud.FirmaBase64 = request.FirmaBase64;
+
+            if (request.BienesGarantia is not null)
+            {
+                solicitud.BienesGarantia.Clear();
+                var item = 1;
+                foreach (var b in request.BienesGarantia)
+                {
+                    solicitud.BienesGarantia.Add(new BienGarantia
+                    {
+                        SolicitudCreditoId = solicitud.Id,
+                        Item = item++,
+                        UbicacionGarantia = b.UbicacionGarantia,
+                        Descripcion = b.Descripcion,
+                        MarcaModelo = b.MarcaModelo,
+                        ValorEstimado = b.ValorEstimado,
+                        Condicion = b.Condicion,
+                        CreatedBy = _currentUser.UserId ?? "system",
+                    });
+                }
+            }
 
             solicitud.UpdatedAt = DateTime.UtcNow;
             _solicitudRepo.Update(solicitud);
@@ -166,10 +206,10 @@ namespace Mikaela.Prestamos.Core.Application.Services
             return MapToDto(solicitud);
         }
 
-        public async Task<bool> SubmitAsync(Guid id, CancellationToken cancellationToken = default)
+        public async Task<SolicitudCreditoDto?> SubmitAsync(Guid id, CancellationToken cancellationToken = default)
         {
             var solicitud = await _solicitudRepo.GetWithDetailsAsync(id, cancellationToken);
-            if (solicitud is null) return false;
+            if (solicitud is null) return null;
 
             if (solicitud.Estado.Nombre != "Borrador")
                 throw new InvalidOperationException("Solo se puede enviar a revisión solicitudes en estado Borrador");
@@ -180,7 +220,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
 
             _solicitudRepo.Update(solicitud);
             await _unitOfWork.SaveChangesAsync(cancellationToken);
-            return true;
+            return MapToDto(solicitud);
         }
 
         public async Task<PrestamoResultDto?> ApproveAsync(Guid id, AprobarSolicitudCreditoRequest request, string userId, CancellationToken cancellationToken = default)
@@ -224,7 +264,8 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 var tipoCuotaAprobado = await _catalogoLookup.GetByIdAsync<TipoCuota>(request.TipoCuotaAprobadoId, cancellationToken)
                     ?? throw new InvalidOperationException("Tipo de cuota aprobado no encontrado");
 
-                var fechaVencimiento = CalcularFechaVencimiento(request.FechaDesembolso, request.PlazoAprobado, tipoCuotaAprobado.DiasPeriodo);
+                var fechaDesembolsoUtc = request.FechaDesembolso.ToUniversalTime();
+                var fechaVencimiento = CalcularFechaVencimiento(fechaDesembolsoUtc, request.PlazoAprobado, tipoCuotaAprobado.DiasPeriodo);
                 var codigoPrestamo = await _consecutivoService.GenerarSiguienteParaEntidadAsync("Prestamo", cancellationToken);
 
                 var prestamo = new Prestamo
@@ -235,10 +276,11 @@ namespace Mikaela.Prestamos.Core.Application.Services
                     ClienteId = cliente.Id,
                     TipoPrestamoId = solicitud.TipoPrestamoId,
                     TipoCuotaId = request.TipoCuotaAprobadoId,
+                    GestorId = solicitud.GestorId,
                     MontoAprobado = request.MontoAprobado,
                     TasaInteres = request.TasaInteresAprobada,
                     PlazoMeses = request.PlazoAprobado,
-                    FechaDesembolso = request.FechaDesembolso,
+                    FechaDesembolso = fechaDesembolsoUtc,
                     FechaVencimiento = fechaVencimiento,
                     SaldoPendiente = request.MontoAprobado,
                     SaldoCapital = request.MontoAprobado,
@@ -259,7 +301,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
                     request.PlazoAprobado,
                     tipoCuotaAprobado.DiasPeriodo,
                     tipoCuotaAprobado.PeriodosPorAnio,
-                    request.FechaDesembolso,
+                    fechaDesembolsoUtc,
                     estadoPendiente.Id);
 
                 foreach (var plan in planPagos)
@@ -295,6 +337,28 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 prestamo.Contrato = contrato;
                 await _unitOfWork.AddRangeAsync(new[] { contrato }, cancellationToken);
                 await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+                if (!string.IsNullOrEmpty(solicitud.GestorId))
+                {
+                    var estadoGestionAlDia = await _catalogoLookup.GetByNameAsync<EstadoGestionCobranza>("AlDía", cancellationToken);
+                    var gestorCobranza = (await _gestorCobranzaRepo.GetAllAsync(g => g.AuthUserId == solicitud.GestorId, cancellationToken)).FirstOrDefault();
+
+                    var gestion = new GestionCobranza
+                    {
+                        TenantId = solicitud.TenantId,
+                        PrestamoId = prestamo.Id,
+                        GestorId = solicitud.GestorId,
+                        GestorNombre = gestorCobranza?.NombreCompleto ?? solicitud.GestorId,
+                        GestorCobranzaId = gestorCobranza?.Id,
+                        EstadoId = estadoGestionAlDia.Id,
+                        FechaAsignacion = DateTime.UtcNow,
+                        Notas = $"Creada automáticamente al aprobar solicitud {solicitud.CodigoSolicitud}",
+                        CreatedBy = userId,
+                    };
+
+                    await _gestionCobranzaRepo.AddAsync(gestion, cancellationToken);
+                    await _unitOfWork.SaveChangesAsync(cancellationToken);
+                }
 
                 solicitud.EstadoId = estadoAprobado.Id;
                 solicitud.MontoAprobado = request.MontoAprobado;
@@ -586,6 +650,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 TipoDocumentoId = solicitud.TipoDocumentoId ?? tipoNatural.Id,
                 TipoPersonaId = tipoNatural.Id,
                 EsNacional = true,
+                GestorId = solicitud.GestorId,
                 CreatedBy = userId,
             };
 
@@ -726,6 +791,8 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 TipoTasa = s.TipoTasa,
                 MetodoInteres = s.MetodoInteres,
                 FrecuenciaPago = s.FrecuenciaPago,
+                DiasExcluidosJson = s.DiasExcluidosJson,
+                DiasEspecificosJson = s.DiasEspecificosJson,
                 MonedaId = s.MonedaId,
                 MonedaCodigo = s.Moneda?.Codigo ?? string.Empty,
                 MonedaSimbolo = s.Moneda?.Simbolo ?? string.Empty,
@@ -735,6 +802,16 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 EstadoNombre = s.Estado?.Nombre ?? string.Empty,
                 GestorId = s.GestorId,
                 FirmaBase64 = s.FirmaBase64,
+                BienesGarantia = s.BienesGarantia.Select(b => new BienGarantiaDto
+                {
+                    Id = b.Id,
+                    Item = b.Item,
+                    UbicacionGarantia = b.UbicacionGarantia,
+                    Descripcion = b.Descripcion,
+                    MarcaModelo = b.MarcaModelo,
+                    ValorEstimado = b.ValorEstimado,
+                    Condicion = b.Condicion,
+                }).ToList(),
                 MontoAprobado = s.MontoAprobado,
                 TipoCuotaAprobadoId = s.TipoCuotaAprobadoId,
                 TipoCuotaAprobadoNombre = s.TipoCuotaAprobado?.Nombre,

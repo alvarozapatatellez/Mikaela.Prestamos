@@ -41,6 +41,8 @@ Administrar los préstamos vigentes: consultar estado, saldo, cuotas pendientes,
 6. Sistema actualiza asignación.
 ```
 
+> El préstamo se genera automáticamente al aprobar una `SolicitudCredito`. El `GestorId` se propaga desde la solicitud al préstamo.
+
 ## 5. Reglas de Negocio
 
 - El préstamo se genera automáticamente al aprobar una `SolicitudCredito`.

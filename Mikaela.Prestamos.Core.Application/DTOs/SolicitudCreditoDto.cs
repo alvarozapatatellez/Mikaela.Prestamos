@@ -42,6 +42,8 @@ namespace Mikaela.Prestamos.Core.Application.DTOs
         public int? TipoTasa { get; set; }
         public int? MetodoInteres { get; set; }
         public int? FrecuenciaPago { get; set; }
+        public string? DiasExcluidosJson { get; set; }
+        public string? DiasEspecificosJson { get; set; }
         public Guid MonedaId { get; set; }
         public string MonedaCodigo { get; set; } = string.Empty;
         public string MonedaSimbolo { get; set; } = string.Empty;
@@ -53,6 +55,9 @@ namespace Mikaela.Prestamos.Core.Application.DTOs
 
         public string? GestorId { get; set; }
         public string? FirmaBase64 { get; set; }
+
+        public List<BienGarantiaDto> BienesGarantia { get; set; } = new();
+        public decimal TotalBienesGarantia => BienesGarantia.Sum(b => b.ValorEstimado);
 
         public decimal? MontoAprobado { get; set; }
         public Guid? TipoCuotaAprobadoId { get; set; }
@@ -99,11 +104,15 @@ namespace Mikaela.Prestamos.Core.Application.DTOs
         public int? TipoTasa { get; set; }
         public int? MetodoInteres { get; set; }
         public int? FrecuenciaPago { get; set; }
+        public string? DiasExcluidosJson { get; set; }
+        public string? DiasEspecificosJson { get; set; }
         public Guid MonedaId { get; set; }
         public Guid TipoPrestamoId { get; set; }
 
         public string? GestorId { get; set; }
         public string? FirmaBase64 { get; set; }
+
+        public List<BienGarantiaDto> BienesGarantia { get; set; } = new();
     }
 
     public class UpdateSolicitudCreditoRequest
@@ -139,11 +148,15 @@ namespace Mikaela.Prestamos.Core.Application.DTOs
         public int? TipoTasa { get; set; }
         public int? MetodoInteres { get; set; }
         public int? FrecuenciaPago { get; set; }
+        public string? DiasExcluidosJson { get; set; }
+        public string? DiasEspecificosJson { get; set; }
         public Guid? MonedaId { get; set; }
         public Guid? TipoPrestamoId { get; set; }
 
         public string? GestorId { get; set; }
         public string? FirmaBase64 { get; set; }
+
+        public List<BienGarantiaDto>? BienesGarantia { get; set; }
     }
 
     public class AprobarSolicitudCreditoRequest
@@ -159,5 +172,16 @@ namespace Mikaela.Prestamos.Core.Application.DTOs
     public class RejectSolicitudCreditoRequest
     {
         public string? Motivo { get; set; }
+    }
+
+    public class BienGarantiaDto
+    {
+        public Guid? Id { get; set; }
+        public int Item { get; set; }
+        public string UbicacionGarantia { get; set; } = "Casa";
+        public string Descripcion { get; set; } = string.Empty;
+        public string? MarcaModelo { get; set; }
+        public decimal ValorEstimado { get; set; }
+        public string Condicion { get; set; } = "Nuevo";
     }
 }

@@ -238,6 +238,15 @@
         _clasificaciones = await CatalogoService.GetClasificacionesClienteAsync();
     }
 
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            _form?.Validate();
+            StateHasChanged();
+        }
+    }
+
     private string? ValidateEmail(string? value)
     {
         if (string.IsNullOrWhiteSpace(value))

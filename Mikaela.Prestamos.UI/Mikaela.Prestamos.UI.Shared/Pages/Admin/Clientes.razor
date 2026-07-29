@@ -151,7 +151,11 @@
 
     private async Task OpenAssignGestorDialog(ClienteDto item)
     {
-        var parameters = new DialogParameters { ["Title"] = "Asignar Gestor - Cliente" };
+        var parameters = new DialogParameters
+        {
+            ["Title"] = "Asignar Gestor - Cliente",
+            ["CurrentGestorId"] = item.GestorId
+        };
         var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true };
         var dialog = await DialogService.ShowAsync<AsignarGestorDialog>("Asignar Gestor", parameters, options);
         var result = await dialog.Result;

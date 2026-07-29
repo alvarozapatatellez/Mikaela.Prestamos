@@ -1,11 +1,41 @@
 @using Mikaela.Prestamos.UI.Shared.Models.DTOs
 @inject IGestorCobranzaService GestorService
+@inject IAdminUserService UserService
 
 <MudDialog>
     <TitleContent>
         <MudText Typo="Typo.h5">@Title</MudText>
     </TitleContent>
     <DialogContent>
+        @if (!string.IsNullOrEmpty(CurrentGestorId))
+        {
+            <MudAlert Severity="Severity.Info" Dense="true" Class="mb-3">
+                Gestor actual: <strong>@(_nombreGestorActual ?? "Cargando...")</strong>
+            </MudAlert>
+        }
+        else
+        {
+            <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-3">
+                Sin gestor asignado
+            </MudAlert>
+        }
+        @if (_gestores is null || _gestores.Count == 0)
+        {
+            @if (_allGestores.Count == 0)
+            {
+                <MudAlert Severity="Severity.Error" Dense="true">
+                    No hay gestores registrados. Registre un gestor en el módulo de Gestores antes de asignar.
+                </MudAlert>
+            }
+            else
+            {
+                <MudAlert Severity="Severity.Info" Dense="true">
+                    Todos los gestores disponibles ya están asignados.
+                </MudAlert>
+            }
+        }
+        else
+        {
         <MudForm @ref="_form" @bind-IsValid="_formValid">
             <MudStack Spacing="3">
                 <MudSelect @bind-Value="_selectedGestorId"
@@ -14,7 +44,7 @@
                            Required="true"
                            RequiredError="Debe seleccionar un gestor"
                            Placeholder="Seleccione el gestor"
-                           ToStringFunc="@(c => _gestores?.FirstOrDefault(x => x.AuthUserId == c)?.NombreCompleto ?? "")">
+                           ToStringFunc="@(c => _gestores?.FirstOrDefault(x => x.AuthUserId == c)?.NombreCompleto ?? _nombreGestorActual ?? c ?? "")">
                     @foreach (var g in _gestores ?? new())
                     {
                         <MudSelectItem Value="g.AuthUserId">@g.NombreCompleto</MudSelectItem>
@@ -22,10 +52,14 @@
                 </MudSelect>
             </MudStack>
         </MudForm>
+        }
     </DialogContent>
     <DialogActions>
         <MudButton Variant="Variant.Text" Color="Color.Default" OnClick="Cancel">Cancelar</MudButton>
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(!IsFormValid())" OnClick="Save">Asignar</MudButton>
+        @if (_gestores is { Count: > 0 })
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(!IsFormValid())" OnClick="Save">Asignar</MudButton>
+        }
     </DialogActions>
 </MudDialog>
 
@@ -35,15 +69,35 @@
     private MudForm? _form;
     private bool _formValid;
     private List<GestorCobranzaDto>? _gestores;
+    private List<GestorCobranzaDto> _allGestores = new();
     private string? _selectedGestorId;
+    private string? _nombreGestorActual;
 
     [Parameter] public string Title { get; set; } = "Asignar Gestor";
+    [Parameter] public string? CurrentGestorId { get; set; }
     [Parameter] public List<string> ExcludedGestorIds { get; set; } = new();
 
     protected override async Task OnInitializedAsync()
     {
-        var allGestores = await GestorService.GetAllAsync();
-        _gestores = allGestores.Where(g => !ExcludedGestorIds.Contains(g.AuthUserId)).ToList();
+        _allGestores = await GestorService.GetAllAsync();
+        _gestores = _allGestores.Where(g => !ExcludedGestorIds.Contains(g.AuthUserId)).ToList();
+
+        if (!string.IsNullOrEmpty(CurrentGestorId))
+        {
+            _selectedGestorId = CurrentGestorId;
+            _nombreGestorActual = _gestores.FirstOrDefault(g => g.AuthUserId == CurrentGestorId)?.NombreCompleto
+                                  ?? _allGestores.FirstOrDefault(g => g.AuthUserId == CurrentGestorId)?.NombreCompleto;
+
+            if (string.IsNullOrEmpty(_nombreGestorActual) && Guid.TryParse(CurrentGestorId, out var userId))
+            {
+                try
+                {
+                    var user = await UserService.GetByIdAsync(userId);
+                    _nombreGestorActual = user?.FullName ?? user?.Email ?? CurrentGestorId;
+                }
+                catch { _nombreGestorActual = CurrentGestorId; }
+            }
+        }
     }
 
     private bool IsFormValid() => !string.IsNullOrWhiteSpace(_selectedGestorId);

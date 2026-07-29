@@ -11,7 +11,7 @@ Este directorio contiene los casos de uso, roadmaps y decisiones técnicas del p
 | 3 | [SUPERVISORES.md](./SUPERVISORES.md) | **Completado** | Entidad `Supervisor` propia en Prestamos con tabla, perfil y usuario Auth. |
 | 4 | [CLIENTES.md](./CLIENTES.md) | **Completado** | Alta, baja, edición y consulta de clientes. Georreferenciación para mapas. |
 | 5 | [CONFIGURACION-PRESTAMOS.md](./CONFIGURACION-PRESTAMOS.md) | **Completado** | Configuración de productos de crédito, parámetros generales, reglas por clasificación, controles de tasa/plazo/monto. UI de clasificaciones/reglas completada. |
-| 6 | [SOLICITUDES.md](./SOLICITUDES.md) | **En progreso** | Solicitudes de préstamo, simulador avanzado, vencimiento, notificaciones, aprobación/rechazo y generación de préstamo. Pendiente: fotos de documentos, plantillas de documentos. |
+| 6 | [SOLICITUDES.md](./SOLICITUDES.md) | **Completado** | Solicitudes de préstamo, simulador avanzado, vencimiento, notificaciones, aprobación/rechazo, generación de préstamo/cliente/gestionCobranza y propagación de GestorId. Pendiente: fotos de documentos, plantillas de documentos. |
 | 7 | [PRESTAMOS.md](./PRESTAMOS.md) | **Completado** | Administración de préstamos vigentes, plan de pagos, asignación de gestor y cálculo de mora. |
 | 8 | [PAGOS.md](./PAGOS.md) | **Completado** | Registro de pagos, distribución en cuotas, recibos y anulaciones. |
 | 9 | [COBRANZA.md](./COBRANZA.md) | **Completado** | Dashboard de cobranza, gestiones, asignación de cuentas y compromisos de pago. |
@@ -79,25 +79,35 @@ Este directorio contiene los casos de uso, roadmaps y decisiones técnicas del p
 
 | # | Tarea | Documento | Estado |
 |---|-------|-----------|--------|
-| 4.1 | Probar UI web completa (login → solicitud → aprobación) | SOLICITUDES.md | 🔄 |
+| 4.1 | Probar UI web completa (login → solicitud → aprobación) | SOLICITUDES.md | ✅ Flujo validado |
 | 4.2 | ~~Recrear DB de Prestamos (nuevas entidades)~~ | — | ✅ No aplica: se eliminó la validación de techo `TasaDefecto`; `TasasDisponibles` gobierna las tasas. |
 | 4.3 | Resolver problema de cookie grande (access_token JWT ~5KB) | — | 🔜 |
 
-### 📋 FASE 5 — Torre de Control (PENDIENTE)
+### 📋 FASE 5 — Gestión de Cartera (post-aprobación) (PENDIENTE)
 
 | # | Tarea | Documento | Estado |
 |---|-------|-----------|--------|
-| 5.1 | Mapa con clientes + visitas activas | TORRE-CONTROL.md | 🔜 |
-| 5.2 | Dashboard de supervisión en tiempo real | TORRE-CONTROL.md | 🔜 |
-| 5.3 | Alertas y reportes | TORRE-CONTROL.md | 🔜 |
+| 5.1 | Al aprobar solicitud: auto-crear RegistroGestion ("Desembolso pendiente") + AgendaGestion en FechaDesembolso | COBRANZA.md | 🔜 |
+| 5.2 | Botón "Realizar Desembolso" en la ruta del gestor (marcar como entregado, subir foto/firma/GPS) | COBRANZA.md | 🔜 |
+| 5.3 | Dashboard de Cobranza con métricas (cuentas por estado, gestiones del día, desembolsos pendientes) | COBRANZA.md | 🔜 |
+| 5.4 | Mora automática: background service que detecta cuotas vencidas y cambia estado GestionCobranza | COBRANZA.md | 🔜 |
+| 5.5 | Refinanciación: nueva solicitud vinculada al préstamo actual cuando no puede pagar | SOLICITUDES.md | 🔜 |
 
-### 📋 FASE 6 — MAUI Offline-First (PENDIENTE)
+### 📋 FASE 6 — Torre de Control (PENDIENTE)
 
 | # | Tarea | Documento | Estado |
 |---|-------|-----------|--------|
-| 6.1 | Fase 1 MAUI: Visitas Offline + GPS + Geocerca | ROADMAP-MAUI-TORRE-CONTROL.md | 🔜 |
-| 6.2 | Validar rendering de Cobranza y Rutas en MAUI | — | 🔜 |
-| 6.3 | Sincronización SQLite ↔ API | ROADMAP-MAUI-TORRE-CONTROL.md | 🔜 |
+| 6.1 | Mapa con clientes + visitas activas | TORRE-CONTROL.md | 🔜 |
+| 6.2 | Dashboard de supervisión en tiempo real | TORRE-CONTROL.md | 🔜 |
+| 6.3 | Alertas y reportes | TORRE-CONTROL.md | 🔜 |
+
+### 📋 FASE 7 — MAUI Offline-First (PENDIENTE)
+
+| # | Tarea | Documento | Estado |
+|---|-------|-----------|--------|
+| 7.1 | Fase 1 MAUI: Visitas Offline + GPS + Geocerca | ROADMAP-MAUI-TORRE-CONTROL.md | 🔜 |
+| 7.2 | Validar rendering de Cobranza y Rutas en MAUI | — | 🔜 |
+| 7.3 | Sincronización SQLite ↔ API | ROADMAP-MAUI-TORRE-CONTROL.md | 🔜 |
 
 ---
 
@@ -107,8 +117,8 @@ Este directorio contiene los casos de uso, roadmaps y decisiones técnicas del p
 FASE 1 ✅  Gestión + Cobranza + Rutas (completado)
 FASE 2 ✅  Simulador Avanzado de Crédito (completado)
 FASE 3 ✅  Vencimiento + Notificaciones + Tasas por Clasificación (completado, pendiente RF15 fotos)
-FASE 4 🔄  Pruebas web + Cookie fix (en progreso)
-FASE 5 📋  Plantillas de Documentos
+FASE 4 ✅  Pruebas web (flujo completo validado) + Cookie fix (pendiente)
+FASE 5 📋  Gestión de Cartera (post-aprobación): desembolso + dashboard + mora + refinanciación
 FASE 6 📋  Torre de Control
 FASE 7 📋  MAUI Offline-First
 ```

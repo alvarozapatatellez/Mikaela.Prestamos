@@ -270,7 +270,8 @@
         var parameters = new DialogParameters
         {
             ["Title"] = $"Asignar subordinado a {item.NombreCompleto}",
-            ["ExcludedGestorIds"] = excluded
+            ["ExcludedGestorIds"] = excluded,
+            ["CurrentGestorId"] = existing.FirstOrDefault()?.SubordinateAuthUserId
         };
         var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true };
         var dialog = await DialogService.ShowAsync<AsignarGestorDialog>("Asignar Subordinado", parameters, options);

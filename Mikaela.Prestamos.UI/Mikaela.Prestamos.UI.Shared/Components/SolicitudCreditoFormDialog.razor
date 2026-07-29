@@ -375,6 +375,114 @@
                         </MudGrid>
                     </MudTabPanel>
 
+                    <MudTabPanel Text="Garantía" Icon="@Icons.Material.Filled.Security">
+                        <MudText Typo="Typo.body2" Class="mb-2">Benes en garantía mobiliaria</MudText>
+                        <MudGrid Spacing="2" Class="mb-2">
+                            <MudItem xs="12" md="6">
+                                <MudSelect T="string" @bind-Value="_ubicacionGarantiaActual"
+                                           Label="Ubicación de las garantías"
+                                           Variant="Variant.Outlined"
+                                           ReadOnly="@_soloLectura">
+                                    <MudSelectItem T="string" Value="@("Casa")">Casa</MudSelectItem>
+                                    <MudSelectItem T="string" Value="@("Negocio")">Negocio</MudSelectItem>
+                                </MudSelect>
+                            </MudItem>
+                        </MudGrid>
+                        @if (!_soloLectura)
+                        {
+                            <MudButton Variant="Variant.Outlined"
+                                       Color="Color.Primary"
+                                       StartIcon="@Icons.Material.Filled.Add"
+                                       OnClick="AgregarBienGarantia"
+                                       Size="Size.Small"
+                                       Class="mb-2">
+                                Agregar bien
+                            </MudButton>
+                        }
+                        <MudTable Items="_model.BienesGarantia" Dense="true" Hover="true" Striped="true">
+                            <HeaderContent>
+                                <MudTh>#</MudTh>
+                                <MudTh>Descripción</MudTh>
+                                <MudTh>Marca / Modelo</MudTh>
+                                <MudTh>Valor Estimado</MudTh>
+                                <MudTh>Condición</MudTh>
+                                @if (!_soloLectura)
+                                {
+                                    <MudTh></MudTh>
+                                }
+                            </HeaderContent>
+                            <RowTemplate>
+                                <MudTd DataLabel="#">@context.Item</MudTd>
+                                <MudTd DataLabel="Descripción">
+                                    @if (_soloLectura)
+                                    {
+                                        @context.Descripcion
+                                    }
+                                    else
+                                    {
+                                        <MudTextField Value="context.Descripcion"
+                                                      ValueChanged="@((string v) => { context.Descripcion = v; })"
+                                                      Variant="Variant.Outlined" Margin="Margin.Dense" />
+                                    }
+                                </MudTd>
+                                <MudTd DataLabel="Marca / Modelo">
+                                    @if (_soloLectura)
+                                    {
+                                        @context.MarcaModelo
+                                    }
+                                    else
+                                    {
+                                        <MudTextField Value="context.MarcaModelo"
+                                                      ValueChanged="@((string? v) => { context.MarcaModelo = v; })"
+                                                      Variant="Variant.Outlined" Margin="Margin.Dense" />
+                                    }
+                                </MudTd>
+                                <MudTd DataLabel="Valor">
+                                    @if (_soloLectura)
+                                    {
+                                        @_simboloMoneda @context.ValorEstimado.ToString("N2")
+                                    }
+                                    else
+                                    {
+                                        <MudNumericField Value="context.ValorEstimado"
+                                                         ValueChanged="@((decimal v) => { context.ValorEstimado = v; })"
+                                                         Variant="Variant.Outlined" Margin="Margin.Dense" Min="0m" Adornment="Adornment.Start" AdornmentText="@_simboloMoneda" />
+                                    }
+                                </MudTd>
+                                <MudTd DataLabel="Condición">
+                                    @if (_soloLectura)
+                                    {
+                                        @context.Condicion
+                                    }
+                                    else
+                                    {
+                                        <MudSelect T="string" Value="context.Condicion"
+                                                   ValueChanged="@((string v) => { context.Condicion = v; })"
+                                                   Variant="Variant.Outlined" Margin="Margin.Dense">
+                                            <MudSelectItem T="string" Value="@("Nuevo")">Nuevo</MudSelectItem>
+                                            <MudSelectItem T="string" Value="@("Usado")">Usado</MudSelectItem>
+                                        </MudSelect>
+                                    }
+                                </MudTd>
+                                @if (!_soloLectura)
+                                {
+                                    <MudTd>
+                                        <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" OnClick="() => EliminarBienGarantia(context)" />
+                                    </MudTd>
+                                }
+                            </RowTemplate>
+                            <FooterContent>
+                                <MudTd colspan="3" Class="text-right"><strong>Total estimado:</strong></MudTd>
+                                <MudTd><strong>@_simboloMoneda @_model.BienesGarantia.Sum(b => b.ValorEstimado).ToString("N2")</strong></MudTd>
+                                <MudTd></MudTd>
+                                @if (!_soloLectura)
+                                {
+                                    <MudTd></MudTd>
+                                }
+                            </FooterContent>
+                        </MudTable>
+                    </MudTabPanel>
+
                     <MudTabPanel Text="Firma" Icon="@Icons.Material.Filled.Draw">
                         <MudText Typo="Typo.body2" Class="mb-2">Firma del solicitante</MudText>
                         <SignaturePad @bind-Base64Value="_model.FirmaBase64" ReadOnly="@_soloLectura" />
@@ -421,6 +529,10 @@
     private MetodoInteres _ultimoMetodo = MetodoInteres.Frances;
     private FrecuenciaPago _ultimaFrecuencia = FrecuenciaPago.Mensual;
 
+    private string _ubicacionGarantiaActual = "Casa";
+    private List<DayOfWeek> _diasExcluidosSolicitud = new();
+    private List<int> _diasEspecificosSolicitud = new();
+
     private CreateSolicitudCreditoRequest _model = new();
 
     private string _titulo => (SolicitudExistente, SoloLectura) switch
@@ -438,11 +550,19 @@
 
     protected override async Task OnInitializedAsync()
     {
-        _clientes = await ClienteService.GetAllAsync();
-        _tiposDocumento = await CatalogoService.GetTiposDocumentoAsync();
-        _tiposCuota = await CatalogoService.GetTiposCuotaAsync();
-        _tiposPrestamo = await CatalogoService.GetTiposPrestamoAsync();
-        _monedas = await CatalogoService.GetMonedasAsync();
+        var clientesTask = ClienteService.GetAllAsync();
+        var tiposDocTask = CatalogoService.GetTiposDocumentoAsync();
+        var tiposCuotaTask = CatalogoService.GetTiposCuotaAsync();
+        var tiposPrestamoTask = CatalogoService.GetTiposPrestamoAsync();
+        var monedasTask = CatalogoService.GetMonedasAsync();
+
+        await Task.WhenAll(clientesTask, tiposDocTask, tiposCuotaTask, tiposPrestamoTask, monedasTask);
+
+        _clientes = clientesTask.Result;
+        _tiposDocumento = tiposDocTask.Result;
+        _tiposCuota = tiposCuotaTask.Result;
+        _tiposPrestamo = tiposPrestamoTask.Result;
+        _monedas = monedasTask.Result;
 
         if (SolicitudExistente is not null)
         {
@@ -491,9 +611,21 @@
             TipoTasa = dto.TipoTasa,
             MetodoInteres = dto.MetodoInteres,
             FrecuenciaPago = dto.FrecuenciaPago,
+            DiasExcluidosJson = dto.DiasExcluidosJson,
+            DiasEspecificosJson = dto.DiasEspecificosJson,
             MonedaId = dto.MonedaId,
             TipoPrestamoId = dto.TipoPrestamoId,
             FirmaBase64 = dto.FirmaBase64,
+            BienesGarantia = dto.BienesGarantia.Select(b => new BienGarantiaDto
+            {
+                Id = b.Id,
+                Item = b.Item,
+                UbicacionGarantia = b.UbicacionGarantia,
+                Descripcion = b.Descripcion,
+                MarcaModelo = b.MarcaModelo,
+                ValorEstimado = b.ValorEstimado,
+                Condicion = b.Condicion,
+            }).ToList(),
         };
 
         _tipoOperacion = dto.TipoOperacion;
@@ -508,6 +640,27 @@
             _ultimoMetodo = (MetodoInteres)dto.MetodoInteres.Value;
         if (dto.FrecuenciaPago.HasValue)
             _ultimaFrecuencia = (FrecuenciaPago)dto.FrecuenciaPago.Value;
+
+        if (!string.IsNullOrEmpty(dto.DiasExcluidosJson))
+        {
+            try
+            {
+                var excluded = System.Text.Json.JsonSerializer.Deserialize<List<int>>(dto.DiasExcluidosJson);
+                if (excluded is not null)
+                    _diasExcluidosSolicitud = excluded.Select(d => (DayOfWeek)d).ToList();
+            }
+            catch { }
+        }
+        if (!string.IsNullOrEmpty(dto.DiasEspecificosJson))
+        {
+            try
+            {
+                var days = System.Text.Json.JsonSerializer.Deserialize<List<int>>(dto.DiasEspecificosJson);
+                if (days is not null)
+                    _diasEspecificosSolicitud = days;
+            }
+            catch { }
+        }
 
         var moneda = _monedas?.FirstOrDefault(m => m.Id == dto.MonedaId);
         _simboloMoneda = moneda?.Simbolo ?? moneda?.Codigo ?? "C$";
@@ -597,7 +750,9 @@
             ["SimboloMoneda"] = _simboloMoneda,
             ["TipoTasaInicial"] = _ultimoTipoTasa,
             ["MetodoInicial"] = _ultimoMetodo,
-            ["FrecuenciaInicial"] = _ultimaFrecuencia
+            ["FrecuenciaInicial"] = _ultimaFrecuencia,
+            ["DiasExcluidosIniciales"] = _diasExcluidosSolicitud.Count > 0 ? _diasExcluidosSolicitud : null,
+            ["DiasEspecificosIniciales"] = _diasEspecificosSolicitud.Count > 0 ? _diasEspecificosSolicitud : null
         };
         var options = new DialogOptions { MaxWidth = MaxWidth.Large, FullWidth = true };
         var dialog = await DialogService.ShowAsync<SimuladorCreditoDialog>("Simulador de Crédito", parameters, options);
@@ -614,6 +769,8 @@
             _ultimoTipoTasa = simulacion.TipoTasa;
             _ultimoMetodo = simulacion.Metodo;
             _ultimaFrecuencia = simulacion.Frecuencia;
+            _diasExcluidosSolicitud = simulacion.DiasExcluidos?.ToList() ?? new();
+            _diasEspecificosSolicitud = simulacion.DiasEspecificos?.ToList() ?? new();
 
             var periodos = CalculadoraAvanzadaHelper.ObtenerPeriodosPorAnio(simulacion.Frecuencia);
             _tipoCuotaId = _tiposCuota?.FirstOrDefault(tc => tc.PeriodosPorAnio == periodos)?.Id
@@ -633,6 +790,23 @@
         MetodoInteres.SoloInteres => "Solo Interés",
         _ => metodo.ToString()
     };
+
+    private void AgregarBienGarantia()
+    {
+        _model.BienesGarantia.Add(new BienGarantiaDto
+        {
+            Item = _model.BienesGarantia.Count + 1,
+            UbicacionGarantia = _ubicacionGarantiaActual,
+            Condicion = "Nuevo"
+        });
+    }
+
+    private void EliminarBienGarantia(BienGarantiaDto bien)
+    {
+        _model.BienesGarantia.Remove(bien);
+        for (int i = 0; i < _model.BienesGarantia.Count; i++)
+            _model.BienesGarantia[i].Item = i + 1;
+    }
 
     private async Task OnClienteChanged(Guid? clienteId)
     {
@@ -685,6 +859,12 @@
             _model.TipoOperacion = _tipoOperacion;
             _model.TipoCuotaId = _tipoCuotaId!.Value;
             _model.TipoPrestamoId = _tipoPrestamoId!.Value;
+            _model.DiasExcluidosJson = _diasExcluidosSolicitud.Count > 0
+                ? System.Text.Json.JsonSerializer.Serialize(_diasExcluidosSolicitud.Select(d => (int)d).OrderBy(d => d).ToList())
+                : null;
+            _model.DiasEspecificosJson = _diasEspecificosSolicitud.Count > 0
+                ? System.Text.Json.JsonSerializer.Serialize(_diasEspecificosSolicitud.OrderBy(d => d).ToList())
+                : null;
 
             if (_tipoOperacion != "Renovacion" && !_esClienteExistente)
             {
@@ -730,6 +910,7 @@
                     MonedaId = _model.MonedaId,
                     TipoPrestamoId = _model.TipoPrestamoId,
                     FirmaBase64 = _model.FirmaBase64,
+                    BienesGarantia = _model.BienesGarantia.ToList(),
                 };
 
             var updated = await SolicitudService.UpdateAsync(SolicitudExistente.Id, updateRequest);

@@ -52,7 +52,7 @@ namespace Mikaela.Prestamos.Api.Controllers
             var prestamo = await _prestamoService.AssignGestorAsync(id, request.GestorId, cancellationToken);
             if (prestamo is null)
                 return NotFound(ApiResponse.Failure("Préstamo no encontrado", HttpContext.TraceIdentifier));
-            return Ok(ApiResponse<PrestamoDetalleDto>.Ok(prestamo, "Préstamo reasignado exitosamente"));
+            return Ok(ApiResponse<bool>.Ok(true, "Gestor asignado exitosamente"));
         }
     }
 }

@@ -1,15 +1,15 @@
-# Caso de Uso: Cobranza
+# Caso de Uso: Cobranza (Gestión de Cartera)
 
 | Campo | Valor |
 |-------|-------|
-| **Estado** | **Completado** |
-| **Módulo** | Cobranza |
+| **Estado** | **En progreso** (CRUD base completado; pendiente flujo de desembolso, dashboard, mora automática, refinanciación) |
+| **Módulo** | Cobranza / Gestión de Cartera |
 | **Página** | `/cobranza` |
 | **Permisos clave** | `Cobranza.Read`, `Cobranza.Manage`, `Cobranza.AsignarGestor` |
 
 ## 1. Objetivo
 
-Centralizar la gestión de cobranza: asignar préstamos a gestores, registrar gestiones (llamadas, visitas, acuerdos), y dar seguimiento a la cartera vencida.
+Gestionar el ciclo de vida completo del préstamo después de la aprobación: desde el desembolso hasta la recuperación. Funciona como un CRM de campo para que el gestor registre todas sus actividades (entregas, llamadas, visitas, acuerdos) y el supervisor dé seguimiento a la cartera.
 
 ## 2. Alcance
 
@@ -33,13 +33,35 @@ Centralizar la gestión de cobranza: asignar préstamos a gestores, registrar ge
 ## 4. Flujo Principal
 
 ```
-1. Supervisor/Gestor navega a /cobranza.
-2. Sistema muestra dashboard y cuentas asignadas.
-3. Usuario selecciona una cuenta y registra una gestión.
-4. Sistema guarda la gestión y actualiza última fecha de contacto.
-5. Si hay compromiso, se agenda recordatorio.
-6. Supervisor puede reasignar cuentas entre gestores.
+=== APROBACIÓN ===
+1. Se aprueba SolicitudCredito.
+2. Sistema crea: Cliente, Prestamo, PlanPago, Contrato, GestionCobranza.
+3. Sistema auto-crea un RegistroGestion tipo "Desembolso" y una AgendaGestion
+   en la FechaDesembolso. Esto aparece en la ruta del gestor.
+
+=== DESEMBOLSO ===
+4. El día de la fecha de desembolso, el gestor lo ve en su ruta (móvil).
+5. Gestor entrega el dinero, marca como "Realizado", sube evidencia
+   (foto, firma del cliente, GPS).
+6. Préstamo pasa a estado "Activo". GestionCobranza actualizada.
+
+=== GESTIÓN DIARIA ===
+7. Gestor registra actividades: llamadas, visitas, mensajes.
+8. Todo queda en el historial de RegistroGestion con fecha, resultado,
+   persona de contacto, evidencia.
+9. El supervisor ve lo que hace su equipo.
+
+=== MORA ===
+10. Si una cuota vence sin pago, un background service cambia
+    GestionCobranza a "Mora".
+11. Dashboard prioriza estas cuentas para el gestor.
+
+=== REFINANCIACIÓN ===
+12. Si el cliente no puede pagar, se crea una nueva SolicitudCredito
+    vinculada al préstamo actual.
 ```
+
+> La `GestionCobranza` se crea automáticamente al aprobar una `SolicitudCredito`, con estado inicial `AlDía`, el `GestorId` y `GestorNombre` propagados desde la solicitud. Junto con ella se crea el primer `RegistroGestion` ("Desembolso pendiente") y una `AgendaGestion` en la `FechaDesembolso`.
 
 ## 5. Reglas de Negocio
 
@@ -47,6 +69,12 @@ Centralizar la gestión de cobranza: asignar préstamos a gestores, registrar ge
 - Un supervisor ve las cuentas de sus subordinados.
 - Cada gestión debe tener tipo, resultado y observación.
 - El compromiso de pago genera una alerta si no se cumple.
+- Al aprobar una solicitud se crea automáticamente:
+  - `GestionCobranza` con estado "AlDía" y gestor asignado.
+  - `RegistroGestion` tipo "Desembolso" como primera actividad.
+  - `AgendaGestion` en la `FechaDesembolso` para que aparezca en la ruta del gestor.
+- El desembolso debe marcarse como "Realizado" por el gestor desde la ruta para que el préstamo pase a "Activo".
+- La mora se activa automáticamente cuando una cuota del plan de pagos vence sin pago registrado.
 
 ## 6. API Endpoints
 
@@ -81,15 +109,25 @@ Centralizar la gestión de cobranza: asignar préstamos a gestores, registrar ge
 
 ## 10. Criterios de Aceptación
 
-- [x] Se listan gestiones de cobranza con cliente, gestor y estado.
-- [x] Se crean nuevas gestiones de cobranza vinculadas a un préstamo.
-- [x] Se asignan/reasignan gestores a una gestión.
-- [x] Se registran registros de gestión con tipo, resultado y notas.
+- [x] CRUD base: listar, crear, asignar gestor, registrar gestiones.
 - [x] Se visualizan los registros históricos de una gestión.
-- [x] Funciona en web y MAUI.
+- [ ] Auto-crear RegistroGestion "Desembolso" + AgendaGestion al aprobar solicitud.
+- [ ] Botón "Realizar Desembolso" en ruta con evidencia (foto, firma, GPS).
+- [ ] Dashboard con métricas (cuentas por estado, gestiones del día, desembolsos pendientes).
+- [ ] Background service de mora automática conectado al plan de pagos.
+- [ ] Refinanciación desde préstamo actual.
+- [ ] Vista del gestor filtrando solo sus cuentas con prioridad por días sin gestión.
 
 ## 11. Próximos Pasos / Mejoras
 
+### Pendiente inmediato (FASE 5)
+- [ ] 5.1 Auto-crear RegistroGestion + AgendaGestion al aprobar solicitud.
+- [ ] 5.2 Botón "Realizar Desembolso" en ruta con evidencia.
+- [ ] 5.3 Dashboard de Cobranza con métricas.
+- [ ] 5.4 Background service de mora automática.
+- [ ] 5.5 Refinanciación.
+
+### Futuro
 - Automatizar asignación masiva por algoritmo (zona, saldo, etc.).
 - Recordatorios de compromisos vencidos.
 - Integración con WhatsApp/SMS para gestiones.
