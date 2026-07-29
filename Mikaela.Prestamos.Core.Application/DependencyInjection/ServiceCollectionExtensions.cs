@@ -30,6 +30,7 @@ namespace Mikaela.Prestamos.Core.Application.DependencyInjection
             services.AddScoped<ISupervisorGestorService, SupervisorGestorService>();
             services.AddScoped<ISupervisorService, SupervisorService>();
             services.AddScoped<ISolicitudVencimientoService, SolicitudVencimientoService>();
+            services.AddScoped<IContratoTemplateService, ContratoTemplateService>();
 
             return services;
         }

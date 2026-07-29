@@ -2,6 +2,8 @@ namespace Mikaela.Prestamos.Core.Application.DTOs
 {
     public class ContratoModeloDto
     {
+        public string EmpresaNombre { get; set; } = string.Empty;
+        public string EmpresaSlogan { get; set; } = string.Empty;
         public AcreedorContratoDto Acreedor { get; set; } = new();
         public ClienteContratoDto Cliente { get; set; } = new();
         public CreditoContratoDto Credito { get; set; } = new();

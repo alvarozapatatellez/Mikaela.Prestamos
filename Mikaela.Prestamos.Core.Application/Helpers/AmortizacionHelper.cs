@@ -4,28 +4,82 @@ namespace Mikaela.Prestamos.Core.Application.Helpers
 {
     public static class AmortizacionHelper
     {
-        /// <summary>
-        /// Calcula el plan completo de pagos usando los datos configurables del tipo de cuota.
-        /// </summary>
         public static List<PlanPago> CalcularAmortizacion(
             Guid tenantId,
             Guid prestamoId,
             decimal monto,
-            decimal tasaInteresAnual,
+            decimal tasaInteres,
             int plazo,
             int diasPorPeriodo,
             int periodosPorAnio,
             DateTime fechaDesembolso,
-            Guid estadoPendienteId)
+            Guid estadoPendienteId,
+            int? metodoInteres = null,
+            int? tipoTasa = null)
         {
-            var tasaPeriodica = tasaInteresAnual / 100m / periodosPorAnio;
-            var n = plazo;
-            var cuotaFija = CalcularCuotaFija(monto, tasaPeriodica, n);
+            if (plazo <= 0 || monto <= 0)
+                return [];
 
             var cuotas = new List<PlanPago>();
             var saldo = monto;
+            var esFlat = metodoInteres == 4;
 
-            for (int i = 1; i <= n; i++)
+            if (esFlat)
+            {
+                var totalInteres = monto * tasaInteres / 100m;
+                var capitalPorCuota = monto / plazo;
+                var interesPorCuota = totalInteres / plazo;
+                var cuotaFija = capitalPorCuota + interesPorCuota;
+
+                for (int i = 1; i <= plazo; i++)
+                {
+                    var capital = i == plazo ? saldo : capitalPorCuota;
+                    var interes = i == plazo ? totalInteres - (interesPorCuota * (plazo - 1)) : interesPorCuota;
+                    var cuota = capital + interes;
+                    saldo -= capital;
+                    if (saldo < 0) saldo = 0;
+
+                    cuotas.Add(new PlanPago
+                    {
+                        TenantId = tenantId,
+                        PrestamoId = prestamoId,
+                        NumeroCuota = i,
+                        FechaVencimiento = CalcularFecha(fechaDesembolso, i, diasPorPeriodo),
+                        MontoCuota = Math.Round(cuota, 2),
+                        Capital = Math.Round(capital, 2),
+                        Interes = Math.Round(interes, 2),
+                        SaldoRestante = Math.Round(saldo, 2),
+                        EstadoCuotaId = estadoPendienteId,
+                    });
+                }
+
+                return cuotas;
+            }
+
+            var tasaPeriodica = tipoTasa switch
+            {
+                2 => tasaInteres / 100m,
+                3 => tasaInteres / 100m,
+                _ => tasaInteres / 100m / periodosPorAnio,
+            };
+
+            return metodoInteres switch
+            {
+                2 => CalcularAleman(tenantId, prestamoId, monto, tasaPeriodica, plazo, diasPorPeriodo, fechaDesembolso, estadoPendienteId),
+                3 or 5 => CalcularAmericano(tenantId, prestamoId, monto, tasaPeriodica, plazo, diasPorPeriodo, fechaDesembolso, estadoPendienteId),
+                _ => CalcularFrances(tenantId, prestamoId, monto, tasaPeriodica, plazo, diasPorPeriodo, fechaDesembolso, estadoPendienteId),
+            };
+        }
+
+        private static List<PlanPago> CalcularFrances(
+            Guid tenantId, Guid prestamoId, decimal monto, decimal tasaPeriodica,
+            int plazo, int diasPorPeriodo, DateTime fechaDesembolso, Guid estadoPendienteId)
+        {
+            var cuotas = new List<PlanPago>();
+            var saldo = monto;
+            var cuotaFija = CalcularCuotaFija(monto, tasaPeriodica, plazo);
+
+            for (int i = 1; i <= plazo; i++)
             {
                 var interes = saldo * tasaPeriodica;
                 var capital = cuotaFija - interes;
@@ -48,18 +102,77 @@ namespace Mikaela.Prestamos.Core.Application.Helpers
             return cuotas;
         }
 
-        /// <summary>
-        /// Calcula únicamente el monto de la cuota fija (sin generar el plan).
-        /// </summary>
+        private static List<PlanPago> CalcularAleman(
+            Guid tenantId, Guid prestamoId, decimal monto, decimal tasaPeriodica,
+            int plazo, int diasPorPeriodo, DateTime fechaDesembolso, Guid estadoPendienteId)
+        {
+            var cuotas = new List<PlanPago>();
+            var saldo = monto;
+            var capitalFijo = monto / plazo;
+
+            for (int i = 1; i <= plazo; i++)
+            {
+                var interes = saldo * tasaPeriodica;
+                var capital = i == plazo ? saldo : capitalFijo;
+                var cuota = capital + interes;
+                saldo -= capital;
+                if (saldo < 0) saldo = 0;
+
+                cuotas.Add(new PlanPago
+                {
+                    TenantId = tenantId,
+                    PrestamoId = prestamoId,
+                    NumeroCuota = i,
+                    FechaVencimiento = CalcularFecha(fechaDesembolso, i, diasPorPeriodo),
+                    MontoCuota = Math.Round(cuota, 2),
+                    Capital = Math.Round(capital, 2),
+                    Interes = Math.Round(interes, 2),
+                    SaldoRestante = Math.Round(saldo, 2),
+                    EstadoCuotaId = estadoPendienteId,
+                });
+            }
+
+            return cuotas;
+        }
+
+        private static List<PlanPago> CalcularAmericano(
+            Guid tenantId, Guid prestamoId, decimal monto, decimal tasaPeriodica,
+            int plazo, int diasPorPeriodo, DateTime fechaDesembolso, Guid estadoPendienteId)
+        {
+            var cuotas = new List<PlanPago>();
+            var saldo = monto;
+
+            for (int i = 1; i <= plazo; i++)
+            {
+                var interes = saldo * tasaPeriodica;
+                var capital = i == plazo ? saldo : 0;
+                var cuota = capital + interes;
+                saldo -= capital;
+                if (saldo < 0) saldo = 0;
+
+                cuotas.Add(new PlanPago
+                {
+                    TenantId = tenantId,
+                    PrestamoId = prestamoId,
+                    NumeroCuota = i,
+                    FechaVencimiento = CalcularFecha(fechaDesembolso, i, diasPorPeriodo),
+                    MontoCuota = Math.Round(cuota, 2),
+                    Capital = Math.Round(capital, 2),
+                    Interes = Math.Round(interes, 2),
+                    SaldoRestante = Math.Round(saldo, 2),
+                    EstadoCuotaId = estadoPendienteId,
+                });
+            }
+
+            return cuotas;
+        }
+
         public static decimal CalcularCuotaFija(decimal monto, decimal tasaInteresAnual, int plazo, int periodosPorAnio)
         {
             var tasaPeriodica = tasaInteresAnual / 100m / periodosPorAnio;
             return CalcularCuotaFija(monto, tasaPeriodica, plazo);
         }
 
-        /// <summary>
-        /// Calcula el plazo necesario para pagar un monto con una cuota fija deseada.
-        /// </summary>
         public static int CalcularPlazoPorCuotaFija(decimal monto, decimal tasaInteresAnual, int periodosPorAnio, decimal cuotaDeseada)
         {
             if (cuotaDeseada <= 0) return 0;
@@ -68,16 +181,13 @@ namespace Mikaela.Prestamos.Core.Application.Helpers
             var tasaPeriodica = tasaInteresAnual / 100m / periodosPorAnio;
             if (tasaPeriodica <= 0)
             {
-                // Sin interés: capital dividido por cuota.
                 var plazoSinInteres = (int)Math.Ceiling(monto / cuotaDeseada);
                 return plazoSinInteres <= 0 ? 1 : plazoSinInteres;
             }
 
-            // Cuota = monto * r * (1+r)^n / ((1+r)^n - 1)
-            // Despejando n: n = ln( cuota / (cuota - monto*r) ) / ln(1+r)
             var factor = cuotaDeseada / (cuotaDeseada - monto * tasaPeriodica);
 
-            if (factor <= 1) return 0; // la cuota deseada no cubre ni los intereses
+            if (factor <= 1) return 0;
 
             var n = Math.Log((double)factor) / Math.Log((double)(1 + tasaPeriodica));
             var plazoCalculado = (int)Math.Ceiling(n);

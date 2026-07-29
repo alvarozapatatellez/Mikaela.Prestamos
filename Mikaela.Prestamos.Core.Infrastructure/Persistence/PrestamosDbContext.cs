@@ -56,6 +56,7 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence
         public DbSet<BienGarantia> BienesGarantia => Set<BienGarantia>();
         public DbSet<ReglaNegocioClasificacion> ReglasNegocioClasificacion => Set<ReglaNegocioClasificacion>();
         public DbSet<UserSupervisionAssignment> UserSupervisionAssignments => Set<UserSupervisionAssignment>();
+        public DbSet<ContratoTemplate> ContratoTemplates => Set<ContratoTemplate>();
 
         public PrestamosDbContext(DbContextOptions<PrestamosDbContext> options, ITenantContext tenantContext) : base(options)
         {
@@ -437,6 +438,19 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence
                 entity.HasIndex(e => e.SubordinateAuthUserId);
 
                 entity.HasIndex(e => e.TenantId);
+                entity.HasQueryFilter(e => e.TenantId == CurrentTenantId);
+            });
+
+            modelBuilder.Entity<ContratoTemplate>(entity =>
+            {
+                entity.HasKey(e => e.Id);
+                entity.Property(e => e.Nombre).HasMaxLength(200).IsRequired();
+                entity.Property(e => e.Descripcion).HasMaxLength(500);
+                entity.Property(e => e.TipoContrato).HasMaxLength(100).IsRequired();
+                entity.Property(e => e.ContenidoPlantilla).HasColumnType("text").IsRequired();
+
+                entity.HasIndex(e => e.TenantId);
+                entity.HasIndex(e => new { e.TenantId, e.TipoContrato, e.Nombre }).IsUnique();
                 entity.HasQueryFilter(e => e.TenantId == CurrentTenantId);
             });
         }

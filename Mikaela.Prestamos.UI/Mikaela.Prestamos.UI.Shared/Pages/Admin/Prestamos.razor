@@ -49,6 +49,7 @@
             </PropertyColumn>
             <TemplateColumn Title="Acciones">
                 <CellTemplate Context="row">
+                    <MudIconButton Icon="@Icons.Material.Filled.Visibility" Size="Size.Small" Color="Color.Info" OnClick="() => OpenDetailDialog(row.Item)" Title="Ver detalle" />
                     <AuthorizeView Policy="Prestamos.Assign">
                         <MudIconButton Icon="@Icons.Material.Filled.Person" Size="Size.Small" Color="Color.Tertiary" OnClick="() => OpenAssignGestorDialog(row.Item)" Title="Asignar Gestor" />
                     </AuthorizeView>
@@ -126,6 +127,16 @@
                 await LoadData();
             }
         }
+    }
+
+    private async Task OpenDetailDialog(PrestamoListDto item)
+    {
+        var parameters = new DialogParameters
+        {
+            ["PrestamoId"] = item.Id,
+        };
+        var options = new DialogOptions { MaxWidth = MaxWidth.Large, FullWidth = true };
+        await DialogService.ShowAsync<PrestamoDetalleDialog>($"Detalle: {item.Codigo}", parameters, options);
     }
 
     private async Task ConfirmCancel(PrestamoListDto item)

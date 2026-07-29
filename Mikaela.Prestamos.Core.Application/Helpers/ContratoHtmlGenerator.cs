@@ -11,11 +11,10 @@ namespace Mikaela.Prestamos.Core.Application.Helpers
             var sb = new StringBuilder();
             sb.AppendLine("<div style='font-family: Arial, sans-serif; font-size: 12pt; line-height: 1.5; max-width: 800px; margin: 0 auto;'>");
 
-            // Página 1
             sb.AppendLine("<div style='page-break-after: always;'>");
             sb.AppendLine("<div style='text-align: center; margin-bottom: 20px;'>");
-            sb.AppendLine("<h2 style='margin: 0;'>AL INSTANTE</h2>");
-            sb.AppendLine("<p style='margin: 0; font-size: 10pt;'>Préstamos Diarios y Semanales</p>");
+            sb.AppendLine($"<h2 style='margin: 0;'>{modelo.EmpresaNombre}</h2>");
+            sb.AppendLine($"<p style='margin: 0; font-size: 10pt;'>{modelo.EmpresaSlogan}</p>");
             sb.AppendLine("</div>");
 
             sb.AppendLine("<h1 style='text-align: center; font-size: 16pt; margin-bottom: 20px;'>CONTRATO DE PRÉSTAMO CON GARANTÍA MOBILIARIA</h1>");
@@ -63,7 +62,6 @@ namespace Mikaela.Prestamos.Core.Application.Helpers
             sb.AppendLine("<div style='text-align: center; margin-top: 40px;'><span style='border: 2px solid #1565c0; border-radius: 50%; padding: 5px 12px; color: #1565c0; font-weight: bold;'>1</span></div>");
             sb.AppendLine("</div>");
 
-            // Página 2
             sb.AppendLine("<div>");
             sb.AppendLine("<h3>Declaración de Depósito</h3>");
             sb.AppendLine("<p>EL DEUDOR se constituye en depositario de los bienes empeñados, obligándose a conservarlos en buen estado ");
@@ -76,24 +74,7 @@ namespace Mikaela.Prestamos.Core.Application.Helpers
             sb.AppendLine($"<li>{Checkbox(modelo.Garantia.EsNegocioLocal)} Negocio/Local</li>");
             sb.AppendLine("</ul>");
 
-            sb.AppendLine("<table style='width: 100%; border-collapse: collapse; margin-top: 10px;' border='1' cellpadding='5'>");
-            sb.AppendLine("<thead style='background-color: #f0f0f0;'><tr><th>Item</th><th>Descripción</th><th>Marca/Modelo</th><th>Valor Estimado</th><th>Nuevo</th><th>Usado</th></tr></thead>");
-            sb.AppendLine("<tbody>");
-            for (int i = 1; i <= 8; i++)
-            {
-                var item = modelo.Garantia.Items.FirstOrDefault(x => x.ItemNumero == i);
-                sb.AppendLine("<tr>");
-                sb.AppendLine($"<td>{i}</td>");
-                sb.AppendLine($"<td>{item?.Descripcion ?? "&nbsp;"}</td>");
-                sb.AppendLine($"<td>{item?.MarcaModelo ?? "&nbsp;"}</td>");
-                sb.AppendLine($"<td style='text-align: right;'>{(item is not null ? $"C$ {item.ValorEstimado:N2}" : "&nbsp;")}</td>");
-                sb.AppendLine($"<td style='text-align: center;'>{Checkbox(item?.EsNuevo ?? false)}</td>");
-                sb.AppendLine($"<td style='text-align: center;'>{Checkbox(item?.EsUsado ?? false)}</td>");
-                sb.AppendLine("</tr>");
-            }
-            sb.AppendLine($"<tr style='font-weight: bold;'><td colspan='3'>SUMA TOTAL ESTIMADA</td><td style='text-align: right;'>C$ {modelo.Garantia.SumaTotalEstimada:N2}</td><td colspan='2'></td></tr>");
-            sb.AppendLine("</tbody>");
-            sb.AppendLine("</table>");
+            sb.Append(GenerarTablaBienesHtml(modelo.Garantia));
 
             sb.AppendLine($"<h3>CLÁUSULA SEXTA (Aceptación)</h3>");
             sb.AppendLine("<p>En señal de conformidad y aceptación de todas y cada una de las cláusulas del presente contrato, ");
@@ -120,11 +101,101 @@ namespace Mikaela.Prestamos.Core.Application.Helpers
             return sb.ToString();
         }
 
+        public static string RenderizarPlantilla(string plantilla, ContratoModeloDto modelo)
+        {
+            var placeholders = BuildPlaceholderDictionary(modelo);
+            var result = plantilla;
+
+            result = result.Replace("{{tabla_bienes}}", GenerarTablaBienesHtml(modelo.Garantia));
+
+            foreach (var kvp in placeholders)
+                result = result.Replace($"{{{{{kvp.Key}}}}}", kvp.Value);
+
+            result = result.Replace("{{tabla_bienes}}", GenerarTablaBienesHtml(modelo.Garantia));
+
+            return result;
+        }
+
+        private static Dictionary<string, string> BuildPlaceholderDictionary(ContratoModeloDto modelo)
+        {
+            var cultura = new CultureInfo("es-NI");
+            return new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["nombre_empresa"] = modelo.EmpresaNombre,
+                ["slogan_empresa"] = modelo.EmpresaSlogan,
+                ["acreedor_nombre"] = modelo.Acreedor.Representante,
+                ["acreedor_cedula"] = modelo.Acreedor.Cedula,
+                ["acreedor_domicilio"] = modelo.Acreedor.Domicilio,
+                ["deudor_nombre"] = modelo.Cliente.NombreCompleto,
+                ["deudor_estado_civil"] = modelo.Cliente.EstadoCivil,
+                ["deudor_profesion"] = modelo.Cliente.ProfesionOficio,
+                ["deudor_domicilio"] = modelo.Cliente.Direccion,
+                ["deudor_cedula"] = modelo.Cliente.NumeroDocumento,
+                ["monto_numero"] = $"C$ {modelo.Credito.MontoCordobas:N2}",
+                ["monto_letras"] = NumeroALetras(modelo.Credito.MontoCordobas),
+                ["interes_corriente"] = modelo.Credito.TasaInteresMensual.ToString("N2"),
+                ["interes_moratorio"] = modelo.Credito.TasaMoratoria.ToString("N2"),
+                ["plazo"] = $"{modelo.Credito.PlazoDiasOSemanas} {modelo.Credito.TipoCuota.ToLower()}",
+                ["cuota_numero"] = $"C$ {modelo.Credito.MontoCuota:N2}",
+                ["cuota_letras"] = NumeroALetras(modelo.Credito.MontoCuota),
+                ["fecha_inicio"] = modelo.Credito.FechaInicio.ToString("dd/MM/yyyy"),
+                ["fecha_fin"] = modelo.Credito.FechaFinalizacion.ToString("dd/MM/yyyy"),
+                ["ubicacion_casa"] = modelo.Garantia.EsCasaHabitacion ? "☑" : "☐",
+                ["ubicacion_negocio"] = modelo.Garantia.EsNegocioLocal ? "☑" : "☐",
+                ["suma_total"] = $"C$ {modelo.Garantia.SumaTotalEstimada:N2}",
+                ["ciudad"] = modelo.Cierre.Ciudad,
+                ["dia"] = modelo.Cierre.FechaContrato.Day.ToString(),
+                ["mes"] = cultura.DateTimeFormat.GetMonthName(modelo.Cierre.FechaContrato.Month),
+                ["anio"] = modelo.Cierre.FechaContrato.Year.ToString(),
+            };
+        }
+
+        public static string GenerarTablaBienesHtml(GarantiaContratoDto garantia)
+        {
+            var sb = new StringBuilder();
+            sb.AppendLine("<table style='width: 100%; border-collapse: collapse; margin-top: 10px;' border='1' cellpadding='5'>");
+            sb.AppendLine("<thead style='background-color: #f0f0f0;'><tr><th>Item</th><th>Descripción</th><th>Marca/Modelo</th><th>Valor Estimado</th><th>Nuevo</th><th>Usado</th></tr></thead>");
+            sb.AppendLine("<tbody>");
+
+            var items = garantia.Items?.ToList() ?? [];
+            for (int i = 0; i < items.Count; i++)
+            {
+                var item = items[i];
+                sb.AppendLine("<tr>");
+                sb.AppendLine($"<td>{i + 1}</td>");
+                sb.AppendLine($"<td>{item.Descripcion}</td>");
+                sb.AppendLine($"<td>{item.MarcaModelo}</td>");
+                sb.AppendLine($"<td style='text-align: right;'>C$ {item.ValorEstimado:N2}</td>");
+                sb.AppendLine($"<td style='text-align: center;'>{Checkbox(item.EsNuevo)}</td>");
+                sb.AppendLine($"<td style='text-align: center;'>{Checkbox(item.EsUsado)}</td>");
+                sb.AppendLine("</tr>");
+            }
+
+            if (items.Count == 0)
+            {
+                for (int i = 1; i <= 3; i++)
+                {
+                    sb.AppendLine("<tr>");
+                    sb.AppendLine($"<td>{i}</td>");
+                    sb.AppendLine("<td>&nbsp;</td>");
+                    sb.AppendLine("<td>&nbsp;</td>");
+                    sb.AppendLine("<td style='text-align: right;'>&nbsp;</td>");
+                    sb.AppendLine("<td style='text-align: center;'>☐</td>");
+                    sb.AppendLine("<td style='text-align: center;'>☐</td>");
+                    sb.AppendLine("</tr>");
+                }
+            }
+
+            sb.AppendLine($"<tr style='font-weight: bold;'><td colspan='3'>SUMA TOTAL ESTIMADA</td><td style='text-align: right;'>C$ {garantia.SumaTotalEstimada:N2}</td><td colspan='2'></td></tr>");
+            sb.AppendLine("</tbody>");
+            sb.AppendLine("</table>");
+            return sb.ToString();
+        }
+
         private static string Checkbox(bool value) => value ? "☑" : "☐";
 
         private static string NumeroALetras(decimal numero)
         {
-            // Implementación simplificada. Se puede reemplazar por una librería más robusta.
             return $"{numero:N2}";
         }
     }

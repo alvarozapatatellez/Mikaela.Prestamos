@@ -18,5 +18,17 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Repository
                 .OrderByDescending(r => r.FechaGestion)
                 .ToListAsync(cancellationToken);
         }
+
+        public async Task<HashSet<Guid>> GetPrestamoIdsConDesembolsoAsync(CancellationToken cancellationToken = default)
+        {
+            var ids = await _dbSet
+                .Include(r => r.TipoGestion)
+                .Include(r => r.GestionCobranza)
+                .Where(r => r.TipoGestion.Nombre == "Desembolso")
+                .Select(r => r.GestionCobranza.PrestamoId)
+                .Distinct()
+                .ToListAsync(cancellationToken);
+            return new HashSet<Guid>(ids);
+        }
     }
 }

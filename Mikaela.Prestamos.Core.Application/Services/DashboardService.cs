@@ -17,6 +17,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
         public async Task<DashboardDto> GetDashboardAsync(CancellationToken cancellationToken = default)
         {
             var now = DateTime.UtcNow;
+            var today = now.Date;
             var startOfMonth = new DateTime(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Utc);
             var sixMonthsAgo = startOfMonth.AddMonths(-5);
 
@@ -27,14 +28,16 @@ namespace Mikaela.Prestamos.Core.Application.Services
 
             var estadosPrestamo = await _db.EstadosPrestamo.ToDictionaryAsync(e => e.Nombre, e => e.Id, cancellationToken);
             var estadosSolicitud = await _db.EstadosSolicitud.ToDictionaryAsync(e => e.Nombre, e => e.Id, cancellationToken);
+            var estadosGestion = await _db.EstadosGestionCobranza.ToDictionaryAsync(e => e.Nombre, e => e.Id, cancellationToken);
 
             var activoId = estadosPrestamo.GetValueOrDefault("Activo");
             var moraId = estadosPrestamo.GetValueOrDefault("Mora");
             var enRevisionId = estadosSolicitud.GetValueOrDefault("EnRevisión");
+            var pendienteDesembolsoId = estadosGestion.GetValueOrDefault("PendienteDesembolso");
 
             dto.PrestamosActivos = await _db.Prestamos.CountAsync(p => p.EstadoId == activoId, cancellationToken);
             dto.PrestamosEnMora = await _db.Prestamos.CountAsync(p => p.EstadoId == moraId, cancellationToken);
-            dto.SolicitudesPendientes = await _db.SolicitudesPrestamo.CountAsync(s => s.EstadoId == enRevisionId, cancellationToken);
+            dto.SolicitudesPendientes = await _db.SolicitudesCredito.CountAsync(s => s.EstadoId == enRevisionId, cancellationToken);
 
             dto.TotalCartera = await _db.Prestamos
                 .Where(p => p.EstadoId == activoId || p.EstadoId == moraId)
@@ -81,14 +84,14 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 })
                 .ToList();
 
-            dto.UltimasSolicitudes = await _db.SolicitudesPrestamo
+            dto.UltimasSolicitudes = await _db.SolicitudesCredito
                 .Where(s => s.EstadoId == enRevisionId)
                 .OrderByDescending(s => s.CreatedAt)
                 .Take(5)
                 .Select(s => new SolicitudRecienteDto
                 {
                     Id = s.Id,
-                    Cliente = s.Cliente.NombreCompleto,
+                    Cliente = s.NombreSolicitante ?? "",
                     Monto = s.MontoSolicitado,
                     Estado = s.Estado.Nombre,
                     Fecha = s.CreatedAt
@@ -124,6 +127,27 @@ namespace Mikaela.Prestamos.Core.Application.Services
             {
                 alerta.DiasVencido = (int)(now - alerta.FechaVencimiento.ToUniversalTime()).TotalDays;
             }
+
+            dto.GestionesDelDia = await _db.RegistrosGestion
+                .CountAsync(r => r.FechaGestion >= today && r.FechaGestion < today.AddDays(1), cancellationToken);
+
+            dto.DesembolsosPendientes = await _db.GestionesCobranza
+                .CountAsync(g => g.EstadoId == pendienteDesembolsoId, cancellationToken);
+
+            dto.GestionesRecientes = await _db.RegistrosGestion
+                .OrderByDescending(r => r.FechaGestion)
+                .Take(5)
+                .Select(r => new GestionRecienteDto
+                {
+                    Id = r.Id,
+                    PrestamoCodigo = r.GestionCobranza.Prestamo.Codigo,
+                    Cliente = r.GestionCobranza.Prestamo.Cliente.NombreCompleto,
+                    TipoGestion = r.TipoGestion.Nombre,
+                    Gestor = r.GestionCobranza.GestorNombre ?? "",
+                    FechaGestion = r.FechaGestion,
+                    Resultado = r.Resultado
+                })
+                .ToListAsync(cancellationToken);
 
             return dto;
         }

@@ -112,5 +112,21 @@ window.appInterop = {
             ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
         };
         img.src = base64Data;
+    },
+
+    printIframe: function (iframeId) {
+        var iframe = document.getElementById(iframeId);
+        if (!iframe) return;
+        var iframeWindow = iframe.contentWindow || iframe.contentDocument;
+        if (iframeWindow) {
+            iframeWindow.focus();
+            iframeWindow.print();
+        }
+    },
+
+    shareViaWebApi: function (title, text, url) {
+        if (!navigator.share) return false;
+        navigator.share({ title: title, text: text, url: url }).catch(function () {});
+        return true;
     }
 };

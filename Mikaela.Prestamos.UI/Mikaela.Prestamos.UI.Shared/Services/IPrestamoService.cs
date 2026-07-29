@@ -9,5 +9,6 @@ namespace Mikaela.Prestamos.UI.Shared.Services
         Task<List<PrestamoListDto>> GetByClienteAsync(Guid clienteId);
         Task<bool> AssignGestorAsync(Guid id, AsignarGestorRequest request);
         Task<bool> CancelAsync(Guid id);
+        Task<PrestamoDetalleDto?> RecalcularPlanPagoAsync(Guid id);
     }
 }

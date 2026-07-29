@@ -135,12 +135,16 @@
     [Parameter] public Guid GestionId { get; set; }
     [Parameter] public string PrestamoCodigo { get; set; } = string.Empty;
     [Parameter] public string ClienteNombre { get; set; } = string.Empty;
+    [Parameter] public bool SoloDesembolso { get; set; }
 
     private CreateRegistroGestionRequest _model = new();
 
     protected override async Task OnInitializedAsync()
     {
-        _tiposGestion = await CatalogoService.GetTiposGestionAsync();
+        var todos = await CatalogoService.GetTiposGestionAsync();
+        _tiposGestion = SoloDesembolso
+            ? todos.Where(t => t.Nombre == "Desembolso").ToList()
+            : todos.Where(t => t.Nombre != "Desembolso").ToList();
         _model.GestionCobranzaId = GestionId;
     }
 

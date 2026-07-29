@@ -44,15 +44,24 @@ namespace Mikaela.Prestamos.Core.Application.Services
 
         public async Task<List<GestionCobranzaDto>> GetAllAsync(CancellationToken cancellationToken = default)
         {
+            List<GestionCobranza> gestiones;
+
             if (_currentUser.Permissions.Contains("Cobranza.ReadAll"))
             {
-                var gestiones = await _gestionRepo.GetAllAsync(cancellationToken);
-                return gestiones.Select(MapToDto).ToList();
+                gestiones = await _gestionRepo.GetAllAsync(cancellationToken);
+            }
+            else
+            {
+                var ids = await _supervisorRepo.GetAllSubordinateAuthUserIdsRecursiveAsync(_currentUser.UserId, cancellationToken);
+                gestiones = await _gestionRepo.GetAllAsync(g =>
+                    g.GestorId == _currentUser.UserId || (g.GestorId != null && ids.Contains(g.GestorId)), cancellationToken);
             }
 
-            var ids = await _supervisorRepo.GetAllSubordinateAuthUserIdsRecursiveAsync(_currentUser.UserId, cancellationToken);
-            var filtradas = await _gestionRepo.GetAllAsync(g =>
-                g.GestorId == _currentUser.UserId || (g.GestorId != null && ids.Contains(g.GestorId)), cancellationToken);
+            var prestamosYaDesembolsados = await _registroRepo.GetPrestamoIdsConDesembolsoAsync(cancellationToken);
+            var filtradas = gestiones
+                .Where(g => !(g.Estado?.Nombre == "PendienteDesembolso" && prestamosYaDesembolsados.Contains(g.PrestamoId)))
+                .ToList();
+
             return filtradas.Select(MapToDto).ToList();
         }
 

@@ -16,6 +16,20 @@ namespace Mikaela.Prestamos.UI.Shared.Models.DTOs
         public List<SolicitudRecienteDto> UltimasSolicitudes { get; set; } = [];
         public List<PagoRecienteDto> UltimosPagos { get; set; } = [];
         public List<MoraAlertDto> MoraAlertas { get; set; } = [];
+        public int GestionesDelDia { get; set; }
+        public int DesembolsosPendientes { get; set; }
+        public List<GestionRecienteDto> GestionesRecientes { get; set; } = [];
+    }
+
+    public class GestionRecienteDto
+    {
+        public Guid Id { get; set; }
+        public string PrestamoCodigo { get; set; } = string.Empty;
+        public string Cliente { get; set; } = string.Empty;
+        public string TipoGestion { get; set; } = string.Empty;
+        public string Gestor { get; set; } = string.Empty;
+        public DateTime FechaGestion { get; set; }
+        public string? Resultado { get; set; }
     }
 
     public class DesembolsoMensualDto

@@ -94,7 +94,11 @@
                             <MudIconButton Icon="@Icons.Material.Filled.Cancel" Size="Size.Small" Color="Color.Error" OnClick="() => ConfirmCancel(row.Item)" Title="Cancelar préstamo" />
                         </AuthorizeView>
                     }
-                    @if (row.Item.EstadoNombre != "Cancelado" && row.Item.EstadoNombre != "Castigado")
+                    @if (row.Item.EstadoNombre == "PendienteDesembolso")
+                    {
+                        <MudIconButton Icon="@Icons.Material.Filled.AccountBalance" Size="Size.Small" Color="Color.Warning" OnClick="() => OpenRegistroDesembolso(row.Item)" Title="Desembolsar" />
+                    }
+                    else if (row.Item.EstadoNombre != "Cancelado" && row.Item.EstadoNombre != "Castigado")
                     {
                         <MudIconButton Icon="@Icons.Material.Filled.AddComment" Size="Size.Small" Color="Color.Success" OnClick="() => OpenCreateRegistroDialog(row.Item)" Title="Nuevo Registro" />
                     }
@@ -185,7 +189,8 @@
         {
             ["GestionId"] = item.Id,
             ["PrestamoCodigo"] = item.PrestamoCodigo,
-            ["ClienteNombre"] = item.ClienteNombre
+            ["ClienteNombre"] = item.ClienteNombre,
+            ["SoloDesembolso"] = false
         };
         var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true };
         var dialog = await DialogService.ShowAsync<CreateRegistroGestionDialog>("Nuevo Registro de Gestión", parameters, options);
@@ -198,6 +203,36 @@
                 if (created is not null)
                 {
                     Snackbar.Add("Registro creado exitosamente", Severity.Success);
+                    await LoadData();
+                }
+            }
+            catch (InvalidOperationException ex)
+            {
+                Snackbar.Add(ex.Message, Severity.Error);
+            }
+        }
+    }
+
+    private async Task OpenRegistroDesembolso(GestionCobranzaDto item)
+    {
+        var parameters = new DialogParameters
+        {
+            ["GestionId"] = item.Id,
+            ["PrestamoCodigo"] = item.PrestamoCodigo,
+            ["ClienteNombre"] = item.ClienteNombre,
+            ["SoloDesembolso"] = true
+        };
+        var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true };
+        var dialog = await DialogService.ShowAsync<CreateRegistroGestionDialog>("Registrar Desembolso", parameters, options);
+        var result = await dialog.Result;
+        if (!result.Canceled && result.Data is CreateRegistroGestionRequest request)
+        {
+            try
+            {
+                var created = await GestionService.CreateRegistroAsync(item.Id, request);
+                if (created is not null)
+                {
+                    Snackbar.Add("Desembolso registrado exitosamente", Severity.Success);
                     await LoadData();
                 }
             }

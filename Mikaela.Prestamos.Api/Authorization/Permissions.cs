@@ -64,5 +64,10 @@ namespace Mikaela.Prestamos.Api.Authorization
 
         public const string Pagos_Manage = "Pagos.Manage";
         public const string Pagos_Delete = "Pagos.Delete";
+
+        public const string Contratos_Read = "Contratos.Read";
+        public const string Contratos_Create = "Contratos.Create";
+        public const string Contratos_Update = "Contratos.Update";
+        public const string Contratos_Delete = "Contratos.Delete";
     }
 }

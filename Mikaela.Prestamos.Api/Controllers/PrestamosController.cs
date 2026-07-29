@@ -71,5 +71,22 @@ namespace Mikaela.Prestamos.Api.Controllers
                 return BadRequest(ApiResponse.Failure(ex.Message, HttpContext.TraceIdentifier));
             }
         }
+
+        [HttpPost("{id:guid}/recalcular-plan")]
+        [Authorize(Policy = Permissions.Prestamos_Update)]
+        public async Task<IActionResult> RecalcularPlan(Guid id, CancellationToken cancellationToken)
+        {
+            try
+            {
+                var prestamo = await _prestamoService.RecalcularPlanPagoAsync(id, cancellationToken);
+                if (prestamo is null)
+                    return NotFound(ApiResponse.Failure("Préstamo no encontrado", HttpContext.TraceIdentifier));
+                return Ok(ApiResponse<PrestamoDetalleDto>.Ok(prestamo, "Plan de pago recalculado exitosamente"));
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(ApiResponse.Failure(ex.Message, HttpContext.TraceIdentifier));
+            }
+        }
     }
 }

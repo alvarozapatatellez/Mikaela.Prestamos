@@ -1,0 +1,268 @@
+@using System.Text
+@using Mikaela.Prestamos.UI.Shared.Models.DTOs
+@using Mikaela.Prestamos.UI.Shared.Services
+@inject IPrestamoService PrestamoService
+@inject IJSRuntime JS
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+@implements IAsyncDisposable
+
+<MudDialog Options="_dialogOptions">
+    <TitleContent>
+        <MudText Typo="Typo.h5">
+            @if (_dto is not null)
+            {
+                <span>Préstamo @_dto.Codigo - @_dto.ClienteNombre</span>
+            }
+            else
+            {
+                <span>Cargando...</span>
+            }
+        </MudText>
+    </TitleContent>
+    <DialogContent>
+        @if (_isLoading)
+        {
+            <MudProgressCircular Indeterminate="true" Class="ma-4" />
+        }
+        else if (_dto is not null)
+        {
+            <MudTabs @bind-ActivePanelIndex="_activeTabIndex" Class="mt-2">
+                <MudTabPanel Text="Contrato" Icon="@Icons.Material.Filled.Description">
+                    @if (!string.IsNullOrEmpty(_dto.Contrato?.ContenidoHtml))
+                    {
+                        <div style="height: 500px; border: 1px solid #e0e0e0; border-radius: 4px;">
+                            <iframe id="@_iframeId"
+                                    srcdoc="@_dto.Contrato.ContenidoHtml"
+                                    style="width: 100%; height: 100%; border: none;"></iframe>
+                        </div>
+                    }
+                    else
+                    {
+                        <MudText Class="pa-4" Align="Align.Center">No hay contenido HTML disponible para este contrato.</MudText>
+                    }
+                </MudTabPanel>
+                <MudTabPanel Text="Plan de Pagos" Icon="@Icons.Material.Filled.CalendarMonth">
+                    <MudDataGrid Items="@_planPagosOrdenados"
+                                 Hover="true"
+                                 Dense="true"
+                                 Striped="true"
+                                 RowsPerPage="100">
+                        <Columns>
+                            <PropertyColumn Property="x => x.NumeroCuota" Title="N°" />
+                            <PropertyColumn Property="x => x.FechaVencimiento" Title="Fecha">
+                                <CellTemplate>
+                                    @context.Item.FechaVencimiento.ToString("dd/MM/yyyy")
+                                </CellTemplate>
+                            </PropertyColumn>
+                            <PropertyColumn Property="x => x.MontoCuota" Title="Cuota">
+                                <CellTemplate>
+                                    C$ @context.Item.MontoCuota.ToString("N2")
+                                </CellTemplate>
+                            </PropertyColumn>
+                            <PropertyColumn Property="x => x.Capital" Title="Capital">
+                                <CellTemplate>
+                                    C$ @context.Item.Capital.ToString("N2")
+                                </CellTemplate>
+                            </PropertyColumn>
+                            <PropertyColumn Property="x => x.Interes" Title="Interés">
+                                <CellTemplate>
+                                    C$ @context.Item.Interes.ToString("N2")
+                                </CellTemplate>
+                            </PropertyColumn>
+                            <PropertyColumn Property="x => x.SaldoRestante" Title="Saldo">
+                                <CellTemplate>
+                                    C$ @context.Item.SaldoRestante.ToString("N2")
+                                </CellTemplate>
+                            </PropertyColumn>
+                            <PropertyColumn Property="x => x.EstadoCuotaNombre" Title="Estado" />
+                        </Columns>
+                        <NoRecordsContent>
+                            <MudText Class="pa-4" Align="Align.Center">No hay cuotas registradas.</MudText>
+                        </NoRecordsContent>
+                    </MudDataGrid>
+                </MudTabPanel>
+            </MudTabs>
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                   Disabled="@(!_canPrint)"
+                   OnClick="PrintActive">
+            <MudIcon Icon="@Icons.Material.Filled.Print" Class="mr-1" />
+            Imprimir
+        </MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Tertiary"
+                   OnClick="ShareActive">
+            <MudIcon Icon="@Icons.Material.Filled.Share" Class="mr-1" />
+            Compartir
+        </MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Warning"
+                   OnClick="RecalcularPlan">
+            <MudIcon Icon="@Icons.Material.Filled.Refresh" Class="mr-1" />
+            Recalcular
+        </MudButton>
+        <MudButton Variant="Variant.Text" Color="Color.Default" OnClick="Close">Cerrar</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@* Hidden iframe for printing the payment plan *@
+<iframe id="@_planPagosIframeId" srcdoc="@_planPagosHtml" style="display:none;"></iframe>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+    [Parameter] public Guid PrestamoId { get; set; }
+
+    private readonly string _iframeId = $"contrato-iframe-{Guid.NewGuid():N}";
+    private readonly string _planPagosIframeId = $"planpagos-iframe-{Guid.NewGuid():N}";
+    private readonly DialogOptions _dialogOptions = new() { MaxWidth = MaxWidth.Large, FullWidth = true };
+    private PrestamoDetalleDto? _dto;
+    private bool _isLoading = true;
+    private int _activeTabIndex;
+    private string _planPagosHtml = string.Empty;
+
+    private List<PlanPagoDto> _planPagosOrdenados => _dto?.PlanPagos?.OrderBy(p => p.NumeroCuota).ToList() ?? [];
+
+    private bool _canPrint =>
+        _dto is not null && (
+            (!string.IsNullOrEmpty(_dto.Contrato?.ContenidoHtml)) ||
+            (_dto.PlanPagos?.Count > 0)
+        );
+
+    private DotNetObjectReference<PrestamoDetalleDialog>? _dotNetRef;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _dotNetRef = DotNetObjectReference.Create(this);
+        await LoadData();
+    }
+
+    private async Task LoadData()
+    {
+        _isLoading = true;
+        try
+        {
+            _dto = await PrestamoService.GetByIdAsync(PrestamoId);
+            if (_dto?.PlanPagos is not null)
+                _planPagosHtml = GenerarTablaPlanPagosHtml(_dto.PlanPagos.OrderBy(p => p.NumeroCuota).ToList(), _dto);
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private async Task PrintActive()
+    {
+        if (_dto is null) return;
+
+        if (_activeTabIndex == 0 && !string.IsNullOrEmpty(_dto.Contrato?.ContenidoHtml))
+            await JS.InvokeVoidAsync("appInterop.printIframe", _iframeId);
+        else if (_activeTabIndex == 1 && _dto.PlanPagos?.Count > 0)
+            await JS.InvokeVoidAsync("appInterop.printIframe", _planPagosIframeId);
+    }
+
+    private async Task ShareActive()
+    {
+        if (_dto is null) return;
+
+        if (_activeTabIndex == 0 && !string.IsNullOrEmpty(_dto.Contrato?.ContenidoHtml))
+        {
+            var title = $"Contrato {_dto.Contrato?.NumeroContrato ?? _dto.Codigo}";
+            await JS.InvokeVoidAsync("appInterop.shareViaWebApi", title, $"Préstamo {_dto.Codigo} - {_dto.ClienteNombre}", title);
+        }
+        else if (_activeTabIndex == 1 && _dto.PlanPagos?.Count > 0)
+        {
+            var title = $"Plan de Pagos - {_dto.Codigo}";
+            var text = $"Préstamo {_dto.Codigo} - {_dto.ClienteNombre}\n{_dto.PlanPagos.Count} cuotas";
+            await JS.InvokeVoidAsync("appInterop.shareViaWebApi", title, text, title);
+        }
+    }
+
+    private async Task RecalcularPlan()
+    {
+        if (_dto is null) return;
+
+        var parameters = new DialogParameters<MudMessageBox>
+        {
+            { "Message", $"¿Recalcular el plan de pago del préstamo {_dto.Codigo}? Se reemplazarán todas las cuotas y se regenerará el contrato. Los pagos existentes se conservarán." },
+            { "Title", "Recalcular plan de pago" },
+            { "YesText", "Recalcular" },
+            { "NoText", "Cancelar" }
+        };
+        var options = new DialogOptions { MaxWidth = MaxWidth.Small };
+        var dialog = await DialogService.ShowAsync<MudMessageBox>("Confirmar", parameters, options);
+        var result = await dialog.Result;
+        if (result.Canceled || result.Data is not bool confirmed || !confirmed)
+            return;
+
+        _isLoading = true;
+        try
+        {
+            _dto = await PrestamoService.RecalcularPlanPagoAsync(PrestamoId);
+            if (_dto is null)
+            {
+                Snackbar.Add("No se pudo recalcular el plan de pago", Severity.Error);
+            }
+            else
+            {
+                Snackbar.Add("Plan de pago recalculado exitosamente", Severity.Success);
+                if (_dto?.PlanPagos is not null)
+                    _planPagosHtml = GenerarTablaPlanPagosHtml(_dto.PlanPagos.OrderBy(p => p.NumeroCuota).ToList(), _dto);
+                StateHasChanged();
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error al recalcular: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private void Close() => MudDialog.Cancel();
+
+    private static string GenerarTablaPlanPagosHtml(List<PlanPagoDto> planPagos, PrestamoDetalleDto dto)
+    {
+        var sb = new StringBuilder();
+        sb.AppendLine("<!DOCTYPE html><html><head><meta charset='utf-8'>");
+        sb.AppendLine("<title>Plan de Pagos</title>");
+        sb.AppendLine("<style>");
+        sb.AppendLine("body { font-family: Arial, sans-serif; font-size: 11pt; margin: 20px; }");
+        sb.AppendLine("h2 { text-align: center; margin-bottom: 5px; }");
+        sb.AppendLine("h3 { text-align: center; margin-top: 0; color: #555; }");
+        sb.AppendLine("table { width: 100%; border-collapse: collapse; margin-top: 15px; }");
+        sb.AppendLine("th { background-color: #1565c0; color: white; padding: 8px; text-align: left; }");
+        sb.AppendLine("td { padding: 6px 8px; border-bottom: 1px solid #ddd; }");
+        sb.AppendLine("tr:nth-child(even) { background-color: #f9f9f9; }");
+        sb.AppendLine(".total { font-weight: bold; background-color: #e3f2fd; }");
+        sb.AppendLine(".right { text-align: right; }");
+        sb.AppendLine("</style></head><body>");
+        sb.AppendLine($"<h2>Plan de Pagos</h2>");
+        sb.AppendLine($"<h3>Préstamo {dto.Codigo} - {dto.ClienteNombre}</h3>");
+        sb.AppendLine("<table>");
+        sb.AppendLine("<thead><tr><th>N°</th><th>Fecha Venc.</th><th class='right'>Cuota</th><th class='right'>Capital</th><th class='right'>Interés</th><th class='right'>Saldo</th><th>Estado</th></tr></thead>");
+        sb.AppendLine("<tbody>");
+
+        decimal totalCuota = 0, totalCapital = 0, totalInteres = 0;
+        foreach (var p in planPagos)
+        {
+            sb.AppendLine($"<tr><td>{p.NumeroCuota}</td><td>{p.FechaVencimiento:dd/MM/yyyy}</td><td class='right'>C$ {p.MontoCuota:N2}</td><td class='right'>C$ {p.Capital:N2}</td><td class='right'>C$ {p.Interes:N2}</td><td class='right'>C$ {p.SaldoRestante:N2}</td><td>{p.EstadoCuotaNombre}</td></tr>");
+            totalCuota += p.MontoCuota;
+            totalCapital += p.Capital;
+            totalInteres += p.Interes;
+        }
+
+        sb.AppendLine($"<tr class='total'><td colspan='2'>TOTAL</td><td class='right'>C$ {totalCuota:N2}</td><td class='right'>C$ {totalCapital:N2}</td><td class='right'>C$ {totalInteres:N2}</td><td></td><td></td></tr>");
+        sb.AppendLine("</tbody></table>");
+        sb.AppendLine("</body></html>");
+        return sb.ToString();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _dotNetRef?.Dispose();
+    }
+}

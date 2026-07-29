@@ -164,18 +164,29 @@ Gestionar el ciclo de vida completo del préstamo después de la aprobación: de
 - [x] Transición automática PendienteDesembolso → AlDía al registrar un desembolso.
 - [x] PrestamoCodigo y ClienteNombre visibles en el diálogo de registro.
 - [ ] Auto-crear RegistroGestion + AgendaGestion al aprobar solicitud.
-- [ ] Dashboard con métricas (cuentas por estado, gestiones del día, desembolsos pendientes).
+- [x] Dashboard con métricas (cuentas por estado, gestiones del día, desembolsos pendientes).
 - [ ] Background service de mora automática conectado al plan de pagos.
 - [ ] Refinanciación desde préstamo actual.
 - [ ] Vista del gestor filtrando solo sus cuentas con prioridad por días sin gestión.
 
 ## 12. Próximos Pasos / Mejoras
 
-### Pendiente inmediato
-- [ ] 5.1 Auto-crear RegistroGestion + AgendaGestion al aprobar solicitud.
-- [ ] Dashboard de Cobranza con métricas reales desde API.
-- [ ] Background service de mora automática.
-- [ ] Refinanciación.
+### Pendiente inmediato (FASE 5)
+- [✅] 5.1 Auto-crear RegistroGestion ("Desembolso pendiente") + AgendaGestion en FechaDesembolso + generar PlanPago y Contrato al aprobar solicitud.
+  - PlanPago ✅ generado vía AmortizacionHelper, cuotas almacenadas en DB
+  - Contrato ✅ creado con HTML generado (ContratoHtmlGenerator)
+  - GestionCobranza ✅ creada con estado PendienteDesembolso
+  - RegistroGestion ✅ tipo "Desembolso" con resultado "Pendiente"
+  - AgendaGestion ✅ creada en FechaDesembolso para ruta del gestor
+  - ContratoTemplate ✅ entidad creada para plantillas configurables por empresa en DB
+  - **Pendiente**: modificar generador de contrato para usar plantilla de DB en lugar de HTML duro
+  - **Pendiente**: pasar BienesGarantia reales de la solicitud al contrato
+  - **Pendiente**: UI de preview/impresión del contrato
+  - **Pendiente**: botón "Compartir" en PlanPago y Contrato que abra las opciones de compartir del SO (Web Share API, nativo Android/Windows)
+- [✅] 5.2 Diálogo "Nuevo Registro de Gestión" con firma digital, evidencia fotográfica y GPS; transición automática PendienteDesembolso → AlDía al registrar desembolso (COMPLETADO)
+- [✅] 5.3 Dashboard de Cobranza con métricas (cuentas por estado, gestiones del día, desembolsos pendientes)
+- [ ] 5.4 Background service de mora automática.
+- [ ] 5.5 Refinanciación desde préstamo actual.
 
 ### Futuro
 - Automatizar asignación masiva por algoritmo (zona, saldo, etc.).
