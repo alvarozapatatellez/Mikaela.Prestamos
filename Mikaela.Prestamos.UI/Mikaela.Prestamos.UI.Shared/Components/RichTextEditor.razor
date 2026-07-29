@@ -6,44 +6,31 @@
     @if (Placeholders?.Count > 0)
     {
         <div class="d-flex align-center mb-2" style="gap: 8px;">
-            <MudSelect T="string"
-                       Label="Insertar campo"
-                       Variant="Variant.Outlined"
-                       @bind-Value="_selectedPlaceholder"
-                       AnchorOrigin="Origin.BottomCenter"
-                       Immediate="true"
-                       Style="min-width: 220px;">
-                @foreach (var group in Placeholders)
-                {
-                    @if (group.Items.Count > 0)
-                    {
-                        <MudSelectItem Value="@group.Items[0].Value" Disabled="true">
-                            <MudText Typo="Typo.body2" Class="font-weight-bold">@group.Category</MudText>
-                        </MudSelectItem>
-                        @foreach (var item in group.Items)
-                        {
-                            <MudSelectItem Value="@item.Value">
-                                <span style="margin-left: 16px;">@item.Label</span>
-                            </MudSelectItem>
-                        }
-                    }
-                }
-            </MudSelect>
-            <MudIconButton Icon="@Icons.Material.Filled.Add"
-                           Color="Color.Primary"
-                           Variant="Variant.Filled"
-                           Size="Size.Small"
-                           Disabled="string.IsNullOrEmpty(_selectedPlaceholder)"
-                           OnClick="InsertarPlaceholder"
-                           Title="Insertar campo en el editor" />
-            <MudText Typo="Typo.body2" Class="ml-2" Style="color: #666;">
-                Seleccione un campo y presione + para insertarlo
-            </MudText>
+            <MudAutocomplete T="string"
+                             Label="Insertar campo"
+                             Variant="Variant.Outlined"
+                             @bind-Value="_selectedPlaceholder"
+                             SearchFunc="@SearchPlaceholders"
+                             ResetValueOnEmptyText="true"
+                             CoerceText="true"
+                             Adornment="Adornment.Start"
+                             AdornmentIcon="@Icons.Material.Filled.Search"
+                             MinCharacters="0"
+                             ShowProgressIndicator="true"
+                             Style="min-width: 280px;" />
+            <MudButton Variant="Variant.Filled"
+                       Color="Color.Primary"
+                       StartIcon="@Icons.Material.Filled.Add"
+                       Disabled="string.IsNullOrEmpty(_selectedPlaceholder)"
+                       OnClick="InsertarPlaceholder"
+                       Size="Size.Small">
+                Insertar
+            </MudButton>
         </div>
     }
-    <div id="@_editorId" class="quill-editor" style="height: @Height; margin-bottom: 4px;"></div>
-    <MudText Typo="Typo.caption" Style="color: #888; font-style: italic;">
-        Use el botón "Insertar campo" para agregar datos dinámicos al contrato.
+    <div id="@_editorId" style="height: @Height; border: 1px solid #ccc; border-radius: 4px;"></div>
+    <MudText Typo="Typo.caption" Class="mt-1" Style="color: #888;">
+        Use el selector de campos arriba para agregar datos dinámicos al contrato.
     </MudText>
 </div>
 
@@ -52,44 +39,62 @@
     private string _selectedPlaceholder = string.Empty;
     private bool _isInitialized;
     private bool _isUpdatingFromCode;
+    private IJSObjectReference? _module;
+
+    private List<PlaceholderItem> _allPlaceholders = [];
 
     [Parameter] public string? Value { get; set; }
     [Parameter] public EventCallback<string> ValueChanged { get; set; }
     [Parameter] public List<PlaceholderGroup>? Placeholders { get; set; }
     [Parameter] public string Height { get; set; } = "400px";
-    [Parameter] public string EditorPlaceholder { get; set; } = "Escriba el contenido de la plantilla...";
+    [Parameter] public string EditorPlaceholder { get; set; } = "Escriba el contenido...";
 
     [Inject] private IJSRuntime JS { get; set; } = null!;
+
+    protected override void OnInitialized()
+    {
+        if (Placeholders is not null)
+        {
+            _allPlaceholders = Placeholders.SelectMany(g => g.Items).ToList();
+        }
+    }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (firstRender)
         {
-            await InitializeEditor();
+            try
+            {
+                _module = await JS.InvokeAsync<IJSObjectReference>(
+                    "import", "./_content/Mikaela.Prestamos.UI.Shared/quillEditor.js");
+
+                var dotNetRef = DotNetObjectReference.Create(this);
+                await _module.InvokeVoidAsync("initQuill", _editorId, dotNetRef, EditorPlaceholder);
+                _isInitialized = true;
+
+                if (!string.IsNullOrEmpty(Value))
+                {
+                    await _module.InvokeVoidAsync("setQuillContent", _editorId, Value);
+                }
+
+                StateHasChanged();
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[RichTextEditor] Init error: {ex.Message}");
+            }
         }
     }
 
-    private async Task InitializeEditor()
+    private async Task<IEnumerable<string>> SearchPlaceholders(string value, CancellationToken token)
     {
-        var module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/Mikaela.Prestamos.UI.Shared/quillEditor.js");
-        var dotNetRef = DotNetObjectReference.Create(this);
+        if (string.IsNullOrEmpty(value))
+            return _allPlaceholders.Select(p => $"{p.Label} ({p.Value})");
 
-        var toolbar = new object[]
-        {
-            new object[] { new Dictionary<string, object> { ["header"] = new object[] { 1, 2, 3, false } } },
-            new object[] { "bold", "italic", "underline", "strike" },
-            new object[] { new Dictionary<string, object> { ["list"] = "ordered" }, new Dictionary<string, object> { ["list"] = "bullet" } },
-            new object[] { new Dictionary<string, object> { ["align"] = Array.Empty<object>() } },
-            new object[] { "clean" }
-        };
-
-        await module.InvokeVoidAsync("quillEditor.init", _editorId, dotNetRef, toolbar, EditorPlaceholder);
-        _isInitialized = true;
-
-        if (!string.IsNullOrEmpty(Value))
-        {
-            await module.InvokeVoidAsync("quillEditor.setContent", _editorId, Value);
-        }
+        return _allPlaceholders
+            .Where(p => p.Label.Contains(value, StringComparison.OrdinalIgnoreCase) ||
+                         p.Value.Contains(value, StringComparison.OrdinalIgnoreCase))
+            .Select(p => $"{p.Label} ({p.Value})");
     }
 
     [JSInvokable]
@@ -102,40 +107,50 @@
 
     private async Task InsertarPlaceholder()
     {
-        if (string.IsNullOrEmpty(_selectedPlaceholder)) return;
-        var module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/Mikaela.Prestamos.UI.Shared/quillEditor.js");
-        await module.InvokeVoidAsync("quillEditor.insertPlaceholder", _editorId, _selectedPlaceholder);
+        if (string.IsNullOrEmpty(_selectedPlaceholder) || _module is null) return;
+
+        var placeholderValue = ExtractPlaceholderValue(_selectedPlaceholder);
+        if (string.IsNullOrEmpty(placeholderValue)) return;
+
+        await _module.InvokeVoidAsync("insertQuillPlaceholder", _editorId, placeholderValue);
         _selectedPlaceholder = string.Empty;
+    }
+
+    private static string? ExtractPlaceholderValue(string displayText)
+    {
+        var idx = displayText.LastIndexOf('(');
+        if (idx >= 0 && displayText.EndsWith(')'))
+            return displayText[(idx + 1)..^1];
+        return displayText;
     }
 
     public async Task SetContentAsync(string html)
     {
         _isUpdatingFromCode = true;
         Value = html;
-        if (_isInitialized)
+        if (_isInitialized && _module is not null)
         {
-            var module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/Mikaela.Prestamos.UI.Shared/quillEditor.js");
-            await module.InvokeVoidAsync("quillEditor.setContent", _editorId, html);
+            await _module.InvokeVoidAsync("setQuillContent", _editorId, html);
         }
         _isUpdatingFromCode = false;
     }
 
     public async Task<string?> GetContentAsync()
     {
-        if (!_isInitialized) return Value;
-        var module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/Mikaela.Prestamos.UI.Shared/quillEditor.js");
-        return await module.InvokeAsync<string>("quillEditor.getContent", _editorId);
+        if (!_isInitialized || _module is null) return Value;
+        return await _module.InvokeAsync<string>("getQuillContent", _editorId);
     }
 
     public async ValueTask DisposeAsync()
     {
         try
         {
-            var module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/Mikaela.Prestamos.UI.Shared/quillEditor.js");
-            await module.InvokeVoidAsync("quillEditor.destroy", _editorId);
+            if (_module is not null)
+            {
+                await _module.InvokeVoidAsync("destroyQuill", _editorId);
+                await _module.DisposeAsync();
+            }
         }
-        catch
-        {
-        }
+        catch { }
     }
 }
