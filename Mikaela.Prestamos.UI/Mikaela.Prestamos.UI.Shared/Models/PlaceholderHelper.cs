@@ -64,7 +64,7 @@ namespace Mikaela.Prestamos.UI.Shared.Models
             },
             new()
             {
-                Category = "Fechas",
+                Category = "Fechas y Plazo",
                 Items =
                 [
                     new() { Label = "Ciudad", Value = "{{ciudad}}" },
@@ -73,6 +73,7 @@ namespace Mikaela.Prestamos.UI.Shared.Models
                     new() { Label = "Año", Value = "{{anio}}" },
                     new() { Label = "Fecha de Inicio", Value = "{{fecha_inicio}}" },
                     new() { Label = "Fecha de Fin", Value = "{{fecha_fin}}" },
+                    new() { Label = "Plazo (ej: 5 mensual)", Value = "{{plazo}}" },
                 ]
             },
             new()
@@ -83,6 +84,7 @@ namespace Mikaela.Prestamos.UI.Shared.Models
                     new() { Label = "Ubicación Casa", Value = "{{ubicacion_casa}}" },
                     new() { Label = "Ubicación Negocio", Value = "{{ubicacion_negocio}}" },
                     new() { Label = "Tabla de Bienes", Value = "{{tabla_bienes}}" },
+                    new() { Label = "Suma Total Estimada", Value = "{{suma_total}}" },
                 ]
             },
             new()

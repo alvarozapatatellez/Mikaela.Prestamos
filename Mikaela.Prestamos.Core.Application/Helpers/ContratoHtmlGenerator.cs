@@ -15,8 +15,6 @@ namespace Mikaela.Prestamos.Core.Application.Helpers
             var placeholders = BuildPlaceholderDictionary(modelo);
             var result = plantilla;
 
-            result = result.Replace("{{tabla_bienes}}", GenerarTablaBienesHtml(modelo.Garantia));
-
             foreach (var kvp in placeholders)
                 result = result.Replace($"{{{{{kvp.Key}}}}}", kvp.Value);
 
