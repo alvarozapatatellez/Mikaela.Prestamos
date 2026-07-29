@@ -16,7 +16,7 @@ Este directorio contiene los casos de uso, roadmaps y decisiones técnicas del p
 | 8 | [PAGOS.md](./PAGOS.md) | **Completado** | Registro de pagos, distribución en cuotas, recibos y anulaciones. |
 | 9 | [COBRANZA.md](./COBRANZA.md) | **Completado** | Dashboard de cobranza, gestiones, asignación de cuentas y compromisos de pago. |
 | 10 | [RUTAS.md](./RUTAS.md) | **Completado** | Creación y ejecución de rutas de visita. Visitas a clientes con inicio/fin. |
-| 11 | [PLANTILLAS-DOCUMENTOS.md](./PLANTILLAS-DOCUMENTOS.md) | **PENDIENTE** | Generación de documentos: Solicitud de Crédito, Recibo de Desembolso y Contrato con Garantía Mobiliaria. Plantillas con datos dinámicos y vista previa. |
+| 11 | [PLANTILLAS-DOCUMENTOS.md](./PLANTILLAS-DOCUMENTOS.md) | **En progreso** | Generación de documentos: Solicitud de Crédito, Recibo de Desembolso y Contrato con Garantía Mobiliaria. Plantillas con datos dinámicos, editor RichText (Quill.js) y vista previa. |
 | 12 | [TORRE-CONTROL.md](./TORRE-CONTROL.md) | **PENDIENTE** | Dashboard web de supervisión en tiempo real: mapa, actividades, alertas, recorridos y reportes. |
 | 13 | [ROADMAP-MAUI-TORRE-CONTROL.md](./ROADMAP-MAUI-TORRE-CONTROL.md) | **En progreso** | Roadmap técnico MAUI offline-first + Torre de Control. Fase 0 completada, Fase 1 en cola. |
 
@@ -92,6 +92,7 @@ Este directorio contiene los casos de uso, roadmaps y decisiones técnicas del p
 | 5.3 | Dashboard de Cobranza con métricas (cuentas por estado, gestiones del día, desembolsos pendientes) | COBRANZA.md | ✅ |
 | 5.4 | Mora automática: background service que detecta cuotas vencidas y cambia estado GestionCobranza a EnMora y Prestamo a Mora | COBRANZA.md | ✅ |
 | 5.5 | Refinanciación: nueva solicitud vinculada al préstamo actual cuando no puede pagar | SOLICITUDES.md | 🔜 |
+| 5.6 | Plantillas de documentos: entidad ContratoTemplate, editor RichText (Quill.js), placeholders {{...}}, seed de plantilla por defecto | PLANTILLAS-DOCUMENTOS.md | ✅ |
 
 ### 📋 FASE 6 — Torre de Control (PENDIENTE)
 
@@ -118,7 +119,7 @@ FASE 1 ✅  Gestión + Cobranza + Rutas (completado)
 FASE 2 ✅  Simulador Avanzado de Crédito (completado)
 FASE 3 ✅  Vencimiento + Notificaciones + Tasas por Clasificación (completado, pendiente RF15 fotos)
 FASE 4 ✅  Pruebas web (flujo completo validado) + Cookie fix (pendiente)
-FASE 5 🔧  Gestión de Cartera (post-aprobación): 5.1 completado; 5.2 completado; 5.3 completado; 5.4 completado (MoraBackgroundService); pendiente: 5.5 refinanciación
+FASE 5 🔧  Gestión de Cartera (post-aprobación): 5.1–5.4 completados; 5.5 refinanciación pendiente; 5.6 Plantillas de documentos completado (ContratoTemplate + RichTextEditor Quill.js)
 FASE 6 📋  Torre de Control
 FASE 7 📋  MAUI Offline-First
 ```
@@ -128,3 +129,4 @@ FASE 7 📋  MAUI Offline-First
 ## Notas
 
 - **Futuro**: el menú "Cobranza" se renombrará a "Gestión de Cartera" para reflejar que cubre todo el ciclo post-aprobación (desembolso, gestión diaria, mora, refinanciación).
+- **Plantillas**: las plantillas usan `{{placeholders}}` que se reemplazan en tiempo de renderizado. El usuario edita visualmente con Quill.js (RichTextEditor) y puede insertar campos dinámicos desde un dropdown categorizado.

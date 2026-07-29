@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |-------|-------|
-| **Estado** | **PENDIENTE** |
+| **Estado** | **En progreso** |
 | **Módulo** | Solicitudes / Préstamos |
 | **Página** | Preview en solicitud, descarga desde préstamo |
 | **Permisos clave** | `Solicitudes.Read`, `Prestamos.Read` |
@@ -115,13 +115,66 @@ Generar documentos imprimibles (PDF) a partir de plantillas con datos dinámicos
 - `Prestamo` (fuente de datos para contrato y recibo)
 - `Cliente` (datos personales)
 - `PlanPago` (tabla de amortización)
-- `ParametroGeneral` o nueva entidad `PlantillaDocumento` (plantillas editables)
+- `ContratoTemplate` — entidad dedicada con los campos:
+  - `Nombre`, `Descripcion`
+  - `TipoContrato` (ej: "Personal") — vincula al tipo de préstamo
+  - `TipoPlantilla` ("Contrato", "Reporte", "Carta", "General")
+  - `ModuloAplicacion` ("Prestamos", "Cobranza", "General")
+  - `ContenidoPlantilla` (HTML con placeholders `{{...}}`)
+  - `EstaActiva`, `Orden`
 - `Tenant` (logo, datos de la empresa)
 
-## 9. Próximos Pasos
+## 9. Implementación Actual
 
-- [ ] Definir contenido exacto de cada plantilla (requiere revisar imágenes de referencia).
-- [ ] Seleccionar librería de generación de PDF.
-- [ ] Crear las plantillas HTML/Razor.
-- [ ] Implementar endpoints de generación.
-- [ ] Implementar UI de preview y descarga.
+### 9.1 ContratoTemplate (Completado)
+
+Se creó la entidad `ContratoTemplate` con su tabla, CRUD API y UI de gestión.
+
+### 9.2 Editor de Plantillas con Quill.js (Completado)
+
+Se implementó un **RichTextEditor WYSIWYG** basado en Quill.js v1.3.7 integrado vía JS interop:
+
+**Componentes creados:**
+- `RichTextEditor.razor` — componente Blazor reutilizable con:
+  - Toolbar completo: headers, bold/italic/underline/strike, listas ordenadas/bullets, alineación
+  - `@bind-Value` para two-way binding del HTML
+  - Lista de placeholders categorizados con botón de inserción
+  - Soporte para `PlaceholderGroups` (categorías + items)
+- `quillEditor.js` — módulo JS que maneja:
+  - Inicialización de Quill en un div, set/get de contenido
+  - Inserción de `{{placeholder}}` en la posición del cursor
+  - Callback `OnContentChanged` vía `DotNetReference` para sincronizar con Blazor
+  - Cleanup al destruir el componente
+- `PlaceholderHelper.cs` — placeholders categorizados para contratos:
+  - Empresa/Acreedor, Deudor, Monto/Cuotas, Intereses, Fechas, Garantías, Especiales
+
+**Placeholders disponibles en plantilla:**
+```
+{{nombre_empresa}}, {{slogan_empresa}}, {{acreedor_nombre}}, {{acreedor_cedula}},
+{{acreedor_domicilio}}, {{deudor_nombre}}, {{deudor_cedula}}, {{deudor_estado_civil}},
+{{deudor_profesion}}, {{deudor_domicilio}}, {{monto_numero}}, {{monto_letras}},
+{{cuota_numero}}, {{cuota_letras}}, {{tipo_cuota}}, {{periodos}},
+{{interes_corriente}}, {{interes_moratorio}}, {{ciudad}}, {{dia}}, {{mes}}, {{anio}},
+{{fecha_inicio}}, {{fecha_fin}}, {{ubicacion_casa}}, {{ubicacion_negocio}},
+{{tabla_bienes}}, {{renovacion_nota}}
+```
+
+### 9.3 Plantilla por Defecto (Completado)
+
+- `DefaultContractTemplate` en Domain — raw string con el contrato HTML completo usando placeholders
+- Al crear un nuevo tenant se seedea automáticamente una plantilla "Contrato de Préstamo Personal" activa
+- Al crear una nueva plantilla desde la UI, se pre-puebla con el contenido por defecto
+- API endpoint `GET /api/contrato-templates/default` devuelve la plantilla por defecto
+
+### 9.4 Motores de Reemplazo
+
+- `ContratoHtmlGenerator.RenderizarPlantilla(templateHtml, modelo)` — reemplaza `{{placeholders}}` con valores reales usando `StringBuilder.Replace`
+- La generación de HTML del contrato se mantiene en `ContratoHtmlGenerator.Generar(modelo)` que usa la plantilla seed + RenderizarPlantilla
+
+## 10. Pendiente para Futuras Iteraciones
+
+- [ ] Generación de PDF desde la plantilla HTML (QuestPDF / PuppeteerSharp)
+- [ ] Vista previa del contrato renderizado con datos reales antes de imprimir
+- [ ] Impresión directa desde el navegador (iframe + print)
+- [ ] Plantillas para Recibo de Desembolso y Solicitud de Crédito
+- [ ] Inserción de logo de la empresa y firma como imágenes en el documento
