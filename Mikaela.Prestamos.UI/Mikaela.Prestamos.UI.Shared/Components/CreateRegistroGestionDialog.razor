@@ -1,42 +1,123 @@
 @using Mikaela.Prestamos.UI.Shared.Models.DTOs
 @inject ICatalogoService CatalogoService
+@inject IJSRuntime JSRuntime
 
 <MudDialog>
     <TitleContent>
         <MudText Typo="Typo.h5">Nuevo Registro de Gestión</MudText>
     </TitleContent>
     <DialogContent>
+        <MudPaper Elevation="0" Class="pa-3 mb-4 mud-theme-primary" Style="border-radius:8px;">
+            <MudText Typo="Typo.body2">
+                <strong>Préstamo:</strong> @PrestamoCodigo &nbsp;·&nbsp;
+                <strong>Cliente:</strong> @ClienteNombre
+            </MudText>
+        </MudPaper>
+
         <MudForm @ref="_form" @bind-IsValid="_formValid">
             <MudStack Spacing="3">
+                <MudText Typo="Typo.body2" Class="text-medium-emphasis mb-n2">
+                    Tipo de acción realizada. <strong>Llamada</strong> si contactó por teléfono, <strong>Visita</strong> si fue presencial,
+                    <strong>WhatsApp / SMS / Correo</strong> para comunicación digital,
+                    <strong>Desembolso</strong> si está entregando el préstamo.
+                </MudText>
                 <MudSelect @bind-Value="_model.TipoGestionId"
                            Label="Tipo de gestión"
                            Variant="Variant.Outlined"
                            Required="true"
-                           RequiredError="El tipo de gestión es requerido"
+                           RequiredError="Seleccione el tipo de gestión"
                            ToStringFunc="@(c => _tiposGestion?.FirstOrDefault(x => x.Id == c)?.Nombre ?? "")">
                     @foreach (var tg in _tiposGestion ?? new())
                     {
                         <MudSelectItem Value="tg.Id">@tg.Nombre</MudSelectItem>
                     }
                 </MudSelect>
-                <MudTextField @bind-Value="_model.Resultado"
+
+                <MudText Typo="Typo.body2" Class="text-medium-emphasis mb-n2">
+                    Fecha y hora en que se realizó la gestión. Por defecto la fecha actual.
+                </MudText>
+                <MudDatePicker @bind-Date="_fechaGestion"
+                               Label="Fecha de gestión"
+                               Variant="Variant.Outlined"
+                               Required="true"
+                               RequiredError="La fecha es requerida" />
+
+                <MudText Typo="Typo.body2" Class="text-medium-emphasis mb-n2">
+                    ¿Qué pasó? Ej: "Cliente se comprometió a pagar el viernes", "No contestó", "Se entregó el desembolso".
+                </MudText>
+                <MudTextField @bind-Value="_resultado"
                               Label="Resultado"
                               Variant="Variant.Outlined"
                               Required="true"
-                              RequiredError="El resultado es requerido" />
+                              RequiredError="Describa el resultado de la gestión"
+                              Placeholder="Ej: Cliente contactado, se compromete a pagar mañana" />
+
+                <MudText Typo="Typo.body2" Class="text-medium-emphasis mb-n2">
+                    Nombre de la persona con quien se habló (si aplica).
+                </MudText>
+                <MudTextField @bind-Value="_model.PersonaContacto"
+                              Label="Persona Contacto"
+                              Variant="Variant.Outlined"
+                              Placeholder="Ej: Noelia Sandoval (cliente)" />
+
+                <MudText Typo="Typo.body2" Class="text-medium-emphasis mb-n2">
+                    Información adicional relevante (opcional).
+                </MudText>
                 <MudTextField @bind-Value="_model.Notas"
                               Label="Notas"
                               Variant="Variant.Outlined"
-                              Lines="3" />
-                <MudTextField @bind-Value="_model.PersonaContacto"
-                              Label="Persona Contacto"
-                              Variant="Variant.Outlined" />
+                              Lines="3"
+                              Placeholder="Detalles que puedan servir en futuras gestiones" />
+
+                <MudText Typo="Typo.body2" Class="text-medium-emphasis mb-n2">
+                    Ubicación GPS del lugar donde se realizó la gestión (opcional). Use el botón para obtener las coordenadas automáticamente.
+                </MudText>
+                <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center">
+                    <MudNumericField @bind-Value="_model.Latitud"
+                                     Label="Latitud"
+                                     Variant="Variant.Outlined"
+                                     Placeholder="-12.1234"
+                                     Style="flex:1;" />
+                    <MudNumericField @bind-Value="_model.Longitud"
+                                     Label="Longitud"
+                                     Variant="Variant.Outlined"
+                                     Placeholder="-77.1234"
+                                     Style="flex:1;" />
+                    <MudTooltip Text="Obtener coordenadas GPS del dispositivo">
+                        <MudIconButton Icon="@Icons.Material.Filled.MyLocation" Color="Color.Primary" OnClick="ObtenerUbicacionActual" Title="Obtener ubicación actual" />
+                    </MudTooltip>
+                </MudStack>
+
+                <MudText Typo="Typo.subtitle2" Class="mt-4">Firma del cliente</MudText>
+                <MudText Typo="Typo.body2" Class="text-medium-emphasis mb-n2">
+                    Capture la firma del cliente en el recuadro como evidencia de la gestión.
+                </MudText>
+                <SignaturePad @bind-Base64Value="_firmaBase64" />
+
+                <MudText Typo="Typo.subtitle2" Class="mt-4">Evidencia fotográfica</MudText>
+                <MudText Typo="Typo.body2" Class="text-medium-emphasis mb-n2">
+                    Adjunte una foto como evidencia de la gestión (opcional).
+                </MudText>
+                <MudFileUpload T="IBrowserFile" FilesChanged="@(file => OnEvidenciaChanged(file))">
+                    <FileUploadInfo>
+                        <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.CameraAlt">
+                            @(_evidenciaBase64 is not null ? "Foto seleccionada" : "Seleccionar foto")
+                        </MudButton>
+                    </FileUploadInfo>
+                </MudFileUpload>
+                @if (_evidenciaBase64 is not null)
+                {
+                    <div style="border:1px solid var(--mud-palette-lines-default);border-radius:4px;overflow:hidden;background:white;max-width:300px;">
+                        <img src="@_evidenciaBase64" alt="Evidencia" style="width:100%;display:block;" />
+                    </div>
+                    <MudButton Variant="Variant.Text" Color="Color.Error" Size="Size.Small" OnClick="LimpiarEvidencia">Quitar foto</MudButton>
+                }
             </MudStack>
         </MudForm>
     </DialogContent>
     <DialogActions>
         <MudButton Variant="Variant.Text" Color="Color.Default" OnClick="Cancel">Cancelar</MudButton>
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(!_formValid)" OnClick="Save">Guardar</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(!_formValid)" OnClick="Save">Guardar Registro</MudButton>
     </DialogActions>
 </MudDialog>
 
@@ -46,8 +127,14 @@
     private MudForm? _form;
     private bool _formValid;
     private List<CatalogoItemDto>? _tiposGestion;
+    private DateTime? _fechaGestion = DateTime.Now;
+    private string? _resultado;
+    private string? _firmaBase64;
+    private string? _evidenciaBase64;
 
     [Parameter] public Guid GestionId { get; set; }
+    [Parameter] public string PrestamoCodigo { get; set; } = string.Empty;
+    [Parameter] public string ClienteNombre { get; set; } = string.Empty;
 
     private CreateRegistroGestionRequest _model = new();
 
@@ -55,9 +142,55 @@
     {
         _tiposGestion = await CatalogoService.GetTiposGestionAsync();
         _model.GestionCobranzaId = GestionId;
-        _model.FechaGestion = DateTime.Now;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            _form?.Validate();
+        }
+    }
+
+    private async Task OnEvidenciaChanged(IBrowserFile file)
+    {
+        using var ms = new MemoryStream();
+        await file.OpenReadStream(5 * 1024 * 1024).CopyToAsync(ms);
+        _evidenciaBase64 = $"data:{file.ContentType};base64,{Convert.ToBase64String(ms.ToArray())}";
+    }
+
+    private void LimpiarEvidencia()
+    {
+        _evidenciaBase64 = null;
+    }
+
+    private async Task ObtenerUbicacionActual()
+    {
+        try
+        {
+            var coords = await JSRuntime.InvokeAsync<GeolocationCoordinates>("window.appInterop.getCurrentPosition");
+            _model.Latitud = coords.Lat;
+            _model.Longitud = coords.Lng;
+        }
+        catch
+        {
+        }
     }
 
     private void Cancel() => MudDialog.Cancel();
-    private void Save() => MudDialog.Close(DialogResult.Ok(_model));
+
+    private void Save()
+    {
+        _model.FechaGestion = _fechaGestion ?? DateTime.Now;
+        _model.Resultado = _resultado;
+        _model.FirmaBase64 = _firmaBase64;
+        _model.EvidenciaFotografica = _evidenciaBase64;
+        MudDialog.Close(DialogResult.Ok(_model));
+    }
+
+    private class GeolocationCoordinates
+    {
+        public double Lat { get; set; }
+        public double Lng { get; set; }
+    }
 }

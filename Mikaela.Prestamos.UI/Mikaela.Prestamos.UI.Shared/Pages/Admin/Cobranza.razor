@@ -1,13 +1,38 @@
 @page "/cobranza"
 @attribute [Authorize(Policy = "Cobranza.Read")]
 @inject IGestionCobranzaService GestionService
+@inject IPrestamoService PrestamoService
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 @inject NavigationManager Navigation
 
 <PageTitle>Cobranza</PageTitle>
 
-<MudLink Href="/cobranza" StartIcon="@Icons.Material.Filled.Assignment" EndIcon="@Icons.Material.Filled.OpenInNew" Typo="Typo.body2" Class="mb-4 d-block">/cobranza</MudLink>
+<MudLink Href="/cobranza" StartIcon="@Icons.Material.Filled.Assignment" EndIcon="@Icons.Material.Filled.OpenInNew" Typo="Typo.body2" Class="mb-4 d-block">/cobranza — Gestión de Cartera</MudLink>
+
+@* Summary cards *@
+<MudStack Row="true" Spacing="3" Class="mb-6" Wrap="Wrap.Wrap">
+    <MudPaper Elevation="1" Class="pa-4" Style="min-width:160px;flex:1;">
+        <MudText Typo="Typo.subtitle2" Class="text-medium-emphasis">Pendiente Desembolso</MudText>
+        <MudText Typo="Typo.h4" Class="mud-warning-text mud-text-align-center">@_items.Count(x => x.EstadoNombre == "PendienteDesembolso")</MudText>
+    </MudPaper>
+    <MudPaper Elevation="1" Class="pa-4" Style="min-width:160px;flex:1;">
+        <MudText Typo="Typo.subtitle2" Class="text-medium-emphasis">Al Día</MudText>
+        <MudText Typo="Typo.h4" Class="mud-success-text mud-text-align-center">@_items.Count(x => x.EstadoNombre == "AlDía")</MudText>
+    </MudPaper>
+    <MudPaper Elevation="1" Class="pa-4" Style="min-width:160px;flex:1;">
+        <MudText Typo="Typo.subtitle2" Class="text-medium-emphasis">En Mora</MudText>
+        <MudText Typo="Typo.h4" Class="mud-error-text mud-text-align-center">@_items.Count(x => x.EstadoNombre == "EnMora")</MudText>
+    </MudPaper>
+    <MudPaper Elevation="1" Class="pa-4" Style="min-width:160px;flex:1;">
+        <MudText Typo="Typo.subtitle2" Class="text-medium-emphasis">Refinanciado</MudText>
+        <MudText Typo="Typo.h4" Class="mud-info-text mud-text-align-center">@_items.Count(x => x.EstadoNombre == "Refinanciado")</MudText>
+    </MudPaper>
+    <MudPaper Elevation="1" Class="pa-4" Style="min-width:160px;flex:1;">
+        <MudText Typo="Typo.subtitle2" Class="text-medium-emphasis">Cancelado / Castigado</MudText>
+        <MudText Typo="Typo.h4" Class="mud-text-disabled mud-text-align-center">@(_items.Count(x => x.EstadoNombre == "Cancelado" || x.EstadoNombre == "Castigado"))</MudText>
+    </MudPaper>
+</MudStack>
 
 <MudPaper Elevation="2" Class="mt-3 pt-2">
     <MudDataGrid Items="@_filteredItems"
@@ -35,25 +60,44 @@
                 <MudButton Variant="Variant.Filled" Color="Color.Primary"
                            StartIcon="@Icons.Material.Filled.Add"
                            OnClick="OpenCreateDialog">
-                    Nueva Gestión de Cobranza
+                    Nueva Gestión
                 </MudButton>
             </MudStack>
         </ToolBarContent>
         <Columns>
+            <PropertyColumn Property="x => x.PrestamoCodigo" Title="Préstamo" />
             <PropertyColumn Property="x => x.ClienteNombre" Title="Cliente" />
-            <PropertyColumn Property="x => x.GestorNombre" Title="Gestor" />
-            <PropertyColumn Property="x => x.FechaAsignacion" Title="Fecha Asignación">
+            <PropertyColumn Property="x => x.MontoAprobado" Title="Monto">
                 <CellTemplate>
-                    @context.Item.FechaAsignacion?.ToString("dd/MM/yyyy")
+                    @context.Item.MontoAprobado.ToString("N2")
                 </CellTemplate>
             </PropertyColumn>
-            <PropertyColumn Property="x => x.EstadoNombre" Title="Estado" />
-                <TemplateColumn Title="Acciones">
+            <PropertyColumn Property="x => x.GestorNombre" Title="Gestor" />
+            <PropertyColumn Property="x => x.EstadoNombre" Title="Estado">
+                <CellTemplate>
+                    <MudChip T="string" Size="Size.Small" Variant="@GetEstadoChipVariant(context.Item.EstadoNombre)" Color="@GetEstadoChipColor(context.Item.EstadoNombre)">@context.Item.EstadoNombre</MudChip>
+                </CellTemplate>
+            </PropertyColumn>
+            <PropertyColumn Property="x => x.FechaDesembolso" Title="Fch. Desembolso">
+                <CellTemplate>
+                    @context.Item.FechaDesembolso.ToString("dd/MM/yyyy")
+                </CellTemplate>
+            </PropertyColumn>
+            <TemplateColumn Title="Acciones">
                 <CellTemplate Context="row">
                     <AuthorizeView Policy="Cobranza.Assign">
                         <MudIconButton Icon="@Icons.Material.Filled.Person" Size="Size.Small" Color="Color.Tertiary" OnClick="() => OpenAssignGestorDialog(row.Item)" Title="Asignar Gestor" />
                     </AuthorizeView>
-                    <MudIconButton Icon="@Icons.Material.Filled.AddComment" Size="Size.Small" Color="Color.Success" OnClick="() => OpenCreateRegistroDialog(row.Item)" Title="Nuevo Registro" />
+                    @if (row.Item.EstadoNombre == "PendienteDesembolso")
+                    {
+                        <AuthorizeView Policy="Prestamos.Update">
+                            <MudIconButton Icon="@Icons.Material.Filled.Cancel" Size="Size.Small" Color="Color.Error" OnClick="() => ConfirmCancel(row.Item)" Title="Cancelar préstamo" />
+                        </AuthorizeView>
+                    }
+                    @if (row.Item.EstadoNombre != "Cancelado" && row.Item.EstadoNombre != "Castigado")
+                    {
+                        <MudIconButton Icon="@Icons.Material.Filled.AddComment" Size="Size.Small" Color="Color.Success" OnClick="() => OpenCreateRegistroDialog(row.Item)" Title="Nuevo Registro" />
+                    }
                     <MudIconButton Icon="@Icons.Material.Filled.Visibility" Size="Size.Small" Color="Color.Info" OnClick="() => OpenRegistrosDialog(row.Item)" Title="Ver Gestiones" />
                 </CellTemplate>
             </TemplateColumn>
@@ -76,9 +120,28 @@
     private IEnumerable<GestionCobranzaDto> _filteredItems => string.IsNullOrEmpty(_searchString)
         ? _items
         : _items.Where(x =>
+            (x.PrestamoCodigo?.Contains(_searchString, StringComparison.OrdinalIgnoreCase) ?? false) ||
             (x.ClienteNombre?.Contains(_searchString, StringComparison.OrdinalIgnoreCase) ?? false) ||
             (x.GestorNombre?.Contains(_searchString, StringComparison.OrdinalIgnoreCase) ?? false) ||
             (x.EstadoNombre?.Contains(_searchString, StringComparison.OrdinalIgnoreCase) ?? false));
+
+    private Color GetEstadoChipColor(string estado) => estado switch
+    {
+        "PendienteDesembolso" => Color.Warning,
+        "AlDía" => Color.Success,
+        "EnMora" => Color.Error,
+        "Refinanciado" => Color.Info,
+        "Cancelado" => Color.Default,
+        "Castigado" => Color.Default,
+        _ => Color.Default
+    };
+
+    private Variant GetEstadoChipVariant(string estado) => estado switch
+    {
+        "Cancelado" => Variant.Outlined,
+        "Castigado" => Variant.Outlined,
+        _ => Variant.Filled
+    };
 
     protected override async Task OnInitializedAsync()
     {
@@ -118,16 +181,29 @@
 
     private async Task OpenCreateRegistroDialog(GestionCobranzaDto item)
     {
-        var parameters = new DialogParameters { ["GestionId"] = item.Id };
+        var parameters = new DialogParameters
+        {
+            ["GestionId"] = item.Id,
+            ["PrestamoCodigo"] = item.PrestamoCodigo,
+            ["ClienteNombre"] = item.ClienteNombre
+        };
         var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true };
         var dialog = await DialogService.ShowAsync<CreateRegistroGestionDialog>("Nuevo Registro de Gestión", parameters, options);
         var result = await dialog.Result;
         if (!result.Canceled && result.Data is CreateRegistroGestionRequest request)
         {
-            var created = await GestionService.CreateRegistroAsync(item.Id, request);
-            if (created is not null)
+            try
             {
-                Snackbar.Add("Registro creado exitosamente", Severity.Success);
+                var created = await GestionService.CreateRegistroAsync(item.Id, request);
+                if (created is not null)
+                {
+                    Snackbar.Add("Registro creado exitosamente", Severity.Success);
+                    await LoadData();
+                }
+            }
+            catch (InvalidOperationException ex)
+            {
+                Snackbar.Add(ex.Message, Severity.Error);
             }
         }
     }
@@ -148,7 +224,11 @@
 
     private async Task OpenAssignGestorDialog(GestionCobranzaDto item)
     {
-        var parameters = new DialogParameters { ["Title"] = "Asignar Gestor - Cobranza" };
+        var parameters = new DialogParameters
+        {
+            ["Title"] = "Asignar Gestor - Cobranza",
+            ["CurrentGestorId"] = item.GestorId
+        };
         var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true };
         var dialog = await DialogService.ShowAsync<AsignarGestorDialog>("Asignar Gestor", parameters, options);
         var result = await dialog.Result;
@@ -159,6 +239,36 @@
             {
                 Snackbar.Add("Gestor asignado exitosamente", Severity.Success);
                 await LoadData();
+            }
+        }
+    }
+
+    private async Task ConfirmCancel(GestionCobranzaDto item)
+    {
+        var parameters = new DialogParameters
+        {
+            { "Message", $"¿Está seguro de cancelar el préstamo {item.PrestamoCodigo} - {item.ClienteNombre}? Esta acción no se puede deshacer." },
+            { "Title", "Cancelar préstamo" },
+            { "YesText", "Cancelar préstamo" },
+            { "NoText", "Volver" }
+        };
+        var options = new DialogOptions { MaxWidth = MaxWidth.Small };
+        var dialog = await DialogService.ShowAsync<MudMessageBox>("Confirmar", parameters, options);
+        var result = await dialog.Result;
+        if (!result.Canceled && result.Data is bool confirmed && confirmed)
+        {
+            try
+            {
+                var success = await PrestamoService.CancelAsync(item.PrestamoId);
+                if (success)
+                {
+                    Snackbar.Add("Préstamo cancelado exitosamente", Severity.Success);
+                    await LoadData();
+                }
+            }
+            catch (InvalidOperationException ex)
+            {
+                Snackbar.Add(ex.Message, Severity.Error);
             }
         }
     }

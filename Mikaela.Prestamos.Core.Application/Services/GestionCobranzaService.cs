@@ -97,7 +97,13 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 ?? throw new InvalidOperationException("Préstamo no encontrado");
 
             var gestor = await _gestorRepo.GetByAuthUserIdAsync(request.GestorId, cancellationToken);
-            var estadoAlDia = await _catalogoLookup.GetByNameAsync<EstadoGestionCobranza>("AlDía", cancellationToken);
+
+            EstadoGestionCobranza estado;
+            if (request.EstadoId.HasValue)
+                estado = await _catalogoLookup.GetByIdAsync<EstadoGestionCobranza>(request.EstadoId.Value, cancellationToken)
+                    ?? throw new InvalidOperationException("Estado de gestión no encontrado");
+            else
+                estado = await _catalogoLookup.GetByNameAsync<EstadoGestionCobranza>("PendienteDesembolso", cancellationToken);
 
             var gestion = new GestionCobranza
             {
@@ -106,7 +112,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 GestorId = request.GestorId,
                 GestorNombre = gestor?.NombreCompleto ?? request.GestorId,
                 GestorCobranzaId = request.GestorCobranzaId ?? gestor?.Id,
-                EstadoId = estadoAlDia.Id,
+                EstadoId = estado.Id,
                 FechaAsignacion = DateTime.UtcNow,
                 Notas = request.Notas,
                 CreatedBy = _currentUser.UserId,
@@ -149,7 +155,10 @@ namespace Mikaela.Prestamos.Core.Application.Services
             {
                 Id = g.Id,
                 PrestamoId = g.PrestamoId,
+                PrestamoCodigo = g.Prestamo?.Codigo ?? string.Empty,
                 ClienteNombre = g.Prestamo?.Cliente?.NombreCompleto ?? string.Empty,
+                MontoAprobado = g.Prestamo?.MontoAprobado ?? 0,
+                FechaDesembolso = g.Prestamo?.FechaDesembolso ?? default,
                 GestorId = g.GestorId,
                 GestorNombre = g.GestorNombre ?? g.GestorId,
                 GestorCobranzaId = g.GestorCobranzaId,

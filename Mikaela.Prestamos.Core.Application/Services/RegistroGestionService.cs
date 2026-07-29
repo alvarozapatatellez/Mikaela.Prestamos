@@ -1,5 +1,7 @@
 using Mikaela.Prestamos.Core.Application.DTOs;
 using Mikaela.Prestamos.Core.Application.Helpers;
+using Mikaela.Prestamos.Core.Application.Interfaces;
+using Mikaela.Prestamos.Core.Domain.Catalogos;
 using Mikaela.Prestamos.Core.Domain.Entities;
 using Mikaela.Prestamos.Core.Infrastructure.Interfaces;
 using Mikaela.Prestamos.Core.Infrastructure.Repository;
@@ -10,32 +12,41 @@ namespace Mikaela.Prestamos.Core.Application.Services
     {
         private readonly IRegistroGestionRepository _registroRepo;
         private readonly IGestionCobranzaRepository _gestionRepo;
+        private readonly ICatalogoLookup _catalogoLookup;
         private readonly IUnitOfWork _unitOfWork;
         private readonly ITenantContext _tenantContext;
+        private readonly ICurrentUserContext _currentUser;
 
         public RegistroGestionService(
             IRegistroGestionRepository registroRepo,
             IGestionCobranzaRepository gestionRepo,
+            ICatalogoLookup catalogoLookup,
             IUnitOfWork unitOfWork,
-            ITenantContext tenantContext)
+            ITenantContext tenantContext,
+            ICurrentUserContext currentUser)
         {
             _registroRepo = registroRepo;
             _gestionRepo = gestionRepo;
+            _catalogoLookup = catalogoLookup;
             _unitOfWork = unitOfWork;
             _tenantContext = tenantContext;
+            _currentUser = currentUser;
         }
 
         public async Task<RegistroGestionDto> CreateAsync(CreateRegistroGestionRequest request, CancellationToken cancellationToken = default)
         {
-            var gestion = await _gestionRepo.GetByIdAsync(request.GestionCobranzaId, cancellationToken)
+            var gestion = await _gestionRepo.GetWithDetailsAsync(request.GestionCobranzaId, cancellationToken)
                 ?? throw new InvalidOperationException("Gestión de cobranza no encontrada");
+
+            var tipoGestion = await _catalogoLookup.GetByIdAsync<TipoGestion>(request.TipoGestionId, cancellationToken)
+                ?? throw new InvalidOperationException("Tipo de gestión no encontrado");
 
             var registro = new RegistroGestion
             {
                 TenantId = _tenantContext.TenantId ?? throw new InvalidOperationException("TenantId no disponible"),
                 GestionCobranzaId = request.GestionCobranzaId,
                 TipoGestionId = request.TipoGestionId,
-                FechaGestion = request.FechaGestion,
+                FechaGestion = request.FechaGestion.Kind == DateTimeKind.Local ? request.FechaGestion.ToUniversalTime() : request.FechaGestion,
                 Resultado = request.Resultado,
                 Notas = request.Notas,
                 PersonaContacto = request.PersonaContacto,
@@ -45,6 +56,16 @@ namespace Mikaela.Prestamos.Core.Application.Services
             };
 
             await _registroRepo.AddAsync(registro, cancellationToken);
+
+            if (tipoGestion.Nombre == "Desembolso" && gestion.Estado?.Nombre == "PendienteDesembolso")
+            {
+                var estadoAlDia = await _catalogoLookup.GetByNameAsync<EstadoGestionCobranza>("AlDía", cancellationToken);
+                gestion.EstadoId = estadoAlDia.Id;
+                gestion.UpdatedAt = DateTime.UtcNow;
+                gestion.UpdatedBy = _currentUser.UserId;
+                _gestionRepo.Update(gestion);
+            }
+
             await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             return MapToDto(registro);

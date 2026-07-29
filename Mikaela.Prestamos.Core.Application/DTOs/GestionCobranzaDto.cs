@@ -4,7 +4,10 @@ namespace Mikaela.Prestamos.Core.Application.DTOs
     {
         public Guid Id { get; set; }
         public Guid PrestamoId { get; set; }
+        public string PrestamoCodigo { get; set; } = string.Empty;
         public string ClienteNombre { get; set; } = string.Empty;
+        public decimal MontoAprobado { get; set; }
+        public DateTime FechaDesembolso { get; set; }
         public string GestorId { get; set; } = string.Empty;
         public string GestorNombre { get; set; } = string.Empty;
         public Guid? GestorCobranzaId { get; set; }
@@ -20,6 +23,7 @@ namespace Mikaela.Prestamos.Core.Application.DTOs
         public Guid PrestamoId { get; set; }
         public string GestorId { get; set; } = string.Empty;
         public Guid? GestorCobranzaId { get; set; }
+        public Guid? EstadoId { get; set; }
         public string? Notas { get; set; }
     }
 

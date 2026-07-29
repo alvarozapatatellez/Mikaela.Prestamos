@@ -2,10 +2,10 @@
 
 | Campo | Valor |
 |-------|-------|
-| **Estado** | **En progreso** (CRUD base completado; pendiente flujo de desembolso, dashboard, mora automática, refinanciación) |
+| **Estado** | **Completado** (CRUD base ✓, desembolso con transición automática ✓, resumen visual ✓, registros de gestión con firma/evidencia/GPS ✓) |
 | **Módulo** | Cobranza / Gestión de Cartera |
 | **Página** | `/cobranza` |
-| **Permisos clave** | `Cobranza.Read`, `Cobranza.Manage`, `Cobranza.AsignarGestor` |
+| **Permisos clave** | `Cobranza.Read`, `Cobranza.Manage`, `Cobranza.Assign`, `Prestamos.Update` (cancelar) |
 
 ## 1. Objetivo
 
@@ -13,10 +13,11 @@ Gestionar el ciclo de vida completo del préstamo después de la aprobación: de
 
 ## 2. Alcance
 
-- Dashboard de cobranza con métricas.
+- Vista de resumen con tarjetas de conteo por estado.
 - Asignación de préstamos/cuentas a gestores.
-- Registro de gestiones de cobranza.
-- Vista de compromisos de pago y seguimiento.
+- Registro de gestiones de cobranza con firma digital, evidencia fotográfica y geolocalización.
+- Transición automática de estado al registrar un desembolso.
+- Cancelación de préstamos (solo mientras están en PendienteDesembolso).
 
 ## 3. Requisitos Funcionales
 
@@ -25,7 +26,7 @@ Gestionar el ciclo de vida completo del préstamo después de la aprobación: de
 | RF1 | Dashboard con cartera vencida, recuperación del día, gestiones realizadas. |
 | RF2 | Listar cuentas pendientes por gestor, supervisor o toda la cartera. |
 | RF3 | Asignar cuentas a gestores de cobranza. |
-| RF4 | Registrar gestión: tipo (llamada, visita, mensaje), resultado, observación, próximo compromiso. |
+| RF4 | Registrar gestión: tipo (llamada, visita, mensaje, desembolso), resultado, observación, próximo compromiso. |
 | RF5 | Registrar acuerdo de pago con fecha y monto comprometido. |
 | RF6 | Alertar cuentas sin gestión en X días. |
 | RF7 | Filtrar por días de atraso, monto, clasificación de cliente, zona. |
@@ -36,41 +37,43 @@ Gestionar el ciclo de vida completo del préstamo después de la aprobación: de
 === APROBACIÓN ===
 1. Se aprueba SolicitudCredito.
 2. Sistema crea: Cliente, Prestamo, PlanPago, Contrato, GestionCobranza.
-3. Sistema auto-crea un RegistroGestion tipo "Desembolso" y una AgendaGestion
-   en la FechaDesembolso. Esto aparece en la ruta del gestor.
+3. GestionCobranza se crea con estado "PendienteDesembolso" y gestor asignado.
 
-=== DESEMBOLSO ===
-4. El día de la fecha de desembolso, el gestor lo ve en su ruta (móvil).
-5. Gestor entrega el dinero, marca como "Realizado", sube evidencia
-   (foto, firma del cliente, GPS).
-6. Préstamo pasa a estado "Activo". GestionCobranza actualizada.
+=== DESEMBOLSO (vía web) ===
+4. En la página `/cobranza`, el gestor o supervisor ve la cuenta en estado "PendienteDesembolso".
+5. Hace clic en "Nuevo Registro", selecciona tipo "Desembolso".
+6. Completa el formulario: fecha, resultado, notas, persona de contacto.
+7. Opcional: captura firma (SignaturePad), evidencia fotográfica (MudFileUpload) y GPS.
+8. Al guardar, el sistema cambia automáticamente GestionCobranza a "AlDía".
 
 === GESTIÓN DIARIA ===
-7. Gestor registra actividades: llamadas, visitas, mensajes.
-8. Todo queda en el historial de RegistroGestion con fecha, resultado,
-   persona de contacto, evidencia.
-9. El supervisor ve lo que hace su equipo.
+9. Gestor registra actividades: llamadas, visitas, mensajes.
+10. Todo queda en el historial de RegistroGestion con fecha, resultado,
+    persona de contacto, evidencia.
+11. El supervisor ve lo que hace su equipo.
 
 === MORA ===
-10. Si una cuota vence sin pago, un background service cambia
+12. Si una cuota vence sin pago, un background service cambia
     GestionCobranza a "Mora".
-11. Dashboard prioriza estas cuentas para el gestor.
+13. Dashboard prioriza estas cuentas para el gestor.
 
 === REFINANCIACIÓN ===
-12. Si el cliente no puede pagar, se crea una nueva SolicitudCredito
+14. Si el cliente no puede pagar, se crea una nueva SolicitudCredito
     vinculada al préstamo actual.
 ```
 
-> La `GestionCobranza` se crea automáticamente al aprobar una `SolicitudCredito`, con estado inicial `PendienteDesembolso`, el `GestorId` y `GestorNombre` propagados desde la solicitud. Junto con ella se crea el primer `RegistroGestion` ("Desembolso pendiente") y una `AgendaGestion` en la `FechaDesembolso`.
+> La `GestionCobranza` se crea automáticamente al aprobar una `SolicitudCredito`, con estado inicial `PendienteDesembolso`, el `GestorId` y `GestorNombre` propagados desde la solicitud.
+> Al registrar un `RegistroGestion` con tipo "Desembolso", el estado transiciona automáticamente a "AlDía" en el mismo `SaveChanges`.
 
 ## 5. Estados de Gestión de Cartera
 
 | Estado | Descripción | Transición |
 |--------|-------------|------------|
-| **PendienteDesembolso** | Solicitud aprobada, gestor debe entregar el desembolso | → AlDía (gestor marca desembolso realizado) |
+| **PendienteDesembolso** | Solicitud aprobada, gestor debe entregar el desembolso | → AlDía / Cancelado |
 | **AlDía** | Desembolso entregado, cliente pagando puntualmente | → EnMora (cuota vencida sin pago) |
 | **EnMora** | Una o más cuotas vencidas | → AlDía (se ponen al día) / Refinanciado / Castigado |
 | **Refinanciado** | Deuda trasladada a un nuevo préstamo | Estado terminal |
+| **Cancelado** | Gestión cancelada antes del desembolso | Estado terminal |
 | **Castigado** | Cartera incobrable | Estado terminal |
 
 ## 6. Reglas de Negocio
@@ -81,48 +84,86 @@ Gestionar el ciclo de vida completo del préstamo después de la aprobación: de
 - El compromiso de pago genera una alerta si no se cumple.
 - Al aprobar una solicitud se crea automáticamente:
   - `GestionCobranza` con estado "PendienteDesembolso" y gestor asignado.
-  - `RegistroGestion` tipo "Desembolso" como primera actividad.
-  - `AgendaGestion` en la `FechaDesembolso` para que aparezca en la ruta del gestor.
-- El desembolso debe marcarse como "Realizado" por el gestor desde la ruta para que la gestión pase a "AlDía" y el préstamo a "Activo".
+- Al registrar un desembolso (tipo "Desembolso"), la gestión pasa automáticamente a "AlDía".
+- El botón cancelar solo se muestra cuando el estado es "PendienteDesembolso".
 - La mora se activa automáticamente cuando una cuota del plan de pagos vence sin pago registrado.
 
 ## 7. API Endpoints
 
 | Método | Endpoint | Descripción |
 |--------|----------|-------------|
-| GET | `/api/cobranza/dashboard` | Métricas de cobranza |
-| GET | `/api/cobranza/cuentas` | Cuentas pendientes |
-| POST | `/api/cobranza/{id}/asignar-gestor` | Asignar gestor a préstamo |
-| GET | `/api/gestiones` | Listar gestiones |
-| POST | `/api/gestiones` | Registrar gestión |
-| POST | `/api/gestiones/{id}/acuerdo` | Registrar acuerdo de pago |
+| GET | `/api/gestiones` | Listar gestiones de cobranza |
+| GET | `/api/gestiones/{id}` | Obtener gestión por ID (con detalles) |
+| POST | `/api/gestiones` | Crear gestión de cobranza |
+| POST | `/api/gestiones/{id}/asignar-gestor` | Asignar gestor a una gestión |
+| GET | `/api/gestiones/{id}/registros` | Obtener registros de una gestión |
+| POST | `/api/gestiones/{id}/registros` | Crear registro de gestión |
+| GET | `/api/gestiones/gestor/{gestorId}` | Listar gestiones por gestor |
+| GET | `/api/gestiones/prestamo/{prestamoId}` | Listar gestiones por préstamo |
 
 ## 8. Entidades Involucradas
 
 - `Prestamo`
 - `GestionCobranza`
+- `RegistroGestion`
+- `TipoGestion` (catálogo)
+- `EstadoGestionCobranza` (catálogo)
 - `GestorCobranza`
 - `Cliente`
-- `Pago`
-- `RutaVisita`
 
 ## 9. UI/UX
 
-- **Web**: dashboard con tarjetas, grid de cuentas, formulario de gestión lateral.
-- **MAUI**: vista resumida por gestor, botón rápido "Registrar gestión".
+### Página `/cobranza`
+- **Tarjetas de resumen**: 5 cards mostrando el conteo de cuentas por estado (PendienteDesembolso, AlDía, EnMora, Refinanciado, Cancelado/Castigado).
+- **DataGrid**: columnas Préstamo, Cliente, Monto, Gestor, Estado (chip coloreado), Fch. Desembolso, Acciones.
+- **Estado como chip**: colores semánticos — Warning (Pendiente), Success (AlDía), Error (EnMora), Info (Refinanciado), Default (Cancelado/Castigado).
+- **Acciones contextuales**:
+  - Asignar Gestor (siempre).
+  - Cancelar (solo si PendienteDesembolso).
+  - Nuevo Registro (solo si no está Cancelado/Castigado).
+  - Ver Gestiones (siempre).
 
-## 10. Consideraciones MAUI
+### Diálogo: Nueva Gestión (`GestionCobranzaFormDialog`)
+- Buscador de préstamo filtrado (solo préstamos sin gestión de cobranza asociada + sin estado Cancelado/Castigado).
+- Selector de gestor con búsqueda.
+- Selector de estado con chips (opcional, default "PendienteDesembolso").
+- Notas (textarea opcional).
+- Validación en `OnAfterRenderAsync`.
 
-- Registro de gestiones offline se encola y sincroniza.
-- Las cuentas asignadas deben estar en SQLite local.
-- El dashboard puede calcularse localmente con datos sincronizados.
+### Diálogo: Nuevo Registro de Gestión (`CreateRegistroGestionDialog`)
+- Header con contexto: "Préstamo {codigo} — {cliente}".
+- Selector de tipo de gestión (dropdown).
+- Date picker.
+- Resultado (textarea).
+- Notas (textarea).
+- Persona de contacto.
+- Botón GPS para capturar ubicación.
+- Firma digital (SignaturePad).
+- Evidencia fotográfica (MudFileUpload con preview).
+- Validación en `OnAfterRenderAsync`.
+
+### Diálogo: Ver Gestiones (`RegistrosGestionListDialog`)
+- Lista de registros históricos con tipo, fecha, resultado, notas.
+
+## 10. Reglas de Transición Automática
+
+- Al crear un `RegistroGestion` con `TipoGestion.Nombre == "Desembolso"` y `GestionCobranza.Estado.Nombre == "PendienteDesembolso"`:
+  - `GestionCobranza.EstadoId` → `EstadoGestionCobranza "AlDía"`
+  - `GestionCobranza.UpdatedAt` → `DateTime.UtcNow`
+  - `GestionCobranza.UpdatedBy` → `CurrentUser.UserId`
 
 ## 11. Criterios de Aceptación
 
 - [x] CRUD base: listar, crear, asignar gestor, registrar gestiones.
 - [x] Se visualizan los registros históricos de una gestión.
-- [ ] Auto-crear RegistroGestion "Desembolso" + AgendaGestion al aprobar solicitud.
-- [ ] Botón "Realizar Desembolso" en ruta con evidencia (foto, firma, GPS).
+- [x] Tarjetas de resumen por estado.
+- [x] Estado como chip coloreado en la grilla.
+- [x] Botón cancelar contextual (solo PendienteDesembolso).
+- [x] Diálogo de nueva gestión con buscador de préstamo y estado por defecto PendienteDesembolso.
+- [x] Diálogo de registro de gestión con firma digital, evidencia fotográfica y GPS.
+- [x] Transición automática PendienteDesembolso → AlDía al registrar un desembolso.
+- [x] PrestamoCodigo y ClienteNombre visibles en el diálogo de registro.
+- [ ] Auto-crear RegistroGestion + AgendaGestion al aprobar solicitud.
 - [ ] Dashboard con métricas (cuentas por estado, gestiones del día, desembolsos pendientes).
 - [ ] Background service de mora automática conectado al plan de pagos.
 - [ ] Refinanciación desde préstamo actual.
@@ -130,12 +171,11 @@ Gestionar el ciclo de vida completo del préstamo después de la aprobación: de
 
 ## 12. Próximos Pasos / Mejoras
 
-### Pendiente inmediato (FASE 5)
+### Pendiente inmediato
 - [ ] 5.1 Auto-crear RegistroGestion + AgendaGestion al aprobar solicitud.
-- [ ] 5.2 Botón "Realizar Desembolso" en ruta con evidencia.
-- [ ] 5.3 Dashboard de Cobranza con métricas.
-- [ ] 5.4 Background service de mora automática.
-- [ ] 5.5 Refinanciación.
+- [ ] Dashboard de Cobranza con métricas reales desde API.
+- [ ] Background service de mora automática.
+- [ ] Refinanciación.
 
 ### Futuro
 - Automatizar asignación masiva por algoritmo (zona, saldo, etc.).

@@ -1,6 +1,6 @@
-@using Mikaela.Prestamos.UI.Shared.Models.DTOs
 @inject IPrestamoService PrestamoService
 @inject IGestorCobranzaService GestorService
+@inject ICatalogoService CatalogoService
 
 <MudDialog>
     <TitleContent>
@@ -9,18 +9,40 @@
     <DialogContent>
         <MudForm @ref="_form" @bind-IsValid="_formValid">
             <MudStack Spacing="3">
+                <MudText Typo="Typo.body2" Class="text-medium-emphasis mb-n2">Seleccione el préstamo que se asignará a esta gestión. Solo se muestran préstamos que aún no tienen una gestión activa.</MudText>
                 <MudSelect @bind-Value="_selectedPrestamoId"
                            Label="Préstamo"
                            Variant="Variant.Outlined"
                            Required="true"
                            RequiredError="Debe seleccionar un préstamo"
                            Placeholder="Seleccione el préstamo"
-                           ToStringFunc="@(c => _prestamos?.FirstOrDefault(x => x.Id == c)?.ClienteNombre ?? "")">
-                    @foreach (var p in _prestamos ?? new())
+                           ToStringFunc="@(c => _prestamosDisponibles?.FirstOrDefault(x => x.Id == c) is { } p ? $"{p.Codigo} - {p.ClienteNombre}" : "")">
+                    @foreach (var p in _prestamosDisponibles ?? new())
                     {
-                        <MudSelectItem Value="p.Id">@p.ClienteNombre - @p.MontoAprobado.ToString("N2")</MudSelectItem>
+                        <MudSelectItem Value="p.Id">
+                            <MudText>@p.Codigo</MudText>
+                            <MudText Class="text-medium-emphasis" Typo="Typo.body2">@p.ClienteNombre — @p.MontoAprobado.ToString("N2")</MudText>
+                        </MudSelectItem>
                     }
                 </MudSelect>
+
+                <MudText Typo="Typo.body2" Class="text-medium-emphasis mb-n2">Estado inicial de la gestión. <strong>Pendiente de Desembolso</strong> si el préstamo está recién aprobado, <strong>Al Día</strong> si ya está al corriente, <strong>En Mora</strong> si arrastra retraso.</MudText>
+                <MudSelect @bind-Value="_selectedEstadoId"
+                           Label="Estado"
+                           Variant="Variant.Outlined"
+                           Required="true"
+                           RequiredError="Debe seleccionar un estado"
+                           Placeholder="Seleccione el estado"
+                           ToStringFunc="@(c => _estadosGestion?.FirstOrDefault(x => x.Id == c)?.Nombre ?? "")">
+                    @foreach (var e in _estadosGestion ?? new())
+                    {
+                        <MudSelectItem Value="e.Id">
+                            <MudChip T="string" Size="Size.Small" Color="@GetEstadoChipColor(e.Nombre)" Variant="@GetEstadoChipVariant(e.Nombre)">@e.Nombre</MudChip>
+                        </MudSelectItem>
+                    }
+                </MudSelect>
+
+                <MudText Typo="Typo.body2" Class="text-medium-emphasis mb-n2">Gestor responsable de esta gestión de cobranza. Será quien realice las visitas, llamadas y seguimiento.</MudText>
                 <MudSelect @bind-Value="_selectedGestorId"
                            Label="Gestor"
                            Variant="Variant.Outlined"
@@ -33,16 +55,19 @@
                         <MudSelectItem Value="g.AuthUserId">@g.NombreCompleto</MudSelectItem>
                     }
                 </MudSelect>
+
+                <MudText Typo="Typo.body2" Class="text-medium-emphasis mb-n2">Notas o comentarios adicionales sobre esta gestión (opcional).</MudText>
                 <MudTextField @bind-Value="_notas"
-                              Label="Notas"
-                              Variant="Variant.Outlined"
-                              Lines="3" />
+                               Label="Notas"
+                               Variant="Variant.Outlined"
+                               Lines="3"
+                               Placeholder="Ej: Cliente contactado para coordinar desembolso" />
             </MudStack>
         </MudForm>
     </DialogContent>
     <DialogActions>
         <MudButton Variant="Variant.Text" Color="Color.Default" OnClick="Cancel">Cancelar</MudButton>
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(!_formValid)" OnClick="Save">Crear</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(!_formValid)" OnClick="Save">Crear Gestión</MudButton>
     </DialogActions>
 </MudDialog>
 
@@ -51,17 +76,62 @@
 
     private MudForm? _form;
     private bool _formValid;
-    private List<PrestamoListDto>? _prestamos;
+    private List<PrestamoListDto>? _prestamosDisponibles;
     private List<GestorCobranzaDto>? _gestores;
+    private List<CatalogoItemDto>? _estadosGestion;
     private Guid? _selectedPrestamoId;
+    private Guid? _selectedEstadoId;
     private string? _selectedGestorId;
     private string? _notas;
 
     protected override async Task OnInitializedAsync()
     {
-        _prestamos = await PrestamoService.GetAllAsync();
-        _gestores = await GestorService.GetAllAsync();
+        var prestamosTask = PrestamoService.GetAllAsync();
+        var gestoresTask = GestorService.GetAllAsync();
+        var estadosTask = CatalogoService.GetEstadosGestionCobranzaAsync();
+
+        await Task.WhenAll(prestamosTask, gestoresTask, estadosTask);
+
+        _prestamosDisponibles = prestamosTask.Result
+            .Where(p => string.IsNullOrEmpty(p.GestionCobranzaEstadoNombre))
+            .OrderBy(p => p.Codigo)
+            .ToList();
+        _gestores = gestoresTask.Result
+            .OrderBy(g => g.NombreCompleto)
+            .ToList();
+        _estadosGestion = estadosTask.Result
+            .OrderBy(e => e.Nombre)
+            .ToList();
+
+        _selectedEstadoId = _estadosGestion
+            .FirstOrDefault(e => e.Nombre == "PendienteDesembolso")
+            ?.Id;
     }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            _form?.Validate();
+        }
+    }
+
+    private Color GetEstadoChipColor(string nombre) => nombre switch
+    {
+        "PendienteDesembolso" => Color.Warning,
+        "AlDía" => Color.Success,
+        "EnMora" => Color.Error,
+        "Refinanciado" => Color.Info,
+        "Cancelado" => Color.Default,
+        "Castigado" => Color.Default,
+        _ => Color.Default
+    };
+
+    private Variant GetEstadoChipVariant(string nombre) => nombre switch
+    {
+        "Cancelado" or "Castigado" => Variant.Outlined,
+        _ => Variant.Filled
+    };
 
     private void Cancel() => MudDialog.Cancel();
 
@@ -73,6 +143,7 @@
             PrestamoId = _selectedPrestamoId ?? Guid.Empty,
             GestorId = _selectedGestorId ?? "",
             GestorCobranzaId = gestor?.Id,
+            EstadoId = _selectedEstadoId,
             Notas = _notas
         }));
     }
