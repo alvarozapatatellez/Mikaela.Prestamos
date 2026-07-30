@@ -38,9 +38,13 @@ export function initQuill(id, dotNetRef, placeholder) {
 export function setQuillContent(id, html) {
     var inst = window.quillEditor && window.quillEditor.instances ? window.quillEditor.instances[id] : null;
     if (!inst || !inst.quill) return;
-    if (!html || html === '<p><br></p>') {
-        inst.quill.root.innerHTML = '';
-    } else {
+
+    inst.quill.root.innerHTML = '';
+    if (!html || html === '<p><br></p>') return;
+
+    try {
+        inst.quill.clipboard.dangerouslyPasteHTML(0, html);
+    } catch {
         inst.quill.root.innerHTML = html;
     }
 }

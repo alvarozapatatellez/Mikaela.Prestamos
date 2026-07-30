@@ -1,5 +1,6 @@
 @using Mikaela.Prestamos.UI.Shared.Models
 @inject IContratoTemplateService TemplateService
+@inject ISnackbar Snackbar
 
 <MudDialog>
     <TitleContent>
@@ -48,10 +49,19 @@
                                   HelperText="Ej: CreditoPersonal, CreditoHipotecario"
                                   Style="min-width: 200px;" />
                 </MudStack>
-                <MudText Typo="Typo.body2" Class="mt-2">
-                    <MudIcon Icon="@Icons.Material.Filled.Code" Size="Size.Small" />
-                    Editor de Plantilla
-                </MudText>
+                <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="mt-2">
+                    <MudText Typo="Typo.body2">
+                        <MudIcon Icon="@Icons.Material.Filled.Code" Size="Size.Small" />
+                        Editor de Plantilla
+                    </MudText>
+                    <MudButton Variant="Variant.Text"
+                               Color="Color.Secondary"
+                               Size="Size.Small"
+                               StartIcon="@Icons.Material.Filled.Restore"
+                               OnClick="RestaurarDefault">
+                        Restaurar contenido por defecto
+                    </MudButton>
+                </MudStack>
                 <RichTextEditor @ref="_editor"
                                 @bind-Value="_model.ContenidoPlantilla"
                                 Placeholders="_placeholders"
@@ -117,7 +127,18 @@
 
     private void Cancel() => MudDialog.Cancel();
 
-    private async void Save()
+    private async Task RestaurarDefault()
+    {
+        var defaultHtml = await TemplateService.GetDefaultContentAsync();
+        if (!string.IsNullOrEmpty(defaultHtml))
+        {
+            _model.ContenidoPlantilla = defaultHtml;
+            await _editor.SetContentAsync(defaultHtml);
+            Snackbar.Add("Contenido por defecto restaurado", Severity.Info);
+        }
+    }
+
+    private async Task Save()
     {
         var html = await _editor.GetContentAsync();
         _model.ContenidoPlantilla = html ?? string.Empty;

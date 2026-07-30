@@ -40,6 +40,7 @@
     private bool _isInitialized;
     private bool _isUpdatingFromCode;
     private IJSObjectReference? _module;
+    private string? _lastValue;
 
     private List<PlaceholderItem> _allPlaceholders = [];
 
@@ -74,6 +75,7 @@
 
                 if (!string.IsNullOrEmpty(Value))
                 {
+                    _lastValue = Value;
                     await _module.InvokeVoidAsync("setQuillContent", _editorId, Value);
                 }
 
@@ -83,6 +85,17 @@
             {
                 System.Diagnostics.Debug.WriteLine($"[RichTextEditor] Init error: {ex.Message}");
             }
+        }
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_isInitialized && _module is not null && Value != _lastValue)
+        {
+            _lastValue = Value;
+            _isUpdatingFromCode = true;
+            await _module.InvokeVoidAsync("setQuillContent", _editorId, Value);
+            _isUpdatingFromCode = false;
         }
     }
 
