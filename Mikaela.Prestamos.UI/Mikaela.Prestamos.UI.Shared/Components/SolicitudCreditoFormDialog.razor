@@ -11,6 +11,7 @@
 @inject IAdminReglaNegocioService ReglaNegocioService
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
+@inject IJSRuntime JSRuntime
 
 <MudDialog>
     <TitleContent>
@@ -887,25 +888,65 @@
     {
         if (file is null) return;
 
-        if (file.Size > 2 * 1024 * 1024)
-        {
-            Snackbar.Add("El archivo excede 2 MB", Severity.Error);
-            return;
-        }
-
         if (!file.ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
         {
             Snackbar.Add("Solo se permiten imágenes", Severity.Error);
             return;
         }
 
+        const long maxBytes = 2 * 1024 * 1024;
+        const long maxLecturaBytes = 15 * 1024 * 1024;
+
         try
         {
-            using var stream = file.OpenReadStream(2 * 1024 * 1024);
+            using var stream = file.OpenReadStream(maxLecturaBytes);
             using var ms = new MemoryStream();
             await stream.CopyToAsync(ms);
             var bytes = ms.ToArray();
             var base64 = $"data:{file.ContentType};base64,{Convert.ToBase64String(bytes)}";
+
+            string finalBase64 = base64;
+            long finalSize = file.Size;
+            string finalContentType = file.ContentType;
+
+            if (file.Size > maxBytes)
+            {
+                var parameters = new DialogParameters
+                {
+                    ["TamanioOriginal"] = file.Size,
+                };
+                var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true };
+                var dialog = await DialogService.ShowAsync<ComprimirImagenDialog>("Imagen demasiado pesada", parameters, options);
+                var result = await dialog.Result;
+
+                if (result is null || result.Canceled || result.Data is not true)
+                {
+                    return;
+                }
+
+                var comprimida = await JSRuntime.InvokeAsync<CompressedImageResult>(
+                    "appInterop.compressImageToSize",
+                    base64,
+                    maxBytes,
+                    new { mimeType = file.ContentType });
+
+                if (comprimida is null || string.IsNullOrWhiteSpace(comprimida.Base64))
+                {
+                    Snackbar.Add("No se pudo comprimir la imagen", Severity.Error);
+                    return;
+                }
+
+                if (comprimida.Size > maxBytes)
+                {
+                    Snackbar.Add($"No fue posible reducir la imagen por debajo de 2 MB (quedó en {FormatearBytes(comprimida.Size)}). Probá con otra foto.", Severity.Error);
+                    return;
+                }
+
+                finalBase64 = comprimida.Base64;
+                finalSize = comprimida.Size;
+                finalContentType = "image/jpeg";
+                Snackbar.Add($"Imagen comprimida de {FormatearBytes(file.Size)} a {FormatearBytes(comprimida.Size)}", Severity.Success);
+            }
 
             var existente = _model.Documentos.FirstOrDefault(d => d.Tipo == tipo);
             if (existente is not null)
@@ -915,9 +956,9 @@
             {
                 Tipo = tipo,
                 NombreArchivo = file.Name,
-                ContentType = file.ContentType,
-                Base64Contenido = base64,
-                TamanioBytes = file.Size,
+                ContentType = finalContentType,
+                Base64Contenido = finalBase64,
+                TamanioBytes = finalSize,
             });
 
             Snackbar.Add($"{tipo} cargada correctamente", Severity.Success);
@@ -926,6 +967,15 @@
         {
             Snackbar.Add($"Error al cargar imagen: {ex.Message}", Severity.Error);
         }
+    }
+
+    private static string FormatearBytes(long bytes)
+    {
+        const long kb = 1024;
+        const long mb = 1024 * 1024;
+        if (bytes >= mb) return $"{bytes / (double)mb:F2} MB";
+        if (bytes >= kb) return $"{bytes / (double)kb:F2} KB";
+        return $"{bytes} B";
     }
 
     private async Task OnClienteChanged(Guid? clienteId)

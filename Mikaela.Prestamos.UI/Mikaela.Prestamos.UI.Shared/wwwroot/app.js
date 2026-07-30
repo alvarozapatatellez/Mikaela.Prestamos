@@ -128,5 +128,81 @@ window.appInterop = {
         if (!navigator.share) return false;
         navigator.share({ title: title, text: text, url: url }).catch(function () {});
         return true;
+    },
+
+    compressImageToSize: function (base64Image, maxBytes, options) {
+        options = options || {};
+        var maxWidth = options.maxWidth || 1920;
+        var maxHeight = options.maxHeight || 1920;
+        var mimeType = options.mimeType || 'image/jpeg';
+        var minQuality = options.minQuality || 0.3;
+        var minDimension = options.minDimension || 640;
+
+        return new Promise(function (resolve, reject) {
+            var img = new Image();
+            img.onload = function () {
+                var width = img.width;
+                var height = img.height;
+
+                // Ajustar orientación según EXIF simplificado
+                if (width > maxWidth || height > maxHeight) {
+                    var ratio = Math.min(maxWidth / width, maxHeight / height);
+                    width = Math.floor(width * ratio);
+                    height = Math.floor(height * ratio);
+                }
+
+                var canvas = document.createElement('canvas');
+                var ctx = canvas.getContext('2d');
+                canvas.width = width;
+                canvas.height = height;
+                ctx.fillStyle = '#FFFFFF';
+                ctx.fillRect(0, 0, width, height);
+                ctx.drawImage(img, 0, 0, width, height);
+
+                var quality = 0.9;
+                var lastResult = null;
+
+                function tryCompress() {
+                    var result = canvas.toDataURL(mimeType, quality);
+                    var payload = result.split(',')[1];
+                    var size = (payload.length * 3 / 4) - (payload.endsWith('==') ? 2 : payload.endsWith('=') ? 1 : 0);
+
+                    if (size <= maxBytes || quality <= minQuality || (width <= minDimension && height <= minDimension)) {
+                        if (size > maxBytes && lastResult) {
+                            resolve(lastResult);
+                            return;
+                        }
+                        resolve({ base64: result, width: width, height: height, size: size });
+                        return;
+                    }
+
+                    lastResult = { base64: result, width: width, height: height, size: size };
+                    quality -= 0.1;
+                    if (quality < minQuality) {
+                        quality = minQuality;
+                        // Reducir dimensiones
+                        width = Math.floor(width * 0.85);
+                        height = Math.floor(height * 0.85);
+                        if (width < minDimension || height < minDimension) {
+                            resolve(lastResult);
+                            return;
+                        }
+                        canvas.width = width;
+                        canvas.height = height;
+                        ctx.fillStyle = '#FFFFFF';
+                        ctx.fillRect(0, 0, width, height);
+                        ctx.drawImage(img, 0, 0, width, height);
+                        quality = 0.9;
+                    }
+                    setTimeout(tryCompress, 0);
+                }
+
+                tryCompress();
+            };
+            img.onerror = function (err) {
+                reject(err);
+            };
+            img.src = base64Image;
+        });
     }
 };
