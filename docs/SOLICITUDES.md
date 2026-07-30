@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |-------|-------|
-| **Estado** | **Completado** (flujo base validado; pendiente RF15 fotos, plantillas de documentos) |
+| **Estado** | **Completado** (flujo base validado; refinanciación desde préstamo actual ✅; pendiente RF15 fotos de documentos) |
 | **Módulo** | Gestión |
 | **Página** | `/solicitudes` |
 | **Permisos clave** | `Solicitudes.Read`, `Solicitudes.Create`, `Solicitudes.Update`, `Solicitudes.Submit`, `Solicitudes.Approve`, `Solicitudes.Reject`, `Solicitudes.Assign` |

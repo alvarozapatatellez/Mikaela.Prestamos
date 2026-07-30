@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |-------|-------|
-| **Estado** | **En progreso** |
+| **Estado** | **En progreso** (entidad, CRUD, editor, renderizado con plantilla DB y bienes reales ✅; PDF, recibo/solicitud e imágenes pendientes) |
 | **Módulo** | Solicitudes / Préstamos |
 | **Página** | Preview en solicitud, descarga desde préstamo |
 | **Permisos clave** | `Solicitudes.Read`, `Prestamos.Read` |
@@ -174,13 +174,14 @@ Se implementó un **RichTextEditor WYSIWYG** basado en Quill.js v1.3.7 integrado
 ## 10. Pendiente para Futuras Iteraciones
 
 ### Pendientes inmediatos (continuación FASE 5.6)
-- [ ] Modificar `ContratoHtmlGenerator.Generar` para leer la plantilla activa desde `ContratoTemplate` en DB (hoy usa `DefaultTemplateHtml` embebido)
-- [ ] Pasar los `BienesGarantia` reales de la solicitud al modelo del contrato (hoy la tabla de bienes puede quedar vacía o con filas de relleno)
-- [ ] Vista previa del contrato renderizado con datos reales antes de imprimir
-- [ ] Impresión directa desde el navegador (iframe + print)
-- [ ] Botón "Compartir" en PlanPago y Contrato que abra las opciones nativas del SO (Web Share API en web, compartir nativo en Android/Windows)
-
-### Futuro
 - [ ] Generación de PDF desde la plantilla HTML (QuestPDF / PuppeteerSharp)
 - [ ] Plantillas para Recibo de Desembolso y Solicitud de Crédito
 - [ ] Inserción de logo de la empresa y firma como imágenes en el documento
+
+### Completados en FASE 5.6
+- [x] Entidad `ContratoTemplate` con CRUD y editor RichText (Quill.js)
+- [x] Generador de contrato lee plantilla activa desde DB (`GetActivaByTipoAsync`) con fallback a HTML por defecto
+- [x] Pasar `BienesGarantia` reales de la solicitud al modelo del contrato
+- [x] Vista previa del contrato renderizado con datos reales en `PrestamoDetalleDialog`
+- [x] Impresión directa desde el navegador (iframe + print)
+- [x] Botón "Compartir" de Contrato y Plan de Pagos vía Web Share API

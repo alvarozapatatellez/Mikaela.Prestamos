@@ -28,7 +28,7 @@ Administrar los préstamos vigentes: consultar estado, saldo, cuotas pendientes,
 | RF4 | Calcular mora e intereses de cuotas vencidas. |
 | RF5 | Mostrar historial de pagos asociados. |
 | RF6 | Generar estado de cuenta. |
-| RF7 | Refinanciar préstamo (futuro). |
+| RF7 | Refinanciar préstamo: crea solicitud de renovación vinculada al préstamo actual ✅ |
 
 ## 4. Flujo Principal
 

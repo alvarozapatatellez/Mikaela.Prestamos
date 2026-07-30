@@ -92,8 +92,12 @@ Este directorio contiene los casos de uso, roadmaps y decisiones técnicas del p
 | 5.2 | Diálogo "Nuevo Registro de Gestión" con firma digital, evidencia fotográfica y GPS; transición automática PendienteDesembolso → AlDía al registrar desembolso | COBRANZA.md | ✅ |
 | 5.3 | Dashboard de Cobranza con métricas (cuentas por estado, gestiones del día, desembolsos pendientes) | COBRANZA.md | ✅ |
 | 5.4 | Mora automática: background service que detecta cuotas vencidas y cambia estado GestionCobranza a EnMora y Prestamo a Mora | COBRANZA.md | ✅ |
-| 5.5 | Refinanciación: nueva solicitud vinculada al préstamo actual cuando no puede pagar | SOLICITUDES.md | 🔜 |
+| 5.5 | Refinanciación: nueva solicitud vinculada al préstamo actual cuando no puede pagar | SOLICITUDES.md | ✅ |
 | 5.6 | Plantillas de documentos: entidad ContratoTemplate, editor RichText (Quill.js), placeholders {{...}}, seed de plantilla por defecto | PLANTILLAS-DOCUMENTOS.md | ✅ |
+| 5.6.1 | Plantillas: generador usa plantilla DB, bienes reales, preview/impresión/compartir | PLANTILLAS-DOCUMENTOS.md | ✅ |
+| 5.6.2 | Plantillas: generación PDF | PLANTILLAS-DOCUMENTOS.md | 🔜 |
+| 5.6.3 | Plantillas: plantillas para Recibo y Solicitud | PLANTILLAS-DOCUMENTOS.md | 🔜 |
+| 5.6.4 | Plantillas: logo y firma como imágenes | PLANTILLAS-DOCUMENTOS.md | 🔜 |
 
 ### 📋 FASE 6 — Torre de Control (PENDIENTE)
 
@@ -130,7 +134,7 @@ FASE 1 ✅  Gestión + Cobranza + Rutas (completado)
 FASE 2 ✅  Simulador Avanzado de Crédito (completado)
 FASE 3 ✅  Vencimiento + Notificaciones + Tasas por Clasificación (completado, pendiente RF15 fotos)
 FASE 4 ✅  Pruebas web (flujo completo validado) + Cookie fix (pendiente)
-FASE 5 🔧  Gestión de Cartera (post-aprobación): 5.1–5.4 completados; 5.5 refinanciación pendiente; 5.6 Plantillas de documentos en progreso (entidad ContratoTemplate + CRUD + RichTextEditor Quill.js ✅; generador de contrato aún usa HTML por defecto; pendiente: preview, impresión, bienes reales y compartir)
+FASE 5 🔧  Gestión de Cartera (post-aprobación): 5.1–5.5 completados; 5.6 Plantillas de documentos en progreso (entidad ContratoTemplate + CRUD + RichTextEditor ✅; generador usa plantilla DB con fallback ✅; bienes reales ✅; preview/impresión/compartir ✅; pendiente: PDF, recibo/solicitud, imágenes logo/firma)
 FASE 6 📋  Torre de Control
 FASE 7 📋  MAUI Offline-First
 FASE 8 📋  Rutas de Cobro Dinámicas (en diseño)

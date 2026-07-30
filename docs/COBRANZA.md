@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |-------|-------|
-| **Estado** | **Completado** (CRUD base ✓, auto-creación al aprobar ✓, desembolso con transición automática ✓, resumen visual ✓, registros de gestión con firma/evidencia/GPS ✓). Refinanciación y vista de gestor con prioridad aún pendientes. |
+| **Estado** | **Completado** (CRUD base ✓, auto-creación al aprobar ✓, desembolso con transición automática ✓, resumen visual ✓, registros de gestión con firma/evidencia/GPS ✓, refinanciación desde préstamo actual ✓). Pendiente vista de gestor con prioridad por días sin gestión. |
 | **Módulo** | Cobranza / Gestión de Cartera |
 | **Página** | `/cobranza` |
 | **Permisos clave** | `Cobranza.Read`, `Cobranza.Manage`, `Cobranza.Assign`, `Prestamos.Update` (cancelar) |
@@ -210,13 +210,17 @@ Los "cobros" no son una entidad aparte: **surgen del `PlanPago` generado al apro
 - [✅] 5.2 Diálogo "Nuevo Registro de Gestión" con firma digital, evidencia fotográfica y GPS; transición automática PendienteDesembolso → AlDía al registrar desembolso (COMPLETADO)
 - [✅] 5.3 Dashboard de Cobranza con métricas (cuentas por estado, gestiones del día, desembolsos pendientes)
 - [✅] 5.4 Background service de mora automática (MoraBackgroundService cada 60min, detecta cuotas vencidas +3 días gracia, cambia Prestamo→Mora y GestionCobranza→EnMora).
-- [ ] 5.5 Refinanciación desde préstamo actual.
+- [✅] 5.5 Refinanciación desde préstamo actual (backend `PrestamoService.RefinanciarAsync` + UI `RefinanciarDialog` desde `/prestamos` detalle).
+- [✅] 5.6 Plantillas de documentos:
+  - Entidad `ContratoTemplate` + CRUD + RichTextEditor Quill.js ✅
+  - Generador de contrato lee plantilla activa de DB (`GetActivaByTipoAsync`) y fallback a HTML por defecto ✅
+  - `BienesGarantia` reales pasados al contrato ✅
+  - Preview/impresión/compartir de Contrato y Plan de Pagos en `PrestamoDetalleDialog` ✅
 
 ### Pendiente fuera de FASE 5 (ver PLANTILLAS-DOCUMENTOS.md)
-- Modificar generador de contrato para usar plantilla de DB en lugar de HTML duro
-- Pasar BienesGarantia reales de la solicitud al contrato
-- UI de preview/impresión del contrato
-- Botón "Compartir" en PlanPago y Contrato
+- Generación de PDF desde HTML
+- Plantillas para Recibo de Desembolso y Solicitud de Crédito
+- Inserción de logo de la empresa y firma como imágenes en el documento
 
 ### Futuro
 - Automatizar asignación masiva por algoritmo (zona, saldo, etc.).
