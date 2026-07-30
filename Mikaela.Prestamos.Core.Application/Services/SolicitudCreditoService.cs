@@ -343,52 +343,51 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 await _unitOfWork.AddRangeAsync(new[] { contrato }, cancellationToken);
                 await _unitOfWork.SaveChangesAsync(cancellationToken);
 
-                if (!string.IsNullOrEmpty(solicitud.GestorId))
+                var estadoGestion = await _catalogoLookup.GetByNameAsync<EstadoGestionCobranza>("PendienteDesembolso", cancellationToken);
+                var gestorCobranza = !string.IsNullOrEmpty(solicitud.GestorId)
+                    ? (await _gestorCobranzaRepo.GetAllAsync(g => g.AuthUserId == solicitud.GestorId, cancellationToken)).FirstOrDefault()
+                    : null;
+
+                var gestion = new GestionCobranza
                 {
-                    var estadoGestion = await _catalogoLookup.GetByNameAsync<EstadoGestionCobranza>("PendienteDesembolso", cancellationToken);
-                    var gestorCobranza = (await _gestorCobranzaRepo.GetAllAsync(g => g.AuthUserId == solicitud.GestorId, cancellationToken)).FirstOrDefault();
+                    TenantId = solicitud.TenantId,
+                    PrestamoId = prestamo.Id,
+                    GestorId = solicitud.GestorId ?? string.Empty,
+                    GestorNombre = gestorCobranza?.NombreCompleto ?? solicitud.GestorId ?? "Sin gestor asignado",
+                    GestorCobranzaId = gestorCobranza?.Id,
+                    EstadoId = estadoGestion.Id,
+                    FechaAsignacion = DateTime.UtcNow,
+                    Notas = $"Creada automáticamente al aprobar solicitud {solicitud.CodigoSolicitud}",
+                    CreatedBy = userId,
+                };
 
-                    var gestion = new GestionCobranza
-                    {
-                        TenantId = solicitud.TenantId,
-                        PrestamoId = prestamo.Id,
-                        GestorId = solicitud.GestorId,
-                        GestorNombre = gestorCobranza?.NombreCompleto ?? solicitud.GestorId,
-                        GestorCobranzaId = gestorCobranza?.Id,
-                        EstadoId = estadoGestion.Id,
-                        FechaAsignacion = DateTime.UtcNow,
-                        Notas = $"Creada automáticamente al aprobar solicitud {solicitud.CodigoSolicitud}",
-                        CreatedBy = userId,
-                    };
+                var tipoDesembolso = await _catalogoLookup.GetByNameAsync<TipoGestion>("Desembolso", cancellationToken);
+                gestion.Registros.Add(new RegistroGestion
+                {
+                    TenantId = solicitud.TenantId,
+                    TipoGestionId = tipoDesembolso.Id,
+                    FechaGestion = prestamo.FechaDesembolso,
+                    Resultado = "Pendiente",
+                    Notas = "Desembolso pendiente de entrega",
+                    CreatedBy = userId,
+                });
 
-                    var tipoDesembolso = await _catalogoLookup.GetByNameAsync<TipoGestion>("Desembolso", cancellationToken);
-                    gestion.Registros.Add(new RegistroGestion
-                    {
-                        TenantId = solicitud.TenantId,
-                        TipoGestionId = tipoDesembolso.Id,
-                        FechaGestion = prestamo.FechaDesembolso,
-                        Resultado = "Pendiente",
-                        Notas = "Desembolso pendiente de entrega",
-                        CreatedBy = userId,
-                    });
+                var estadoAgendaPendiente = await _catalogoLookup.GetByNameAsync<EstadoAgenda>("Pendiente", cancellationToken);
+                var tipoVisitaDesembolso = await _catalogoLookup.GetByNameAsync<TipoVisita>("PrimeraVisita", cancellationToken);
+                gestion.Agendas.Add(new AgendaGestion
+                {
+                    TenantId = solicitud.TenantId,
+                    GestorId = solicitud.GestorId ?? string.Empty,
+                    FechaProgramada = prestamo.FechaDesembolso,
+                    TipoVisitaId = tipoVisitaDesembolso.Id,
+                    EstadoAgendaId = estadoAgendaPendiente.Id,
+                    DireccionVisita = solicitud.Direccion,
+                    Notas = "Entrega de desembolso",
+                    CreatedBy = userId,
+                });
 
-                    var estadoAgendaPendiente = await _catalogoLookup.GetByNameAsync<EstadoAgenda>("Pendiente", cancellationToken);
-                    var tipoVisitaDesembolso = await _catalogoLookup.GetByNameAsync<TipoVisita>("PrimeraVisita", cancellationToken);
-                    gestion.Agendas.Add(new AgendaGestion
-                    {
-                        TenantId = solicitud.TenantId,
-                        GestorId = solicitud.GestorId,
-                        FechaProgramada = prestamo.FechaDesembolso,
-                        TipoVisitaId = tipoVisitaDesembolso.Id,
-                        EstadoAgendaId = estadoAgendaPendiente.Id,
-                        DireccionVisita = solicitud.Direccion,
-                        Notas = "Entrega de desembolso",
-                        CreatedBy = userId,
-                    });
-
-                    await _gestionCobranzaRepo.AddAsync(gestion, cancellationToken);
-                    await _unitOfWork.SaveChangesAsync(cancellationToken);
-                }
+                await _gestionCobranzaRepo.AddAsync(gestion, cancellationToken);
+                await _unitOfWork.SaveChangesAsync(cancellationToken);
 
                 solicitud.EstadoId = estadoAprobado.Id;
                 solicitud.MontoAprobado = request.MontoAprobado;

@@ -206,6 +206,17 @@ namespace Mikaela.Prestamos.Core.Application.Services
             var estadoGestionCancelado = await _catalogoLookup.GetByNameAsync<EstadoGestionCobranza>("Cancelado", cancellationToken);
             prestamo.GestionCobranza.EstadoId = estadoGestionCancelado.Id;
 
+            if (prestamo.SolicitudCreditoId.HasValue)
+            {
+                var estadoSolicitudCancelado = await _catalogoLookup.GetByNameAsync<EstadoSolicitud>("Cancelada", cancellationToken);
+                var solicitud = await _context.SolicitudesCredito.FindAsync([prestamo.SolicitudCreditoId.Value], cancellationToken);
+                if (solicitud is not null)
+                {
+                    solicitud.EstadoId = estadoSolicitudCancelado.Id;
+                    solicitud.UpdatedAt = DateTime.UtcNow;
+                }
+            }
+
             await _context.SaveChangesAsync(cancellationToken);
             return true;
         }
