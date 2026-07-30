@@ -49,6 +49,8 @@ Planificar y ejecutar rutas de visita de cobranza. Permitir a los gestores y sup
 - Una visita debe registrar hora de inicio y fin.
 - El resultado de visita puede ser: Atendido, No Atendido, Pago Acordado, etc.
 - Las rutas pasadas quedan como histórico.
+- Cada visita de una ruta se materializa como `AgendaGestion` con `RutaVisitaId` y `GestionCobranzaId` (vincula la ruta con la cuenta de cobranza).
+- La agenda de desembolso creada al aprobar una solicitud queda sin `RutaVisitaId` hasta que un supervisor la incluya en una ruta manual.
 
 ## 6. API Endpoints
 
@@ -92,6 +94,7 @@ Planificar y ejecutar rutas de visita de cobranza. Permitir a los gestores y sup
 
 ## 11. Próximos Pasos / Mejoras
 
+- Generación automática de rutas/agendas de cobro a partir de cuotas vencidas o gestiones en `EnMora`.
 - Optimización de ruta por geolocalización.
 - Sugerencia automática de clientes a visitar.
 - Integración con mapa en Torre de Control.

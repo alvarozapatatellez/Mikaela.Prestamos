@@ -82,6 +82,15 @@ Gestionar el ciclo de vida completo del préstamo después de la aprobación: de
 | **Cancelado** | Gestión cancelada antes del desembolso | Estado terminal |
 | **Castigado** | Cartera incobrable | Estado terminal |
 
+### Relación con Rutas de Visita
+
+- `AgendaGestion` es el punto de enlace entre `GestionCobranza` y `RutaVisita`.
+- `AgendaGestion.GestionCobranzaId` vincula la visita a una gestión de cobranza (cliente/préstamo).
+- `AgendaGestion.RutaVisitaId` vincula la visita a una ruta de visita específica.
+- **Al aprobar una solicitud** se crea una `AgendaGestion` para la fecha de desembolso, pero **queda sin `RutaVisitaId`** (es una agenda suelta que espera ser incluida en una ruta manual).
+- **Al crear una ruta** (`/rutas`) el supervisor selecciona gestiones de cobranza y el sistema genera `AgendaGestion` con `RutaVisitaId` asignado.
+- **Gap actual**: no hay generación automática de agendas ni rutas de cobro cuando una cuota vence o la gestión pasa a `EnMora`.
+
 ## 6. Reglas de Negocio
 
 - Un gestor solo ve las cuentas que le están asignadas, salvo que tenga permiso `Cobranza.ReadAll`.
@@ -96,6 +105,16 @@ Gestionar el ciclo de vida completo del préstamo después de la aprobación: de
 - Un gestor sin permiso `Cobranza.ReadAll` solo ve cuentas asignadas a él o a sus subordinados; las cuentas sin gestor solo son visibles para usuarios con `Cobranza.ReadAll`.
 - El botón cancelar solo se muestra cuando el estado es "PendienteDesembolso".
 - La mora se activa automáticamente cuando una cuota del plan de pagos vence sin pago registrado.
+
+### Origen de los Cobros (Plan de Pagos)
+
+Los "cobros" no son una entidad aparte: **surgen del `PlanPago` generado al aprobar el préstamo**.
+
+- Al aprobarse una solicitud, `AmortizacionHelper` genera las `Cuota` del préstamo con sus fechas de vencimiento y montos.
+- Cada `Cuota` representa un cobro programado.
+- El cliente paga a través de `PagoService` (`/api/pagos`), que distribuye el monto entre cuotas `Pendiente`, `Vencida` o `Parcial`.
+- `MoraBackgroundService` revisa periódicamente las cuotas vencidas y cambia el préstamo y la gestión a `EnMora`.
+- **Gap actual**: el sistema no genera automáticamente visitas/agendas de cobro a partir de las cuotas próximas a vencer o vencidas. Las rutas de cobro se crean manualmente en `/rutas`.
 
 ## 7. API Endpoints
 
