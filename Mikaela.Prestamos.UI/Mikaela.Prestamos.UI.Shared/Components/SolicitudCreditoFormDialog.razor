@@ -2,6 +2,7 @@
 @using Mikaela.Prestamos.UI.Shared.Models.DTOs
 @using Mikaela.Prestamos.UI.Shared.Services
 @using Microsoft.AspNetCore.Components.Forms
+@using MudBlazor
 @inject IClienteService ClienteService
 @inject IPrestamoService PrestamoService
 @inject ICatalogoService CatalogoService
@@ -515,7 +516,7 @@
                                             {
                                             <MudFileUpload T="IBrowserFile" Accept=".jpg,.jpeg,.png" FilesChanged="(f) => OnFileSelected(f, tipo.Tipo)">
                                                 <CustomContent>
-                                                    <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small" FullWidth="true">
+                                                    <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small" FullWidth="true" OnClick="async () => await context.OpenFilePickerAsync()">
                                                         <MudIcon Icon="@Icons.Material.Filled.Upload" Size="Size.Small" Class="mr-1" />
                                                         Subir foto
                                                     </MudButton>
