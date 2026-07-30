@@ -17,8 +17,9 @@ Este directorio contiene los casos de uso, roadmaps y decisiones técnicas del p
 | 9 | [COBRANZA.md](./COBRANZA.md) | **Completado** | Dashboard de cobranza, gestiones, asignación de cuentas y compromisos de pago. |
 | 10 | [RUTAS.md](./RUTAS.md) | **Completado** | Creación y ejecución de rutas de visita. Visitas a clientes con inicio/fin. |
 | 11 | [PLANTILLAS-DOCUMENTOS.md](./PLANTILLAS-DOCUMENTOS.md) | **En progreso** | Generación de documentos: Solicitud de Crédito, Recibo de Desembolso y Contrato con Garantía Mobiliaria. Plantillas con datos dinámicos, editor RichText (Quill.js) y vista previa. |
-| 12 | [TORRE-CONTROL.md](./TORRE-CONTROL.md) | **PENDIENTE** | Dashboard web de supervisión en tiempo real: mapa, actividades, alertas, recorridos y reportes. |
-| 13 | [ROADMAP-MAUI-TORRE-CONTROL.md](./ROADMAP-MAUI-TORRE-CONTROL.md) | **En progreso** | Roadmap técnico MAUI offline-first + Torre de Control. Fase 0 completada, Fase 1 en cola. |
+| 12 | [RUTAS-COBRO-DINAMICO.md](./RUTAS-COBRO-DINAMICO.md) | **En diseño** | Rutas de cobro automáticas, ejecución de visitas con GPS/geocerca, registro de pagos en ruta y estadísticas. |
+| 13 | [TORRE-CONTROL.md](./TORRE-CONTROL.md) | **PENDIENTE** | Dashboard web de supervisión en tiempo real: mapa, actividades, alertas, recorridos y reportes. |
+| 14 | [ROADMAP-MAUI-TORRE-CONTROL.md](./ROADMAP-MAUI-TORRE-CONTROL.md) | **En progreso** | Roadmap técnico MAUI offline-first + Torre de Control. Fase 0 completada, Fase 1 en cola. |
 
 ## Leyenda de Estados
 
@@ -110,6 +111,16 @@ Este directorio contiene los casos de uso, roadmaps y decisiones técnicas del p
 | 7.2 | Validar rendering de Cobranza y Rutas en MAUI | — | 🔜 |
 | 7.3 | Sincronización SQLite ↔ API | ROADMAP-MAUI-TORRE-CONTROL.md | 🔜 |
 
+### 📋 FASE 8 — Rutas de Cobro Dinámicas (EN DISEÑO)
+
+| # | Tarea | Documento | Estado |
+|---|---|-------|-----------|--------|
+| 8.1 | Ciclo de vida de visita con GPS, geocerca y duración | RUTAS-COBRO-DINAMICO.md | 🔜 |
+| 8.2 | Generador automático de rutas desde cuotas vencidas/próximas | RUTAS-COBRO-DINAMICO.md | 🔜 |
+| 8.3 | Registro de pago dentro de la visita | RUTAS-COBRO-DINAMICO.md | 🔜 |
+| 8.4 | Torre de Control: mapa, alertas y estadísticas de visitas | RUTAS-COBRO-DINAMICO.md | 🔜 |
+| 8.5 | MAUI offline-first para ejecución de rutas | RUTAS-COBRO-DINAMICO.md | 🔜 |
+
 ---
 
 ## Resumen Rápido
@@ -122,6 +133,7 @@ FASE 4 ✅  Pruebas web (flujo completo validado) + Cookie fix (pendiente)
 FASE 5 🔧  Gestión de Cartera (post-aprobación): 5.1–5.4 completados; 5.5 refinanciación pendiente; 5.6 Plantillas de documentos en progreso (entidad ContratoTemplate + CRUD + RichTextEditor Quill.js ✅; generador de contrato aún usa HTML por defecto; pendiente: preview, impresión, bienes reales y compartir)
 FASE 6 📋  Torre de Control
 FASE 7 📋  MAUI Offline-First
+FASE 8 📋  Rutas de Cobro Dinámicas (en diseño)
 ```
 
 > **Regla:** Completar una fase antes de pasar a la siguiente. Cada fase puede tener tareas paralelas dentro de ella, pero no mezclar fases.
