@@ -119,7 +119,7 @@ FASE 1 ✅  Gestión + Cobranza + Rutas (completado)
 FASE 2 ✅  Simulador Avanzado de Crédito (completado)
 FASE 3 ✅  Vencimiento + Notificaciones + Tasas por Clasificación (completado, pendiente RF15 fotos)
 FASE 4 ✅  Pruebas web (flujo completo validado) + Cookie fix (pendiente)
-FASE 5 🔧  Gestión de Cartera (post-aprobación): 5.1–5.4 completados; 5.5 refinanciación pendiente; 5.6 Plantillas de documentos completado (ContratoTemplate + RichTextEditor Quill.js)
+FASE 5 🔧  Gestión de Cartera (post-aprobación): 5.1–5.4 completados; 5.5 refinanciación pendiente; 5.6 Plantillas de documentos en progreso (entidad ContratoTemplate + CRUD + RichTextEditor Quill.js ✅; generador de contrato aún usa HTML por defecto; pendiente: preview, impresión, bienes reales y compartir)
 FASE 6 📋  Torre de Control
 FASE 7 📋  MAUI Offline-First
 ```
@@ -128,5 +128,5 @@ FASE 7 📋  MAUI Offline-First
 
 ## Notas
 
-- **Futuro**: el menú "Cobranza" se renombrará a "Gestión de Cartera" para reflejar que cubre todo el ciclo post-aprobación (desembolso, gestión diaria, mora, refinanciación).
+- ✅ **Completado**: el menú superior se renombró a "Gestión de Cartera" y el ítem de navegación interno se mantuvo como "Cobranza" (`/cobranza`), cubriendo todo el ciclo post-aprobación (desembolso, gestión diaria, mora, refinanciación).
 - **Plantillas**: las plantillas usan `{{placeholders}}` que se reemplazan en tiempo de renderizado. El usuario edita visualmente con Quill.js (RichTextEditor) y puede insertar campos dinámicos desde un dropdown categorizado.

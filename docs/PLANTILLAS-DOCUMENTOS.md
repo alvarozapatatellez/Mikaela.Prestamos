@@ -173,8 +173,14 @@ Se implementó un **RichTextEditor WYSIWYG** basado en Quill.js v1.3.7 integrado
 
 ## 10. Pendiente para Futuras Iteraciones
 
-- [ ] Generación de PDF desde la plantilla HTML (QuestPDF / PuppeteerSharp)
+### Pendientes inmediatos (continuación FASE 5.6)
+- [ ] Modificar `ContratoHtmlGenerator.Generar` para leer la plantilla activa desde `ContratoTemplate` en DB (hoy usa `DefaultTemplateHtml` embebido)
+- [ ] Pasar los `BienesGarantia` reales de la solicitud al modelo del contrato (hoy la tabla de bienes puede quedar vacía o con filas de relleno)
 - [ ] Vista previa del contrato renderizado con datos reales antes de imprimir
 - [ ] Impresión directa desde el navegador (iframe + print)
+- [ ] Botón "Compartir" en PlanPago y Contrato que abra las opciones nativas del SO (Web Share API en web, compartir nativo en Android/Windows)
+
+### Futuro
+- [ ] Generación de PDF desde la plantilla HTML (QuestPDF / PuppeteerSharp)
 - [ ] Plantillas para Recibo de Desembolso y Solicitud de Crédito
 - [ ] Inserción de logo de la empresa y firma como imágenes en el documento

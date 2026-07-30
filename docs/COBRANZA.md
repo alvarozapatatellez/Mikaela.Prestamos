@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |-------|-------|
-| **Estado** | **Completado** (CRUD base ✓, desembolso con transición automática ✓, resumen visual ✓, registros de gestión con firma/evidencia/GPS ✓) |
+| **Estado** | **Completado** (CRUD base ✓, auto-creación al aprobar ✓, desembolso con transición automática ✓, resumen visual ✓, registros de gestión con firma/evidencia/GPS ✓). Refinanciación y vista de gestor con prioridad aún pendientes. |
 | **Módulo** | Cobranza / Gestión de Cartera |
 | **Página** | `/cobranza` |
 | **Permisos clave** | `Cobranza.Read`, `Cobranza.Manage`, `Cobranza.Assign`, `Prestamos.Update` (cancelar) |
@@ -37,14 +37,19 @@ Gestionar el ciclo de vida completo del préstamo después de la aprobación: de
 === APROBACIÓN ===
 1. Se aprueba SolicitudCredito.
 2. Sistema crea: Cliente, Prestamo, PlanPago, Contrato, GestionCobranza.
-3. GestionCobranza se crea con estado "PendienteDesembolso" y gestor asignado.
+3. GestionCobranza se crea con estado "PendienteDesembolso".
+   - Si la solicitud tiene `GestorId`, se propina el gestor y su nombre.
+   - Si no tiene gestor, `GestorId` queda vacío y se muestra "Sin gestor asignado" hasta asignación manual.
+4. Además se crean automáticamente:
+   - Un `RegistroGestion` de tipo "Desembolso" con `Resultado = "Pendiente"` (se usa para el timeline, no para marcar el desembolso como efectuado).
+   - Una `AgendaGestion` programada para la `FechaDesembolso` con tipo de visita "PrimeraVisita".
 
 === DESEMBOLSO (vía web) ===
-4. En la página `/cobranza`, el gestor o supervisor ve la cuenta en estado "PendienteDesembolso".
-5. Hace clic en "Nuevo Registro", selecciona tipo "Desembolso".
-6. Completa el formulario: fecha, resultado, notas, persona de contacto.
-7. Opcional: captura firma (SignaturePad), evidencia fotográfica (MudFileUpload) y GPS.
-8. Al guardar, el sistema cambia automáticamente GestionCobranza a "AlDía".
+5. En la página `/cobranza`, el gestor o supervisor ve la cuenta en estado "PendienteDesembolso".
+6. Hace clic en "Nuevo Registro", selecciona tipo "Desembolso".
+7. Completa el formulario: fecha, resultado, notas, persona de contacto.
+8. Opcional: captura firma (SignaturePad), evidencia fotográfica (MudFileUpload) y GPS.
+9. Al guardar con un resultado distinto de "Pendiente", el sistema cambia automáticamente GestionCobranza a "AlDía".
 
 === GESTIÓN DIARIA ===
 9. Gestor registra actividades: llamadas, visitas, mensajes.
@@ -62,8 +67,9 @@ Gestionar el ciclo de vida completo del préstamo después de la aprobación: de
     vinculada al préstamo actual.
 ```
 
-> La `GestionCobranza` se crea automáticamente al aprobar una `SolicitudCredito`, con estado inicial `PendienteDesembolso`, el `GestorId` y `GestorNombre` propagados desde la solicitud.
-> Al registrar un `RegistroGestion` con tipo "Desembolso", el estado transiciona automáticamente a "AlDía" en el mismo `SaveChanges`.
+> La `GestionCobranza` se crea automáticamente al aprobar una `SolicitudCredito`, con estado inicial `PendienteDesembolso`; el `GestorId` y `GestorNombre` se propagan desde la solicitud cuando existe, de lo contrario queda sin gestor asignado.
+> Se crean automáticamente un `RegistroGestion` tipo "Desembolso" con `Resultado = "Pendiente"` y una `AgendaGestion` en `FechaDesembolso`.
+> Al registrar un `RegistroGestion` con tipo "Desembolso" y resultado distinto de "Pendiente", el estado transiciona automáticamente a "AlDía" en el mismo `SaveChanges`.
 
 ## 5. Estados de Gestión de Cartera
 
@@ -83,8 +89,11 @@ Gestionar el ciclo de vida completo del préstamo después de la aprobación: de
 - Cada gestión debe tener tipo, resultado y observación.
 - El compromiso de pago genera una alerta si no se cumple.
 - Al aprobar una solicitud se crea automáticamente:
-  - `GestionCobranza` con estado "PendienteDesembolso" y gestor asignado.
-- Al registrar un desembolso (tipo "Desembolso"), la gestión pasa automáticamente a "AlDía".
+  - `GestionCobranza` con estado "PendienteDesembolso" (gestor asignado solo si la solicitud lo tenía).
+  - `RegistroGestion` tipo "Desembolso" con resultado "Pendiente".
+  - `AgendaGestion` programada para la fecha de desembolso.
+- Al registrar un desembolso (tipo "Desembolso") con resultado distinto de "Pendiente", la gestión pasa automáticamente a "AlDía".
+- Un gestor sin permiso `Cobranza.ReadAll` solo ve cuentas asignadas a él o a sus subordinados; las cuentas sin gestor solo son visibles para usuarios con `Cobranza.ReadAll`.
 - El botón cancelar solo se muestra cuando el estado es "PendienteDesembolso".
 - La mora se activa automáticamente cuando una cuota del plan de pagos vence sin pago registrado.
 
@@ -92,14 +101,14 @@ Gestionar el ciclo de vida completo del préstamo después de la aprobación: de
 
 | Método | Endpoint | Descripción |
 |--------|----------|-------------|
-| GET | `/api/gestiones` | Listar gestiones de cobranza |
-| GET | `/api/gestiones/{id}` | Obtener gestión por ID (con detalles) |
-| POST | `/api/gestiones` | Crear gestión de cobranza |
-| POST | `/api/gestiones/{id}/asignar-gestor` | Asignar gestor a una gestión |
-| GET | `/api/gestiones/{id}/registros` | Obtener registros de una gestión |
-| POST | `/api/gestiones/{id}/registros` | Crear registro de gestión |
-| GET | `/api/gestiones/gestor/{gestorId}` | Listar gestiones por gestor |
-| GET | `/api/gestiones/prestamo/{prestamoId}` | Listar gestiones por préstamo |
+| GET | `/api/gestionescobranza` | Listar gestiones de cobranza |
+| GET | `/api/gestionescobranza/{id}` | Obtener gestión por ID (con detalles) |
+| POST | `/api/gestionescobranza` | Crear gestión de cobranza |
+| PATCH | `/api/gestionescobranza/{id}/asignar-gestor` | Asignar gestor a una gestión |
+| GET | `/api/gestionescobranza/{id}/registros` | Obtener registros de una gestión |
+| POST | `/api/gestionescobranza/{id}/registros` | Crear registro de gestión |
+| GET | `/api/gestionescobranza/gestor/{gestorId}` | Listar gestiones por gestor |
+| GET | `/api/gestionescobranza/prestamo/{prestamoId}` | Listar gestiones por préstamo |
 
 ## 8. Entidades Involucradas
 
@@ -147,7 +156,7 @@ Gestionar el ciclo de vida completo del préstamo después de la aprobación: de
 
 ## 10. Reglas de Transición Automática
 
-- Al crear un `RegistroGestion` con `TipoGestion.Nombre == "Desembolso"` y `GestionCobranza.Estado.Nombre == "PendienteDesembolso"`:
+- Al crear un `RegistroGestion` con `TipoGestion.Nombre == "Desembolso"`, `GestionCobranza.Estado.Nombre == "PendienteDesembolso"` y `Resultado != "Pendiente"`:
   - `GestionCobranza.EstadoId` → `EstadoGestionCobranza "AlDía"`
   - `GestionCobranza.UpdatedAt` → `DateTime.UtcNow`
   - `GestionCobranza.UpdatedBy` → `CurrentUser.UserId`
@@ -163,7 +172,7 @@ Gestionar el ciclo de vida completo del préstamo después de la aprobación: de
 - [x] Diálogo de registro de gestión con firma digital, evidencia fotográfica y GPS.
 - [x] Transición automática PendienteDesembolso → AlDía al registrar un desembolso.
 - [x] PrestamoCodigo y ClienteNombre visibles en el diálogo de registro.
-- [ ] Auto-crear RegistroGestion + AgendaGestion al aprobar solicitud.
+- [x] Auto-crear RegistroGestion + AgendaGestion al aprobar solicitud.
 - [x] Dashboard con métricas (cuentas por estado, gestiones del día, desembolsos pendientes).
 - [x] Background service de mora automática conectado al plan de pagos.
 - [ ] Refinanciación desde préstamo actual.
@@ -175,20 +184,23 @@ Gestionar el ciclo de vida completo del préstamo después de la aprobación: de
 - [✅] 5.1 Auto-crear RegistroGestion ("Desembolso pendiente") + AgendaGestion en FechaDesembolso + generar PlanPago y Contrato al aprobar solicitud.
   - PlanPago ✅ generado vía AmortizacionHelper, cuotas almacenadas en DB
   - Contrato ✅ creado con HTML generado (ContratoHtmlGenerator)
-  - GestionCobranza ✅ creada con estado PendienteDesembolso
+  - GestionCobranza ✅ creada con estado PendienteDesembolso (con o sin gestor asignado)
   - RegistroGestion ✅ tipo "Desembolso" con resultado "Pendiente"
   - AgendaGestion ✅ creada en FechaDesembolso para ruta del gestor
-  - ContratoTemplate ✅ entidad creada para plantillas configurables por empresa en DB
-  - **Pendiente**: modificar generador de contrato para usar plantilla de DB en lugar de HTML duro
-  - **Pendiente**: pasar BienesGarantia reales de la solicitud al contrato
-  - **Pendiente**: UI de preview/impresión del contrato
-  - **Pendiente**: botón "Compartir" en PlanPago y Contrato que abra las opciones de compartir del SO (Web Share API, nativo Android/Windows)
+  - Listado `/cobranza` ✅ corregido para no ocultar gestiones PendienteDesembolso cuyo único registro de desembolso aún tenga resultado "Pendiente"
 - [✅] 5.2 Diálogo "Nuevo Registro de Gestión" con firma digital, evidencia fotográfica y GPS; transición automática PendienteDesembolso → AlDía al registrar desembolso (COMPLETADO)
 - [✅] 5.3 Dashboard de Cobranza con métricas (cuentas por estado, gestiones del día, desembolsos pendientes)
 - [✅] 5.4 Background service de mora automática (MoraBackgroundService cada 60min, detecta cuotas vencidas +3 días gracia, cambia Prestamo→Mora y GestionCobranza→EnMora).
 - [ ] 5.5 Refinanciación desde préstamo actual.
 
+### Pendiente fuera de FASE 5 (ver PLANTILLAS-DOCUMENTOS.md)
+- Modificar generador de contrato para usar plantilla de DB en lugar de HTML duro
+- Pasar BienesGarantia reales de la solicitud al contrato
+- UI de preview/impresión del contrato
+- Botón "Compartir" en PlanPago y Contrato
+
 ### Futuro
 - Automatizar asignación masiva por algoritmo (zona, saldo, etc.).
 - Recordatorios de compromisos vencidos.
 - Integración con WhatsApp/SMS para gestiones.
+- Vista del gestor con prioridad por días sin gestión.
