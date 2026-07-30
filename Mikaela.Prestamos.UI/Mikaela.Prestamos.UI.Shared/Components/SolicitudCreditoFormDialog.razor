@@ -507,7 +507,7 @@
                                                 </div>
                                                 @if (!_soloLectura)
                                                 {
-                                                    <MudButton Variant="Variant.Outlined" Color="Color.Error" Size="Size.Small" FullWidth="true" OnClick="() => EliminarDocumento(tipo.Tipo)">
+                                                    <MudButton Variant="Variant.Outlined" Color="Color.Error" Size="Size.Small" FullWidth="true" OnClick="async () => await EliminarDocumento(tipo.Tipo)">
                                                         <MudIcon Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Class="mr-1" />
                                                         Quitar
                                                     </MudButton>
@@ -876,12 +876,21 @@
     private SolicitudDocumentoDto? ObtenerDocumento(string tipo) =>
         _model.Documentos.FirstOrDefault(d => d.Tipo == tipo);
 
-    private void EliminarDocumento(string tipo)
+    private async Task EliminarDocumento(string tipo)
     {
         var doc = _model.Documentos.FirstOrDefault(d => d.Tipo == tipo);
         if (doc is not null)
             _model.Documentos.Remove(doc);
+        await RevalidarFormularioAsync();
+    }
+
+    private async Task RevalidarFormularioAsync()
+    {
         StateHasChanged();
+        if (_form is not null)
+        {
+            await _form.ValidateAsync();
+        }
     }
 
     private async Task OnFileSelected(IBrowserFile? file, string tipo)
@@ -962,6 +971,7 @@
             });
 
             Snackbar.Add($"{tipo} cargada correctamente", Severity.Success);
+            await RevalidarFormularioAsync();
         }
         catch (Exception ex)
         {
