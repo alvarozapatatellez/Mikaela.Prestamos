@@ -24,7 +24,7 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Repository
             var ids = await _dbSet
                 .Include(r => r.TipoGestion)
                 .Include(r => r.GestionCobranza)
-                .Where(r => r.TipoGestion.Nombre == "Desembolso")
+                .Where(r => r.TipoGestion.Nombre == "Desembolso" && r.Resultado != "Pendiente")
                 .Select(r => r.GestionCobranza.PrestamoId)
                 .Distinct()
                 .ToListAsync(cancellationToken);
