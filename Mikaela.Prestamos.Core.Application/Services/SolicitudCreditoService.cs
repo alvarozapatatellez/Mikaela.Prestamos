@@ -551,11 +551,14 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 if (!request.ClienteId.HasValue || !request.PrestamoId.HasValue)
                     throw new InvalidOperationException("Renovación requiere cliente y préstamo anterior");
 
-                var prestamo = await _prestamoRepo.GetByIdAsync(request.PrestamoId.Value, cancellationToken)
+                var prestamo = await _prestamoRepo.GetWithPlanPagosAsync(request.PrestamoId.Value, cancellationToken)
                     ?? throw new InvalidOperationException("Préstamo a renovar no encontrado");
 
                 if (prestamo.ClienteId != request.ClienteId.Value)
                     throw new InvalidOperationException("El préstamo seleccionado no pertenece al cliente");
+
+                if (prestamo.Estado?.Nombre is not "Activo" and not "Mora")
+                    throw new InvalidOperationException("Solo se pueden renovar préstamos activos o en mora");
             }
             else if (!request.ClienteId.HasValue)
             {
@@ -592,11 +595,14 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 if (!clienteId.HasValue || !prestamoId.HasValue)
                     throw new InvalidOperationException("Renovación requiere cliente y préstamo anterior");
 
-                var prestamo = await _prestamoRepo.GetByIdAsync(prestamoId.Value, cancellationToken)
+                var prestamo = await _prestamoRepo.GetWithPlanPagosAsync(prestamoId.Value, cancellationToken)
                     ?? throw new InvalidOperationException("Préstamo a renovar no encontrado");
 
                 if (prestamo.ClienteId != clienteId.Value)
                     throw new InvalidOperationException("El préstamo seleccionado no pertenece al cliente");
+
+                if (prestamo.Estado?.Nombre is not "Activo" and not "Mora")
+                    throw new InvalidOperationException("Solo se pueden renovar préstamos activos o en mora");
             }
             else if (request.ClienteId.HasValue || solicitud.ClienteId.HasValue)
             {
@@ -870,8 +876,12 @@ namespace Mikaela.Prestamos.Core.Application.Services
 
         private static long CalcularTamanioBase64(string base64)
         {
-            var padding = base64.EndsWith("==") ? 2 : base64.EndsWith("=") ? 1 : 0;
-            return (base64.Length * 3 / 4) - padding;
+            var payload = base64;
+            if (payload.Contains(','))
+                payload = payload.Split(',')[1];
+
+            var padding = payload.EndsWith("==") ? 2 : payload.EndsWith("=") ? 1 : 0;
+            return (payload.Length * 3 / 4) - padding;
         }
 
         private static void ValidarDocumentos(List<SolicitudDocumentoDto>? documentos)

@@ -57,7 +57,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
 
             await _registroRepo.AddAsync(registro, cancellationToken);
 
-            if (tipoGestion.Nombre == "Desembolso" && gestion.Estado?.Nombre == "PendienteDesembolso")
+            if (tipoGestion.Nombre == "Desembolso" && gestion.Estado?.Nombre == "PendienteDesembolso" && request.Resultado != "Pendiente")
             {
                 var estadoAlDia = await _catalogoLookup.GetByNameAsync<EstadoGestionCobranza>("AlDía", cancellationToken);
                 gestion.EstadoId = estadoAlDia.Id;

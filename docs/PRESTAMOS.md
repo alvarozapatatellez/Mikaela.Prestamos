@@ -28,7 +28,7 @@ Administrar los préstamos vigentes: consultar estado, saldo, cuotas pendientes,
 | RF4 | Calcular mora e intereses de cuotas vencidas. |
 | RF5 | Mostrar historial de pagos asociados. |
 | RF6 | Generar estado de cuenta. |
-| RF7 | Refinanciar préstamo: crea solicitud de renovación vinculada al préstamo actual ✅ |
+| RF7 | ✅ Refinanciar préstamo: crea solicitud de renovación vinculada al préstamo actual; valida que el préstamo esté Activo/Mora y copia datos del cliente.
 
 ## 4. Flujo Principal
 
@@ -117,6 +117,6 @@ Ver [CONFIGURACION-PRESTAMOS.md §7.1](./CONFIGURACION-PRESTAMOS.md#71-ef-core-c
 
 ## 13. Próximos Pasos / Mejoras
 
-- Refinanciación.
+- [x] Refinanciación (validación de préstamo Activo/Mora y copia de datos del cliente).
 - Castigo de cartera.
 - Reporte de cartera vencida.

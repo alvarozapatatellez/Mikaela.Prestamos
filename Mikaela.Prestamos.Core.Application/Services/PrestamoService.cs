@@ -77,36 +77,53 @@ namespace Mikaela.Prestamos.Core.Application.Services
         {
             var prestamo = await _context.Prestamos
                 .Include(p => p.Cliente)
+                    .ThenInclude(c => c!.TipoDocumento)
                 .Include(p => p.TipoCuota)
+                .Include(p => p.Estado)
+                .Include(p => p.Moneda)
                 .FirstOrDefaultAsync(p => p.Id == prestamoId, cancellationToken);
 
             if (prestamo is null)
                 throw new InvalidOperationException("Préstamo no encontrado");
 
+            if (prestamo.Estado?.Nombre is not "Activo" and not "Mora")
+                throw new InvalidOperationException("Solo se pueden refinanciar préstamos activos o en mora");
+
+            var cliente = prestamo.Cliente ?? throw new InvalidOperationException("Cliente del préstamo no encontrado");
+            var tenantId = _tenantContext.TenantId ?? prestamo.TenantId;
             var estadoBorrador = await _catalogoLookup.GetByNameAsync<EstadoSolicitud>("Borrador", cancellationToken);
             var codigoSolicitud = await _consecutivoService.GenerarSiguienteParaEntidadAsync("SolicitudCredito", cancellationToken);
+            var diasVencimiento = await _reglaNegocioService.ObtenerValorAsync(cliente.ClasificacionId, "Solicitud", "DiasVencimiento", 7, cancellationToken);
 
             var solicitud = new SolicitudCredito
             {
-                TenantId = prestamo.TenantId,
+                TenantId = tenantId,
                 CodigoSolicitud = codigoSolicitud,
                 TipoOperacion = SolicitudCreditoTipoOperacion.Renovacion,
                 ClienteId = prestamo.ClienteId,
                 PrestamoId = prestamo.Id,
+                NombreSolicitante = cliente.NombreCompleto,
+                TipoDocumentoId = cliente.TipoDocumentoId,
+                NumeroDocumento = cliente.NumeroDocumento,
+                Direccion = cliente.Direccion,
+                Telefono = cliente.Telefono,
+                Email = cliente.Email,
                 MontoSolicitado = request.MontoSolicitado,
                 TipoCuotaId = request.TipoCuotaId,
                 Plazo = request.Plazo,
                 TasaInteres = request.TasaInteres,
+                TipoTasa = prestamo.TipoCuota?.DiasPeriodo == 30 ? 1 : 2,
+                MetodoInteres = request.MetodoInteres,
+                FrecuenciaPago = ObtenerFrecuenciaPagoDesdeDiasPeriodo(prestamo.TipoCuota?.DiasPeriodo),
                 MonedaId = request.MonedaId,
                 TipoPrestamoId = request.TipoPrestamoId,
-                MetodoInteres = request.MetodoInteres,
                 EstadoId = estadoBorrador.Id,
                 GestorId = prestamo.GestorId,
                 CreatedBy = userId,
             };
 
             _context.SolicitudesCredito.Add(solicitud);
-            await _context.SaveChangesAsync(cancellationToken);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             return new SolicitudCreditoDto
             {
@@ -114,15 +131,22 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 CodigoSolicitud = solicitud.CodigoSolicitud,
                 TipoOperacion = solicitud.TipoOperacion,
                 ClienteId = solicitud.ClienteId,
+                ClienteNombre = solicitud.NombreSolicitante,
+                ClienteDocumento = solicitud.NumeroDocumento,
                 PrestamoId = solicitud.PrestamoId,
                 MontoSolicitado = solicitud.MontoSolicitado,
                 TipoCuotaId = solicitud.TipoCuotaId,
                 Plazo = solicitud.Plazo,
                 TasaInteres = solicitud.TasaInteres,
+                TipoTasa = solicitud.TipoTasa,
+                MetodoInteres = solicitud.MetodoInteres,
+                FrecuenciaPago = solicitud.FrecuenciaPago,
                 MonedaId = solicitud.MonedaId,
                 TipoPrestamoId = solicitud.TipoPrestamoId,
-                MetodoInteres = solicitud.MetodoInteres,
                 EstadoId = solicitud.EstadoId,
+                EstadoNombre = estadoBorrador.Nombre,
+                GestorId = solicitud.GestorId,
+                CreatedAt = solicitud.CreatedAt,
             };
         }
 
@@ -477,6 +501,18 @@ namespace Mikaela.Prestamos.Core.Application.Services
                     CreatedAt = pg.CreatedAt,
                 }).ToList(),
                 CreatedAt = p.CreatedAt,
+            };
+        }
+
+        private static int? ObtenerFrecuenciaPagoDesdeDiasPeriodo(int? diasPeriodo)
+        {
+            return diasPeriodo switch
+            {
+                1 => 1,   // Diario
+                7 => 2,   // Semanal
+                15 => 3,  // Quincenal
+                30 => 4,  // Mensual
+                _ => null
             };
         }
     }

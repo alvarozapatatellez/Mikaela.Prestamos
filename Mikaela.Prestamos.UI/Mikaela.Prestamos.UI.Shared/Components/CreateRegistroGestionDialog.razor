@@ -42,15 +42,24 @@
                                Required="true"
                                RequiredError="La fecha es requerida" />
 
-                <MudText Typo="Typo.body2" Class="text-medium-emphasis mb-n2">
-                    ¿Qué pasó? Ej: "Cliente se comprometió a pagar el viernes", "No contestó", "Se entregó el desembolso".
-                </MudText>
-                <MudTextField @bind-Value="_resultado"
-                              Label="Resultado"
-                              Variant="Variant.Outlined"
-                              Required="true"
-                              RequiredError="Describa el resultado de la gestión"
-                              Placeholder="Ej: Cliente contactado, se compromete a pagar mañana" />
+                @if (!SoloDesembolso)
+                {
+                    <MudText Typo="Typo.body2" Class="text-medium-emphasis mb-n2">
+                        ¿Qué pasó? Ej: "Cliente se comprometió a pagar el viernes", "No contestó", "Se entregó el desembolso".
+                    </MudText>
+                    <MudTextField @bind-Value="_resultado"
+                                  Label="Resultado"
+                                  Variant="Variant.Outlined"
+                                  Required="true"
+                                  RequiredError="Describa el resultado de la gestión"
+                                  Placeholder="Ej: Cliente contactado, se compromete a pagar mañana" />
+                }
+                else
+                {
+                    <MudAlert Severity="Severity.Info" Dense="true">
+                        Al guardar se marcará el desembolso como completado y el préstamo pasará a estado "Al Día".
+                    </MudAlert>
+                }
 
                 <MudText Typo="Typo.body2" Class="text-medium-emphasis mb-n2">
                     Nombre de la persona con quien se habló (si aplica).
@@ -146,6 +155,12 @@
             ? todos.Where(t => t.Nombre == "Desembolso").ToList()
             : todos.Where(t => t.Nombre != "Desembolso").ToList();
         _model.GestionCobranzaId = GestionId;
+
+        if (SoloDesembolso && _tiposGestion.Count > 0)
+        {
+            _model.TipoGestionId = _tiposGestion.First().Id;
+            _resultado = "Completado";
+        }
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)

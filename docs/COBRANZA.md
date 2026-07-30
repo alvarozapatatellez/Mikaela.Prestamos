@@ -46,10 +46,10 @@ Gestionar el ciclo de vida completo del préstamo después de la aprobación: de
 
 === DESEMBOLSO (vía web) ===
 5. En la página `/cobranza`, el gestor o supervisor ve la cuenta en estado "PendienteDesembolso".
-6. Hace clic en "Nuevo Registro", selecciona tipo "Desembolso".
-7. Completa el formulario: fecha, resultado, notas, persona de contacto.
-8. Opcional: captura firma (SignaturePad), evidencia fotográfica (MudFileUpload) y GPS.
-9. Al guardar con un resultado distinto de "Pendiente", el sistema cambia automáticamente GestionCobranza a "AlDía".
+6. Hace clic en "Desembolsar" (icono de banco); se abre el diálogo de registro en modo desembolso.
+7. El tipo de gestión se fija automáticamente en "Desembolso" y el resultado en "Completado".
+8. Completa fecha, notas, persona de contacto y opcionalmente firma, evidencia fotográfica y GPS.
+9. Al guardar, el sistema cambia automáticamente GestionCobranza a "AlDía".
 
 === GESTIÓN DIARIA ===
 9. Gestor registra actividades: llamadas, visitas, mensajes.
