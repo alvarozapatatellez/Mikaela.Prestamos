@@ -73,7 +73,7 @@ Este directorio contiene los casos de uso, roadmaps y decisiones técnicas del p
 | 3.1 | Vencimiento automático de solicitudes (`Solicitud.DiasVencimiento`) | SOLICITUDES.md RF12 | ✅ |
 | 3.2 | Notificación de solicitud pendiente al crear | SOLICITUDES.md RF13 | ✅ |
 | 3.3 | Listado: resaltar solicitudes próximas a vencer/vencidas | SOLICITUDES.md RF14 | ✅ |
-| 3.4 | Captura y almacenamiento de fotos de cédula (pendiente definir estrategia de almacenamiento) | SOLICITUDES.md RF15 | 📋 Pendiente |
+| 3.4 | Captura y almacenamiento de fotos de cédula (cédula frontal, posterior, selfie) | SOLICITUDES.md RF15 | ✅ |
 | 3.5 | Crear/registrar los nuevos `ParametroGeneral` en seed | CONFIGURACION-PRESTAMOS.md §2.3 | ✅ |
 | 3.6 | Tasas de interés por clasificación (`TasasDisponibles` — select no editable) | CONFIGURACION-PRESTAMOS.md §2.5, SOLICITUDES.md RF16 | ✅ |
 
@@ -133,7 +133,7 @@ Este directorio contiene los casos de uso, roadmaps y decisiones técnicas del p
 ```
 FASE 1 ✅  Gestión + Cobranza + Rutas (completado)
 FASE 2 ✅  Simulador Avanzado de Crédito (completado)
-FASE 3 ✅  Vencimiento + Notificaciones + Tasas por Clasificación (completado, pendiente RF15 fotos)
+FASE 3 ✅  Vencimiento + Notificaciones + Tasas por Clasificación (completado)
 FASE 4 ✅  Pruebas web (flujo completo validado) + Cookie fix (pendiente)
 FASE 5 🔧  Gestión de Cartera (post-aprobación): 5.1–5.5 completados; 5.6 Plantillas de documentos en progreso (entidad ContratoTemplate + CRUD + RichTextEditor ✅; generador usa plantilla DB con fallback ✅; bienes reales ✅; preview/impresión/compartir ✅; PDF, recibo/solicitud e imágenes logo/firma postergados para después de garantizar flujos operativos)
 FASE 6 📋  Torre de Control

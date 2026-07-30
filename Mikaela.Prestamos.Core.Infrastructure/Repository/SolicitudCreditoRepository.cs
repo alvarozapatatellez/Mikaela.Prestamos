@@ -23,6 +23,7 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Repository
                 .Include(s => s.Prestamo)
                     .ThenInclude(p => p!.Contrato)
                 .Include(s => s.BienesGarantia)
+                .Include(s => s.Documentos)
                 .FirstOrDefaultAsync(s => s.Id == id, cancellationToken);
         }
 
@@ -38,6 +39,7 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Repository
                 .Include(s => s.Moneda)
                 .Include(s => s.Estado)
                 .Include(s => s.BienesGarantia)
+                .Include(s => s.Documentos)
                 .OrderByDescending(s => s.CreatedAt)
                 .ToListAsync(cancellationToken);
         }
@@ -54,6 +56,7 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Repository
                 .Include(s => s.Moneda)
                 .Include(s => s.Estado)
                 .Include(s => s.BienesGarantia)
+                .Include(s => s.Documentos)
                 .Where(predicate)
                 .OrderByDescending(s => s.CreatedAt)
                 .ToListAsync(cancellationToken);

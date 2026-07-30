@@ -22,6 +22,15 @@ namespace Mikaela.Prestamos.UI.Shared.Services
             var result = await _api.GetAsync<SolicitudPendienteResponse>($"solicitudescredito/pendientes-por-cliente/{clienteId}");
             return result;
         }
+
+        public Task<List<SolicitudDocumentoDto>> GetDocumentosAsync(Guid solicitudId) =>
+            _api.GetListAsync<SolicitudDocumentoDto>($"solicitudescredito/{solicitudId}/documentos");
+
+        public Task<SolicitudDocumentoDto?> SubirDocumentoAsync(Guid solicitudId, SubirSolicitudDocumentoRequest request) =>
+            _api.PostAsync<SolicitudDocumentoDto>($"solicitudescredito/{solicitudId}/documentos", request);
+
+        public Task<bool> EliminarDocumentoAsync(Guid documentoId) =>
+            _api.DeleteAsync($"solicitudescredito/documentos/{documentoId}");
     }
 }
 

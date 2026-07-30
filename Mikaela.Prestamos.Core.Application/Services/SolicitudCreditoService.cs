@@ -77,6 +77,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
             var tipoOperacion = request.TipoOperacion ?? SolicitudCreditoTipoOperacion.Nuevo;
 
             await ValidarDatosCreacionAsync(request, tipoOperacion, cancellationToken);
+            ValidarDocumentos(request.Documentos);
 
             var estadoBorrador = await _catalogoLookup.GetByNameAsync<EstadoSolicitud>("Borrador", cancellationToken);
             var codigo = await _consecutivoService.GenerarSiguienteParaEntidadAsync("SolicitudCredito", cancellationToken);
@@ -129,6 +130,16 @@ namespace Mikaela.Prestamos.Core.Application.Services
                     Condicion = b.Condicion,
                     CreatedBy = userId,
                 }).ToList(),
+                Documentos = request.Documentos?.Select(d => new SolicitudDocumento
+                {
+                    TenantId = tenantId,
+                    Tipo = d.Tipo,
+                    NombreArchivo = d.NombreArchivo,
+                    ContentType = d.ContentType,
+                    Base64Contenido = d.Base64Contenido,
+                    TamanioBytes = CalcularTamanioBase64(d.Base64Contenido),
+                    CreatedBy = userId,
+                }).ToList() ?? new List<SolicitudDocumento>(),
             };
 
             await _solicitudRepo.AddAsync(solicitud, cancellationToken);
@@ -156,6 +167,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
 
             var tipoOperacion = request.TipoOperacion ?? solicitud.TipoOperacion;
             await ValidarDatosActualizacionAsync(request, solicitud, tipoOperacion, cancellationToken);
+            ValidarDocumentos(request.Documentos);
 
             if (request.TipoOperacion is not null) solicitud.TipoOperacion = request.TipoOperacion;
             if (request.ClienteId.HasValue) solicitud.ClienteId = request.ClienteId.Value;
@@ -206,6 +218,25 @@ namespace Mikaela.Prestamos.Core.Application.Services
                         MarcaModelo = b.MarcaModelo,
                         ValorEstimado = b.ValorEstimado,
                         Condicion = b.Condicion,
+                        CreatedBy = _currentUser.UserId ?? "system",
+                    });
+                }
+            }
+
+            if (request.Documentos is not null)
+            {
+                solicitud.Documentos.Clear();
+                foreach (var d in request.Documentos)
+                {
+                    solicitud.Documentos.Add(new SolicitudDocumento
+                    {
+                        SolicitudCreditoId = solicitud.Id,
+                        TenantId = solicitud.TenantId,
+                        Tipo = d.Tipo,
+                        NombreArchivo = d.NombreArchivo,
+                        ContentType = d.ContentType,
+                        Base64Contenido = d.Base64Contenido,
+                        TamanioBytes = CalcularTamanioBase64(d.Base64Contenido),
                         CreatedBy = _currentUser.UserId ?? "system",
                     });
                 }
@@ -837,6 +868,33 @@ namespace Mikaela.Prestamos.Core.Application.Services
             return ContratoHtmlGenerator.Generar(modelo);
         }
 
+        private static long CalcularTamanioBase64(string base64)
+        {
+            var padding = base64.EndsWith("==") ? 2 : base64.EndsWith("=") ? 1 : 0;
+            return (base64.Length * 3 / 4) - padding;
+        }
+
+        private static void ValidarDocumentos(List<SolicitudDocumentoDto>? documentos)
+        {
+            if (documentos is null || documentos.Count == 0) return;
+
+            const long maxBytes = 2 * 1024 * 1024; // 2 MB
+            foreach (var d in documentos)
+            {
+                if (string.IsNullOrWhiteSpace(d.Tipo))
+                    throw new InvalidOperationException("El tipo de documento es requerido");
+
+                if (string.IsNullOrWhiteSpace(d.Base64Contenido))
+                    throw new InvalidOperationException("El contenido del documento es requerido");
+
+                if (!d.ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException($"El documento '{d.Tipo}' debe ser una imagen");
+
+                if (CalcularTamanioBase64(d.Base64Contenido) > maxBytes)
+                    throw new InvalidOperationException($"El documento '{d.Tipo}' excede el tamaño máximo de 2 MB");
+            }
+        }
+
         #endregion
 
         #region Mappers
@@ -899,6 +957,17 @@ namespace Mikaela.Prestamos.Core.Application.Services
                     MarcaModelo = b.MarcaModelo,
                     ValorEstimado = b.ValorEstimado,
                     Condicion = b.Condicion,
+                }).ToList(),
+                Documentos = s.Documentos.Select(d => new SolicitudDocumentoDto
+                {
+                    Id = d.Id,
+                    SolicitudCreditoId = d.SolicitudCreditoId,
+                    Tipo = d.Tipo,
+                    NombreArchivo = d.NombreArchivo,
+                    ContentType = d.ContentType,
+                    Base64Contenido = d.Base64Contenido,
+                    TamanioBytes = d.TamanioBytes,
+                    CreatedAt = d.CreatedAt,
                 }).ToList(),
                 MontoAprobado = s.MontoAprobado,
                 TipoCuotaAprobadoId = s.TipoCuotaAprobadoId,

@@ -57,6 +57,7 @@ namespace Mikaela.Prestamos.Core.Application.DTOs
         public string? FirmaBase64 { get; set; }
 
         public List<BienGarantiaDto> BienesGarantia { get; set; } = new();
+        public List<SolicitudDocumentoDto> Documentos { get; set; } = new();
         public decimal TotalBienesGarantia => BienesGarantia.Sum(b => b.ValorEstimado);
 
         public decimal? MontoAprobado { get; set; }
@@ -115,6 +116,7 @@ public class CreateSolicitudCreditoRequest
         public string? FirmaBase64 { get; set; }
 
         public List<BienGarantiaDto> BienesGarantia { get; set; } = new();
+        public List<SolicitudDocumentoDto> Documentos { get; set; } = new();
     }
 
     public class UpdateSolicitudCreditoRequest
@@ -159,6 +161,7 @@ public class CreateSolicitudCreditoRequest
         public string? FirmaBase64 { get; set; }
 
         public List<BienGarantiaDto>? BienesGarantia { get; set; }
+        public List<SolicitudDocumentoDto>? Documentos { get; set; }
     }
 
     public class AprobarSolicitudCreditoRequest

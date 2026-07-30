@@ -14,11 +14,13 @@ namespace Mikaela.Prestamos.Api.Controllers
     public class SolicitudesCreditoController : ControllerBase
     {
         private readonly ISolicitudCreditoService _solicitudService;
+        private readonly ISolicitudDocumentoService _documentoService;
         private readonly ICurrentUserService _currentUser;
 
-        public SolicitudesCreditoController(ISolicitudCreditoService solicitudService, ICurrentUserService currentUser)
+        public SolicitudesCreditoController(ISolicitudCreditoService solicitudService, ISolicitudDocumentoService documentoService, ICurrentUserService currentUser)
         {
             _solicitudService = solicitudService;
+            _documentoService = documentoService;
             _currentUser = currentUser;
         }
 
@@ -170,6 +172,39 @@ namespace Mikaela.Prestamos.Api.Controllers
                 tienePendiente = resultado is not null,
                 solicitud = resultado
             }));
+        }
+
+        [HttpGet("{id:guid}/documentos")]
+        [Authorize(Policy = Permissions.Solicitudes_Read)]
+        public async Task<IActionResult> GetDocumentos(Guid id, CancellationToken cancellationToken)
+        {
+            var documentos = await _documentoService.GetBySolicitudAsync(id, cancellationToken);
+            return Ok(ApiResponse<List<SolicitudDocumentoDto>>.Ok(documentos));
+        }
+
+        [HttpPost("{id:guid}/documentos")]
+        [Authorize(Policy = Permissions.Solicitudes_Update)]
+        public async Task<IActionResult> SubirDocumento(Guid id, [FromBody] SubirSolicitudDocumentoRequest request, CancellationToken cancellationToken)
+        {
+            try
+            {
+                var documento = await _documentoService.SubirAsync(id, request, cancellationToken);
+                return CreatedAtAction(nameof(GetDocumentos), new { id }, ApiResponse<SolicitudDocumentoDto>.Ok(documento, "Documento subido exitosamente"));
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(ApiResponse.Failure(ex.Message, HttpContext.TraceIdentifier));
+            }
+        }
+
+        [HttpDelete("documentos/{documentoId:guid}")]
+        [Authorize(Policy = Permissions.Solicitudes_Update)]
+        public async Task<IActionResult> EliminarDocumento(Guid documentoId, CancellationToken cancellationToken)
+        {
+            var eliminado = await _documentoService.EliminarAsync(documentoId, cancellationToken);
+            if (!eliminado)
+                return NotFound(ApiResponse.Failure("Documento no encontrado", HttpContext.TraceIdentifier));
+            return Ok(ApiResponse.Ok("Documento eliminado exitosamente"));
         }
     }
 }

@@ -14,6 +14,9 @@ namespace Mikaela.Prestamos.UI.Shared.Services
         Task<bool> CancelAsync(Guid id);
         Task<bool> AssignGestorAsync(Guid id, AsignarGestorRequest request);
         Task<SolicitudPendienteResponse?> TieneSolicitudPendienteAsync(Guid clienteId);
+        Task<List<SolicitudDocumentoDto>> GetDocumentosAsync(Guid solicitudId);
+        Task<SolicitudDocumentoDto?> SubirDocumentoAsync(Guid solicitudId, SubirSolicitudDocumentoRequest request);
+        Task<bool> EliminarDocumentoAsync(Guid documentoId);
     }
 
     public record SolicitudPendienteResponse(bool TienePendiente, SolicitudPendienteInfo? Solicitud);

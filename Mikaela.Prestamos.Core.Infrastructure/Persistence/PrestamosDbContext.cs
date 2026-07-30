@@ -53,6 +53,7 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence
         public DbSet<EntidadConsecutivo> EntidadesConsecutivo => Set<EntidadConsecutivo>();
         public DbSet<Consecutivo> Consecutivos => Set<Consecutivo>();
         public DbSet<SolicitudCredito> SolicitudesCredito => Set<SolicitudCredito>();
+        public DbSet<SolicitudDocumento> SolicitudesDocumentos => Set<SolicitudDocumento>();
         public DbSet<BienGarantia> BienesGarantia => Set<BienGarantia>();
         public DbSet<ReglaNegocioClasificacion> ReglasNegocioClasificacion => Set<ReglaNegocioClasificacion>();
         public DbSet<UserSupervisionAssignment> UserSupervisionAssignments => Set<UserSupervisionAssignment>();
@@ -388,6 +389,21 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence
                 entity.HasQueryFilter(e => e.TenantId == CurrentTenantId);
             });
 
+            modelBuilder.Entity<SolicitudDocumento>(entity =>
+            {
+                entity.HasKey(e => e.Id);
+                entity.Property(e => e.Tipo).HasMaxLength(50).IsRequired();
+                entity.Property(e => e.NombreArchivo).HasMaxLength(200).IsRequired();
+                entity.Property(e => e.ContentType).HasMaxLength(100).IsRequired();
+                entity.Property(e => e.Base64Contenido).HasColumnType("text").IsRequired();
+
+                entity.HasOne(e => e.SolicitudCredito).WithMany(s => s.Documentos).HasForeignKey(e => e.SolicitudCreditoId).OnDelete(DeleteBehavior.Cascade);
+
+                entity.HasIndex(e => e.TenantId);
+                entity.HasIndex(e => e.SolicitudCreditoId);
+                entity.HasQueryFilter(e => e.TenantId == CurrentTenantId);
+            });
+
             modelBuilder.Entity<ReglaNegocioClasificacion>(entity =>
             {
                 entity.HasKey(e => e.Id);
@@ -447,6 +463,8 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence
                 entity.Property(e => e.Nombre).HasMaxLength(200).IsRequired();
                 entity.Property(e => e.Descripcion).HasMaxLength(500);
                 entity.Property(e => e.TipoContrato).HasMaxLength(100).IsRequired();
+                entity.Property(e => e.TipoPlantilla).HasMaxLength(50).IsRequired();
+                entity.Property(e => e.ModuloAplicacion).HasMaxLength(50).IsRequired();
                 entity.Property(e => e.ContenidoPlantilla).HasColumnType("text").IsRequired();
 
                 entity.HasIndex(e => e.TenantId);

@@ -2731,6 +2731,81 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Migrations
                     b.ToTable("solicitudes_credito", "prestamos");
                 });
 
+            modelBuilder.Entity("Mikaela.Prestamos.Core.Domain.Entities.SolicitudDocumento", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Base64Contenido")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("base64contenido");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("content_type");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("created_by");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("NombreArchivo")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("nombre_archivo");
+
+                    b.Property<Guid>("SolicitudCreditoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("solicitud_credito_id");
+
+                    b.Property<long>("TamanioBytes")
+                        .HasColumnType("bigint")
+                        .HasColumnName("tamanio_bytes");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("tipo");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasColumnType("text")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id")
+                        .HasName("pk_solicitudes_documentos");
+
+                    b.HasIndex("SolicitudCreditoId")
+                        .HasDatabaseName("ix_solicitudes_documentos_solicitud_credito_id");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_solicitudes_documentos_tenant_id");
+
+                    b.ToTable("solicitudes_documentos", "prestamos");
+                });
+
             modelBuilder.Entity("Mikaela.Prestamos.Core.Domain.Entities.SolicitudPrestamo", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3483,6 +3558,18 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Migrations
                     b.Navigation("TipoPrestamo");
                 });
 
+            modelBuilder.Entity("Mikaela.Prestamos.Core.Domain.Entities.SolicitudDocumento", b =>
+                {
+                    b.HasOne("Mikaela.Prestamos.Core.Domain.Entities.SolicitudCredito", "SolicitudCredito")
+                        .WithMany("Documentos")
+                        .HasForeignKey("SolicitudCreditoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_solicitudes_documentos_solicitudes_credito_solicitud_credit");
+
+                    b.Navigation("SolicitudCredito");
+                });
+
             modelBuilder.Entity("Mikaela.Prestamos.Core.Domain.Entities.SolicitudPrestamo", b =>
                 {
                     b.HasOne("Mikaela.Prestamos.Core.Domain.Entities.Cliente", "Cliente")
@@ -3588,6 +3675,8 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Migrations
             modelBuilder.Entity("Mikaela.Prestamos.Core.Domain.Entities.SolicitudCredito", b =>
                 {
                     b.Navigation("BienesGarantia");
+
+                    b.Navigation("Documentos");
 
                     b.Navigation("Prestamo");
                 });

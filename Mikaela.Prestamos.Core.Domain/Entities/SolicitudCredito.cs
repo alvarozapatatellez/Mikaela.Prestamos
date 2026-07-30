@@ -58,6 +58,7 @@ namespace Mikaela.Prestamos.Core.Domain.Entities
         public string? FirmaBase64 { get; set; }
 
         public List<BienGarantia> BienesGarantia { get; set; } = new();
+        public List<SolicitudDocumento> Documentos { get; set; } = new();
 
         public decimal? MontoAprobado { get; set; }
         public Guid? TipoCuotaAprobadoId { get; set; }
