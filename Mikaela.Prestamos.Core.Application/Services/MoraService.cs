@@ -28,10 +28,19 @@ namespace Mikaela.Prestamos.Core.Application.Services
 
             if (vencidaId == Guid.Empty) return 0;
 
+            var estadosTerminales = new[] { "Pagado", "Cancelado", "Castigado", "Refinanciado" };
+            var estadosPrestamo = await _context.EstadosPrestamo
+                .IgnoreQueryFilters()
+                .Where(e => estadosTerminales.Contains(e.Nombre))
+                .Select(e => e.Id)
+                .ToListAsync(cancellationToken);
+
             var cuotasVencidas = await _context.PlanesPago
                 .IgnoreQueryFilters()
                 .Include(p => p.Prestamo).ThenInclude(p => p.Cliente)
-                .Where(p => p.EstadoCuotaId != pagadaId && p.FechaVencimiento < now)
+                .Where(p => p.EstadoCuotaId != pagadaId
+                    && p.FechaVencimiento < now
+                    && !estadosPrestamo.Contains(p.Prestamo.EstadoId))
                 .ToListAsync(cancellationToken);
 
             if (cuotasVencidas.Count == 0) return 0;

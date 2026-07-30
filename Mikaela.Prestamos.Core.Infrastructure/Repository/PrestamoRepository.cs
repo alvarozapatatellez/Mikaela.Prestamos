@@ -17,6 +17,8 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Repository
                 .Include(p => p.TipoPrestamo)
                 .Include(p => p.Estado)
                 .Include(p => p.Moneda)
+                .Include(p => p.GestionCobranza)
+                    .ThenInclude(g => g!.Estado)
                 .Include(p => p.PlanPagos)
                     .ThenInclude(pp => pp.EstadoCuota)
                 .FirstOrDefaultAsync(p => p.Id == id, cancellationToken);

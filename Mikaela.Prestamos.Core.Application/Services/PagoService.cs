@@ -54,11 +54,15 @@ namespace Mikaela.Prestamos.Core.Application.Services
             if (cuotasPendientes.Count == 0)
                 throw new InvalidOperationException("El préstamo no tiene cuotas pendientes");
 
+            var saldoPendienteAntes = cuotasPendientes.Sum(c =>
+                c.EstadoCuota.Nombre == "Parcial" ? (c.SaldoRestante ?? c.MontoCuota) : c.MontoCuota);
+
+            if (request.MontoPagado > saldoPendienteAntes)
+                throw new InvalidOperationException($"El monto pagado (C$ {request.MontoPagado:N2}) excede el saldo pendiente C$ {saldoPendienteAntes:N2}");
+
             using var transaction = await _unitOfWork.BeginTransactionAsync(cancellationToken);
             try
             {
-                var metodoPago = prestamo.PlanPagos.First().EstadoCuota; // not needed, just to ensure context loaded
-
                 var pago = new Pago
                 {
                     TenantId = _tenantContext.TenantId ?? throw new InvalidOperationException("TenantId no disponible"),
@@ -137,17 +141,34 @@ namespace Mikaela.Prestamos.Core.Application.Services
                     .Where(c => c.EstadoCuota.Nombre != "Pagada")
                     .Sum(c => c.SaldoRestante ?? c.MontoCuota);
 
-                if (prestamo.PlanPagos.All(c => c.EstadoCuota.Nombre == "Pagada"))
+                var tieneVencidas = prestamo.PlanPagos.Any(c => c.EstadoCuota.Nombre == "Vencida");
+                var todasPagadas = prestamo.PlanPagos.All(c => c.EstadoCuota.Nombre == "Pagada");
+
+                if (todasPagadas)
                 {
                     var estadoPagado = await _catalogoLookup.GetByNameAsync<EstadoPrestamo>("Pagado", cancellationToken);
                     prestamo.EstadoId = estadoPagado.Id;
                     prestamo.SaldoPendiente = 0;
                     prestamo.SaldoCapital = 0;
                 }
-                else if (prestamo.PlanPagos.Any(c => c.EstadoCuota.Nombre == "Vencida"))
+                else if (tieneVencidas)
                 {
                     var estadoMora = await _catalogoLookup.GetByNameAsync<EstadoPrestamo>("Mora", cancellationToken);
                     prestamo.EstadoId = estadoMora.Id;
+                }
+                else
+                {
+                    var estadoActivo = await _catalogoLookup.GetByNameAsync<EstadoPrestamo>("Activo", cancellationToken);
+                    prestamo.EstadoId = estadoActivo.Id;
+                }
+
+                if (prestamo.GestionCobranza is not null)
+                {
+                    var estadoGestionNombre = tieneVencidas ? "EnMora" : "AlDía";
+                    var estadoGestion = await _catalogoLookup.GetByNameAsync<EstadoGestionCobranza>(estadoGestionNombre, cancellationToken);
+                    prestamo.GestionCobranza.EstadoId = estadoGestion.Id;
+                    prestamo.GestionCobranza.UpdatedAt = DateTime.UtcNow;
+                    prestamo.GestionCobranza.UpdatedBy = usuario;
                 }
 
                 prestamo.UpdatedAt = DateTime.UtcNow;

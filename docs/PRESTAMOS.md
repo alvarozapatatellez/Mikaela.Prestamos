@@ -52,6 +52,7 @@ Administrar los préstamos vigentes: consultar estado, saldo, cuotas pendientes,
 - Los días de gracia antes de marcar mora se configuran en `ReglaNegocioClasificacion` (Categoría `Prestamo`, Clave `DiasGraciaMora`), con fallback a `ParametroGeneral.Prestamo.DiasGraciaMora`.
 - El préstamo puede estar: `Activo`, `Mora`, `Refinanciado`, `Cancelado`, `Castigado`.
 - Solo un gestor activo puede estar asignado.
+- La asignación/reasignación de gestor en un préstamo se propaga a la gestión de cobranza asociada.
 
 ## 6. Amortización
 

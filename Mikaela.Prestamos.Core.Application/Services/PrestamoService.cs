@@ -18,6 +18,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
         private readonly IUserSupervisionAssignmentRepository _supervisorRepo;
         private readonly ICatalogoLookup _catalogoLookup;
         private readonly IGestionCobranzaRepository _gestionCobranzaRepo;
+        private readonly IGestorCobranzaRepository _gestorCobranzaRepo;
         private readonly IUnitOfWork _unitOfWork;
         private readonly IContratoTemplateRepository _contratoTemplateRepo;
         private readonly ITenantContext _tenantContext;
@@ -30,6 +31,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
             IUserSupervisionAssignmentRepository supervisorRepo,
             ICatalogoLookup catalogoLookup,
             IGestionCobranzaRepository gestionCobranzaRepo,
+            IGestorCobranzaRepository gestorCobranzaRepo,
             IUnitOfWork unitOfWork,
             IContratoTemplateRepository contratoTemplateRepo,
             ITenantContext tenantContext,
@@ -41,6 +43,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
             _supervisorRepo = supervisorRepo;
             _catalogoLookup = catalogoLookup;
             _gestionCobranzaRepo = gestionCobranzaRepo;
+            _gestorCobranzaRepo = gestorCobranzaRepo;
             _unitOfWork = unitOfWork;
             _contratoTemplateRepo = contratoTemplateRepo;
             _tenantContext = tenantContext;
@@ -198,15 +201,26 @@ namespace Mikaela.Prestamos.Core.Application.Services
 
         public async Task<PrestamoDetalleDto?> AssignGestorAsync(Guid id, string gestorId, CancellationToken cancellationToken = default)
         {
-            var prestamo = await GetByIdAsync(id, cancellationToken);
+            var prestamo = await _context.Prestamos
+                .Include(p => p.GestionCobranza)
+                .FirstOrDefaultAsync(p => p.Id == id, cancellationToken);
             if (prestamo is null) return null;
 
-            var entity = await _context.Prestamos.FindAsync([id], cancellationToken);
-            if (entity is null) return null;
+            prestamo.GestorId = gestorId;
+            prestamo.UpdatedAt = DateTime.UtcNow;
 
-            entity.GestorId = gestorId;
-            entity.UpdatedAt = DateTime.UtcNow;
-            await _context.SaveChangesAsync(cancellationToken);
+            if (prestamo.GestionCobranza is not null)
+            {
+                var gestor = await _gestorCobranzaRepo.GetAllAsync(g => g.AuthUserId == gestorId, cancellationToken);
+                var gestorCobranza = gestor.FirstOrDefault();
+                prestamo.GestionCobranza.GestorId = gestorId;
+                prestamo.GestionCobranza.GestorNombre = gestorCobranza?.NombreCompleto ?? gestorId;
+                prestamo.GestionCobranza.GestorCobranzaId = gestorCobranza?.Id;
+                prestamo.GestionCobranza.UpdatedAt = DateTime.UtcNow;
+            }
+
+            _context.Prestamos.Update(prestamo);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             return await GetByIdAsync(id, cancellationToken);
         }

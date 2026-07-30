@@ -104,7 +104,8 @@ Gestionar el ciclo de vida completo del préstamo después de la aprobación: de
 - Al registrar un desembolso (tipo "Desembolso") con resultado distinto de "Pendiente", la gestión pasa automáticamente a "AlDía".
 - Un gestor sin permiso `Cobranza.ReadAll` solo ve cuentas asignadas a él o a sus subordinados; las cuentas sin gestor solo son visibles para usuarios con `Cobranza.ReadAll`.
 - El botón cancelar solo se muestra cuando el estado es "PendienteDesembolso".
-- La mora se activa automáticamente cuando una cuota del plan de pagos vence sin pago registrado.
+- La mora se activa automáticamente cuando una cuota del plan de pagos vence sin pago registrado; solo se evalúan préstamos no terminales (no Pagado/Cancelado/Castigado/Refinanciado).
+- Al reasignar gestor en una gestión de cobranza, el cambio se propaga al préstamo asociado. Al reasignar en un préstamo o solicitud, se propaga a la gestión de cobranza cuando existe.
 
 ### Origen de los Cobros (Plan de Pagos)
 

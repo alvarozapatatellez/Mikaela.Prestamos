@@ -522,6 +522,32 @@ namespace Mikaela.Prestamos.Core.Application.Services
             solicitud.GestorId = gestorId;
             solicitud.UpdatedAt = DateTime.UtcNow;
             _solicitudRepo.Update(solicitud);
+
+            if (solicitud.PrestamoId.HasValue)
+            {
+                var prestamo = await _prestamoRepo.GetByIdAsync(solicitud.PrestamoId.Value, cancellationToken);
+                if (prestamo is not null)
+                {
+                    prestamo.GestorId = gestorId;
+                    prestamo.UpdatedAt = DateTime.UtcNow;
+                    _prestamoRepo.Update(prestamo);
+
+                    var gestiones = await _gestionCobranzaRepo.GetByPrestamoAsync(prestamo.Id, cancellationToken);
+                    var gestion = gestiones.FirstOrDefault();
+                    if (gestion is not null)
+                    {
+                        var gestor = await _gestorCobranzaRepo.GetAllAsync(g => g.AuthUserId == gestorId, cancellationToken);
+                        var gestorCobranza = gestor.FirstOrDefault();
+                        gestion.GestorId = gestorId;
+                        gestion.GestorNombre = gestorCobranza?.NombreCompleto ?? gestorId;
+                        gestion.GestorCobranzaId = gestorCobranza?.Id;
+                        gestion.FechaAsignacion = DateTime.UtcNow;
+                        gestion.UpdatedAt = DateTime.UtcNow;
+                        _gestionCobranzaRepo.Update(gestion);
+                    }
+                }
+            }
+
             await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             return MapToDto(solicitud);

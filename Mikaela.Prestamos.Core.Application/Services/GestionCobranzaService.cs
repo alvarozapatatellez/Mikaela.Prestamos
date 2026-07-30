@@ -146,6 +146,15 @@ namespace Mikaela.Prestamos.Core.Application.Services
             gestion.UpdatedAt = DateTime.UtcNow;
             gestion.UpdatedBy = _currentUser.UserId;
 
+            var prestamo = await _prestamoRepo.GetByIdAsync(gestion.PrestamoId, cancellationToken);
+            if (prestamo is not null)
+            {
+                prestamo.GestorId = request.GestorId;
+                prestamo.UpdatedAt = DateTime.UtcNow;
+                prestamo.UpdatedBy = _currentUser.UserId;
+                _prestamoRepo.Update(prestamo);
+            }
+
             _gestionRepo.Update(gestion);
             await _unitOfWork.SaveChangesAsync(cancellationToken);
 

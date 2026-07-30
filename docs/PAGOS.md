@@ -25,10 +25,10 @@ Registrar y consultar los pagos realizados por los clientes a sus préstamos, di
 | RF1 | Listar pagos del tenant con filtros por fecha, cliente, préstamo. |
 | RF2 | Registrar pago seleccionando préstamo, fecha, monto y moneda. |
 | RF3 | Aplicar pago automáticamente a cuotas vencidas primero (capital + intereses + mora). |
-| RF4 | Permitir pago parcial o total.
+| RF4 | ✅ Permitir pago parcial o total; rechaza pagos que excedan el saldo pendiente.
 | RF5 | Generar recibo de pago.
 | RF6 | Anular pago con motivo (solo usuarios autorizados). |
-| RF7 | Validar que el préstamo esté vigente.
+| RF7 | ✅ Validar que el préstamo esté vigente; al pagar se actualiza el estado del préstamo y la gestión de cobranza (Activo/AlDía, Mora/EnMora o Pagado).
 
 ## 4. Flujo Principal
 
@@ -46,6 +46,11 @@ Registrar y consultar los pagos realizados por los clientes a sus préstamos, di
 - El pago se aplica primero a mora, luego intereses, luego capital.
 - Si el monto es menor a la cuota, se registra pago parcial.
 - Una cuota se marca como pagada cuando el capital + intereses + mora están cubiertos.
+- No se permite un monto superior al saldo pendiente total (rechazo explícito).
+- Al registrar el pago se recalcula el estado del préstamo:
+  - Todas las cuotas pagadas → `Pagado`.
+  - Algunas cuotas vencidas → `Mora` y la gestión pasa a `EnMora`.
+  - Sin cuotas vencidas y no todas pagadas → `Activo` y la gestión pasa a `AlDía` (si estaba en mora se corrige).
 - La anulación revierte la distribución y recalcula saldo.
 
 ## 6. API Endpoints
@@ -81,6 +86,8 @@ Registrar y consultar los pagos realizados por los clientes a sus préstamos, di
 - [x] Lista pagos con filtros.
 - [x] Registra pago y distribuye correctamente.
 - [x] Actualiza saldo del préstamo.
+- [x] Rechaza pagos que excedan el saldo pendiente.
+- [x] Actualiza estado del préstamo y la gestión de cobranza tras el pago.
 - [x] Genera recibo.
 - [x] Funciona en web y MAUI.
 
