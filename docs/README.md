@@ -28,6 +28,7 @@ Este directorio contiene los casos de uso, roadmaps y decisiones técnicas del p
 | **Completado** | Implementado y verificado. |
 | **En progreso** | Implementación parcial; tiene elementos pendientes dentro del documento. |
 | **PENDIENTE** | Aún no se ha comenzado la implementación. |
+| **Postergado** | Se acordó dejar para después de consolidar los flujos operativos principales. |
 
 ## Estrategia General: Web primero, luego MAUI
 
@@ -95,9 +96,9 @@ Este directorio contiene los casos de uso, roadmaps y decisiones técnicas del p
 | 5.5 | Refinanciación: nueva solicitud vinculada al préstamo actual cuando no puede pagar | SOLICITUDES.md | ✅ |
 | 5.6 | Plantillas de documentos: entidad ContratoTemplate, editor RichText (Quill.js), placeholders {{...}}, seed de plantilla por defecto | PLANTILLAS-DOCUMENTOS.md | ✅ |
 | 5.6.1 | Plantillas: generador usa plantilla DB, bienes reales, preview/impresión/compartir | PLANTILLAS-DOCUMENTOS.md | ✅ |
-| 5.6.2 | Plantillas: generación PDF | PLANTILLAS-DOCUMENTOS.md | 🔜 |
-| 5.6.3 | Plantillas: plantillas para Recibo y Solicitud | PLANTILLAS-DOCUMENTOS.md | 🔜 |
-| 5.6.4 | Plantillas: logo y firma como imágenes | PLANTILLAS-DOCUMENTOS.md | 🔜 |
+| 5.6.2 | Plantillas: generación PDF | PLANTILLAS-DOCUMENTOS.md | 📋 Postergado |
+| 5.6.3 | Plantillas: plantillas para Recibo y Solicitud | PLANTILLAS-DOCUMENTOS.md | 📋 Postergado |
+| 5.6.4 | Plantillas: logo y firma como imágenes | PLANTILLAS-DOCUMENTOS.md | 📋 Postergado |
 
 ### 📋 FASE 6 — Torre de Control (PENDIENTE)
 
@@ -134,7 +135,7 @@ FASE 1 ✅  Gestión + Cobranza + Rutas (completado)
 FASE 2 ✅  Simulador Avanzado de Crédito (completado)
 FASE 3 ✅  Vencimiento + Notificaciones + Tasas por Clasificación (completado, pendiente RF15 fotos)
 FASE 4 ✅  Pruebas web (flujo completo validado) + Cookie fix (pendiente)
-FASE 5 🔧  Gestión de Cartera (post-aprobación): 5.1–5.5 completados; 5.6 Plantillas de documentos en progreso (entidad ContratoTemplate + CRUD + RichTextEditor ✅; generador usa plantilla DB con fallback ✅; bienes reales ✅; preview/impresión/compartir ✅; pendiente: PDF, recibo/solicitud, imágenes logo/firma)
+FASE 5 🔧  Gestión de Cartera (post-aprobación): 5.1–5.5 completados; 5.6 Plantillas de documentos en progreso (entidad ContratoTemplate + CRUD + RichTextEditor ✅; generador usa plantilla DB con fallback ✅; bienes reales ✅; preview/impresión/compartir ✅; PDF, recibo/solicitud e imágenes logo/firma postergados para después de garantizar flujos operativos)
 FASE 6 📋  Torre de Control
 FASE 7 📋  MAUI Offline-First
 FASE 8 📋  Rutas de Cobro Dinámicas (en diseño)

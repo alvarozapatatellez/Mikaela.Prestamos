@@ -218,6 +218,8 @@ Los "cobros" no son una entidad aparte: **surgen del `PlanPago` generado al apro
   - Preview/impresión/compartir de Contrato y Plan de Pagos en `PrestamoDetalleDialog` ✅
 
 ### Pendiente fuera de FASE 5 (ver PLANTILLAS-DOCUMENTOS.md)
+> Postergado: generación de PDF, plantillas de Recibo/Solicitud e imágenes logo/firma se harán después de consolidar flujos operativos.
+
 - Generación de PDF desde HTML
 - Plantillas para Recibo de Desembolso y Solicitud de Crédito
 - Inserción de logo de la empresa y firma como imágenes en el documento

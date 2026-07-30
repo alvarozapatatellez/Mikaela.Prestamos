@@ -173,7 +173,9 @@ Se implementó un **RichTextEditor WYSIWYG** basado en Quill.js v1.3.7 integrado
 
 ## 10. Pendiente para Futuras Iteraciones
 
-### Pendientes inmediatos (continuación FASE 5.6)
+> **Nota de prioridad**: todo lo relacionado con generación de PDF, reportes e impresión de imágenes se posterga para después de garantizar los flujos operativos principales (solicitudes, préstamos, cobranza, rutas, MAUI). Se conserva en este documento como referencia para no perder el norte.
+
+### Postergados (PDF, reportes e imágenes)
 - [ ] Generación de PDF desde la plantilla HTML (QuestPDF / PuppeteerSharp)
 - [ ] Plantillas para Recibo de Desembolso y Solicitud de Crédito
 - [ ] Inserción de logo de la empresa y firma como imágenes en el documento
