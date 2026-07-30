@@ -172,7 +172,6 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 }
 
                 prestamo.UpdatedAt = DateTime.UtcNow;
-                _prestamoRepo.Update(prestamo);
                 await _unitOfWork.SaveChangesAsync(cancellationToken);
                 await _unitOfWork.CommitAsync(transaction, cancellationToken);
 

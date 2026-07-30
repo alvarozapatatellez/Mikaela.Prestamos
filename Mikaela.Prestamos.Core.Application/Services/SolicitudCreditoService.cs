@@ -243,7 +243,6 @@ namespace Mikaela.Prestamos.Core.Application.Services
             }
 
             solicitud.UpdatedAt = DateTime.UtcNow;
-            _solicitudRepo.Update(solicitud);
 
             string? advertencia = null;
             if (await VincularClienteExistentePorDocumentoAsync(solicitud, cancellationToken))
@@ -276,7 +275,6 @@ namespace Mikaela.Prestamos.Core.Application.Services
             solicitud.EstadoId = estadoRevision.Id;
             solicitud.UpdatedAt = DateTime.UtcNow;
 
-            _solicitudRepo.Update(solicitud);
             await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             var dto = MapToDto(solicitud);
@@ -380,7 +378,6 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 {
                     prestamoAnterior.EstadoId = estadoRefinanciado.Id;
                     prestamoAnterior.UpdatedAt = DateTime.UtcNow;
-                    _prestamoRepo.Update(prestamoAnterior);
                 }
 
                 var numeroContrato = !string.IsNullOrEmpty(request.NumeroContrato)
@@ -459,7 +456,6 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 solicitud.AprobadoPor = userId;
                 solicitud.PrestamoId = prestamo.Id;
                 solicitud.UpdatedAt = DateTime.UtcNow;
-                _solicitudRepo.Update(solicitud);
 
                 await _unitOfWork.SaveChangesAsync(cancellationToken);
                 await _unitOfWork.CommitAsync(transaction, cancellationToken);
@@ -492,7 +488,6 @@ namespace Mikaela.Prestamos.Core.Application.Services
             solicitud.MotivoRechazo = motivo;
             solicitud.UpdatedAt = DateTime.UtcNow;
 
-            _solicitudRepo.Update(solicitud);
             await _unitOfWork.SaveChangesAsync(cancellationToken);
             return true;
         }
@@ -509,7 +504,6 @@ namespace Mikaela.Prestamos.Core.Application.Services
             solicitud.EstadoId = estadoCancelado.Id;
             solicitud.UpdatedAt = DateTime.UtcNow;
 
-            _solicitudRepo.Update(solicitud);
             await _unitOfWork.SaveChangesAsync(cancellationToken);
             return true;
         }
@@ -521,7 +515,6 @@ namespace Mikaela.Prestamos.Core.Application.Services
 
             solicitud.GestorId = gestorId;
             solicitud.UpdatedAt = DateTime.UtcNow;
-            _solicitudRepo.Update(solicitud);
 
             if (solicitud.PrestamoId.HasValue)
             {
@@ -530,7 +523,6 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 {
                     prestamo.GestorId = gestorId;
                     prestamo.UpdatedAt = DateTime.UtcNow;
-                    _prestamoRepo.Update(prestamo);
 
                     var gestiones = await _gestionCobranzaRepo.GetByPrestamoAsync(prestamo.Id, cancellationToken);
                     var gestion = gestiones.FirstOrDefault();
@@ -543,7 +535,6 @@ namespace Mikaela.Prestamos.Core.Application.Services
                         gestion.GestorCobranzaId = gestorCobranza?.Id;
                         gestion.FechaAsignacion = DateTime.UtcNow;
                         gestion.UpdatedAt = DateTime.UtcNow;
-                        _gestionCobranzaRepo.Update(gestion);
                     }
                 }
             }

@@ -63,7 +63,6 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 gestion.EstadoId = estadoAlDia.Id;
                 gestion.UpdatedAt = DateTime.UtcNow;
                 gestion.UpdatedBy = _currentUser.UserId;
-                _gestionRepo.Update(gestion);
             }
 
             await _unitOfWork.SaveChangesAsync(cancellationToken);

@@ -105,7 +105,6 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 solicitud.Ubicacion = request.Latitud.ToPoint(request.Longitud);
 
             solicitud.UpdatedAt = DateTime.UtcNow;
-            _solicitudRepo.Update(solicitud);
             await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             return MapToDto(solicitud);
@@ -123,7 +122,6 @@ namespace Mikaela.Prestamos.Core.Application.Services
             solicitud.EstadoId = estadoRevision.Id;
             solicitud.UpdatedAt = DateTime.UtcNow;
 
-            _solicitudRepo.Update(solicitud);
             await _unitOfWork.SaveChangesAsync(cancellationToken);
             return true;
         }
@@ -142,7 +140,6 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 var estadoAprobado = await _catalogoLookup.GetByNameAsync<EstadoSolicitud>("Aprobado", cancellationToken);
                 solicitud.EstadoId = estadoAprobado.Id;
                 solicitud.UpdatedAt = DateTime.UtcNow;
-                _solicitudRepo.Update(solicitud);
 
                 var estadoActivo = await _catalogoLookup.GetByNameAsync<EstadoPrestamo>("Activo", cancellationToken);
                 var estadoPendiente = await _catalogoLookup.GetByNameAsync<EstadoCuota>("Pendiente", cancellationToken);
@@ -224,7 +221,6 @@ namespace Mikaela.Prestamos.Core.Application.Services
             solicitud.Descripcion = motivo;
             solicitud.UpdatedAt = DateTime.UtcNow;
 
-            _solicitudRepo.Update(solicitud);
             await _unitOfWork.SaveChangesAsync(cancellationToken);
             return true;
         }
@@ -241,7 +237,6 @@ namespace Mikaela.Prestamos.Core.Application.Services
             solicitud.EstadoId = estadoCancelado.Id;
             solicitud.UpdatedAt = DateTime.UtcNow;
 
-            _solicitudRepo.Update(solicitud);
             await _unitOfWork.SaveChangesAsync(cancellationToken);
             return true;
         }
@@ -253,7 +248,6 @@ namespace Mikaela.Prestamos.Core.Application.Services
 
             solicitud.GestorId = gestorId;
             solicitud.UpdatedAt = DateTime.UtcNow;
-            _solicitudRepo.Update(solicitud);
             await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             return MapToDto(solicitud);
