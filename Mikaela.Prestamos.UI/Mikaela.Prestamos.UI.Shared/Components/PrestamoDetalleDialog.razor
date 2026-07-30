@@ -206,7 +206,7 @@
         var options = new DialogOptions { MaxWidth = MaxWidth.Small };
         var dialog = await DialogService.ShowAsync<MudMessageBox>("Confirmar", parameters, options);
         var result = await dialog.Result;
-        if (result.Canceled || result.Data is not bool confirmed || !confirmed)
+        if (result is null || result.Canceled || result.Data is not bool confirmed || !confirmed)
             return;
 
         _isLoading = true;
@@ -246,7 +246,7 @@
         var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true };
         var dialog = await DialogService.ShowAsync<RefinanciarDialog>("Refinanciar Préstamo", parameters, options);
         var result = await dialog.Result;
-        if (result.Canceled || result.Data is not CrearRefinanciacionRequest request)
+        if (result is null || result.Canceled || result.Data is not CrearRefinanciacionRequest request)
             return;
 
         _isLoading = true;

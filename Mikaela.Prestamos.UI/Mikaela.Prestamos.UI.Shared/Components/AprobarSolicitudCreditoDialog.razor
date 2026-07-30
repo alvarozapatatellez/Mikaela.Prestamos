@@ -91,7 +91,7 @@
     {
         if (firstRender)
         {
-            _form?.Validate();
+            _ = _form?.ValidateAsync();
             StateHasChanged();
         }
     }

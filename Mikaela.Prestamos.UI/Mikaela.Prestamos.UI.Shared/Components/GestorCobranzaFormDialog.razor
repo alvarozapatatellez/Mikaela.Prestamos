@@ -45,7 +45,7 @@
                                           Placeholder="usuario"
                                            Required="true"
                                            RequiredError="El correo es requerido"
-                                           Validation="ValidateEmail"
+                                            Validation="new Func<string?, string?>(ValidateEmail)"
                                            Immediate="true"
                                            Style="flex: 1;" />
                             <MudText Typo="Typo.body1" Class="ml-1">@_emailDomainDisplay</MudText>

@@ -189,7 +189,7 @@
         var options = new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true };
         var dialog = await DialogService.ShowAsync<SolicitudCreditoFormDialog>("Nueva Solicitud de Crédito", options);
         var result = await dialog.Result;
-        if (!result.Canceled && result.Data is CreateSolicitudCreditoRequest request)
+        if (result is not null && !result.Canceled && result.Data is CreateSolicitudCreditoRequest request)
         {
             await EjecutarAccion(
                 async () => await SolicitudService.CreateAsync(request),
@@ -207,7 +207,7 @@
         var options = new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true };
         var dialog = await DialogService.ShowAsync<SolicitudCreditoFormDialog>("Editar Solicitud de Crédito", parameters, options);
         var result = await dialog.Result;
-        if (!result.Canceled)
+        if (result is not null && !result.Canceled)
         {
             await LoadData();
         }
@@ -222,7 +222,7 @@
         };
         var options = new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true };
         var dialog = await DialogService.ShowAsync<SolicitudCreditoFormDialog>("Revisar Solicitud de Crédito", parameters, options);
-        await dialog.Result;
+        _ = await dialog.Result;
     }
 
     private async Task SubmitSolicitud(SolicitudCreditoDto item)
@@ -238,7 +238,7 @@
         var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true };
         var dialog = await DialogService.ShowAsync<AprobarSolicitudCreditoDialog>("Aprobar Solicitud", parameters, options);
         var result = await dialog.Result;
-        if (!result.Canceled && result.Data is AprobarSolicitudCreditoRequest request)
+        if (result is not null && !result.Canceled && result.Data is AprobarSolicitudCreditoRequest request)
         {
             await EjecutarAccion(
                 async () => await SolicitudService.ApproveAsync(item.Id, request),
@@ -263,7 +263,7 @@
         var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true };
         var dialog = await DialogService.ShowAsync<AsignarGestorDialog>("Asignar Gestor", parameters, options);
         var result = await dialog.Result;
-        if (!result.Canceled && result.Data is AsignarGestorRequest request)
+        if (result is not null && !result.Canceled && result.Data is AsignarGestorRequest request)
         {
             await EjecutarAccion(
                 async () => await SolicitudService.AssignGestorAsync(item.Id, request),

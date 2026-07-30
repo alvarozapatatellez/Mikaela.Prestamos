@@ -108,11 +108,11 @@
                     Adjunte una foto como evidencia de la gestión (opcional).
                 </MudText>
                 <MudFileUpload T="IBrowserFile" FilesChanged="@(file => OnEvidenciaChanged(file))">
-                    <FileUploadInfo>
+                    <CustomContent>
                         <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.CameraAlt">
                             @(_evidenciaBase64 is not null ? "Foto seleccionada" : "Seleccionar foto")
                         </MudButton>
-                    </FileUploadInfo>
+                    </CustomContent>
                 </MudFileUpload>
                 @if (_evidenciaBase64 is not null)
                 {
@@ -167,7 +167,7 @@
     {
         if (firstRender)
         {
-            _form?.Validate();
+            _ = _form?.ValidateAsync();
         }
     }
 

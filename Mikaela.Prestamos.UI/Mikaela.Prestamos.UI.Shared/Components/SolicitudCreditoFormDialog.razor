@@ -69,7 +69,7 @@
                     @if (_esClienteExistente)
                     {
                         <MudSelect T="Guid?" Value="_model.ClienteId"
-                                   ValueChanged="@((Guid? v) => { _model.ClienteId = v; _form?.Validate(); VerificarSolicitudPendiente(v).ConfigureAwait(false); })"
+                                    ValueChanged="@((Guid? v) => { _model.ClienteId = v; _ = _form?.ValidateAsync(); VerificarSolicitudPendiente(v).ConfigureAwait(false); })"
                                    Label="Cliente"
                                    Variant="Variant.Outlined"
                                    Required="true"
@@ -513,14 +513,14 @@
                                             }
                                             else if (!_soloLectura)
                                             {
-                                                <MudFileUpload T="IBrowserFile" Accept=".jpg,.jpeg,.png" FilesChanged="(f) => OnFileSelected(f, tipo.Tipo)">
-                                                    <ActivatorContent>
-                                                        <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small" FullWidth="true">
-                                                            <MudIcon Icon="@Icons.Material.Filled.Upload" Size="Size.Small" Class="mr-1" />
-                                                            Subir foto
-                                                        </MudButton>
-                                                    </ActivatorContent>
-                                                </MudFileUpload>
+                                            <MudFileUpload T="IBrowserFile" Accept=".jpg,.jpeg,.png" FilesChanged="(f) => OnFileSelected(f, tipo.Tipo)">
+                                                <CustomContent>
+                                                    <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small" FullWidth="true">
+                                                        <MudIcon Icon="@Icons.Material.Filled.Upload" Size="Size.Small" Class="mr-1" />
+                                                        Subir foto
+                                                    </MudButton>
+                                                </CustomContent>
+                                            </MudFileUpload>
                                             }
                                             else
                                             {
@@ -789,7 +789,7 @@
     {
         _tipoPrestamoId = tipoPrestamoId;
         _model.TasaInteres = _tasasDisponibles.Count > 0 ? _tasasDisponibles.First() : 0;
-        _form?.Validate();
+        _ = _form?.ValidateAsync();
         StateHasChanged();
     }
 
@@ -798,7 +798,7 @@
         _model.MonedaId = monedaId;
         var moneda = _monedas?.FirstOrDefault(m => m.Id == monedaId);
         _simboloMoneda = moneda?.Simbolo ?? moneda?.Codigo ?? "$";
-        _form?.Validate();
+        _ = _form?.ValidateAsync();
         StateHasChanged();
     }
 
@@ -820,7 +820,7 @@
         var options = new DialogOptions { MaxWidth = MaxWidth.Large, FullWidth = true };
         var dialog = await DialogService.ShowAsync<SimuladorCreditoDialog>("Simulador de Crédito", parameters, options);
         var result = await dialog.Result;
-        if (!result.Canceled && result.Data is ResultadoSimulacion simulacion)
+        if (result is not null && !result.Canceled && result.Data is ResultadoSimulacion simulacion)
         {
             _simulacionAplicada = simulacion;
             _model.MontoSolicitado = simulacion.MontoPrestamo;
@@ -944,7 +944,7 @@
         }
         await CargarTasasDisponiblesAsync(clasificacionId);
         await VerificarSolicitudPendiente(clienteId);
-        _form?.Validate();
+        _ = _form?.ValidateAsync();
         StateHasChanged();
     }
 
@@ -971,7 +971,7 @@
     {
         if (_form is not null)
         {
-            await _form.Validate();
+            await _form.ValidateAsync();
             if (!_form.IsValid) return;
         }
 

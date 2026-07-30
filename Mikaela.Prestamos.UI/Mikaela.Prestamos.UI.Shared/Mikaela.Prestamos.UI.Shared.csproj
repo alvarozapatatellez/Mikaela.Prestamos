@@ -4,6 +4,7 @@
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <NoWarn>$(NoWarn);MUD0002;CS8602;CS8604</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>
