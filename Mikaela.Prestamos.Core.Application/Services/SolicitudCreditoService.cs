@@ -132,9 +132,18 @@ namespace Mikaela.Prestamos.Core.Application.Services
             };
 
             await _solicitudRepo.AddAsync(solicitud, cancellationToken);
+
+            string? advertencia = null;
+            if (await VincularClienteExistentePorDocumentoAsync(solicitud, cancellationToken))
+            {
+                advertencia = $"Se vinculó la solicitud al cliente existente con documento {solicitud.NumeroDocumento}.";
+            }
+
             await _unitOfWork.SaveChangesAsync(cancellationToken);
 
-            return MapToDto(solicitud);
+            var dto = MapToDto(solicitud);
+            dto.MensajeAdvertencia = advertencia;
+            return dto;
         }
 
         public async Task<SolicitudCreditoDto?> UpdateAsync(Guid id, UpdateSolicitudCreditoRequest request, CancellationToken cancellationToken = default)
@@ -204,9 +213,18 @@ namespace Mikaela.Prestamos.Core.Application.Services
 
             solicitud.UpdatedAt = DateTime.UtcNow;
             _solicitudRepo.Update(solicitud);
+
+            string? advertencia = null;
+            if (await VincularClienteExistentePorDocumentoAsync(solicitud, cancellationToken))
+            {
+                advertencia = $"Se vinculó la solicitud al cliente existente con documento {solicitud.NumeroDocumento}.";
+            }
+
             await _unitOfWork.SaveChangesAsync(cancellationToken);
 
-            return MapToDto(solicitud);
+            var dto = MapToDto(solicitud);
+            dto.MensajeAdvertencia = advertencia;
+            return dto;
         }
 
         public async Task<SolicitudCreditoDto?> SubmitAsync(Guid id, CancellationToken cancellationToken = default)
@@ -217,13 +235,22 @@ namespace Mikaela.Prestamos.Core.Application.Services
             if (solicitud.Estado.Nombre != "Borrador")
                 throw new InvalidOperationException("Solo se puede enviar a revisión solicitudes en estado Borrador");
 
+            string? advertencia = null;
+            if (await VincularClienteExistentePorDocumentoAsync(solicitud, cancellationToken))
+            {
+                advertencia = $"Se vinculó la solicitud al cliente existente con documento {solicitud.NumeroDocumento}.";
+            }
+
             var estadoRevision = await _catalogoLookup.GetByNameAsync<EstadoSolicitud>("EnRevisión", cancellationToken);
             solicitud.EstadoId = estadoRevision.Id;
             solicitud.UpdatedAt = DateTime.UtcNow;
 
             _solicitudRepo.Update(solicitud);
             await _unitOfWork.SaveChangesAsync(cancellationToken);
-            return MapToDto(solicitud);
+
+            var dto = MapToDto(solicitud);
+            dto.MensajeAdvertencia = advertencia;
+            return dto;
         }
 
         public async Task<PrestamoResultDto?> ApproveAsync(Guid id, AprobarSolicitudCreditoRequest request, string userId, CancellationToken cancellationToken = default)
@@ -247,6 +274,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
             try
             {
                 Cliente cliente;
+                bool clienteVinculadoExistente = false;
                 Prestamo? prestamoAnterior = null;
 
                 if (solicitud.TipoOperacion == SolicitudCreditoTipoOperacion.Renovacion)
@@ -256,7 +284,9 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 }
                 else
                 {
-                    cliente = await ObtenerOCrearClienteAsync(solicitud, userId, cancellationToken);
+                    var resolucion = await ObtenerOCrearClienteAsync(solicitud, userId, cancellationToken);
+                    cliente = resolucion.Cliente;
+                    clienteVinculadoExistente = resolucion.VinculadoExistente;
                 }
 
                 var estadoAprobado = await _catalogoLookup.GetByNameAsync<EstadoSolicitud>("Aprobado", cancellationToken);
@@ -404,7 +434,12 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 await _unitOfWork.CommitAsync(transaction, cancellationToken);
 
                 prestamo = await _prestamoRepo.GetWithPlanPagosAsync(prestamo.Id, cancellationToken);
-                return MapToPrestamoResult(prestamo!);
+                var resultado = MapToPrestamoResult(prestamo!);
+                if (clienteVinculadoExistente)
+                {
+                    resultado.MensajeAdvertencia = $"Se vinculó el préstamo al cliente existente con documento {cliente.NumeroDocumento}.";
+                }
+                return resultado;
             }
             catch
             {
@@ -656,17 +691,45 @@ namespace Mikaela.Prestamos.Core.Application.Services
             return prestamoAnterior;
         }
 
-        private async Task<Cliente> ObtenerOCrearClienteAsync(SolicitudCredito solicitud, string userId, CancellationToken cancellationToken)
+        private async Task<bool> VincularClienteExistentePorDocumentoAsync(SolicitudCredito solicitud, CancellationToken cancellationToken)
+        {
+            if (solicitud.ClienteId.HasValue || !solicitud.TipoDocumentoId.HasValue || string.IsNullOrWhiteSpace(solicitud.NumeroDocumento))
+                return false;
+
+            var existente = await _clienteRepo.GetByDocumentoAsync(
+                solicitud.TipoDocumentoId.Value,
+                solicitud.NumeroDocumento,
+                cancellationToken);
+
+            if (existente is null) return false;
+
+            solicitud.ClienteId = existente.Id;
+            return true;
+        }
+
+        private record ClienteResolucionResult(Cliente Cliente, bool VinculadoExistente);
+
+        private async Task<ClienteResolucionResult> ObtenerOCrearClienteAsync(SolicitudCredito solicitud, string userId, CancellationToken cancellationToken)
         {
             if (solicitud.ClienteId.HasValue)
             {
-                return await _clienteRepo.GetByIdAsync(solicitud.ClienteId.Value, cancellationToken)
+                var clienteExistente = await _clienteRepo.GetByIdAsync(solicitud.ClienteId.Value, cancellationToken)
                     ?? throw new InvalidOperationException("Cliente no encontrado");
+                return new ClienteResolucionResult(clienteExistente, false);
+            }
+
+            if (!string.IsNullOrWhiteSpace(solicitud.NumeroDocumento) && solicitud.TipoDocumentoId.HasValue)
+            {
+                var existente = await _clienteRepo.GetByDocumentoAsync(solicitud.TipoDocumentoId.Value, solicitud.NumeroDocumento, cancellationToken);
+                if (existente is not null)
+                {
+                    solicitud.ClienteId = existente.Id;
+                    return new ClienteResolucionResult(existente, true);
+                }
             }
 
             var tipoNatural = await _catalogoLookup.GetByNameAsync<TipoPersona>("Natural", cancellationToken);
             var tenantId = _tenantContext.TenantId ?? throw new InvalidOperationException("Tenant no disponible");
-            var codigoCliente = await _consecutivoService.GenerarSiguienteParaEntidadAsync("Cliente", cancellationToken);
 
             var cliente = new Cliente
             {
@@ -684,9 +747,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
             };
 
             await _clienteRepo.AddAsync(cliente, cancellationToken);
-            await _unitOfWork.SaveChangesAsync(cancellationToken);
-
-            return cliente;
+            return new ClienteResolucionResult(cliente, false);
         }
 
         #endregion

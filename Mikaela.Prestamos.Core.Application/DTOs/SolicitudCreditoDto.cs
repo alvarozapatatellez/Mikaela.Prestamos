@@ -68,10 +68,12 @@ namespace Mikaela.Prestamos.Core.Application.DTOs
         public string? AprobadoPor { get; set; }
         public string? MotivoRechazo { get; set; }
 
-        public DateTime CreatedAt { get; set; }
-    }
+    public DateTime CreatedAt { get; set; }
 
-    public class CreateSolicitudCreditoRequest
+    public string? MensajeAdvertencia { get; set; }
+}
+
+public class CreateSolicitudCreditoRequest
     {
         public string? TipoOperacion { get; set; }
         public Guid? ClienteId { get; set; }
