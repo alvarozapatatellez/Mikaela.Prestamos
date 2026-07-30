@@ -36,5 +36,10 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Repository
         {
             await _context.Set<T>().AddRangeAsync(entities, cancellationToken);
         }
+
+        public void RemoveRange<T>(IEnumerable<T> entities) where T : class
+        {
+            _context.Set<T>().RemoveRange(entities);
+        }
     }
 }

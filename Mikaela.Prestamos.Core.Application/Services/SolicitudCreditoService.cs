@@ -205,11 +205,13 @@ namespace Mikaela.Prestamos.Core.Application.Services
 
             if (request.BienesGarantia is not null)
             {
-                solicitud.BienesGarantia.Clear();
+                _unitOfWork.RemoveRange(solicitud.BienesGarantia);
+
+                var nuevos = new List<BienGarantia>();
                 var item = 1;
                 foreach (var b in request.BienesGarantia)
                 {
-                    solicitud.BienesGarantia.Add(new BienGarantia
+                    nuevos.Add(new BienGarantia
                     {
                         SolicitudCreditoId = solicitud.Id,
                         Item = item++,
@@ -221,25 +223,25 @@ namespace Mikaela.Prestamos.Core.Application.Services
                         CreatedBy = _currentUser.UserId ?? "system",
                     });
                 }
+                await _unitOfWork.AddRangeAsync(nuevos, cancellationToken);
             }
 
             if (request.Documentos is not null)
             {
-                solicitud.Documentos.Clear();
-                foreach (var d in request.Documentos)
+                _unitOfWork.RemoveRange(solicitud.Documentos);
+
+                var nuevosDocs = request.Documentos.Select(d => new SolicitudDocumento
                 {
-                    solicitud.Documentos.Add(new SolicitudDocumento
-                    {
-                        SolicitudCreditoId = solicitud.Id,
-                        TenantId = solicitud.TenantId,
-                        Tipo = d.Tipo,
-                        NombreArchivo = d.NombreArchivo,
-                        ContentType = d.ContentType,
-                        Base64Contenido = d.Base64Contenido,
-                        TamanioBytes = CalcularTamanioBase64(d.Base64Contenido),
-                        CreatedBy = _currentUser.UserId ?? "system",
-                    });
-                }
+                    SolicitudCreditoId = solicitud.Id,
+                    TenantId = solicitud.TenantId,
+                    Tipo = d.Tipo,
+                    NombreArchivo = d.NombreArchivo,
+                    ContentType = d.ContentType,
+                    Base64Contenido = d.Base64Contenido,
+                    TamanioBytes = CalcularTamanioBase64(d.Base64Contenido),
+                    CreatedBy = _currentUser.UserId ?? "system",
+                }).ToList();
+                await _unitOfWork.AddRangeAsync(nuevosDocs, cancellationToken);
             }
 
             solicitud.UpdatedAt = DateTime.UtcNow;

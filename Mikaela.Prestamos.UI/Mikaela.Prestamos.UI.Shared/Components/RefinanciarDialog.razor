@@ -60,7 +60,8 @@
                 </MudSelect>
                 <MudSelect @bind-Value="_metodoInteres"
                            Label="Método de Interés"
-                           Variant="Variant.Outlined">
+                           Variant="Variant.Outlined"
+                           ToStringFunc="@GetMetodoInteresNombre">
                     <MudSelectItem Value="1">Francés</MudSelectItem>
                     <MudSelectItem Value="2">Alemán</MudSelectItem>
                     <MudSelectItem Value="3">Americano</MudSelectItem>
@@ -117,6 +118,16 @@
             Snackbar.Add($"Error al cargar catálogos: {ex.Message}", Severity.Error);
         }
     }
+
+    private string GetMetodoInteresNombre(int? value) => value switch
+    {
+        1 => "Francés",
+        2 => "Alemán",
+        3 => "Americano",
+        4 => "Flat",
+        5 => "Solo Interés",
+        _ => "",
+    };
 
     private void Cancel() => MudDialog.Cancel();
 

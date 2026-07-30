@@ -195,4 +195,4 @@ Ver [CONFIGURACION-PRESTAMOS.md §7.1](./CONFIGURACION-PRESTAMOS.md#71-ef-core-c
 - [ ] Adjuntar documentos adicionales a la solicitud.
 - [ ] Flujo de aprobación por múltiples niveles según monto.
 - [ ] Score crediticio interno.
-- [ ] Refinanciación: crear solicitud vinculada a préstamo activo/en mora.
+- [x] Refinanciación: crear solicitud vinculada a préstamo activo/en mora.

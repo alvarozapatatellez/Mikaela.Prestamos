@@ -542,7 +542,13 @@
         <MudButton Variant="Variant.Text" Color="Color.Default" OnClick="Cancel">Cancelar</MudButton>
         @if (!SoloLectura)
         {
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(!_formValid)" OnClick="Save">@_textoGuardar</MudButton>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(!_formValid || _isLoading)" OnClick="Save">
+                @if (_isLoading)
+                {
+                    <MudProgressCircular Class="mr-2" Size="Size.Small" Indeterminate="true" />
+                }
+                @_textoGuardar
+            </MudButton>
         }
     </DialogActions>
 </MudDialog>
@@ -554,6 +560,7 @@
 
     private MudForm? _form;
     private bool _formValid;
+    private bool _isLoading;
     private string _tipoOperacion = "Nuevo";
     private bool _esClienteExistente;
     private Guid? _selectedClienteId;
@@ -1094,15 +1101,23 @@
                     Documentos = _model.Documentos.ToList(),
                 };
 
-            var updated = await SolicitudService.UpdateAsync(SolicitudExistente.Id, updateRequest);
-            if (updated is not null)
+            try
             {
-                Snackbar.Add("Solicitud actualizada exitosamente", Severity.Success);
-                MudDialog.Close(DialogResult.Ok(true));
+                _isLoading = true;
+                var updated = await SolicitudService.UpdateAsync(SolicitudExistente.Id, updateRequest);
+                if (updated is not null)
+                {
+                    Snackbar.Add("Solicitud actualizada exitosamente", Severity.Success);
+                    MudDialog.Close(DialogResult.Ok(true));
+                }
+                else
+                {
+                    Snackbar.Add("No se pudo actualizar la solicitud", Severity.Error);
+                }
             }
-            else
+            finally
             {
-                Snackbar.Add("No se pudo actualizar la solicitud", Severity.Error);
+                _isLoading = false;
             }
         }
     }
