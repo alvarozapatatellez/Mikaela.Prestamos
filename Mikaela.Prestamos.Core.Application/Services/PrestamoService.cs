@@ -497,7 +497,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
                     EstadoCuotaId = pp.EstadoCuotaId,
                     EstadoCuotaNombre = pp.EstadoCuota?.Nombre ?? string.Empty,
                 }).ToList(),
-                UltimosPagos = p.Pagos.Select(pg => new PagoDto
+                UltimosPagos = p.Pagos.OrderByDescending(pg => pg.FechaPago).Select(pg => new PagoDto
                 {
                     Id = pg.Id,
                     PrestamoId = pg.PrestamoId,

@@ -77,68 +77,90 @@ Este directorio contiene los casos de uso, roadmaps y decisiones técnicas del p
 | 3.5 | Crear/registrar los nuevos `ParametroGeneral` en seed | CONFIGURACION-PRESTAMOS.md §2.3 | ✅ |
 | 3.6 | Tasas de interés por clasificación (`TasasDisponibles` — select no editable) | CONFIGURACION-PRESTAMOS.md §2.5, SOLICITUDES.md RF16 | ✅ |
 
-### 🔧 FASE 4 — Pruebas y Cookie
+### 🔧 FASE 4 — Pruebas (COMPLETADA)
 
 | # | Tarea | Documento | Estado |
 |---|-------|-----------|--------|
-| 4.1 | Probar UI web completa (login → solicitud → aprobación) | SOLICITUDES.md | ✅ Flujo validado |
-| 4.2 | ~~Recrear DB de Prestamos (nuevas entidades)~~ | — | ✅ No aplica: se eliminó la validación de techo `TasaDefecto`; `TasasDisponibles` gobierna las tasas. |
-| 4.3 | Resolver problema de cookie grande (access_token JWT ~5KB) | — | 🔜 |
+| 4.1 | Probar UI web completa (login → solicitud → aprobación → desembolso → pago) | SOLICITUDES.md | ✅ Flujo parcial: solicitud→aprobación→desembolso OK; pagos pendiente UI |
+| 4.2 | ~~Recrear DB de Prestamos (nuevas entidades)~~ | — | ✅ No aplica |
 
-### 🔧 FASE 5 — Gestión de Cartera (post-aprobación) (EN PROGRESO)
-
-| # | Tarea | Documento | Estado |
-|---|-------|-----------|--------|
-| 5.1 | Al aprobar solicitud: auto-crear RegistroGestion ("Desembolso pendiente") + AgendaGestion en FechaDesembolso + generar PlanPago y Contrato | COBRANZA.md | ✅ |
-| 5.2 | Diálogo "Nuevo Registro de Gestión" con firma digital, evidencia fotográfica y GPS; transición automática PendienteDesembolso → AlDía al registrar desembolso | COBRANZA.md | ✅ |
-| 5.3 | Dashboard de Cobranza con métricas (cuentas por estado, gestiones del día, desembolsos pendientes) | COBRANZA.md | ✅ |
-| 5.4 | Mora automática: background service que detecta cuotas vencidas y cambia estado GestionCobranza a EnMora y Prestamo a Mora | COBRANZA.md | ✅ |
-| 5.5 | Refinanciación: nueva solicitud vinculada al préstamo actual cuando no puede pagar | SOLICITUDES.md | ✅ |
-| 5.6 | Plantillas de documentos: entidad ContratoTemplate, editor RichText (Quill.js), placeholders {{...}}, seed de plantilla por defecto | PLANTILLAS-DOCUMENTOS.md | ✅ |
-| 5.6.1 | Plantillas: generador usa plantilla DB, bienes reales, preview/impresión/compartir | PLANTILLAS-DOCUMENTOS.md | ✅ |
-| 5.6.2 | Plantillas: generación PDF | PLANTILLAS-DOCUMENTOS.md | 📋 Postergado |
-| 5.6.3 | Plantillas: plantillas para Recibo y Solicitud | PLANTILLAS-DOCUMENTOS.md | 📋 Postergado |
-| 5.6.4 | Plantillas: logo y firma como imágenes | PLANTILLAS-DOCUMENTOS.md | 📋 Postergado |
-
-### 📋 FASE 6 — Torre de Control (PENDIENTE)
+### 🔧 FASE 5 — Gestión de Cartera (post-aprobación) (COMPLETADA)
 
 | # | Tarea | Documento | Estado |
 |---|-------|-----------|--------|
-| 6.1 | Mapa con clientes + visitas activas | TORRE-CONTROL.md | 🔜 |
-| 6.2 | Dashboard de supervisión en tiempo real | TORRE-CONTROL.md | 🔜 |
-| 6.3 | Alertas y reportes | TORRE-CONTROL.md | 🔜 |
+| 5.1 | Al aprobar solicitud: auto-crear RegistroGestion + AgendaGestion + PlanPago + Contrato | COBRANZA.md | ✅ |
+| 5.2 | Diálogo "Nuevo Registro de Gestión" con firma digital, evidencia fotográfica y GPS | COBRANZA.md | ✅ |
+| 5.3 | Dashboard de Cobranza con métricas | COBRANZA.md | ✅ |
+| 5.4 | Mora automática (background service) | COBRANZA.md | ✅ |
+| 5.5 | Refinanciación | SOLICITUDES.md | ✅ |
+| 5.6 | Plantillas de documentos (ContratoTemplate, RichText, placeholders) | PLANTILLAS-DOCUMENTOS.md | ✅ |
+| 5.6.1 | Plantillas: generador, bienes reales, preview/impresión/compartir | PLANTILLAS-DOCUMENTOS.md | ✅ |
 
-### 📋 FASE 7 — MAUI Offline-First (PENDIENTE)
+### 🚀 FASE 6 — Pagos UI
 
 | # | Tarea | Documento | Estado |
 |---|-------|-----------|--------|
-| 7.1 | Fase 1 MAUI: Visitas Offline + GPS + Geocerca | ROADMAP-MAUI-TORRE-CONTROL.md | 🔜 |
-| 7.2 | Validar rendering de Cobranza y Rutas en MAUI | — | 🔜 |
-| 7.3 | Sincronización SQLite ↔ API | ROADMAP-MAUI-TORRE-CONTROL.md | 🔜 |
+| 6.1 | UI de registro de pagos (grid de préstamos, diálogo con Cuotas/Pagar/Historial, botón Pagar en cuota vigente, pago parcial) | PAGOS.md | ✅ |
+| 6.2 | Recibo de pago (vista previa/impresión) | PAGOS.md | 🔜 |
+| 6.3 | Anulación de pagos con motivo | PAGOS.md | 🔜 |
+| 6.4 | Historial de pagos por préstamo/cliente | PAGOS.md | ✅ |
 
-### 📋 FASE 8 — Rutas de Cobro Dinámicas (EN DISEÑO)
+### 🚀 FASE 7 — Rutas de Cobro Dinámicas
 
 | # | Tarea | Documento | Estado |
-|---|---|-------|-----------|--------|
-| 8.1 | Ciclo de vida de visita con GPS, geocerca y duración | RUTAS-COBRO-DINAMICO.md | 🔜 |
-| 8.2 | Generador automático de rutas desde cuotas vencidas/próximas | RUTAS-COBRO-DINAMICO.md | 🔜 |
-| 8.3 | Registro de pago dentro de la visita | RUTAS-COBRO-DINAMICO.md | 🔜 |
-| 8.4 | Torre de Control: mapa, alertas y estadísticas de visitas | RUTAS-COBRO-DINAMICO.md | 🔜 |
-| 8.5 | MAUI offline-first para ejecución de rutas | RUTAS-COBRO-DINAMICO.md | 🔜 |
+|---|-------|-----------|--------|
+| 7.1 | Ciclo de vida de visita con GPS, geocerca y duración | RUTAS-COBRO-DINAMICO.md | 🔜 |
+| 7.2 | Generador automático de rutas desde cuotas vencidas/próximas | RUTAS-COBRO-DINAMICO.md | 🔜 |
+| 7.3 | Registro de pago dentro de la visita | RUTAS-COBRO-DINAMICO.md | 🔜 |
+| 7.4 | MAUI offline-first para ejecución de rutas | RUTAS-COBRO-DINAMICO.md | 🔜 |
+
+### 🚀 FASE 8 — Torre de Control
+
+| # | Tarea | Documento | Estado |
+|---|-------|-----------|--------|
+| 8.1 | Mapa con clientes + visitas activas | TORRE-CONTROL.md | 🔜 |
+| 8.2 | Dashboard de supervisión en tiempo real | TORRE-CONTROL.md | 🔜 |
+| 8.3 | Alertas y reportes | TORRE-CONTROL.md | 🔜 |
+| 8.4 | Mapa, alertas y estadísticas de visitas (integración Rutas) | RUTAS-COBRO-DINAMICO.md | 🔜 |
+
+### 🚀 FASE 9 — MAUI Offline-First
+
+| # | Tarea | Documento | Estado |
+|---|-------|-----------|--------|
+| 9.1 | Fase 1 MAUI: Visitas Offline + GPS + Geocerca | ROADMAP-MAUI-TORRE-CONTROL.md | 🔜 |
+| 9.2 | Validar rendering de Cobranza y Rutas en MAUI | — | 🔜 |
+| 9.3 | Sincronización SQLite ↔ API | ROADMAP-MAUI-TORRE-CONTROL.md | 🔜 |
+
+### 🚀 FASE 10 — Plantillas (PDF, Recibo, Solicitud, imágenes)
+
+| # | Tarea | Documento | Estado |
+|---|-------|-----------|--------|
+| 10.1 | Plantillas: generación PDF | PLANTILLAS-DOCUMENTOS.md | 📋 |
+| 10.2 | Plantillas: plantillas para Recibo y Solicitud | PLANTILLAS-DOCUMENTOS.md | 📋 |
+| 10.3 | Plantillas: logo y firma como imágenes | PLANTILLAS-DOCUMENTOS.md | 📋 |
+
+### 🚀 FASE 11 — Optimizaciones
+
+| # | Tarea | Documento | Estado |
+|---|-------|-----------|--------|
+| 11.1 | Resolver problema de cookie grande (access_token JWT ~5KB) | — | 📋 |
 
 ---
 
 ## Resumen Rápido
 
 ```
-FASE 1 ✅  Gestión + Cobranza + Rutas (completado)
-FASE 2 ✅  Simulador Avanzado de Crédito (completado)
-FASE 3 ✅  Vencimiento + Notificaciones + Tasas por Clasificación (completado)
-FASE 4 ✅  Pruebas web (flujo completo validado) + Cookie fix (pendiente)
-FASE 5 🔧  Gestión de Cartera (post-aprobación): 5.1–5.5 completados; 5.6 Plantillas de documentos en progreso (entidad ContratoTemplate + CRUD + RichTextEditor ✅; generador usa plantilla DB con fallback ✅; bienes reales ✅; preview/impresión/compartir ✅; PDF, recibo/solicitud e imágenes logo/firma postergados para después de garantizar flujos operativos)
-FASE 6 📋  Torre de Control
-FASE 7 📋  MAUI Offline-First
-FASE 8 📋  Rutas de Cobro Dinámicas (en diseño)
+FASE 1  ✅  Gestión + Cobranza + Rutas
+FASE 2  ✅  Simulador Avanzado de Crédito
+FASE 3  ✅  Vencimiento + Notificaciones + Tasas por Clasificación
+FASE 4  ✅  Pruebas web (flujo parcial: solicitud→aprobación→desembolso OK)
+FASE 5  ✅  Gestión de Cartera (post-aprobación) + Refinanciación + Plantillas (sin PDF)
+FASE 6  🔜  Pagos UI (6.1 y 6.4 ✅; 6.2 recibo y 6.3 anulación pendientes) → siguiente: FASE 7
+FASE 7  🚀  Rutas de Cobro Dinámicas
+FASE 8  🚀  Torre de Control
+FASE 9  🚀  MAUI Offline-First
+FASE 10 📋  Plantillas PDF / Recibo / Solicitud / imágenes
+FASE 11 📋  Cookie fix (optimización)
 ```
 
 > **Regla:** Completar una fase antes de pasar a la siguiente. Cada fase puede tener tareas paralelas dentro de ella, pero no mezclar fases.

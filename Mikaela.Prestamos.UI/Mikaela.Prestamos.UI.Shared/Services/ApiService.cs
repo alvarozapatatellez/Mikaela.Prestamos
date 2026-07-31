@@ -17,7 +17,8 @@ namespace Mikaela.Prestamos.UI.Shared.Services
         public async Task<T?> GetAsync<T>(string endpoint)
         {
             var response = await _http.GetAsync($"api/proxy/{endpoint}");
-            response.EnsureSuccessStatusCode();
+            if (!response.IsSuccessStatusCode)
+                return default;
             var wrapper = await response.Content.ReadFromJsonAsync<ApiResponse<T>>(_json);
             return wrapper is not null ? wrapper.Data : default;
         }
@@ -25,7 +26,8 @@ namespace Mikaela.Prestamos.UI.Shared.Services
         public async Task<List<T>> GetListAsync<T>(string endpoint)
         {
             var response = await _http.GetAsync($"api/proxy/{endpoint}");
-            response.EnsureSuccessStatusCode();
+            if (!response.IsSuccessStatusCode)
+                return [];
             var content = await response.Content.ReadAsStringAsync();
 
             // Try the expected ApiResponse<List<T>> wrapper first.
@@ -50,27 +52,49 @@ namespace Mikaela.Prestamos.UI.Shared.Services
         public async Task<T?> PostAsync<T>(string endpoint, object data)
         {
             var response = await _http.PostAsJsonAsync($"api/proxy/{endpoint}", data);
-            response.EnsureSuccessStatusCode();
-            var wrapper = await response.Content.ReadFromJsonAsync<ApiResponse<T>>(_json);
-            if (wrapper is not null && !wrapper.Success && !string.IsNullOrEmpty(wrapper.Error))
-                throw new InvalidOperationException(wrapper.Error);
-            return wrapper is not null ? wrapper.Data : default;
+            return await HandleWriteAsync<T>(response);
         }
 
         public async Task<T?> PutAsync<T>(string endpoint, object data)
         {
             var response = await _http.PutAsJsonAsync($"api/proxy/{endpoint}", data);
-            response.EnsureSuccessStatusCode();
-            var wrapper = await response.Content.ReadFromJsonAsync<ApiResponse<T>>(_json);
-            if (wrapper is not null && !wrapper.Success && !string.IsNullOrEmpty(wrapper.Error))
-                throw new InvalidOperationException(wrapper.Error);
-            return wrapper is not null ? wrapper.Data : default;
+            return await HandleWriteAsync<T>(response);
         }
 
         public async Task<bool> DeleteAsync(string endpoint)
         {
             var response = await _http.DeleteAsync($"api/proxy/{endpoint}");
             return response.IsSuccessStatusCode;
+        }
+
+        private static async Task<T?> HandleWriteAsync<T>(HttpResponseMessage response)
+        {
+            var content = await response.Content.ReadAsStringAsync();
+
+            if (!response.IsSuccessStatusCode)
+            {
+                var error = ExtractError(content) ?? $"Error HTTP {(int)response.StatusCode}";
+                throw new InvalidOperationException(error);
+            }
+
+            var wrapper = JsonSerializer.Deserialize<ApiResponse<T>>(content, _json);
+            if (wrapper is not null && !wrapper.Success && !string.IsNullOrEmpty(wrapper.Error))
+                throw new InvalidOperationException(wrapper.Error);
+            return wrapper is not null ? wrapper.Data : default;
+        }
+
+        private static string? ExtractError(string content)
+        {
+            try
+            {
+                using var doc = JsonDocument.Parse(content);
+                if (doc.RootElement.TryGetProperty("error", out var error) && error.ValueKind == JsonValueKind.String)
+                    return error.GetString();
+            }
+            catch (JsonException)
+            {
+            }
+            return null;
         }
 
         private class ApiResponse<T>

@@ -42,7 +42,9 @@ namespace Mikaela.Prestamos.UI.Web.Controllers
                 var request = await BuildRequestAsync(method, path);
                 var response = await SendWithRefreshAsync(request);
                 var responseBody = await response.Content.ReadAsStringAsync();
-                return Content(responseBody, response.Content.Headers.ContentType?.ToString() ?? "application/json");
+                var result = Content(responseBody, response.Content.Headers.ContentType?.ToString() ?? "application/json");
+                result.StatusCode = (int)response.StatusCode;
+                return result;
             }
             catch (HttpRequestException)
             {

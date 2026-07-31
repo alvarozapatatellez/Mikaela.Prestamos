@@ -79,6 +79,7 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence
             ]);
 
             SeedCatalog(db.MetodosPago, tenantId, [
+                new() { Nombre = "Efectivo", Descripcion = "Pago en efectivo" },
                 new() { Nombre = "Ventanilla", Descripcion = "Pago en ventanilla física" },
                 new() { Nombre = "Transferencia", Descripcion = "Transferencia bancaria" },
                 new() { Nombre = "Minuta", Descripcion = "Depósito por minuta" },

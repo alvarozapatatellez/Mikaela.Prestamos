@@ -69,7 +69,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
                     PrestamoId = request.PrestamoId,
                     MontoPagado = request.MontoPagado,
                     MonedaId = request.MonedaId,
-                    FechaPago = request.FechaPago,
+                    FechaPago = request.FechaPago.ToUniversalTime(),
                     MetodoPagoId = request.MetodoPagoId,
                     NumeroTransaccion = request.NumeroTransaccion,
                     Banco = request.Banco,
@@ -139,7 +139,9 @@ namespace Mikaela.Prestamos.Core.Application.Services
 
                 prestamo.SaldoPendiente = prestamo.PlanPagos
                     .Where(c => c.EstadoCuota.Nombre != "Pagada")
-                    .Sum(c => c.SaldoRestante ?? c.MontoCuota);
+                    .Sum(c => c.EstadoCuota.Nombre == "Parcial"
+                        ? (c.SaldoRestante ?? c.MontoCuota)
+                        : c.MontoCuota);
 
                 var tieneVencidas = prestamo.PlanPagos.Any(c => c.EstadoCuota.Nombre == "Vencida");
                 var todasPagadas = prestamo.PlanPagos.All(c => c.EstadoCuota.Nombre == "Pagada");

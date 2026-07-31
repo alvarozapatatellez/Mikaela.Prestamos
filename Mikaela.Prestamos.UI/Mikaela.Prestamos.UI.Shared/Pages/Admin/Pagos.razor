@@ -16,24 +16,18 @@
                  Striped="true"
                  Dense="true"
                  Loading="@_isLoading"
-                 RowsPerPage="10"
+                 RowsPerPage="15"
                  @ref="_grid">
         <ToolBarContent>
             <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Style="width:100%;">
                 <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
-                    <MudSelect Value="_selectedPrestamoId"
-                               ValueChanged="@((Guid? v) => OnPrestamoChanged(v))"
-                               Label="Préstamo"
-                               Variant="Variant.Outlined"
-                               Placeholder="Seleccione el préstamo"
-                               ToStringFunc="@(c => _prestamos?.FirstOrDefault(x => x.Id == c)?.ClienteNombre ?? "Todos")"
-                               Style="width: 300px;">
-                        <MudSelectItem Value="@((Guid?)null)">Todos</MudSelectItem>
-                        @foreach (var p in _prestamos ?? new())
-                        {
-                            <MudSelectItem Value="p.Id">@p.ClienteNombre - @p.MontoAprobado.ToString("N2")</MudSelectItem>
-                        }
-                    </MudSelect>
+                    <MudTextField @bind-Value="_search"
+                                  Placeholder="Buscar por cliente, cédula o No. préstamo..."
+                                  Variant="Variant.Outlined"
+                                  Adornment="Adornment.Start"
+                                  AdornmentIcon="@Icons.Material.Filled.Search"
+                                  Immediate="true"
+                                  Style="width: 400px;" />
                     <MudTooltip Text="Refrescar">
                         <MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="ReloadGrid" />
                     </MudTooltip>
@@ -41,52 +35,86 @@
             </MudStack>
         </ToolBarContent>
         <Columns>
-            <PropertyColumn Property="x => x.MontoPagado" Title="Monto" />
-            <PropertyColumn Property="x => x.FechaPago" Title="Fecha">
+            <PropertyColumn Property="x => x.ClienteNombre" Title="Cliente" />
+            <PropertyColumn Property="x => x.ClienteDocumento" Title="Cédula" />
+            <PropertyColumn Property="x => x.Codigo" Title="No. Préstamo" />
+            <PropertyColumn Property="x => x.MontoAprobado" Title="Monto">
                 <CellTemplate>
-                    @context.Item.FechaPago.ToString("dd/MM/yyyy")
+                    @context.Item.MontoAprobado.ToString("N2")
                 </CellTemplate>
             </PropertyColumn>
-            <PropertyColumn Property="x => x.MetodoPagoNombre" Title="Método" />
+            <PropertyColumn Property="x => x.SaldoPendiente" Title="Saldo">
+                <CellTemplate>
+                    @context.Item.SaldoPendiente.ToString("N2")
+                </CellTemplate>
+            </PropertyColumn>
+            <PropertyColumn Property="x => x.EstadoNombre" Title="Estado" />
+            <TemplateColumn Title="Acciones">
+                <CellTemplate>
+                    <MudButton Variant="Variant.Filled"
+                               Size="Size.Small"
+                               Color="Color.Primary"
+                               OnClick="@(() => ShowRegistrarDialog(context.Item.Id))">
+                        Registrar Pago
+                    </MudButton>
+                </CellTemplate>
+            </TemplateColumn>
         </Columns>
         <NoRecordsContent>
-            <MudText Class="pa-4" Align="Align.Center">No se encontraron registros</MudText>
+            <MudText Class="pa-4" Align="Align.Center">
+                @if (_items.Count == 0)
+                {
+                    <span>No hay préstamos disponibles</span>
+                }
+                else
+                {
+                    <span>No se encontraron préstamos con el filtro ingresado</span>
+                }
+            </MudText>
         </NoRecordsContent>
         <PagerContent>
-            <MudDataGridPager T="PagoDto" />
+            <MudDataGridPager T="PrestamoListDto" />
         </PagerContent>
     </MudDataGrid>
 </MudPaper>
 
 @code {
-    private MudDataGrid<PagoDto>? _grid;
-    private List<PagoDto> _items = new();
-    private List<PrestamoListDto> _prestamos = new();
-    private Guid? _selectedPrestamoId;
+    private MudDataGrid<PrestamoListDto>? _grid;
+    private List<PrestamoListDto> _items = new();
     private bool _isLoading;
+    private string _search = string.Empty;
 
-    private IEnumerable<PagoDto> _filteredItems => string.IsNullOrEmpty(_selectedPrestamoId?.ToString())
-        ? _items
-        : _items; // already filtered by service call
+    private IEnumerable<PrestamoListDto> _filteredItems
+    {
+        get
+        {
+            if (string.IsNullOrWhiteSpace(_search))
+                return _items;
+
+            var term = _search.Trim().ToLowerInvariant();
+            return _items.Where(p =>
+                p.ClienteNombre.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                p.ClienteDocumento.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                p.Codigo.Contains(term, StringComparison.OrdinalIgnoreCase));
+        }
+    }
 
     protected override async Task OnInitializedAsync()
     {
-        _prestamos = await PrestamoService.GetAllAsync();
         await LoadData();
     }
 
     private async Task LoadData()
     {
         _isLoading = true;
-        if (_selectedPrestamoId.HasValue)
+        try
         {
-            _items = (await PagoService.GetByPrestamoAsync(_selectedPrestamoId.Value)).ToList();
+            _items = await PrestamoService.GetAllAsync();
         }
-        else
+        finally
         {
-            _items = new();
+            _isLoading = false;
         }
-        _isLoading = false;
     }
 
     private async Task ReloadGrid()
@@ -94,9 +122,44 @@
         await LoadData();
     }
 
-    private async Task OnPrestamoChanged(Guid? value)
+    private async Task ShowRegistrarDialog(Guid prestamoId)
     {
-        _selectedPrestamoId = value;
-        await LoadData();
+        var options = new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true };
+        var dialog = await DialogService.ShowAsync<PagoFormDialog>(
+            "Registrar Pago",
+            new DialogParameters { ["PrestamoId"] = prestamoId },
+            options);
+        var result = await dialog.Result;
+        if (result is { Canceled: false, Data: CreatePagoRequest request })
+        {
+            try
+            {
+                var pagoResult = await PagoService.RegistrarAsync(request);
+                if (pagoResult is not null)
+                {
+                    var cuotas = pagoResult.CuotasImpactadas;
+                    var detalle = cuotas.Count switch
+                    {
+                        0 => string.Empty,
+                        1 => $" Se aplicó a la cuota #{cuotas[0].NumeroCuota}.",
+                        _ => $" Se aplicó a {cuotas.Count} cuotas.",
+                    };
+                    Snackbar.Add($"Pago registrado: {pagoResult.Pago?.MontoPagado:N2}. Saldo pendiente: {pagoResult.NuevoSaldoPendiente:N2}.{detalle}", Severity.Success);
+                    await LoadData();
+                }
+                else
+                {
+                    Snackbar.Add("No se pudo registrar el pago", Severity.Error);
+                }
+            }
+            catch (InvalidOperationException ex)
+            {
+                Snackbar.Add(ex.Message, Severity.Error);
+            }
+            catch (Exception ex)
+            {
+                Snackbar.Add($"Error inesperado: {ex.Message}", Severity.Error);
+            }
+        }
     }
 }
