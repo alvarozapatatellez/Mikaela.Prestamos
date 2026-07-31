@@ -62,6 +62,7 @@ Registrar y consultar los pagos realizados por los clientes a sus préstamos, di
   - Restaura cada cuota a su estado y saldo restante anteriores, y recalcula saldo/estado del préstamo y gestión de cobranza.
   - Un pago anulado queda marcado (`Anulado`, fecha, usuario y motivo) y se distingue en el historial; no se permite anular dos veces.
   - El recibo de un pago anulado muestra el sello "ANULADO".
+- Al inicializar un tenant se seedea automáticamente la plantilla "Recibo de Pago" (`TipoContrato = "Recibo"`), editable desde el módulo Plantillas; mientras no exista, el generador usa la plantilla por defecto.
 
 ## 6. API Endpoints
 

@@ -400,22 +400,42 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence
 
         private static void SeedContratoTemplate(PrestamosDbContext db, Guid tenantId)
         {
-            if (db.ContratoTemplates.IgnoreQueryFilters().Any(x => x.TenantId == tenantId))
-                return;
+            bool YaTieneTipo(string tipo) => db.ContratoTemplates.IgnoreQueryFilters()
+                .Any(x => x.TenantId == tenantId && x.TipoContrato == tipo);
 
-            db.ContratoTemplates.Add(new ContratoTemplate
+            if (!YaTieneTipo("Personal"))
             {
-                TenantId = tenantId,
-                Nombre = "Contrato de Préstamo Personal",
-                Descripcion = "Plantilla predeterminada para préstamos personales con garantía mobiliaria",
-                TipoContrato = "Personal",
-                TipoPlantilla = "Contrato",
-                ModuloAplicacion = "Prestamos",
-                ContenidoPlantilla = DefaultContractTemplate.Html,
-                EstaActiva = true,
-                Orden = 1,
-                CreatedBy = "seed"
-            });
+                db.ContratoTemplates.Add(new ContratoTemplate
+                {
+                    TenantId = tenantId,
+                    Nombre = "Contrato de Préstamo Personal",
+                    Descripcion = "Plantilla predeterminada para préstamos personales con garantía mobiliaria",
+                    TipoContrato = "Personal",
+                    TipoPlantilla = "Contrato",
+                    ModuloAplicacion = "Prestamos",
+                    ContenidoPlantilla = DefaultContractTemplate.Html,
+                    EstaActiva = true,
+                    Orden = 1,
+                    CreatedBy = "seed"
+                });
+            }
+
+            if (!YaTieneTipo("Recibo"))
+            {
+                db.ContratoTemplates.Add(new ContratoTemplate
+                {
+                    TenantId = tenantId,
+                    Nombre = "Recibo de Pago",
+                    Descripcion = "Plantilla predeterminada para recibos de pago",
+                    TipoContrato = "Recibo",
+                    TipoPlantilla = "Recibo",
+                    ModuloAplicacion = "Prestamos",
+                    ContenidoPlantilla = DefaultReciboTemplate.Html,
+                    EstaActiva = true,
+                    Orden = 2,
+                    CreatedBy = "seed"
+                });
+            }
         }
 
         private static void MarkSystemParameters(PrestamosDbContext db, Guid tenantId)
