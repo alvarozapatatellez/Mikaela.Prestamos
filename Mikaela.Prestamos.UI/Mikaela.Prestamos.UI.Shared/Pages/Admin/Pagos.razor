@@ -147,6 +147,15 @@
                             _ => $" Se aplicó a {cuotas.Count} cuotas.",
                         };
                         Snackbar.Add($"Pago registrado: {pagoResult.Pago?.MontoPagado:N2}. Saldo pendiente: {pagoResult.NuevoSaldoPendiente:N2}.{detalle}", Severity.Success);
+
+                        if (pagoResult.Pago is not null)
+                        {
+                            var reciboOptions = new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true };
+                            await DialogService.ShowAsync<ReciboPagoDialog>(
+                                "Recibo de Pago",
+                                new DialogParameters { ["PagoId"] = pagoResult.Pago.Id },
+                                reciboOptions);
+                        }
                     }
                     else
                     {
