@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |-------|-------|
-| **Estado** | **En diseño** |
+| **Estado** | **En diseño — Roadmap definido (Fase 7: [ROADMAP-FASE7-RUTAS-COBRO.md](./ROADMAP-FASE7-RUTAS-COBRO.md))** |
 | **Módulo** | Cobranza / Rutas de Visita / Torre de Control |
 | **Página** | `/rutas`, `/rutas/{id}/ejecutar`, `/torre-control` |
 | **Permisos clave** | `Rutas.Read`, `Rutas.Manage`, `Cobranza.Read`, `Cobranza.Manage`, `Visitas.ControlTower` |
@@ -287,13 +287,15 @@ Automatizar y dinamizar el proceso de cobro físico de cuotas: generar rutas de 
 
 ## 13. Dependencias
 
-- Finalizar FASE 5 de `README.md` (refinanciación, plantillas de contrato, etc.) antes de entrar en este caso de uso.
+- ✅ Finalizar FASE 5 (gestión de cartera, refinanciación, plantillas) — completada.
+- ✅ Finalizar FASE 6 (Pagos UI) — completada; el pago en visita reutilizará el flujo de `PagoService`.
 - Disponer de coordenadas GPS actualizadas en `Cliente` para que la optimización funcione.
 - Definir parámetros generales de geocerca y duración mínima.
 
 ## 14. Próximos Pasos
 
-1. Validar con el equipo la prioridad de las fases (recomendado: A → B → C → D → E).
-2. Ajustar/alinear migraciones existentes o crear nuevas migraciones.
-3. Definir catálogo de resultados de visita (`Atendido`, `No atendido`, `Pago acordado`, `Dirección errónea`, etc.).
-4. Empezar implementación de la Fase A.
+1. ✅ Roadmap operativo definido en [ROADMAP-FASE7-RUTAS-COBRO.md](./ROADMAP-FASE7-RUTAS-COBRO.md) (inventario del código, fases A–E y criterios).
+2. ✅ Fase 6 (Pagos UI) cerrada; el pago dentro de la visita reutilizará `PagoService.RegistrarPagoAsync`.
+3. Ajustar/alinear migraciones existentes o crear el script `docs/sql/rutas_cobro_dinamico.sql`.
+4. Definir catálogo de resultados de visita (`Atendido`, `No atendido`, `Pago acordado`, `Dirección errónea`, etc.).
+5. Empezar implementación de la Fase A (ciclo de vida de visita con geocerca).

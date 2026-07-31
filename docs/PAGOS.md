@@ -39,7 +39,7 @@ Registrar y consultar los pagos realizados por los clientes a sus préstamos, di
 4. En "Cuotas" solo la cuota vigente (vencida o la primera pendiente) muestra el botón "Pagar".
 5. "Pagar" precarga el monto de la cuota y cambia a la pestaña Pagar (si la cuota es parcial, precarga el saldo restante).
 6. Usuario confirma método, fecha y monto; el sistema distribuye el pago y actualiza saldo/estado.
-7. Snackbar de éxito informa monto, nuevo saldo pendiente y cuotas impactadas.
+7. Snackbar de éxito informa monto, nuevo saldo pendiente y cuotas impactadas, y se abre automáticamente el preview del recibo del pago registrado.
 ```
 
 ## 5. Reglas de Negocio
@@ -86,7 +86,8 @@ Registrar y consultar los pagos realizados por los clientes a sus préstamos, di
 
 ## 8. UI/UX
 
-- **Web** (`/pagos`): grid de préstamos con buscador, diálogo de registro con 3 pestañas (Cuotas / Pagar / Historial), botón "Pagar" solo en la cuota vigente, validación del formulario en vivo y errores de la API mostrados en Snackbar.
+- **Web** (`/pagos`): grid de préstamos con buscador, diálogo de registro con 3 pestañas (Cuotas / Pagar / Historial), botón "Pagar" solo en la cuota vigente, validación del formulario en vivo y errores de la API mostrados en Snackbar. Las pestañas del diálogo se mantienen vivas (`KeepPanelsAlive="true"`) para que la validación del formulario "Pagar" corra al abrir el diálogo y el botón "Registrar Pago" se habilite correctamente.
+- La lista de préstamos (`/prestamos`) muestra **Saldo Capital** y **Saldo a Pagar** como columnas separadas (transparencia de saldos).
 - **Historial**: muestra número de recibo y estado (Vigente/Anulado); botones "Recibo" (vista previa en iframe + Compartir) y "Anular" (visible solo con `Pagos.Manage` y para pagos vigentes). La impresión/PDF del recibo queda pendiente (Fase 10).
 - **MAUI**: formulario simplificado para registro rápido en campo (pendiente).
 
@@ -107,12 +108,14 @@ Registrar y consultar los pagos realizados por los clientes a sus préstamos, di
 - [x] Historial de pagos por préstamo ordenado del más reciente al más antiguo.
 - [x] Los errores de la API se muestran en la UI (Snackbar).
 - [x] Genera recibo con plantilla HTML, número de recibo, distribución del pago y saldo pendiente; preview y compartir desde la UI.
+- [x] Al registrar el pago se abre automáticamente el preview del recibo.
+- [x] El saldo se recalcula correctamente al registrar (se fuerza `DetectChanges` antes del recálculo para evitar que EF devuelva el estado de cuota sin refrescar).
 - [x] Anula pagos con motivo, revierte cuotas y recalcula saldo/estado; el pago anulado queda marcado y no puede anularse de nuevo.
 - [x] El recibo de un pago anulado muestra el sello ANULADO.
 
 ## 11. Próximos Pasos / Mejoras
 
-- Impresión/exportación PDF del recibo (Fase 10 Plantillas).
+- Impresión/exportación PDF del recibo (**pendiente transversal** para todas las fases; se hará en Fase 10 Plantillas).
 - Pagos recurrentes / domiciliación.
 - Conciliación bancaria.
 

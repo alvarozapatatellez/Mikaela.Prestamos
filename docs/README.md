@@ -20,6 +20,7 @@ Este directorio contiene los casos de uso, roadmaps y decisiones técnicas del p
 | 12 | [RUTAS-COBRO-DINAMICO.md](./RUTAS-COBRO-DINAMICO.md) | **En diseño** | Rutas de cobro automáticas, ejecución de visitas con GPS/geocerca, registro de pagos en ruta y estadísticas. |
 | 13 | [TORRE-CONTROL.md](./TORRE-CONTROL.md) | **PENDIENTE** | Dashboard web de supervisión en tiempo real: mapa, actividades, alertas, recorridos y reportes. |
 | 14 | [ROADMAP-MAUI-TORRE-CONTROL.md](./ROADMAP-MAUI-TORRE-CONTROL.md) | **En progreso** | Roadmap técnico MAUI offline-first + Torre de Control. Fase 0 completada, Fase 1 en cola. |
+| 15 | [ROADMAP-FASE7-RUTAS-COBRO.md](./ROADMAP-FASE7-RUTAS-COBRO.md) | **En ejecución** | Roadmap operativo de Fase 7 (Rutas de Cobro Dinámicas): fases A–E, inventario del código, modelo de datos, endpoints y criterios. |
 
 ## Leyenda de Estados
 
@@ -104,15 +105,22 @@ Este directorio contiene los casos de uso, roadmaps y decisiones técnicas del p
 | 6.2 | Recibo de pago (plantilla + preview + compartir; PDF/impresión pendiente en Fase 10) | PAGOS.md | ✅ |
 | 6.3 | Anulación de pagos con motivo (revierte distribución, saldo y estado; permiso `Pagos.Manage`) | PAGOS.md | ✅ |
 | 6.4 | Historial de pagos por préstamo/cliente | PAGOS.md | ✅ |
+| 6.5 | Fix botón "Registrar Pago" (MudTabs `KeepPanelsAlive`) + preview automático del recibo al registrar | PAGOS.md | ✅ |
+| 6.6 | Fix recálculo de saldo al registrar pago (`DetectChanges` previo al recálculo) + columnas Saldo Capital / Saldo a Pagar | PAGOS.md | ✅ |
+
+> **Cierre Fase 6:** pendiente transversal para **todas** las fases: exportación PDF e impresión de recibos/documentos → Fase 10 Plantillas.
 
 ### 🚀 FASE 7 — Rutas de Cobro Dinámicas
 
+> **Roadmap detallado:** [ROADMAP-FASE7-RUTAS-COBRO.md](./ROADMAP-FASE7-RUTAS-COBRO.md) — fases A→E, inventario del código, modelo de datos, endpoints, permisos y criterios de aceptación.
+
 | # | Tarea | Documento | Estado |
 |---|-------|-----------|--------|
-| 7.1 | Ciclo de vida de visita con GPS, geocerca y duración | RUTAS-COBRO-DINAMICO.md | 🔜 |
-| 7.2 | Generador automático de rutas desde cuotas vencidas/próximas | RUTAS-COBRO-DINAMICO.md | 🔜 |
-| 7.3 | Registro de pago dentro de la visita | RUTAS-COBRO-DINAMICO.md | 🔜 |
-| 7.4 | MAUI offline-first para ejecución de rutas | RUTAS-COBRO-DINAMICO.md | 🔜 |
+| 7.1 | Ciclo de vida de visita con GPS, geocerca y duración (+ `RegistroGestion` automático) | RUTAS-COBRO-DINAMICO.md · Fase A | 🔜 |
+| 7.2 | Generador automático de rutas desde cuotas vencidas/próximas | RUTAS-COBRO-DINAMICO.md · Fase B | 🔜 |
+| 7.3 | Registro de pago dentro de la visita | RUTAS-COBRO-DINAMICO.md · Fase C | 🔜 |
+| 7.4 | MAUI offline-first para ejecución de rutas | ROADMAP-MAUI-TORRE-CONTROL.md · Fases 1-2 | 🔜 |
+| 7.5 | Base Torre de Control para rutas (hub SignalR + rutas activas/estadísticas; dashboard completo en Fase 8) | RUTAS-COBRO-DINAMICO.md · Fase D | 🔜 |
 
 ### 🚀 FASE 8 — Torre de Control
 
@@ -155,8 +163,8 @@ FASE 2  ✅  Simulador Avanzado de Crédito
 FASE 3  ✅  Vencimiento + Notificaciones + Tasas por Clasificación
 FASE 4  ✅  Pruebas web (flujo parcial: solicitud→aprobación→desembolso OK)
 FASE 5  ✅  Gestión de Cartera (post-aprobación) + Refinanciación + Plantillas (sin PDF)
-FASE 6  ✅  Pagos UI (registro, recibo, anulación e historial) → siguiente: FASE 7
-FASE 7  🚀  Rutas de Cobro Dinámicas
+FASE 6  ✅  Pagos UI (registro, recibo, anulación, historial y fixes de cierre) → siguiente: FASE 7
+FASE 7  🚀  Rutas de Cobro Dinámicas (roadmap: ROADMAP-FASE7-RUTAS-COBRO.md)
 FASE 8  🚀  Torre de Control
 FASE 9  🚀  MAUI Offline-First
 FASE 10 📋  Plantillas PDF / Recibo / Solicitud / imágenes
