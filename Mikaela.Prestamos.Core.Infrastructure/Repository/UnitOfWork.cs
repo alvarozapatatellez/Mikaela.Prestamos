@@ -17,6 +17,11 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Repository
             return await _context.SaveChangesAsync(cancellationToken);
         }
 
+        public void DetectChanges()
+        {
+            _context.ChangeTracker.DetectChanges();
+        }
+
         public async Task<IDbContextTransaction> BeginTransactionAsync(CancellationToken cancellationToken = default)
         {
             return await _context.Database.BeginTransactionAsync(cancellationToken);

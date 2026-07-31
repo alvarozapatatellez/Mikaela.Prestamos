@@ -168,6 +168,8 @@ namespace Mikaela.Prestamos.Core.Application.Services
 
                 await _pagoRepo.AddAsync(pago, cancellationToken);
 
+                _unitOfWork.DetectChanges();
+
                 prestamo.SaldoCapital = prestamo.PlanPagos
                     .Where(c => c.EstadoCuota.Nombre != "Pagada")
                     .Sum(c => c.Capital);
