@@ -30,7 +30,7 @@
                 <strong>Estado:</strong> @_prestamo.EstadoNombre
             </MudText>
 
-            <MudTabs @bind-ActivePanelIndex="_activeTabIndex">
+            <MudTabs @bind-ActivePanelIndex="_activeTabIndex" KeepPanelsAlive="true">
                 <MudTabPanel Text="Cuotas">
                     <MudTable Items="@_planPagosOrdenado"
                               Hover="true"
