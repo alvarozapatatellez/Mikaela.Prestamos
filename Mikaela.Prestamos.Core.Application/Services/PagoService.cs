@@ -248,23 +248,63 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 var estadosRestaurados = new Dictionary<Guid, string>();
                 var cuotasReversadas = new List<CuotaImpactadaDto>();
 
-                foreach (var detalle in pago.Distribucion.OrderByDescending(d => d.NumeroCuota).ToList())
+                if (pago.Distribucion.Count > 0)
                 {
-                    var cuota = prestamo.PlanPagos.FirstOrDefault(c => c.Id == detalle.PlanPagoId);
-                    if (cuota is null) continue;
-
-                    var estadoRestaurado = await _catalogoLookup.GetByNameAsync<EstadoCuota>(detalle.EstadoAnterior, cancellationToken);
-                    cuota.EstadoCuotaId = estadoRestaurado.Id;
-                    cuota.SaldoRestante = detalle.SaldoRestanteAnterior;
-                    estadosRestaurados[cuota.Id] = detalle.EstadoAnterior;
-
-                    cuotasReversadas.Add(new CuotaImpactadaDto
+                    foreach (var detalle in pago.Distribucion.OrderByDescending(d => d.NumeroCuota).ToList())
                     {
-                        PlanPagoId = cuota.Id,
-                        NumeroCuota = cuota.NumeroCuota,
-                        EstadoAnterior = detalle.EstadoNuevo,
-                        EstadoNuevo = detalle.EstadoAnterior,
-                    });
+                        var cuota = prestamo.PlanPagos.FirstOrDefault(c => c.Id == detalle.PlanPagoId);
+                        if (cuota is null) continue;
+
+                        var estadoRestaurado = await _catalogoLookup.GetByNameAsync<EstadoCuota>(detalle.EstadoAnterior, cancellationToken);
+                        cuota.EstadoCuotaId = estadoRestaurado.Id;
+                        cuota.SaldoRestante = detalle.SaldoRestanteAnterior;
+                        estadosRestaurados[cuota.Id] = detalle.EstadoAnterior;
+
+                        cuotasReversadas.Add(new CuotaImpactadaDto
+                        {
+                            PlanPagoId = cuota.Id,
+                            NumeroCuota = cuota.NumeroCuota,
+                            EstadoAnterior = detalle.EstadoNuevo,
+                            EstadoNuevo = detalle.EstadoAnterior,
+                        });
+                    }
+                }
+                else
+                {
+                    var cuotasOrdenadas = prestamo.PlanPagos.OrderBy(c => c.NumeroCuota).ToList();
+                    var ultimaCuota = pago.PlanPago?.NumeroCuota
+                        ?? cuotasOrdenadas.FirstOrDefault(c => c.Id == pago.PlanPagoId)?.NumeroCuota;
+                    var montoRestante = pago.MontoPagado;
+                    var estadoPendiente = await _catalogoLookup.GetByNameAsync<EstadoCuota>("Pendiente", cancellationToken);
+
+                    foreach (var cuota in cuotasOrdenadas.Where(c => ultimaCuota is null || c.NumeroCuota <= ultimaCuota).Reverse())
+                    {
+                        if (montoRestante <= 0.01m) break;
+                        var estadoNombre = cuota.EstadoCuota?.Nombre;
+                        if (estadoNombre is not ("Pagada" or "Parcial")) continue;
+
+                        var montoAplicado = estadoNombre == "Parcial"
+                            ? cuota.MontoCuota - (cuota.SaldoRestante ?? cuota.MontoCuota)
+                            : cuota.MontoCuota;
+                        if (montoAplicado <= 0) continue;
+
+                        montoRestante -= montoAplicado;
+                        cuota.EstadoCuotaId = estadoPendiente.Id;
+                        cuota.SaldoRestante = cuota.MontoCuota;
+                        estadosRestaurados[cuota.Id] = "Pendiente";
+
+                        cuotasReversadas.Add(new CuotaImpactadaDto
+                        {
+                            PlanPagoId = cuota.Id,
+                            NumeroCuota = cuota.NumeroCuota,
+                            EstadoAnterior = estadoNombre,
+                            EstadoNuevo = "Pendiente",
+                        });
+                    }
+
+                    if (montoRestante > 0.01m)
+                        throw new InvalidOperationException(
+                            $"No se pudo revertir el pago: su distribución de cuotas no está registrada y el monto C$ {pago.MontoPagado:N2} no coincide con las cuotas afectadas. Contacte al administrador.");
                 }
 
                 string EstadoCuotaNombre(PlanPago cuota) =>

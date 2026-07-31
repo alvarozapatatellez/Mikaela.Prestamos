@@ -48,11 +48,11 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 .SumAsync(p => p.SaldoPendiente, cancellationToken);
 
             dto.PagosDelMes = await _db.Pagos
-                .Where(p => p.FechaPago >= startOfMonth)
+                .Where(p => !p.Anulado && p.FechaPago >= startOfMonth)
                 .SumAsync(p => p.MontoPagado, cancellationToken);
 
             dto.PagosDelMesCount = await _db.Pagos
-                .Where(p => p.FechaPago >= startOfMonth)
+                .Where(p => !p.Anulado && p.FechaPago >= startOfMonth)
                 .CountAsync(cancellationToken);
 
             dto.DesembolsosUltimosMeses = await _db.Prestamos
@@ -99,6 +99,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 .ToListAsync(cancellationToken);
 
             dto.UltimosPagos = await _db.Pagos
+                .Where(p => !p.Anulado)
                 .OrderByDescending(p => p.FechaPago)
                 .Take(5)
                 .Select(p => new PagoRecienteDto
