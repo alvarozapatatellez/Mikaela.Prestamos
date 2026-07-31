@@ -94,8 +94,13 @@ namespace Mikaela.Prestamos.Core.Application.Services
             return true;
         }
 
-        public string GetDefaultContent() =>
-            Domain.Entities.DefaultContractTemplate.Html;
+        public string GetDefaultContent(string? tipo = null)
+        {
+            if (string.Equals(tipo, "Recibo", StringComparison.OrdinalIgnoreCase))
+                return Helpers.ReciboHtmlGenerator.DefaultTemplateHtml;
+
+            return Domain.Entities.DefaultContractTemplate.Html;
+        }
 
         private static ContratoTemplateDto MapToDto(ContratoTemplate t)
         {

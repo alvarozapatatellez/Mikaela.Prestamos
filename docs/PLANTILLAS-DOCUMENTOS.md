@@ -183,6 +183,7 @@ Se implementó un **RichTextEditor WYSIWYG** basado en Quill.js v1.3.7 integrado
   {{sello_anulado}}
   ```
 - El recibo se genera on-demand desde `PagoService.GenerarReciboHtmlAsync(pagoId)`: intenta usar una plantilla activa de `ContratoTemplate` con `TipoContrato = "Recibo"` y, si no existe, usa la plantilla por defecto.
+- El editor de plantillas (`ContratoTemplateFormDialog`) detecta `TipoContrato = "Recibo"` (o `TipoPlantilla = "Recibo"`): cambia el catálogo de placeholders a los del recibo y precarga el contenido por defecto del recibo al crear. El valor que el generador busca es exactamente `TipoContrato = "Recibo"`.
 - La UI (`ReciboPagoDialog`) muestra el recibo en un iframe (preview) con botón **Compartir** (Web Share API). Impresión/PDF pendiente.
 - Los recibos de pagos anulados muestran el sello ANULADO con motivo, usuario y fecha.
 

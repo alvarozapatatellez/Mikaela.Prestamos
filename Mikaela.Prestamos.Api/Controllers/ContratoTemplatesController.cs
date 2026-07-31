@@ -82,9 +82,9 @@ namespace Mikaela.Prestamos.Api.Controllers
 
         [HttpGet("default")]
         [AllowAnonymous]
-        public IActionResult GetDefault()
+        public IActionResult GetDefault([FromQuery] string? tipo = null)
         {
-            var content = _templateService.GetDefaultContent();
+            var content = _templateService.GetDefaultContent(tipo);
             return Ok(ApiResponse<string>.Ok(content));
         }
     }

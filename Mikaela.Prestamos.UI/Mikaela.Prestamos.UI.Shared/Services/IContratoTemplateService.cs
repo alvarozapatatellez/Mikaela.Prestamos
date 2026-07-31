@@ -9,6 +9,6 @@ namespace Mikaela.Prestamos.UI.Shared.Services
         Task<ContratoTemplateDto?> CreateAsync(CreateContratoTemplateRequest request);
         Task<ContratoTemplateDto?> UpdateAsync(Guid id, UpdateContratoTemplateRequest request);
         Task<bool> DeleteAsync(Guid id);
-        Task<string?> GetDefaultContentAsync();
+        Task<string?> GetDefaultContentAsync(string? tipo = null);
     }
 }

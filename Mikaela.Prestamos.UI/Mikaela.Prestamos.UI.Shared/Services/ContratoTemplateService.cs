@@ -12,6 +12,9 @@ namespace Mikaela.Prestamos.UI.Shared.Services
         public Task<ContratoTemplateDto?> CreateAsync(CreateContratoTemplateRequest request) => _api.PostAsync<ContratoTemplateDto>("ContratoTemplates", request);
         public Task<ContratoTemplateDto?> UpdateAsync(Guid id, UpdateContratoTemplateRequest request) => _api.PutAsync<ContratoTemplateDto>($"ContratoTemplates/{id}", request);
         public Task<bool> DeleteAsync(Guid id) => _api.DeleteAsync($"ContratoTemplates/{id}");
-        public Task<string?> GetDefaultContentAsync() => _api.GetAsync<string>("ContratoTemplates/default");
+        public Task<string?> GetDefaultContentAsync(string? tipo = null) =>
+            _api.GetAsync<string>(string.IsNullOrWhiteSpace(tipo)
+                ? "ContratoTemplates/default"
+                : $"ContratoTemplates/default?tipo={Uri.EscapeDataString(tipo)}");
     }
 }

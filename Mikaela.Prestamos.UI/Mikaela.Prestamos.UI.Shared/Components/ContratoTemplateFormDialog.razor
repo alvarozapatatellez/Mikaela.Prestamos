@@ -42,11 +42,12 @@
                         }
                     </MudSelect>
                     <MudTextField @bind-Value="_model.TipoContrato"
+                                  @bind-Value:after="OnTipoContratoChanged"
                                   Label="Tipo de Contrato"
                                   Variant="Variant.Outlined"
                                   Required="true"
                                   RequiredError="El tipo de contrato es requerido"
-                                  HelperText="Ej: CreditoPersonal, CreditoHipotecario"
+                                  HelperText="Ej: CreditoPersonal, CreditoHipotecario. Para recibos de pago use: Recibo"
                                   Style="min-width: 200px;" />
                 </MudStack>
                 <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="mt-2">
@@ -91,7 +92,7 @@
     private MudForm? _form;
     private bool _formValid;
     private RichTextEditor _editor = null!;
-    private readonly List<string> _tipoPlantillaOptions = ["Contrato", "Reporte", "Carta", "General"];
+    private readonly List<string> _tipoPlantillaOptions = ["Contrato", "Recibo", "Reporte", "Carta", "General"];
     private readonly List<string> _moduloOptions = ["Prestamos", "Cobranza", "General"];
     private List<PlaceholderGroup> _placeholders = [];
 
@@ -101,8 +102,6 @@
 
     protected override async Task OnInitializedAsync()
     {
-        _placeholders = PlaceholderHelper.GetPlaceholders("Contrato", "Prestamos");
-
         if (Item is not null)
         {
             _model = new ContratoTemplateFormModel
@@ -123,13 +122,35 @@
             if (!string.IsNullOrEmpty(defaultHtml))
                 _model.ContenidoPlantilla = defaultHtml;
         }
+
+        _placeholders = PlaceholderHelper.GetPlaceholders(_model.TipoContrato, _model.TipoPlantilla, _model.ModuloAplicacion);
     }
+
+    private async Task OnTipoContratoChanged()
+    {
+        _placeholders = PlaceholderHelper.GetPlaceholders(_model.TipoContrato, _model.TipoPlantilla, _model.ModuloAplicacion);
+        await InvokeAsync(StateHasChanged);
+
+        if (Item is null && EsTipoRecibo(_model.TipoContrato))
+        {
+            var defaultHtml = await TemplateService.GetDefaultContentAsync("Recibo");
+            if (!string.IsNullOrEmpty(defaultHtml))
+            {
+                _model.ContenidoPlantilla = defaultHtml;
+                await _editor.SetContentAsync(defaultHtml);
+            }
+        }
+    }
+
+    private static bool EsTipoRecibo(string tipoContrato) =>
+        string.Equals(tipoContrato, "Recibo", StringComparison.OrdinalIgnoreCase);
 
     private void Cancel() => MudDialog.Cancel();
 
     private async Task RestaurarDefault()
     {
-        var defaultHtml = await TemplateService.GetDefaultContentAsync();
+        var tipo = EsTipoRecibo(_model.TipoContrato) ? "Recibo" : null;
+        var defaultHtml = await TemplateService.GetDefaultContentAsync(tipo);
         if (!string.IsNullOrEmpty(defaultHtml))
         {
             _model.ContenidoPlantilla = defaultHtml;
