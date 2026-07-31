@@ -39,7 +39,16 @@
             <PropertyColumn Property="x => x.ClienteNombre" Title="Cliente" />
             <PropertyColumn Property="x => x.TipoPrestamoNombre" Title="Tipo" />
             <PropertyColumn Property="x => x.MontoAprobado" Title="Monto" />
-            <PropertyColumn Property="x => x.SaldoPendiente" Title="Saldo Pendiente" />
+            <PropertyColumn Property="x => x.SaldoCapital" Title="Saldo Capital">
+                <CellTemplate>
+                    @context.Item.SaldoCapital.ToString("N2")
+                </CellTemplate>
+            </PropertyColumn>
+            <PropertyColumn Property="x => x.SaldoPendiente" Title="Saldo a Pagar">
+                <CellTemplate>
+                    @context.Item.SaldoPendiente.ToString("N2")
+                </CellTemplate>
+            </PropertyColumn>
             <PropertyColumn Property="x => x.TasaInteres" Title="Tasa %" />
             <PropertyColumn Property="x => x.EstadoNombre" Title="Estado" />
             <PropertyColumn Property="x => x.FechaDesembolso" Title="Inicio">
