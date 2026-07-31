@@ -54,8 +54,8 @@
                     <MudButton Variant="Variant.Filled"
                                Size="Size.Small"
                                Color="Color.Primary"
-                               OnClick="@(() => ShowRegistrarDialog(context.Item.Id))">
-                        Registrar Pago
+                               OnClick="@(() => ShowPagoDialog(context.Item.Id))">
+                        Gestionar Pago
                     </MudButton>
                 </CellTemplate>
             </TemplateColumn>
@@ -122,11 +122,11 @@
         await LoadData();
     }
 
-    private async Task ShowRegistrarDialog(Guid prestamoId)
+    private async Task ShowPagoDialog(Guid prestamoId)
     {
         var options = new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true };
         var dialog = await DialogService.ShowAsync<PagoFormDialog>(
-            "Registrar Pago",
+            "Gestionar Pago",
             new DialogParameters { ["PrestamoId"] = prestamoId },
             options);
         var result = await dialog.Result;

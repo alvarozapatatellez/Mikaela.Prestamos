@@ -10,7 +10,13 @@
         </MudText>
     </TitleContent>
     <DialogContent>
-        @if (_isLoading)
+        @if (!string.IsNullOrEmpty(_errorMessage))
+        {
+            <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Class="mb-3">
+                @_errorMessage
+            </MudAlert>
+        }
+        else if (_isLoading)
         {
             <MudProgressCircular Indeterminate="true" Class="ma-4" />
         }
@@ -45,6 +51,7 @@
     private readonly string _iframeId = $"recibo-iframe-{Guid.NewGuid():N}";
     private readonly DialogOptions _dialogOptions = new() { MaxWidth = MaxWidth.Medium, FullWidth = true };
     private ReciboPagoResultDto? _recibo;
+    private string? _errorMessage;
     private bool _isLoading = true;
 
     protected override async Task OnInitializedAsync()
@@ -52,6 +59,14 @@
         try
         {
             _recibo = await PagoService.GetReciboHtmlAsync(PagoId);
+        }
+        catch (InvalidOperationException ex)
+        {
+            _errorMessage = ex.Message;
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = $"Error al generar el recibo: {ex.Message}";
         }
         finally
         {

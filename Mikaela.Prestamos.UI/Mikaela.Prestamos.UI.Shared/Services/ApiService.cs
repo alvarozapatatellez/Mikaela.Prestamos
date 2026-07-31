@@ -17,9 +17,20 @@ namespace Mikaela.Prestamos.UI.Shared.Services
         public async Task<T?> GetAsync<T>(string endpoint)
         {
             var response = await _http.GetAsync($"api/proxy/{endpoint}");
+            var content = await response.Content.ReadAsStringAsync();
+
+            if ((int)response.StatusCode >= 500)
+            {
+                var error = ExtractError(content) ?? $"Error HTTP {(int)response.StatusCode}";
+                throw new InvalidOperationException(error);
+            }
+
             if (!response.IsSuccessStatusCode)
                 return default;
-            var wrapper = await response.Content.ReadFromJsonAsync<ApiResponse<T>>(_json);
+
+            var wrapper = JsonSerializer.Deserialize<ApiResponse<T>>(content, _json);
+            if (wrapper is not null && !wrapper.Success && !string.IsNullOrEmpty(wrapper.Error))
+                throw new InvalidOperationException(wrapper.Error);
             return wrapper is not null ? wrapper.Data : default;
         }
 
