@@ -64,10 +64,5 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Repository
                     .ThenInclude(pr => pr.Contrato)
                 .FirstOrDefaultAsync(p => p.Id == id, cancellationToken);
         }
-
-        public async Task<int> CountByPrestamoAsync(Guid prestamoId, CancellationToken cancellationToken = default)
-        {
-            return await _dbSet.CountAsync(p => p.PrestamoId == prestamoId, cancellationToken);
-        }
     }
 }

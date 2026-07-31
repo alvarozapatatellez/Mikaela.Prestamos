@@ -56,7 +56,7 @@ Registrar y consultar los pagos realizados por los clientes a sus préstamos, di
 - `SaldoRestante` de cada cuota mantiene el saldo corrido de capital para la tabla de amortización.
 - Las fechas de pago se persisten en UTC (el cliente envía offset local).
 - Al registrar el pago se captura la distribución por cuota en `PagoCuota` (monto aplicado, estado anterior/nuevo y `SaldoRestanteAnterior`), necesaria para anular correctamente.
-- El número de recibo se genera como `R-{código_préstamo}-{secuencial}` al registrar el pago.
+- El número de recibo se genera con el **consecutivo general** `RECIBO` (configurable en Administración > Consecutivos, por defecto `R` + 6 dígitos → `R000001`, `R000002`...). Es una serie única por tenant, no se reinicia por préstamo (los recibos son documentos financieros de la empresa).
 - Anulación de pagos:
   - Requiere permiso `Pagos.Manage` y un motivo obligatorio.
   - Restaura cada cuota a su estado y saldo restante anteriores, y recalcula saldo/estado del préstamo y gestión de cobranza.

@@ -8,6 +8,5 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Repository
         Task<Pago?> GetWithDetailsAsync(Guid id, CancellationToken cancellationToken = default);
         Task<Pago?> GetForAnulacionAsync(Guid id, CancellationToken cancellationToken = default);
         Task<Pago?> GetForReciboAsync(Guid id, CancellationToken cancellationToken = default);
-        Task<int> CountByPrestamoAsync(Guid prestamoId, CancellationToken cancellationToken = default);
     }
 }

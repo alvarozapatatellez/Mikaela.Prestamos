@@ -164,6 +164,7 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence
                 new EntidadConsecutivo { Codigo = "SolicitudCredito", Nombre = "Solicitudes de Crédito", Descripcion = "Consecutivo para solicitudes de crédito", Orden = 2 },
                 new EntidadConsecutivo { Codigo = "Contrato", Nombre = "Contratos", Descripcion = "Consecutivo para contratos", Orden = 3 },
                 new EntidadConsecutivo { Codigo = "Prestamo", Nombre = "Préstamos", Descripcion = "Consecutivo para préstamos", Orden = 4 },
+                new EntidadConsecutivo { Codigo = "Recibo", Nombre = "Recibos de Pago", Descripcion = "Consecutivo para recibos de pago", Orden = 5 },
             };
 
             foreach (var e in defaults)
@@ -181,6 +182,7 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence
                 new Consecutivo { TenantId = tenantId, Codigo = "SOLICITUDCREDITO", Entidad = "SolicitudCredito", Prefijo = "SOL", Longitud = 6, ValorActual = 0, CreatedBy = "seed" },
                 new Consecutivo { TenantId = tenantId, Codigo = "CONTRATO", Entidad = "Contrato", Prefijo = "CONT", Longitud = 6, ValorActual = 0, CreatedBy = "seed" },
                 new Consecutivo { TenantId = tenantId, Codigo = "PRESTAMO", Entidad = "Prestamo", Prefijo = "PRES", Longitud = 6, ValorActual = 0, CreatedBy = "seed" },
+                new Consecutivo { TenantId = tenantId, Codigo = "RECIBO", Entidad = "Recibo", Prefijo = "R", Longitud = 6, ValorActual = 0, CreatedBy = "seed" },
             };
 
             foreach (var c in defaults)
@@ -198,6 +200,7 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence
                 new ParametroGeneral { TenantId = tenantId, Clave = "Consecutivo.SolicitudCredito", Valor = "SOLICITUDCREDITO", Descripcion = "Código del consecutivo para solicitudes de crédito", Modulo = "Consecutivos", EsSistema = true, CreatedBy = "seed" },
                 new ParametroGeneral { TenantId = tenantId, Clave = "Consecutivo.Contrato", Valor = "CONTRATO", Descripcion = "Código del consecutivo para contratos", Modulo = "Consecutivos", EsSistema = true, CreatedBy = "seed" },
                 new ParametroGeneral { TenantId = tenantId, Clave = "Consecutivo.Prestamo", Valor = "PRESTAMO", Descripcion = "Código del consecutivo para préstamos", Modulo = "Consecutivos", EsSistema = true, CreatedBy = "seed" },
+                new ParametroGeneral { TenantId = tenantId, Clave = "Consecutivo.Recibo", Valor = "RECIBO", Descripcion = "Código del consecutivo para recibos de pago", Modulo = "Consecutivos", EsSistema = true, CreatedBy = "seed" },
             };
 
             foreach (var p in parametros)

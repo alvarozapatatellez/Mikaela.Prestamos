@@ -18,6 +18,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
         private readonly ICurrentUserContext _currentUser;
         private readonly IUserSupervisionAssignmentRepository _supervisorRepo;
         private readonly IContratoTemplateRepository _contratoTemplateRepo;
+        private readonly IConsecutivoService _consecutivoService;
 
         public PagoService(
             IPagoRepository pagoRepo,
@@ -27,7 +28,8 @@ namespace Mikaela.Prestamos.Core.Application.Services
             ITenantContext tenantContext,
             ICurrentUserContext currentUser,
             IUserSupervisionAssignmentRepository supervisorRepo,
-            IContratoTemplateRepository contratoTemplateRepo)
+            IContratoTemplateRepository contratoTemplateRepo,
+            IConsecutivoService consecutivoService)
         {
             _pagoRepo = pagoRepo;
             _prestamoRepo = prestamoRepo;
@@ -37,6 +39,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
             _currentUser = currentUser;
             _supervisorRepo = supervisorRepo;
             _contratoTemplateRepo = contratoTemplateRepo;
+            _consecutivoService = consecutivoService;
         }
 
         public async Task<PagoResultDto> RegistrarPagoAsync(CreatePagoRequest request, string usuario, CancellationToken cancellationToken = default)
@@ -65,11 +68,12 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 throw new InvalidOperationException($"El monto pagado (C$ {request.MontoPagado:N2}) excede el saldo pendiente C$ {saldoPendienteAntes:N2}");
 
             var tenantId = _tenantContext.TenantId ?? throw new InvalidOperationException("TenantId no disponible");
-            var totalPagos = await _pagoRepo.CountByPrestamoAsync(request.PrestamoId, cancellationToken);
 
             using var transaction = await _unitOfWork.BeginTransactionAsync(cancellationToken);
             try
             {
+                var numeroRecibo = await _consecutivoService.GenerarSiguienteParaEntidadAsync("Recibo", cancellationToken);
+
                 var pago = new Pago
                 {
                     TenantId = tenantId,
@@ -83,7 +87,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
                     EvidenciaUrl = request.EvidenciaUrl,
                     Notas = request.Notas,
                     UsuarioRegistra = usuario,
-                    NumeroRecibo = $"R-{prestamo.Codigo}-{totalPagos + 1}",
+                    NumeroRecibo = numeroRecibo,
                 };
 
                 var montoRestante = request.MontoPagado;
