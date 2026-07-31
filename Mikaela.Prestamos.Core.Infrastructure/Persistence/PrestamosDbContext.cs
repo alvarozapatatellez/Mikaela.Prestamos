@@ -37,6 +37,7 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence
         public DbSet<Prestamo> Prestamos => Set<Prestamo>();
         public DbSet<PlanPago> PlanesPago => Set<PlanPago>();
         public DbSet<Pago> Pagos => Set<Pago>();
+        public DbSet<PagoCuota> PagosCuotas => Set<PagoCuota>();
         public DbSet<Contrato> Contratos => Set<Contrato>();
         public DbSet<FirmaDigital> FirmasDigitales => Set<FirmaDigital>();
         public DbSet<GestorCobranza> GestoresCobranza => Set<GestorCobranza>();
@@ -182,12 +183,31 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence
                 entity.Property(e => e.MontoPagado).HasPrecision(18, 2);
                 entity.Property(e => e.NumeroTransaccion).HasMaxLength(100);
                 entity.Property(e => e.Banco).HasMaxLength(100);
+                entity.Property(e => e.NumeroRecibo).HasMaxLength(50);
+                entity.Property(e => e.UsuarioAnula).HasMaxLength(100);
+                entity.Property(e => e.MotivoAnulacion).HasMaxLength(500);
 
                 entity.HasOne(e => e.Prestamo).WithMany(p => p.Pagos).HasForeignKey(e => e.PrestamoId).OnDelete(DeleteBehavior.Restrict);
                 entity.HasOne(e => e.PlanPago).WithMany().HasForeignKey(e => e.PlanPagoId).OnDelete(DeleteBehavior.SetNull);
                 entity.HasOne(e => e.MetodoPago).WithMany().HasForeignKey(e => e.MetodoPagoId).OnDelete(DeleteBehavior.Restrict);
                 entity.HasOne(e => e.Moneda).WithMany().HasForeignKey(e => e.MonedaId).OnDelete(DeleteBehavior.Restrict);
+                entity.HasMany(e => e.Distribucion).WithOne(d => d.Pago).HasForeignKey(d => d.PagoId).OnDelete(DeleteBehavior.Cascade);
 
+                entity.HasIndex(e => e.TenantId);
+                entity.HasQueryFilter(e => e.TenantId == CurrentTenantId);
+            });
+
+            modelBuilder.Entity<PagoCuota>(entity =>
+            {
+                entity.HasKey(e => e.Id);
+                entity.Property(e => e.MontoAplicado).HasPrecision(18, 2);
+                entity.Property(e => e.EstadoAnterior).HasMaxLength(50).IsRequired();
+                entity.Property(e => e.EstadoNuevo).HasMaxLength(50).IsRequired();
+                entity.Property(e => e.SaldoRestanteAnterior).HasPrecision(18, 2);
+
+                entity.HasOne(e => e.PlanPago).WithMany().HasForeignKey(e => e.PlanPagoId).OnDelete(DeleteBehavior.SetNull);
+
+                entity.HasIndex(e => e.PagoId);
                 entity.HasIndex(e => e.TenantId);
                 entity.HasQueryFilter(e => e.TenantId == CurrentTenantId);
             });

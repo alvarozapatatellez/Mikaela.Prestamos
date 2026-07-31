@@ -1,0 +1,72 @@
+@using Mikaela.Prestamos.UI.Shared.Models.DTOs
+@using Mikaela.Prestamos.UI.Shared.Services
+@inject IPagoService PagoService
+@inject IJSRuntime JS
+
+<MudDialog>
+    <TitleContent>
+        <MudText Typo="Typo.h5">
+            @(_recibo is not null ? _recibo.Titulo : "Recibo de Pago")
+        </MudText>
+    </TitleContent>
+    <DialogContent>
+        @if (_isLoading)
+        {
+            <MudProgressCircular Indeterminate="true" Class="ma-4" />
+        }
+        else if (_recibo is not null && !string.IsNullOrEmpty(_recibo.ContenidoHtml))
+        {
+            <div style="height: 520px; border: 1px solid #e0e0e0; border-radius: 4px;">
+                <iframe id="@_iframeId"
+                        srcdoc="@_recibo.ContenidoHtml"
+                        style="width: 100%; height: 100%; border: none;"></iframe>
+            </div>
+        }
+        else
+        {
+            <MudText Class="pa-4" Align="Align.Center">No se pudo generar el recibo.</MudText>
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton Variant="Variant.Filled" Color="Color.Tertiary"
+                   Disabled="@(_recibo is null)"
+                   OnClick="ShareRecibo">
+            <MudIcon Icon="@Icons.Material.Filled.Share" Class="mr-1" />
+            Compartir
+        </MudButton>
+        <MudButton Variant="Variant.Text" Color="Color.Default" OnClick="Close">Cerrar</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+    [Parameter] public Guid PagoId { get; set; }
+
+    private readonly string _iframeId = $"recibo-iframe-{Guid.NewGuid():N}";
+    private readonly DialogOptions _dialogOptions = new() { MaxWidth = MaxWidth.Medium, FullWidth = true };
+    private ReciboPagoResultDto? _recibo;
+    private bool _isLoading = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _recibo = await PagoService.GetReciboHtmlAsync(PagoId);
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private async Task ShareRecibo()
+    {
+        if (_recibo is null) return;
+
+        var title = _recibo.Titulo;
+        var text = $"{title}\n{_recibo.NumeroRecibo}";
+        await JS.InvokeVoidAsync("appInterop.shareViaWebApi", title, text, title);
+    }
+
+    private void Close() => MudDialog.Cancel();
+}

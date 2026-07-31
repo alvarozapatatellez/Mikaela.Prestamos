@@ -19,6 +19,11 @@ namespace Mikaela.Prestamos.UI.Shared.Models.DTOs
         public string? Notas { get; set; }
         public string UsuarioRegistra { get; set; } = string.Empty;
         public DateTime CreatedAt { get; set; }
+        public string NumeroRecibo { get; set; } = string.Empty;
+        public bool Anulado { get; set; }
+        public DateTime? FechaAnulacion { get; set; }
+        public string? UsuarioAnula { get; set; }
+        public string? MotivoAnulacion { get; set; }
     }
 
     public class CreatePagoRequest
@@ -48,5 +53,25 @@ namespace Mikaela.Prestamos.UI.Shared.Models.DTOs
         public int NumeroCuota { get; set; }
         public string EstadoAnterior { get; set; } = string.Empty;
         public string EstadoNuevo { get; set; } = string.Empty;
+    }
+
+    public class AnularPagoRequest
+    {
+        public string Motivo { get; set; } = string.Empty;
+    }
+
+    public class AnularPagoResultDto
+    {
+        public PagoDto? Pago { get; set; }
+        public decimal NuevoSaldoPendiente { get; set; }
+        public decimal NuevoSaldoCapital { get; set; }
+        public List<CuotaImpactadaDto> CuotasReversadas { get; set; } = new();
+    }
+
+    public class ReciboPagoResultDto
+    {
+        public string NumeroRecibo { get; set; } = string.Empty;
+        public string Titulo { get; set; } = string.Empty;
+        public string ContenidoHtml { get; set; } = string.Empty;
     }
 }

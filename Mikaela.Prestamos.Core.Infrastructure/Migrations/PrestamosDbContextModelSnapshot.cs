@@ -19,7 +19,7 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Migrations
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("prestamos")
-                .HasAnnotation("ProductVersion", "10.0.9")
+                .HasAnnotation("ProductVersion", "10.0.4")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "postgis");
@@ -1794,6 +1794,10 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<bool>("Anulado")
+                        .HasColumnType("boolean")
+                        .HasColumnName("anulado");
+
                     b.Property<string>("Banco")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)")
@@ -1811,6 +1815,10 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Migrations
                     b.Property<string>("EvidenciaUrl")
                         .HasColumnType("text")
                         .HasColumnName("evidencia_url");
+
+                    b.Property<DateTime?>("FechaAnulacion")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("fecha_anulacion");
 
                     b.Property<DateTime>("FechaPago")
                         .HasColumnType("timestamp with time zone")
@@ -1833,9 +1841,20 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Migrations
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("monto_pagado");
 
+                    b.Property<string>("MotivoAnulacion")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("motivo_anulacion");
+
                     b.Property<string>("Notas")
                         .HasColumnType("text")
                         .HasColumnName("notas");
+
+                    b.Property<string>("NumeroRecibo")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("numero_recibo");
 
                     b.Property<string>("NumeroTransaccion")
                         .HasMaxLength(100)
@@ -1862,6 +1881,11 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Migrations
                         .HasColumnType("text")
                         .HasColumnName("updated_by");
 
+                    b.Property<string>("UsuarioAnula")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("usuario_anula");
+
                     b.Property<string>("UsuarioRegistra")
                         .IsRequired()
                         .HasColumnType("text")
@@ -1886,6 +1910,87 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Migrations
                         .HasDatabaseName("ix_pagos_tenant_id");
 
                     b.ToTable("pagos", "prestamos");
+                });
+
+            modelBuilder.Entity("Mikaela.Prestamos.Core.Domain.Entities.PagoCuota", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("EstadoAnterior")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("estado_anterior");
+
+                    b.Property<string>("EstadoNuevo")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("estado_nuevo");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<decimal>("MontoAplicado")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("monto_aplicado");
+
+                    b.Property<int>("NumeroCuota")
+                        .HasColumnType("integer")
+                        .HasColumnName("numero_cuota");
+
+                    b.Property<Guid>("PagoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("pago_id");
+
+                    b.Property<Guid>("PlanPagoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("plan_pago_id");
+
+                    b.Property<decimal?>("SaldoRestanteAnterior")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("saldo_restante_anterior");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasColumnType("text")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id")
+                        .HasName("pk_pagos_cuotas");
+
+                    b.HasIndex("PagoId")
+                        .HasDatabaseName("ix_pagos_cuotas_pago_id");
+
+                    b.HasIndex("PlanPagoId")
+                        .HasDatabaseName("ix_pagos_cuotas_plan_pago_id");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_pagos_cuotas_tenant_id");
+
+                    b.ToTable("pagos_cuotas", "prestamos");
                 });
 
             modelBuilder.Entity("Mikaela.Prestamos.Core.Domain.Entities.ParametroGeneral", b =>
@@ -3341,6 +3446,27 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Migrations
                     b.Navigation("Prestamo");
                 });
 
+            modelBuilder.Entity("Mikaela.Prestamos.Core.Domain.Entities.PagoCuota", b =>
+                {
+                    b.HasOne("Mikaela.Prestamos.Core.Domain.Entities.Pago", "Pago")
+                        .WithMany("Distribucion")
+                        .HasForeignKey("PagoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_pagos_cuotas_pagos_pago_id");
+
+                    b.HasOne("Mikaela.Prestamos.Core.Domain.Entities.PlanPago", "PlanPago")
+                        .WithMany()
+                        .HasForeignKey("PlanPagoId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .IsRequired()
+                        .HasConstraintName("fk_pagos_cuotas_planes_pago_plan_pago_id");
+
+                    b.Navigation("Pago");
+
+                    b.Navigation("PlanPago");
+                });
+
             modelBuilder.Entity("Mikaela.Prestamos.Core.Domain.Entities.PlanPago", b =>
                 {
                     b.HasOne("Mikaela.Prestamos.Core.Domain.Catalogos.EstadoCuota", "EstadoCuota")
@@ -3654,6 +3780,11 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Migrations
                     b.Navigation("GestionesAsignadas");
 
                     b.Navigation("RutasVisita");
+                });
+
+            modelBuilder.Entity("Mikaela.Prestamos.Core.Domain.Entities.Pago", b =>
+                {
+                    b.Navigation("Distribucion");
                 });
 
             modelBuilder.Entity("Mikaela.Prestamos.Core.Domain.Entities.Prestamo", b =>

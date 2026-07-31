@@ -130,36 +130,40 @@
             new DialogParameters { ["PrestamoId"] = prestamoId },
             options);
         var result = await dialog.Result;
-        if (result is { Canceled: false, Data: CreatePagoRequest request })
+        if (result is { Canceled: false })
         {
-            try
+            if (result.Data is CreatePagoRequest request)
             {
-                var pagoResult = await PagoService.RegistrarAsync(request);
-                if (pagoResult is not null)
+                try
                 {
-                    var cuotas = pagoResult.CuotasImpactadas;
-                    var detalle = cuotas.Count switch
+                    var pagoResult = await PagoService.RegistrarAsync(request);
+                    if (pagoResult is not null)
                     {
-                        0 => string.Empty,
-                        1 => $" Se aplicó a la cuota #{cuotas[0].NumeroCuota}.",
-                        _ => $" Se aplicó a {cuotas.Count} cuotas.",
-                    };
-                    Snackbar.Add($"Pago registrado: {pagoResult.Pago?.MontoPagado:N2}. Saldo pendiente: {pagoResult.NuevoSaldoPendiente:N2}.{detalle}", Severity.Success);
-                    await LoadData();
+                        var cuotas = pagoResult.CuotasImpactadas;
+                        var detalle = cuotas.Count switch
+                        {
+                            0 => string.Empty,
+                            1 => $" Se aplicó a la cuota #{cuotas[0].NumeroCuota}.",
+                            _ => $" Se aplicó a {cuotas.Count} cuotas.",
+                        };
+                        Snackbar.Add($"Pago registrado: {pagoResult.Pago?.MontoPagado:N2}. Saldo pendiente: {pagoResult.NuevoSaldoPendiente:N2}.{detalle}", Severity.Success);
+                    }
+                    else
+                    {
+                        Snackbar.Add("No se pudo registrar el pago", Severity.Error);
+                    }
                 }
-                else
+                catch (InvalidOperationException ex)
                 {
-                    Snackbar.Add("No se pudo registrar el pago", Severity.Error);
+                    Snackbar.Add(ex.Message, Severity.Error);
+                }
+                catch (Exception ex)
+                {
+                    Snackbar.Add($"Error inesperado: {ex.Message}", Severity.Error);
                 }
             }
-            catch (InvalidOperationException ex)
-            {
-                Snackbar.Add(ex.Message, Severity.Error);
-            }
-            catch (Exception ex)
-            {
-                Snackbar.Add($"Error inesperado: {ex.Message}", Severity.Error);
-            }
+
+            await LoadData();
         }
     }
 }

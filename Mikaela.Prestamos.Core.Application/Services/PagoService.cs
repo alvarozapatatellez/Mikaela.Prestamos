@@ -1,4 +1,5 @@
 using Mikaela.Prestamos.Core.Application.DTOs;
+using Mikaela.Prestamos.Core.Application.Helpers;
 using Mikaela.Prestamos.Core.Application.Interfaces;
 using Mikaela.Prestamos.Core.Domain.Catalogos;
 using Mikaela.Prestamos.Core.Domain.Entities;
@@ -16,6 +17,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
         private readonly ITenantContext _tenantContext;
         private readonly ICurrentUserContext _currentUser;
         private readonly IUserSupervisionAssignmentRepository _supervisorRepo;
+        private readonly IContratoTemplateRepository _contratoTemplateRepo;
 
         public PagoService(
             IPagoRepository pagoRepo,
@@ -24,7 +26,8 @@ namespace Mikaela.Prestamos.Core.Application.Services
             IUnitOfWork unitOfWork,
             ITenantContext tenantContext,
             ICurrentUserContext currentUser,
-            IUserSupervisionAssignmentRepository supervisorRepo)
+            IUserSupervisionAssignmentRepository supervisorRepo,
+            IContratoTemplateRepository contratoTemplateRepo)
         {
             _pagoRepo = pagoRepo;
             _prestamoRepo = prestamoRepo;
@@ -33,6 +36,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
             _tenantContext = tenantContext;
             _currentUser = currentUser;
             _supervisorRepo = supervisorRepo;
+            _contratoTemplateRepo = contratoTemplateRepo;
         }
 
         public async Task<PagoResultDto> RegistrarPagoAsync(CreatePagoRequest request, string usuario, CancellationToken cancellationToken = default)
@@ -60,12 +64,15 @@ namespace Mikaela.Prestamos.Core.Application.Services
             if (request.MontoPagado > saldoPendienteAntes)
                 throw new InvalidOperationException($"El monto pagado (C$ {request.MontoPagado:N2}) excede el saldo pendiente C$ {saldoPendienteAntes:N2}");
 
+            var tenantId = _tenantContext.TenantId ?? throw new InvalidOperationException("TenantId no disponible");
+            var totalPagos = await _pagoRepo.CountByPrestamoAsync(request.PrestamoId, cancellationToken);
+
             using var transaction = await _unitOfWork.BeginTransactionAsync(cancellationToken);
             try
             {
                 var pago = new Pago
                 {
-                    TenantId = _tenantContext.TenantId ?? throw new InvalidOperationException("TenantId no disponible"),
+                    TenantId = tenantId,
                     PrestamoId = request.PrestamoId,
                     MontoPagado = request.MontoPagado,
                     MonedaId = request.MonedaId,
@@ -76,12 +83,12 @@ namespace Mikaela.Prestamos.Core.Application.Services
                     EvidenciaUrl = request.EvidenciaUrl,
                     Notas = request.Notas,
                     UsuarioRegistra = usuario,
+                    NumeroRecibo = $"R-{prestamo.Codigo}-{totalPagos + 1}",
                 };
 
                 var montoRestante = request.MontoPagado;
                 var cuotasImpactadas = new List<CuotaImpactadaDto>();
                 var estadoPagada = await _catalogoLookup.GetByNameAsync<EstadoCuota>("Pagada", cancellationToken);
-                var estadoVencida = await _catalogoLookup.GetByNameAsync<EstadoCuota>("Vencida", cancellationToken);
 
                 foreach (var cuota in cuotasPendientes)
                 {
@@ -91,6 +98,8 @@ namespace Mikaela.Prestamos.Core.Application.Services
                     var debeActual = cuota.EstadoCuota.Nombre == "Parcial"
                         ? cuota.SaldoRestante ?? cuota.MontoCuota
                         : cuota.MontoCuota;
+                    var saldoAnterior = cuota.SaldoRestante;
+                    var montoAplicado = Math.Min(montoRestante, debeActual);
 
                     if (montoRestante >= debeActual)
                     {
@@ -106,11 +115,23 @@ namespace Mikaela.Prestamos.Core.Application.Services
                             EstadoAnterior = estadoAnterior,
                             EstadoNuevo = "Pagada",
                         });
+
+                        pago.Distribucion.Add(new PagoCuota
+                        {
+                            TenantId = tenantId,
+                            PagoId = pago.Id,
+                            PlanPagoId = cuota.Id,
+                            NumeroCuota = cuota.NumeroCuota,
+                            MontoAplicado = montoAplicado,
+                            EstadoAnterior = estadoAnterior,
+                            EstadoNuevo = "Pagada",
+                            SaldoRestanteAnterior = saldoAnterior,
+                        });
                     }
                     else
                     {
-                        var nuevoSaldo = debeActual - montoRestante;
-                        cuota.SaldoRestante = nuevoSaldo;
+                        montoRestante = 0;
+                        cuota.SaldoRestante = debeActual - montoAplicado;
 
                         if (cuota.EstadoCuota.Nombre != "Parcial")
                         {
@@ -126,8 +147,18 @@ namespace Mikaela.Prestamos.Core.Application.Services
                             EstadoAnterior = estadoAnterior,
                             EstadoNuevo = "Parcial",
                         });
-                        montoRestante = 0;
-                        break;
+
+                        pago.Distribucion.Add(new PagoCuota
+                        {
+                            TenantId = tenantId,
+                            PagoId = pago.Id,
+                            PlanPagoId = cuota.Id,
+                            NumeroCuota = cuota.NumeroCuota,
+                            MontoAplicado = montoAplicado,
+                            EstadoAnterior = estadoAnterior,
+                            EstadoNuevo = "Parcial",
+                            SaldoRestanteAnterior = saldoAnterior,
+                        });
                     }
                 }
 
@@ -192,6 +223,173 @@ namespace Mikaela.Prestamos.Core.Application.Services
             }
         }
 
+        public async Task<AnularPagoResultDto> AnularPagoAsync(Guid id, AnularPagoRequest request, string usuario, CancellationToken cancellationToken = default)
+        {
+            if (string.IsNullOrWhiteSpace(request.Motivo))
+                throw new InvalidOperationException("Debe indicar el motivo de la anulación");
+
+            var pago = await _pagoRepo.GetForAnulacionAsync(id, cancellationToken)
+                ?? throw new InvalidOperationException("Pago no encontrado");
+
+            if (pago.Anulado)
+                throw new InvalidOperationException("El pago ya fue anulado");
+
+            var prestamo = pago.Prestamo;
+            if (prestamo.Estado.Nombre == "Castigado")
+                throw new InvalidOperationException("No se puede anular un pago en un préstamo castigado");
+
+            using var transaction = await _unitOfWork.BeginTransactionAsync(cancellationToken);
+            try
+            {
+                var estadosRestaurados = new Dictionary<Guid, string>();
+                var cuotasReversadas = new List<CuotaImpactadaDto>();
+
+                foreach (var detalle in pago.Distribucion.OrderByDescending(d => d.NumeroCuota).ToList())
+                {
+                    var cuota = prestamo.PlanPagos.FirstOrDefault(c => c.Id == detalle.PlanPagoId);
+                    if (cuota is null) continue;
+
+                    var estadoRestaurado = await _catalogoLookup.GetByNameAsync<EstadoCuota>(detalle.EstadoAnterior, cancellationToken);
+                    cuota.EstadoCuotaId = estadoRestaurado.Id;
+                    cuota.SaldoRestante = detalle.SaldoRestanteAnterior;
+                    estadosRestaurados[cuota.Id] = detalle.EstadoAnterior;
+
+                    cuotasReversadas.Add(new CuotaImpactadaDto
+                    {
+                        PlanPagoId = cuota.Id,
+                        NumeroCuota = cuota.NumeroCuota,
+                        EstadoAnterior = detalle.EstadoNuevo,
+                        EstadoNuevo = detalle.EstadoAnterior,
+                    });
+                }
+
+                string EstadoCuotaNombre(PlanPago cuota) =>
+                    estadosRestaurados.TryGetValue(cuota.Id, out var nombre) ? nombre : (cuota.EstadoCuota?.Nombre ?? string.Empty);
+
+                prestamo.SaldoCapital = prestamo.PlanPagos
+                    .Where(c => EstadoCuotaNombre(c) != "Pagada")
+                    .Sum(c => c.Capital);
+
+                prestamo.SaldoPendiente = prestamo.PlanPagos
+                    .Where(c => EstadoCuotaNombre(c) != "Pagada")
+                    .Sum(c => EstadoCuotaNombre(c) == "Parcial"
+                        ? (c.SaldoRestante ?? c.MontoCuota)
+                        : c.MontoCuota);
+
+                var tieneVencidas = prestamo.PlanPagos.Any(c => EstadoCuotaNombre(c) == "Vencida");
+                var todasPagadas = prestamo.PlanPagos.All(c => EstadoCuotaNombre(c) == "Pagada");
+
+                if (todasPagadas)
+                {
+                    var estadoPagado = await _catalogoLookup.GetByNameAsync<EstadoPrestamo>("Pagado", cancellationToken);
+                    prestamo.EstadoId = estadoPagado.Id;
+                    prestamo.SaldoPendiente = 0;
+                    prestamo.SaldoCapital = 0;
+                }
+                else if (tieneVencidas)
+                {
+                    var estadoMora = await _catalogoLookup.GetByNameAsync<EstadoPrestamo>("Mora", cancellationToken);
+                    prestamo.EstadoId = estadoMora.Id;
+                }
+                else
+                {
+                    var estadoActivo = await _catalogoLookup.GetByNameAsync<EstadoPrestamo>("Activo", cancellationToken);
+                    prestamo.EstadoId = estadoActivo.Id;
+                }
+
+                if (prestamo.GestionCobranza is not null)
+                {
+                    var estadoGestionNombre = tieneVencidas ? "EnMora" : "AlDía";
+                    var estadoGestion = await _catalogoLookup.GetByNameAsync<EstadoGestionCobranza>(estadoGestionNombre, cancellationToken);
+                    prestamo.GestionCobranza.EstadoId = estadoGestion.Id;
+                    prestamo.GestionCobranza.UpdatedAt = DateTime.UtcNow;
+                    prestamo.GestionCobranza.UpdatedBy = usuario;
+                }
+
+                pago.Anulado = true;
+                pago.FechaAnulacion = DateTime.UtcNow;
+                pago.UsuarioAnula = usuario;
+                pago.MotivoAnulacion = request.Motivo;
+
+                prestamo.UpdatedAt = DateTime.UtcNow;
+                await _unitOfWork.SaveChangesAsync(cancellationToken);
+                await _unitOfWork.CommitAsync(transaction, cancellationToken);
+
+                return new AnularPagoResultDto
+                {
+                    Pago = MapToDto(pago),
+                    NuevoSaldoPendiente = prestamo.SaldoPendiente,
+                    NuevoSaldoCapital = prestamo.SaldoCapital,
+                    CuotasReversadas = cuotasReversadas,
+                };
+            }
+            catch
+            {
+                await _unitOfWork.RollbackAsync(transaction, cancellationToken);
+                throw;
+            }
+        }
+
+        public async Task<ReciboPagoResultDto> GenerarReciboHtmlAsync(Guid pagoId, CancellationToken cancellationToken = default)
+        {
+            var pago = await _pagoRepo.GetForReciboAsync(pagoId, cancellationToken)
+                ?? throw new InvalidOperationException("Pago no encontrado");
+
+            var modelo = new ReciboPagoModeloDto
+            {
+                EmpresaNombre = "MerakodeSoft",
+                EmpresaSlogan = "Soluciones Financieras",
+                NumeroRecibo = pago.NumeroRecibo,
+                NumeroContrato = pago.Prestamo?.Contrato?.NumeroContrato ?? string.Empty,
+                CodigoPrestamo = pago.Prestamo?.Codigo ?? string.Empty,
+                TipoPrestamoNombre = pago.Prestamo?.TipoPrestamo?.Nombre ?? string.Empty,
+                ClienteNombre = pago.Prestamo?.Cliente?.NombreCompleto ?? string.Empty,
+                ClienteCedula = pago.Prestamo?.Cliente?.NumeroDocumento ?? string.Empty,
+                ClienteDireccion = pago.Prestamo?.Cliente?.Direccion ?? string.Empty,
+                MonedaSimbolo = pago.Moneda?.Simbolo ?? "C$",
+                MontoPagado = pago.MontoPagado,
+                FechaPago = pago.FechaPago,
+                FechaEmision = DateTime.UtcNow,
+                MetodoPagoNombre = pago.MetodoPago?.Nombre ?? string.Empty,
+                NumeroTransaccion = pago.NumeroTransaccion,
+                Banco = pago.Banco,
+                Notas = pago.Notas,
+                UsuarioRegistra = pago.UsuarioRegistra,
+                NumeroCuota = pago.PlanPago?.NumeroCuota,
+                MontoCuota = pago.PlanPago?.MontoCuota ?? 0,
+                CapitalCuota = pago.PlanPago?.Capital ?? 0,
+                InteresCuota = pago.PlanPago?.Interes ?? 0,
+                CuotaEstado = pago.PlanPago?.EstadoCuota?.Nombre,
+                SaldoPendiente = pago.Prestamo?.SaldoPendiente ?? 0,
+                EsAnulado = pago.Anulado,
+                MotivoAnulacion = pago.MotivoAnulacion,
+                FechaAnulacion = pago.FechaAnulacion,
+                UsuarioAnula = pago.UsuarioAnula,
+                Distribucion = pago.Distribucion
+                    .OrderBy(d => d.NumeroCuota)
+                    .Select(d => new ReciboPagoItemDto
+                    {
+                        NumeroCuota = d.NumeroCuota,
+                        MontoAplicado = d.MontoAplicado,
+                        EstadoAnterior = d.EstadoAnterior,
+                        EstadoNuevo = d.EstadoNuevo,
+                    }).ToList(),
+            };
+
+            var template = await _contratoTemplateRepo.GetActivaByTipoAsync("Recibo", cancellationToken);
+
+            var html = template is not null
+                ? ReciboHtmlGenerator.RenderizarPlantilla(template.ContenidoPlantilla, modelo)
+                : ReciboHtmlGenerator.Generar(modelo);
+
+            return new ReciboPagoResultDto
+            {
+                NumeroRecibo = pago.NumeroRecibo,
+                Titulo = $"Recibo {pago.NumeroRecibo}",
+                ContenidoHtml = html,
+            };
+        }
+
         public async Task<List<PagoDto>> GetByPrestamoAsync(Guid prestamoId, CancellationToken cancellationToken = default)
         {
             var prestamo = await _prestamoRepo.GetByIdAsync(prestamoId, cancellationToken);
@@ -235,6 +433,11 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 Notas = pago.Notas,
                 UsuarioRegistra = pago.UsuarioRegistra,
                 CreatedAt = pago.CreatedAt,
+                NumeroRecibo = pago.NumeroRecibo,
+                Anulado = pago.Anulado,
+                FechaAnulacion = pago.FechaAnulacion,
+                UsuarioAnula = pago.UsuarioAnula,
+                MotivoAnulacion = pago.MotivoAnulacion,
             };
         }
     }

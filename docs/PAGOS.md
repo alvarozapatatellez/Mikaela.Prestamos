@@ -26,8 +26,8 @@ Registrar y consultar los pagos realizados por los clientes a sus préstamos, di
 | RF2 | Registrar pago seleccionando préstamo, fecha, monto y moneda. |
 | RF3 | Aplicar pago automáticamente a cuotas vencidas primero (capital + intereses + mora). |
 | RF4 | ✅ Permitir pago parcial o total; rechaza pagos que excedan el saldo pendiente.
-| RF5 | Generar recibo de pago.
-| RF6 | Anular pago con motivo (solo usuarios autorizados). |
+| RF5 | ✅ Generar recibo de pago (plantilla HTML con preview y compartir; PDF/impresión pendiente en Fase 10).
+| RF6 | ✅ Anular pago con motivo (solo usuarios autorizados `Pagos.Manage`).
 | RF7 | ✅ Validar que el préstamo esté vigente; al pagar se actualiza el estado del préstamo y la gestión de cobranza (Activo/AlDía, Mora/EnMora o Pagado).
 
 ## 4. Flujo Principal
@@ -55,6 +55,13 @@ Registrar y consultar los pagos realizados por los clientes a sus préstamos, di
 - `SaldoPendiente` = suma de lo que resta de cada cuota no pagada (cuota completa si está Pendiente/Vencida, saldo restante si está Parcial).
 - `SaldoRestante` de cada cuota mantiene el saldo corrido de capital para la tabla de amortización.
 - Las fechas de pago se persisten en UTC (el cliente envía offset local).
+- Al registrar el pago se captura la distribución por cuota en `PagoCuota` (monto aplicado, estado anterior/nuevo y `SaldoRestanteAnterior`), necesaria para anular correctamente.
+- El número de recibo se genera como `R-{código_préstamo}-{secuencial}` al registrar el pago.
+- Anulación de pagos:
+  - Requiere permiso `Pagos.Manage` y un motivo obligatorio.
+  - Restaura cada cuota a su estado y saldo restante anteriores, y recalcula saldo/estado del préstamo y gestión de cobranza.
+  - Un pago anulado queda marcado (`Anulado`, fecha, usuario y motivo) y se distingue en el historial; no se permite anular dos veces.
+  - El recibo de un pago anulado muestra el sello "ANULADO".
 
 ## 6. API Endpoints
 
@@ -63,12 +70,15 @@ Registrar y consultar los pagos realizados por los clientes a sus préstamos, di
 | GET | `/api/pagos/prestamo/{prestamoId}` | Listar pagos de un préstamo |
 | GET | `/api/pagos/{id}` | Detalle de pago |
 | POST | `/api/pagos/registrar` | Registrar pago |
+| GET | `/api/pagos/{id}/recibo` | Generar HTML del recibo de pago (`Pagos.Read`) |
+| POST | `/api/pagos/{id}/anular` | Anular pago con motivo (`Pagos.Manage`) |
 
 > En la web, todas las llamadas pasan por el proxy `/api/proxy/*` de la UI. El proxy reenvía el status code real de la API y el `ApiService` muestra el mensaje de error en la UI.
 
 ## 7. Entidades Involucradas
 
-- `Pago`
+- `Pago` (ahora con `NumeroRecibo` y datos de anulación)
+- `PagoCuota` (distribución por cuota del pago)
 - `Prestamo`
 - `PlanPago`
 - `Cliente`
@@ -76,6 +86,7 @@ Registrar y consultar los pagos realizados por los clientes a sus préstamos, di
 ## 8. UI/UX
 
 - **Web** (`/pagos`): grid de préstamos con buscador, diálogo de registro con 3 pestañas (Cuotas / Pagar / Historial), botón "Pagar" solo en la cuota vigente, validación del formulario en vivo y errores de la API mostrados en Snackbar.
+- **Historial**: muestra número de recibo y estado (Vigente/Anulado); botones "Recibo" (vista previa en iframe + Compartir) y "Anular" (visible solo con `Pagos.Manage` y para pagos vigentes). La impresión/PDF del recibo queda pendiente (Fase 10).
 - **MAUI**: formulario simplificado para registro rápido en campo (pendiente).
 
 ## 9. Consideraciones MAUI
@@ -94,10 +105,16 @@ Registrar y consultar los pagos realizados por los clientes a sus préstamos, di
 - [x] Actualiza estado del préstamo y la gestión de cobranza tras el pago.
 - [x] Historial de pagos por préstamo ordenado del más reciente al más antiguo.
 - [x] Los errores de la API se muestran en la UI (Snackbar).
+- [x] Genera recibo con plantilla HTML, número de recibo, distribución del pago y saldo pendiente; preview y compartir desde la UI.
+- [x] Anula pagos con motivo, revierte cuotas y recalcula saldo/estado; el pago anulado queda marcado y no puede anularse de nuevo.
+- [x] El recibo de un pago anulado muestra el sello ANULADO.
 
 ## 11. Próximos Pasos / Mejoras
 
-- Recibo de pago (vista previa/impresión).
-- Anulación de pagos con motivo.
+- Impresión/exportación PDF del recibo (Fase 10 Plantillas).
 - Pagos recurrentes / domiciliación.
 - Conciliación bancaria.
+
+## 12. Migración de BD
+
+El app usa `EnsureCreated()` (crea el esquema en BD nuevas desde el modelo). Para bases existentes, aplicar `docs/sql/pago_recibo_anulacion.sql` (nuevas columnas en `pagos` y tabla `pagos_cuotas`). Alternativa en desarrollo: recrear la BD con `DB_RECREATION=true`.

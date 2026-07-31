@@ -171,6 +171,21 @@ Se implementó un **RichTextEditor WYSIWYG** basado en Quill.js v1.3.7 integrado
 - `ContratoHtmlGenerator.RenderizarPlantilla(templateHtml, modelo)` — reemplaza `{{placeholders}}` con valores reales usando `StringBuilder.Replace`
 - La generación de HTML del contrato se mantiene en `ContratoHtmlGenerator.Generar(modelo)` que usa la plantilla seed + RenderizarPlantilla
 
+### 9.5 Recibo de Pago (FASE 6.2 — Completado)
+
+- `ReciboHtmlGenerator` (Helpers) — plantilla por defecto + `RenderizarPlantilla` con placeholders propios del recibo:
+  ```
+  {{nombre_empresa}}, {{slogan_empresa}}, {{numero_recibo}}, {{numero_contrato}},
+  {{codigo_prestamo}}, {{tipo_prestamo}}, {{cliente_nombre}}, {{cliente_cedula}},
+  {{cliente_direccion}}, {{fecha_pago}}, {{fecha_emision}}, {{monto_pagado}},
+  {{metodo_pago}}, {{banco}}, {{numero_transaccion}}, {{cuota_aplicada}},
+  {{saldo_pendiente}}, {{usuario_registra}}, {{notas}}, {{tabla_distribucion}},
+  {{sello_anulado}}
+  ```
+- El recibo se genera on-demand desde `PagoService.GenerarReciboHtmlAsync(pagoId)`: intenta usar una plantilla activa de `ContratoTemplate` con `TipoContrato = "Recibo"` y, si no existe, usa la plantilla por defecto.
+- La UI (`ReciboPagoDialog`) muestra el recibo en un iframe (preview) con botón **Compartir** (Web Share API). Impresión/PDF pendiente.
+- Los recibos de pagos anulados muestran el sello ANULADO con motivo, usuario y fecha.
+
 ## 10. Pendiente para Futuras Iteraciones
 
 > **Nota de prioridad**: todo lo relacionado con generación de PDF, reportes e impresión de imágenes se posterga para después de garantizar los flujos operativos principales (solicitudes, préstamos, cobranza, rutas, MAUI). Se conserva en este documento como referencia para no perder el norte.

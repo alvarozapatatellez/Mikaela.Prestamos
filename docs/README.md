@@ -96,13 +96,13 @@ Este directorio contiene los casos de uso, roadmaps y decisiones técnicas del p
 | 5.6 | Plantillas de documentos (ContratoTemplate, RichText, placeholders) | PLANTILLAS-DOCUMENTOS.md | ✅ |
 | 5.6.1 | Plantillas: generador, bienes reales, preview/impresión/compartir | PLANTILLAS-DOCUMENTOS.md | ✅ |
 
-### 🚀 FASE 6 — Pagos UI
+### 🚀 FASE 6 — Pagos UI (COMPLETADA)
 
 | # | Tarea | Documento | Estado |
 |---|-------|-----------|--------|
 | 6.1 | UI de registro de pagos (grid de préstamos, diálogo con Cuotas/Pagar/Historial, botón Pagar en cuota vigente, pago parcial) | PAGOS.md | ✅ |
-| 6.2 | Recibo de pago (vista previa/impresión) | PAGOS.md | 🔜 |
-| 6.3 | Anulación de pagos con motivo | PAGOS.md | 🔜 |
+| 6.2 | Recibo de pago (plantilla + preview + compartir; PDF/impresión pendiente en Fase 10) | PAGOS.md | ✅ |
+| 6.3 | Anulación de pagos con motivo (revierte distribución, saldo y estado; permiso `Pagos.Manage`) | PAGOS.md | ✅ |
 | 6.4 | Historial de pagos por préstamo/cliente | PAGOS.md | ✅ |
 
 ### 🚀 FASE 7 — Rutas de Cobro Dinámicas
@@ -155,7 +155,7 @@ FASE 2  ✅  Simulador Avanzado de Crédito
 FASE 3  ✅  Vencimiento + Notificaciones + Tasas por Clasificación
 FASE 4  ✅  Pruebas web (flujo parcial: solicitud→aprobación→desembolso OK)
 FASE 5  ✅  Gestión de Cartera (post-aprobación) + Refinanciación + Plantillas (sin PDF)
-FASE 6  🔜  Pagos UI (6.1 y 6.4 ✅; 6.2 recibo y 6.3 anulación pendientes) → siguiente: FASE 7
+FASE 6  ✅  Pagos UI (registro, recibo, anulación e historial) → siguiente: FASE 7
 FASE 7  🚀  Rutas de Cobro Dinámicas
 FASE 8  🚀  Torre de Control
 FASE 9  🚀  MAUI Offline-First

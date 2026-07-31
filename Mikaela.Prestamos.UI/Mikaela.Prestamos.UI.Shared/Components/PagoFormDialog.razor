@@ -1,6 +1,9 @@
 @using Mikaela.Prestamos.UI.Shared.Models.DTOs
 @inject IPrestamoService PrestamoService
+@inject IPagoService PagoService
 @inject ICatalogoService CatalogoService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
 
 <MudDialog>
     <TitleContent>
@@ -150,20 +153,61 @@
                                   Dense="true"
                                   Class="mt-2">
                             <HeaderContent>
+                                <MudTh>Recibo</MudTh>
                                 <MudTh>Fecha</MudTh>
                                 <MudTh>Monto</MudTh>
                                 <MudTh>Método</MudTh>
                                 <MudTh>Banco</MudTh>
                                 <MudTh>Transacción</MudTh>
                                 <MudTh>Registró</MudTh>
+                                <MudTh>Estado</MudTh>
+                                <MudTh></MudTh>
                             </HeaderContent>
                             <RowTemplate>
+                                <MudTd DataLabel="Recibo">
+                                    @if (!string.IsNullOrEmpty(context.NumeroRecibo))
+                                    {
+                                        <MudText Typo="Typo.body2" Class="@(context.Anulado ? "mud-error-text" : "")">
+                                            @context.NumeroRecibo
+                                        </MudText>
+                                    }
+                                </MudTd>
                                 <MudTd DataLabel="Fecha">@context.FechaPago.ToString("dd/MM/yyyy")</MudTd>
                                 <MudTd DataLabel="Monto">@context.MontoPagado.ToString("N2")</MudTd>
                                 <MudTd DataLabel="Método">@context.MetodoPagoNombre</MudTd>
                                 <MudTd DataLabel="Banco">@context.Banco</MudTd>
                                 <MudTd DataLabel="Transacción">@context.NumeroTransaccion</MudTd>
                                 <MudTd DataLabel="Registró">@context.UsuarioRegistra</MudTd>
+                                <MudTd DataLabel="Estado">
+                                    @if (context.Anulado)
+                                    {
+                                        <MudChip T="string" Size="Size.Small" Color="Color.Error" Class="px-1">Anulado</MudChip>
+                                    }
+                                    else
+                                    {
+                                        <MudChip T="string" Size="Size.Small" Color="Color.Success" Class="px-1">Vigente</MudChip>
+                                    }
+                                </MudTd>
+                                <MudTd DataLabel="Acciones">
+                                    <MudStack Row="true" Spacing="1" AlignItems="AlignItems.Center">
+                                        <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Primary"
+                                                   OnClick="@(() => ShowRecibo(context))">
+                                            <MudIcon Icon="@Icons.Material.Filled.ReceiptLong" Size="Size.Small" Class="mr-1" />
+                                            Recibo
+                                        </MudButton>
+                                        @if (!context.Anulado)
+                                        {
+                                            <AuthorizeView Policy="Pagos.Manage" Context="authPago">
+                                                <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Error"
+                                                           Disabled="@_anulando"
+                                                           OnClick="@(() => AnularPago(context))">
+                                                    <MudIcon Icon="@Icons.Material.Filled.Block" Size="Size.Small" Class="mr-1" />
+                                                    Anular
+                                                </MudButton>
+                                            </AuthorizeView>
+                                        }
+                                    </MudStack>
+                                </MudTd>
                             </RowTemplate>
                         </MudTable>
                     }
@@ -193,6 +237,8 @@
     private bool _formValid;
     private bool _isSaving;
     private bool _needsValidation;
+    private bool _anulando;
+    private bool _dataChanged;
     private int _activeTabIndex;
     private PrestamoDetalleDto? _prestamo;
     private PlanPagoDto? _cuotaPendiente;
@@ -277,7 +323,60 @@
             await _form.ValidateAsync();
     }
 
-    private void Cancel() => MudDialog.Cancel();
+    private void Cancel() => MudDialog.Close(_dataChanged ? DialogResult.Ok(true) : DialogResult.Cancel());
+
+    private async Task ShowRecibo(PagoDto pago)
+    {
+        var options = new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true };
+        await DialogService.ShowAsync<ReciboPagoDialog>(
+            "Recibo de Pago",
+            new DialogParameters { ["PagoId"] = pago.Id },
+            options);
+    }
+
+    private async Task AnularPago(PagoDto pago)
+    {
+        var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true };
+        var dialog = await DialogService.ShowAsync<AnularPagoDialog>("Anular Pago", options);
+        var result = await dialog.Result;
+        if (result is null || result.Canceled || result.Data is not AnularPagoRequest request)
+            return;
+
+        _anulando = true;
+        try
+        {
+            var anulacion = await PagoService.AnularAsync(pago.Id, request.Motivo);
+            if (anulacion is null)
+            {
+                Snackbar.Add("No se pudo anular el pago", Severity.Error);
+                return;
+            }
+
+            var detalle = anulacion.CuotasReversadas.Count switch
+            {
+                0 => string.Empty,
+                1 => $" Se restableció la cuota #{anulacion.CuotasReversadas[0].NumeroCuota}.",
+                _ => $" Se restablecieron {anulacion.CuotasReversadas.Count} cuotas.",
+            };
+            Snackbar.Add($"Pago {pago.NumeroRecibo} anulado. Saldo pendiente: {anulacion.NuevoSaldoPendiente:N2}.{detalle}", Severity.Success);
+
+            _prestamo = await PrestamoService.GetByIdAsync(PrestamoId);
+            _dataChanged = true;
+            StateHasChanged();
+        }
+        catch (InvalidOperationException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error inesperado: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _anulando = false;
+        }
+    }
 
     private async Task Save()
     {

@@ -24,5 +24,14 @@ namespace Mikaela.Prestamos.Core.Domain.Entities
         public string? EvidenciaUrl { get; set; }
         public string? Notas { get; set; }
         public string UsuarioRegistra { get; set; } = string.Empty;
+
+        public string NumeroRecibo { get; set; } = string.Empty;
+
+        public bool Anulado { get; set; }
+        public DateTime? FechaAnulacion { get; set; }
+        public string? UsuarioAnula { get; set; }
+        public string? MotivoAnulacion { get; set; }
+
+        public ICollection<PagoCuota> Distribucion { get; set; } = new List<PagoCuota>();
     }
 }

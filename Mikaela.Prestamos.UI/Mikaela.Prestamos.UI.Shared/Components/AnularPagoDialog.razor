@@ -1,0 +1,52 @@
+@using Mikaela.Prestamos.UI.Shared.Models.DTOs
+
+<MudDialog>
+    <TitleContent>
+        <MudText Typo="Typo.h5">Anular Pago</MudText>
+    </TitleContent>
+    <DialogContent>
+        <MudText Typo="Typo.body2" Class="mb-2">
+            Esta acción revertirá la distribución del pago sobre las cuotas, restaurará el saldo
+            y el estado del préstamo. Esta operación es irreversible.
+        </MudText>
+        <MudForm @ref="_form" @bind-IsValid="_formValid">
+            <MudTextField @bind-Value="_model.Motivo"
+                          Label="Motivo de la anulación"
+                          Variant="Variant.Outlined"
+                          Required="true"
+                          RequiredError="El motivo es obligatorio"
+                          Lines="3"
+                          FullWidth="true" />
+        </MudForm>
+    </DialogContent>
+    <DialogActions>
+        <MudButton Variant="Variant.Text" Color="Color.Default" OnClick="Cancel">Cancelar</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Error"
+                   Disabled="@(!_formValid)"
+                   OnClick="Confirm">
+            <MudIcon Icon="@Icons.Material.Filled.Block" Class="mr-1" />
+            Anular Pago
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    private MudForm? _form;
+    private bool _formValid;
+    private readonly AnularPagoRequest _model = new();
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && _form is not null)
+        {
+            await _form.ValidateAsync();
+            StateHasChanged();
+        }
+    }
+
+    private void Cancel() => MudDialog.Cancel();
+
+    private void Confirm() => MudDialog.Close(DialogResult.Ok(_model));
+}

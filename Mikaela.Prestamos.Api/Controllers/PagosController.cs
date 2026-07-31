@@ -54,5 +54,35 @@ namespace Mikaela.Prestamos.Api.Controllers
                 return BadRequest(ApiResponse.Failure(ex.Message, HttpContext.TraceIdentifier));
             }
         }
+
+        [Authorize(Policy = Permissions.Pagos_Read)]
+        [HttpGet("{id:guid}/recibo")]
+        public async Task<IActionResult> GetRecibo(Guid id, CancellationToken cancellationToken)
+        {
+            try
+            {
+                var recibo = await _pagoService.GenerarReciboHtmlAsync(id, cancellationToken);
+                return Ok(ApiResponse<ReciboPagoResultDto>.Ok(recibo));
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(ApiResponse.Failure(ex.Message, HttpContext.TraceIdentifier));
+            }
+        }
+
+        [Authorize(Policy = Permissions.Pagos_Manage)]
+        [HttpPost("{id:guid}/anular")]
+        public async Task<IActionResult> Anular(Guid id, [FromBody] AnularPagoRequest request, CancellationToken cancellationToken)
+        {
+            try
+            {
+                var resultado = await _pagoService.AnularPagoAsync(id, request, _currentUser.UserId, cancellationToken);
+                return Ok(ApiResponse<AnularPagoResultDto>.Ok(resultado, "Pago anulado exitosamente"));
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(ApiResponse.Failure(ex.Message, HttpContext.TraceIdentifier));
+            }
+        }
     }
 }
