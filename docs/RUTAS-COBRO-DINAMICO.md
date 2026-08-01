@@ -2,10 +2,10 @@
 
 | Campo | Valor |
 |-------|-------|
-| **Estado** | **En diseño — Roadmap definido (Fase 7: [ROADMAP-FASE7-RUTAS-COBRO.md](./ROADMAP-FASE7-RUTAS-COBRO.md))** |
+| **Estado** | **En ejecución — Fases A y B implementadas (roadmap: [ROADMAP-FASE7-RUTAS-COBRO.md](./ROADMAP-FASE7-RUTAS-COBRO.md))** |
 | **Módulo** | Cobranza / Rutas de Visita / Torre de Control |
-| **Página** | `/rutas`, `/rutas/{id}/ejecutar`, `/torre-control` |
-| **Permisos clave** | `Rutas.Read`, `Rutas.Manage`, `Cobranza.Read`, `Cobranza.Manage`, `Visitas.ControlTower` |
+| **Página** | `/rutas`, `/actividades`, `/rutas/{id}/ejecutar` (pendiente), `/torre-control` |
+| **Permisos clave** | `Rutas.Read`, `Rutas.Manage`, `Rutas.GenerarCobro`, `Cobranza.Read`, `Cobranza.Manage`, `Visitas.ControlTower` |
 
 ## 1. Objetivo
 
@@ -96,7 +96,10 @@ Automatizar y dinamizar el proceso de cobro físico de cuotas: generar rutas de 
 - Una visita se considera "dentro de geocerca" si la distancia entre el GPS de inicio y las coordenadas del cliente es menor o igual al radio.
 - La duración mínima de una visita efectiva se define por parámetro (default: 3 minutos).
 - Si el gestor inicia una visita fuera de la geocerca, se registra como advertencia pero no se bloquea.
-- Al finalizar una visita se crea un `RegistroGestion` con tipo "Visita" y el resultado capturado.
+- Al finalizar una visita se crea un `RegistroGestion` tipo "Visita" con el resultado capturado; adicionalmente se crea un `RegistroGestion` por cada **actividad** seleccionada (multi-actividad) excepto la propia "Visita".
+- El `Resultado` es obligatorio y se valida contra el parámetro `RutaCobro.ResultadosVisita` (`Atendido`, `No atendido`, `Pago acordado`, `Dirección errónea`).
+- La geocerca se valida por Haversine (`IGeoService.CalcularDistancia`) usando el radio por cliente (`Cliente.RadioGeocercaMts`) o el global (`RutaCobro.RadioGeocercaMts`, default 100 m).
+- Las actividades seleccionables al completar una visita se administran en `/actividades` (catálogo `TipoGestion` con flag `ActivaParaVisita`).
 - Si dentro de la visita se registra un pago, el `RegistroGestion` debe referenciar el `PagoId`.
 - Una visita de cobro puede derivar en: pago registrado, acuerdo de pago, cliente no atendido, dirección errónea, etc.
 - Las rutas manuales (creadas en `/rutas`) siguen funcionando igual; las automáticas se distinguen por un flag `EsRutaCobroAutomatica`.
@@ -105,31 +108,31 @@ Automatizar y dinamizar el proceso de cobro físico de cuotas: generar rutas de 
 
 ### Generación de rutas
 
-| Método | Endpoint | Descripción |
-|--------|----------|-------------|
-| POST | `/api/rutas/generar-cobro` | Generar rutas automáticas para una fecha objetivo (admin/supervisor) |
-| GET | `/api/rutas/pendientes-cobro` | Listar préstamos/cuotas pendientes de cobro para una fecha |
+| Método | Endpoint | Descripción | Estado |
+|--------|----------|-------------|--------|
+| POST | `/api/rutas/generar-cobro` | Generar rutas automáticas para una fecha objetivo (admin/supervisor) | ✅ |
+| GET | `/api/rutas/pendientes-cobro` | Listar préstamos/cuotas pendientes de cobro para una fecha | ✅ |
 
 ### Ejecución de rutas y visitas
 
-| Método | Endpoint | Descripción |
-|--------|----------|-------------|
-| POST | `/api/rutas/{id}/iniciar` | Iniciar ruta |
-| POST | `/api/rutas/{id}/completar` | Completar ruta |
-| POST | `/api/rutas/{id}/cancelar` | Cancelar ruta |
-| POST | `/api/rutas/{rutaId}/visitas/{visitaId}/iniciar` | Iniciar visita (captura GPS inicio) |
-| POST | `/api/rutas/{rutaId}/visitas/{visitaId}/completar` | Completar visita (resultado, firma, foto, GPS fin) |
-| POST | `/api/rutas/{rutaId}/visitas/{visitaId}/registrar-pago` | Registrar pago dentro de la visita |
-| POST | `/api/rutas/{rutaId}/visitas/{visitaId}/cancelar` | Cancelar visita |
+| Método | Endpoint | Descripción | Estado |
+|--------|----------|-------------|--------|
+| POST | `/api/rutas/{id}/iniciar` | Iniciar ruta | ✅ |
+| POST | `/api/rutas/{id}/completar` | Completar ruta | ✅ |
+| POST | `/api/rutas/{id}/cancelar` | Cancelar ruta | ✅ |
+| POST | `/api/rutas/{rutaId}/visitas/{visitaId}/iniciar` | Iniciar visita (captura GPS inicio + valida geocerca) | ✅ |
+| POST | `/api/rutas/{rutaId}/visitas/{visitaId}/completar` | Completar visita (resultado, firma, foto, GPS fin; crea `RegistroGestion` por actividad) | ✅ |
+| POST | `/api/rutas/{rutaId}/visitas/{visitaId}/registrar-pago` | Registrar pago dentro de la visita | 🔜 |
+| POST | `/api/rutas/{rutaId}/visitas/{visitaId}/cancelar` | Cancelar visita | 🔜 |
 
 ### Torre de Control / estadísticas
 
-| Método | Endpoint | Descripción |
-|--------|----------|-------------|
-| GET | `/api/rutas/activas` | Rutas y visitas en curso para el mapa |
-| GET | `/api/rutas/{id}/recorrido` | Puntos GPS del recorrido de una ruta |
-| GET | `/api/rutas/estadisticas` | Estadísticas de visitas (por fecha, gestor) |
-| GET | `/api/rutas/{id}/detalle` | Detalle completo de ruta con visitas |
+| Método | Endpoint | Descripción | Estado |
+|--------|----------|-------------|--------|
+| GET | `/api/rutas/activas` | Rutas y visitas en curso para el mapa | 🔜 |
+| GET | `/api/rutas/{id}/recorrido` | Puntos GPS del recorrido de una ruta | 🔜 |
+| GET | `/api/rutas/estadisticas` | Estadísticas de visitas (por fecha, gestor) | 🔜 |
+| GET | `/api/rutas/{id}/detalle` | Detalle completo de ruta con visitas | ✅ |
 
 ## 8. Entidades Involucradas
 
@@ -150,56 +153,57 @@ Automatizar y dinamizar el proceso de cobro físico de cuotas: generar rutas de 
 
 ### Nuevos / Modificaciones
 
-| Entidad | Cambio |
-|---------|--------|
-| `RutaVisita` | Agregar `bool EsRutaCobroAutomatica` (default false) |
-| `AgendaGestion` | Agregar `Guid? RegistroGestionId` (para vincular el registro de gestión creado al finalizar) |
-| `AgendaGestion` | Agregar `Guid? PagoId` (si se registró pago en la visita) |
-| `Cliente` | Agregar `int? RadioGeocercaMts` (default 100) |
-| `ParametroGeneral` | Agregar `RutaCobroTiempoMinimoVisitaMinutos` y `RutaCobroRadioGeocercaMts` |
-| `RegistroGestion` | Agregar `Guid? AgendaGestionId` (relación inversa) |
+| Entidad | Cambio | Estado |
+|---------|--------|--------|
+| `RutaVisita` | Agregar `bool EsRutaCobroAutomatica` (default false) | ✅ |
+| `AgendaGestion` | Agregar `Guid? RegistroGestionId` (para vincular el registro de gestión creado al finalizar) | ✅ |
+| `AgendaGestion` | Agregar `Resultado`, `PersonaContacto`, `FirmaBase64`, `EvidenciaFotografica`, `DentroGeocerca`, `DistanciaGeocercaMts` | ✅ |
+| `Cliente` | Agregar `int? RadioGeocercaMts` (default 100) | ✅ |
+| `ParametroGeneral` | Agregar `RutaCobro.RadioGeocercaMts`, `RutaCobro.TiempoMinimoVisitaMinutos`, `RutaCobro.ResultadosVisita`, `RutaCobro.HoraGeneracion`, `Sistema.ZonaHoraria` | ✅ |
+| `TipoGestion` | Agregar `bool ActivaParaVisita` (catálogo de actividades de visita) | ✅ |
+| `RegistroGestion` | Agregar `Guid? AgendaGestionId` (relación inversa) | ✅ |
 
 ## 9. Servicios Nuevos / Modificados
 
 ### Nuevos
 
-| Servicio | Responsabilidad |
-|----------|-----------------|
-| `GeneradorRutasCobroService` | Revisa cuotas, agrupa, optimiza orden y crea rutas/visitas |
-| `GeocercaService` | Calcular distancia GPS, validar dentro/fuera de geocerca |
-| `RutaCobroBackgroundService` | Ejecuta `GeneradorRutasCobroService` diariamente (ej: 22:00 para el día siguiente) |
-| `VisitaEjecucionService` | Iniciar/finalizar visita, calcular duración, crear RegistroGestion |
-| `VisitaPagoService` | Registrar pago asociado a una visita |
-| `RutaEstadisticasService` | KPIs de rutas y visitas |
+| Servicio | Responsabilidad | Estado |
+|----------|-----------------|--------|
+| `GeneradorRutasCobroService` | Revisa cuotas, agrupa, optimiza orden y crea rutas/visitas | ✅ |
+| `GeocercaService` | Calcular distancia GPS, validar dentro/fuera de geocerca y resultados de visita | ✅ |
+| `ZonaHorariaService` | Zona horaria del negocio (`Sistema.ZonaHoraria`) para fechas de calendario | ✅ |
+| `RutaCobroBackgroundService` | Ejecuta `GeneradorRutasCobroService` diariamente a la hora configurada (default 22:00) | ✅ |
+| `VisitaEjecucionService` | Iniciar/finalizar visita, calcular duración, crear RegistroGestion (absorbido en `RutaVisitaService`) | ✅ |
+| `VisitaPagoService` | Registrar pago asociado a una visita | 🔜 |
+| `RutaEstadisticasService` | KPIs de rutas y visitas | 🔜 |
 
 ### Modificados
 
-| Servicio | Cambio |
-|----------|--------|
-| `RutaVisitaService` | Delegar inicio/completado de visita a `VisitaEjecucionService`, agregar validación de geocerca |
-| `PagoService` | Permitir recibir `AgendaGestionId` opcional para vincular pago con visita |
-| `RegistroGestionService` | Permitir recibir `AgendaGestionId` opcional para vincular registro con visita |
-| `MoraBackgroundService` | No cambia; continúa detectando mora, pero ahora las rutas automáticas también la usarán como input |
+| Servicio | Cambio | Estado |
+|----------|--------|--------|
+| `RutaVisitaService` | Validación de geocerca al iniciar visita; resultado/duración/firma/foto al completar; crea `RegistroGestion` por actividad; transacción | ✅ |
+| `PagoService` | Permitir recibir `AgendaGestionId` opcional para vincular pago con visita | 🔜 |
+| `RegistroGestionService` | Permitir recibir `AgendaGestionId` opcional para vincular registro con visita | 🔜 |
+| `MoraBackgroundService` | No cambia; continúa detectando mora, pero ahora las rutas automáticas también la usarán como input | — |
+| `DashboardService` / `ManualTipoCambioProvider` / `SimuladorService` | Métricas y fechas en zona horaria local (`Sistema.ZonaHoraria`) | ✅ |
 
 ## 10. UI/UX
 
 ### Web: `/rutas`
 
-- Tab "Rutas automáticas de cobro" separado de rutas manuales.
-- Botón "Generar rutas de cobro" para mañana (solo admin/supervisor).
-- Preview de rutas sugeridas antes de confirmar generación.
-- Grid: fecha, gestor, cantidad de visitas, estado, acciones.
+- ✅ Botón "Generar Rutas de Cobro" (solo `Rutas.Manage`) con diálogo de fecha + preview de sugerencias por gestor.
+- ✅ Chip **Automática/Manual** en el grid según `EsRutaCobroAutomatica`.
+- ⏳ Tab "Rutas automáticas de cobro" separado de rutas manuales (pendiente de refinar la segmentación del grid).
 
-### Web: `/rutas/{id}/ejecutar`
+### Web: detalle de ruta / ejecución de visita
 
-- Vista móvil-optimizada (lista de tarjetas por visita).
-- Botón "Iniciar ruta".
-- Por cada visita:
-  - Info del cliente, dirección, monto a cobrar, teléfono.
-  - Botón "Iniciar visita" (captura GPS).
-  - Botón "Registrar pago" (abre formulario simplificado de pago).
-  - Botón "Finalizar visita" (resultado, firma, foto, notas).
-  - Botón "Navegar" (abre Google Maps con dirección).
+- ✅ `RutaVisitaDetalleDialog`: columna geocerca (Dentro/Fuera + distancia), duración y resultado por visita; GPS automático al iniciar.
+- ✅ `CompletarVisitaDialog` ampliado: actividades multi-select, resultado (obligatorio), persona de contacto, notas, GPS de fin, firma (SignaturePad) y evidencia fotográfica.
+- ⏳ Vista móvil dedicada `/rutas/{id}/ejecutar` (tarjetas móvil-first) — pendiente.
+
+### Web: `/actividades`
+
+- ✅ Página de administración del catálogo de actividades de visita (`TipoGestion.ActivaParaVisita`): crear/editar/desactivar actividades y alternar su disponibilidad en el `CompletarVisitaDialog`.
 
 ### Web: `/torre-control`
 
@@ -232,29 +236,29 @@ Automatizar y dinamizar el proceso de cobro físico de cuotas: generar rutas de 
 
 ## 12. Plan de Implementación
 
-### Fase A — Ciclo de vida de visita con geocerca (base)
+### Fase A — Ciclo de vida de visita con geocerca (base) ✅
 
-1. Agregar campos a `Cliente` y `AgendaGestion`/`RegistroGestion` (migración).
-2. Crear `GeocercaService` para cálculo de distancia y validación.
-3. Refactorizar `RutaVisitaService.IniciarVisitaAsync` / `CompletarVisitaAsync` para:
-   - Validar geocerca.
-   - Calcular duración.
-   - Crear `RegistroGestion` al finalizar.
-4. Crear endpoints de ejecución de visita en `RutasController`.
-5. Agregar UI web para ejecutar ruta (tarjetas móvil-first).
-6. Ajustar catálogos: asegurar que existan `TipoGestion.Visita` y resultados de visita.
+1. ✅ Agregar campos a `Cliente` y `AgendaGestion`/`RegistroGestion` (`RadioGeocercaMts`, `Resultado`, `PersonaContacto`, `FirmaBase64`, `EvidenciaFotografica`, `DentroGeocerca`, `DistanciaGeocercaMts`, `RegistroGestionId`, `AgendaGestionId`).
+2. ✅ Crear `GeocercaService` para cálculo de distancia y validación.
+3. ✅ Refactorizar `RutaVisitaService.IniciarVisitaAsync` / `CompletarVisitaAsync` para:
+   - Validar geocerca (advertencia, no bloqueo).
+   - Calcular duración (fin − inicio).
+   - Crear `RegistroGestion` tipo "Visita" al finalizar + uno por actividad adicional seleccionada (transacción).
+4. ✅ Endpoints de ejecución de visita en `RutasVisitaController` (inician/completan y devuelven `AgendaGestionDto`).
+5. ✅ UI web: `CompletarVisitaDialog` ampliado (actividades, resultado, firma, foto, GPS) y `RutaVisitaDetalleDialog` (geocerca/duración/resultado). Vista móvil `/rutas/{id}/ejecutar` queda pendiente.
+6. ✅ Catálogo de actividades: `TipoGestion.ActivaParaVisita` + seed `SeedActividadesVisita` + CRUD `/api/actividades` + página `/actividades`.
 
 **Entregable:** visitas ejecutables desde web con GPS, duración, geocerca y RegistroGestion.
 
-### Fase B — Generador automático de rutas de cobro
+### Fase B — Generador automático de rutas de cobro ✅
 
-1. Crear `GeneradorRutasCobroService` con algoritmo de ordenación por proximidad.
-2. Crear `RutaCobroBackgroundService` programado a una hora configurable.
-3. Agregar endpoint `POST /api/rutas/generar-cobro` y preview de rutas sugeridas.
-4. Agregar UI en `/rutas` para generar rutas automáticas.
-5. Agregar `EsRutaCobroAutomatica` a `RutaVisita` y mostrarlo en el grid.
+1. ✅ Crear `GeneradorRutasCobroService` con algoritmo de ordenación por proximidad (vecino más cercano).
+2. ✅ Crear `RutaCobroBackgroundService` programado a la hora configurable (`RutaCobro.HoraGeneracion`, default 22:00, por tenant).
+3. ✅ Endpoint `POST /api/rutas/generar-cobro` y `GET /api/rutas/pendientes-cobro`.
+4. ✅ `RutaVisita.EsRutaCobroAutomatica` mostrado en el grid de `/rutas` (chip Automática/Manual).
+5. ✅ UI de generación con preview de rutas sugeridas antes de confirmar (`GenerarRutasCobroDialog`).
 
-**Entregable:** rutas de cobro se generan automáticamente cada noche.
+**Entregable:** rutas de cobro se generan automáticamente cada noche, o bajo demanda desde la UI.
 
 ### Fase C — Registro de pago dentro de la visita
 
@@ -289,13 +293,16 @@ Automatizar y dinamizar el proceso de cobro físico de cuotas: generar rutas de 
 
 - ✅ Finalizar FASE 5 (gestión de cartera, refinanciación, plantillas) — completada.
 - ✅ Finalizar FASE 6 (Pagos UI) — completada; el pago en visita reutilizará el flujo de `PagoService`.
+- ✅ Definir parámetros generales de geocerca, duración mínima, resultados de visita y hora de generación (`RutaCobro.*`) + zona horaria (`Sistema.ZonaHoraria`).
 - Disponer de coordenadas GPS actualizadas en `Cliente` para que la optimización funcione.
-- Definir parámetros generales de geocerca y duración mínima.
 
 ## 14. Próximos Pasos
 
 1. ✅ Roadmap operativo definido en [ROADMAP-FASE7-RUTAS-COBRO.md](./ROADMAP-FASE7-RUTAS-COBRO.md) (inventario del código, fases A–E y criterios).
 2. ✅ Fase 6 (Pagos UI) cerrada; el pago dentro de la visita reutilizará `PagoService.RegistrarPagoAsync`.
-3. Ajustar/alinear migraciones existentes o crear el script `docs/sql/rutas_cobro_dinamico.sql`.
-4. Definir catálogo de resultados de visita (`Atendido`, `No atendido`, `Pago acordado`, `Dirección errónea`, etc.).
-5. Empezar implementación de la Fase A (ciclo de vida de visita con geocerca).
+3. ✅ Definir catálogo de actividades de visita y resultados (`Atendido`, `No atendido`, `Pago acordado`, `Dirección errónea`).
+4. ✅ Empezar implementación de la Fase A (ciclo de vida de visita con geocerca).
+5. ✅ Implementar la Fase B (generador automático de rutas + background + UI con preview).
+6. ➡️ Implementar la Fase C (registro de pago dentro de la visita).
+7. ➡️ Implementar la Fase D (endpoints/estadísticas/hub SignalR base para Torre de Control).
+8. ➡️ Ajustar/alinear migraciones o crear el script `docs/sql/rutas_cobro_dinamico.sql` para BD existentes.

@@ -25,6 +25,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
         private readonly IGestorCobranzaRepository _gestorCobranzaRepo;
         private readonly IGestionCobranzaRepository _gestionCobranzaRepo;
         private readonly IContratoTemplateRepository _contratoTemplateRepo;
+        private readonly IZonaHorariaService _zonaHoraria;
 
         public SolicitudCreditoService(
             ISolicitudCreditoRepository solicitudRepo,
@@ -39,7 +40,8 @@ namespace Mikaela.Prestamos.Core.Application.Services
             IUserSupervisionAssignmentRepository supervisorRepo,
             IGestorCobranzaRepository gestorCobranzaRepo,
             IGestionCobranzaRepository gestionCobranzaRepo,
-            IContratoTemplateRepository contratoTemplateRepo)
+            IContratoTemplateRepository contratoTemplateRepo,
+            IZonaHorariaService zonaHoraria)
         {
             _solicitudRepo = solicitudRepo;
             _clienteRepo = clienteRepo;
@@ -54,6 +56,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
             _gestorCobranzaRepo = gestorCobranzaRepo;
             _gestionCobranzaRepo = gestionCobranzaRepo;
             _contratoTemplateRepo = contratoTemplateRepo;
+            _zonaHoraria = zonaHoraria;
         }
 
         public async Task<List<SolicitudCreditoDto>> GetAllAsync(CancellationToken cancellationToken = default)
@@ -375,6 +378,10 @@ namespace Mikaela.Prestamos.Core.Application.Services
 
                 await _unitOfWork.AddRangeAsync(planPagos, cancellationToken);
                 await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+                prestamo.SaldoCapital = planPagos.Sum(c => c.Capital);
+                prestamo.SaldoPendiente = planPagos.Sum(c => c.MontoCuota);
+                prestamo.UpdatedAt = DateTime.UtcNow;
 
                 if (prestamoAnterior is not null)
                 {
@@ -725,7 +732,8 @@ namespace Mikaela.Prestamos.Core.Application.Services
             if (permitirMora && prestamoAnterior.Estado.Nombre == "Mora")
             {
                 var diasMaximo = await _reglaNegocioService.ObtenerValorAsync(clasificacionId, "Renovacion", "DiasMoraMaximo", 0, cancellationToken);
-                var diasMora = CalcularDiasMora(prestamoAnterior);
+                var hoyLocal = await _zonaHoraria.ObtenerHoyLocalAsync(cancellationToken: cancellationToken);
+                var diasMora = CalcularDiasMora(prestamoAnterior, hoyLocal);
                 if (diasMora > diasMaximo)
                     throw new InvalidOperationException($"El préstamo tiene {diasMora} días de mora, máximo permitido: {diasMaximo}");
             }
@@ -826,15 +834,15 @@ namespace Mikaela.Prestamos.Core.Application.Services
             return pagado / prestamo.MontoAprobado;
         }
 
-        private static int CalcularDiasMora(Prestamo prestamo)
+        private static int CalcularDiasMora(Prestamo prestamo, DateTime hoyLocal)
         {
             var primeraVencida = prestamo.PlanPagos
-                .Where(p => p.EstadoCuota?.Nombre == "Vencida" || p.FechaVencimiento.Date < DateTime.UtcNow.Date)
+                .Where(p => p.EstadoCuota?.Nombre == "Vencida" || p.FechaVencimiento.Date < hoyLocal)
                 .OrderBy(p => p.FechaVencimiento)
                 .FirstOrDefault();
 
             if (primeraVencida is null) return 0;
-            return (DateTime.UtcNow.Date - primeraVencida.FechaVencimiento.Date).Days;
+            return (hoyLocal - primeraVencida.FechaVencimiento.Date).Days;
         }
 
         private async Task<string> GenerarContratoHtmlAsync(SolicitudCredito solicitud, Cliente cliente, Prestamo prestamo, List<PlanPago> planPagos, Prestamo? prestamoAnterior, string numeroContrato, decimal tasaMoratoria, CancellationToken cancellationToken)

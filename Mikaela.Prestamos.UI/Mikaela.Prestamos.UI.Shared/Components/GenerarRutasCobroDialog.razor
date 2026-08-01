@@ -1,0 +1,124 @@
+@using Mikaela.Prestamos.UI.Shared.Models.DTOs
+@using Mikaela.Prestamos.UI.Shared.Services
+@inject IRutaVisitaService RutaService
+@inject ISnackbar Snackbar
+
+<MudDialog>
+    <TitleContent>
+        <MudText Typo="Typo.h5">Generar Rutas de Cobro</MudText>
+    </TitleContent>
+    <DialogContent>
+        <MudStack Spacing="3">
+            <MudDatePicker @bind-Value="_fecha"
+                           Label="Fecha objetivo"
+                           Variant="Variant.Outlined"
+                           OnDateChanged="CargarSugerencias" />
+            <MudProgressLinear Visible="_isLoading" Indeterminate="true" />
+
+            @if (_isLoading)
+            {
+                <MudText>Cargando visitas pendientes...</MudText>
+            }
+            else if (_sugerencias?.Any() != true)
+            {
+                <MudAlert Severity="Severity.Info">No hay visitas pendientes de cobro para generar en la fecha indicada.</MudAlert>
+            }
+            else
+            {
+                <MudText Typo="Typo.subtitle1">Visitas pendientes para el @(_fecha?.ToString("dd/MM/yyyy") ?? "...") (preview)</MudText>
+                @foreach (var grupo in _sugerencias)
+                {
+                    <MudExpansionPanels MultiExpansion="false">
+                        <MudExpansionPanel Text="@($"{grupo.GestorNombre} ({grupo.Visitas.Count} visitas)")">
+                            <ChildContent>
+                                <MudList T="VisitaCobroSugeridaDto" Dense="true">
+                                    @foreach (var visita in grupo.Visitas)
+                                    {
+                                        <MudListItem T="VisitaCobroSugeridaDto">
+                                            <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
+                                                <MudText Typo="Typo.body2">
+                                                    <b>@visita.ClienteNombre</b>
+                                                    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Class="ml-1">@visita.TipoVisitaNombre</MudChip>
+                                                </MudText>
+                                                <MudText Typo="Typo.caption" Align="Align.Right">
+                                                    @if (visita.NumeroCuota > 0)
+                                                    {
+                                                        <span>Cuota #@visita.NumeroCuota · </span>
+                                                    }
+                                                    @visita.PrestamoCodigo · @visita.MontoCuota.ToString("C")
+                                                </MudText>
+                                            </MudStack>
+                                        </MudListItem>
+                                    }
+                                </MudList>
+                            </ChildContent>
+                        </MudExpansionPanel>
+                    </MudExpansionPanels>
+                }
+            }
+        </MudStack>
+    </DialogContent>
+    <DialogActions>
+        <MudButton Variant="Variant.Text" Color="Color.Default" OnClick="Cancel">Cancelar</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                   Disabled="@(_isLoading || _sugerencias?.Any() != true)"
+                   OnClick="Generar">
+            Generar para el @(_fecha?.ToString("dd/MM/yyyy") ?? "...")
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    private DateTime? _fecha = DateTime.Today;
+    private List<RutaCobroSugeridaDto>? _sugerencias;
+    private bool _isLoading;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await CargarSugerencias();
+    }
+
+    private async Task CargarSugerencias()
+    {
+        if (_fecha is null) return;
+        _isLoading = true;
+        _sugerencias = null;
+        StateHasChanged();
+        try
+        {
+            _sugerencias = await RutaService.ObtenerPendientesCobroAsync(DateOnly.FromDateTime(_fecha.Value));
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private async Task Generar()
+    {
+        if (_fecha is null) return;
+        _isLoading = true;
+        StateHasChanged();
+        try
+        {
+            var rutas = await RutaService.GenerarRutasCobroAsync(DateOnly.FromDateTime(_fecha.Value));
+            MudDialog.Close(DialogResult.Ok(rutas ?? new List<RutaVisitaDto>()));
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private void Cancel() => MudDialog.Cancel();
+}

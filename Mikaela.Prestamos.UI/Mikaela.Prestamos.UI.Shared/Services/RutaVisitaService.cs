@@ -21,8 +21,10 @@ namespace Mikaela.Prestamos.UI.Shared.Services
         public Task<bool> IniciarRutaAsync(Guid id) => _api.PostAsync<bool>($"rutasvisita/{id}/iniciar", new { });
         public Task<bool> CompletarRutaAsync(Guid id) => _api.PostAsync<bool>($"rutasvisita/{id}/completar", new { });
         public Task<bool> CancelarRutaAsync(Guid id) => _api.PostAsync<bool>($"rutasvisita/{id}/cancelar", new { });
-        public Task<bool> IniciarVisitaAsync(Guid agendaId, IniciarVisitaRequest request) => _api.PostAsync<bool>($"rutasvisita/visitas/{agendaId}/iniciar", request);
-        public Task<bool> CompletarVisitaAsync(Guid agendaId, CompletarVisitaRequest request) => _api.PostAsync<bool>($"rutasvisita/visitas/{agendaId}/completar", request);
+        public Task<AgendaGestionDto?> IniciarVisitaAsync(Guid agendaId, IniciarVisitaRequest request) => _api.PostAsync<AgendaGestionDto>($"rutasvisita/visitas/{agendaId}/iniciar", request);
+        public Task<AgendaGestionDto?> CompletarVisitaAsync(Guid agendaId, CompletarVisitaRequest request) => _api.PostAsync<AgendaGestionDto>($"rutasvisita/visitas/{agendaId}/completar", request);
         public Task<bool> ConfirmarVisitaAsync(Guid agendaId) => _api.PostAsync<bool>($"rutasvisita/visitas/{agendaId}/confirmar", new { });
+        public Task<List<RutaCobroSugeridaDto>> ObtenerPendientesCobroAsync(DateOnly fecha) => _api.GetListAsync<RutaCobroSugeridaDto>($"rutasvisita/pendientes-cobro?fecha={fecha:yyyy-MM-dd}");
+        public Task<List<RutaVisitaDto>?> GenerarRutasCobroAsync(DateOnly fecha) => _api.PostAsync<List<RutaVisitaDto>>("rutasvisita/generar-cobro", new GenerarRutasCobroRequest { Fecha = fecha });
     }
 }

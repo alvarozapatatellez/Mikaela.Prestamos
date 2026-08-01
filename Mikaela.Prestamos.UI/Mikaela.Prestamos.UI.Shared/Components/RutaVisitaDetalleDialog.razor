@@ -2,6 +2,7 @@
 @inject IRutaVisitaService RutaService
 @inject ISnackbar Snackbar
 @inject IDialogService DialogService
+@inject IJSRuntime JSRuntime
 
 <MudDialog>
     <TitleContent>
@@ -24,14 +25,42 @@
             <MudText Typo="Typo.subtitle1">Visitas</MudText>
             <MudDataGrid Items="@Ruta?.Visitas" Dense="true" Hover="true" Striped="true">
                 <Columns>
+                    <PropertyColumn Property="x => x.ClienteNombre" Title="Cliente" />
                     <PropertyColumn Property="x => x.FechaProgramada" Title="Programada">
                         <CellTemplate>
                             @context.Item.FechaProgramada.ToString("dd/MM/yyyy HH:mm")
                         </CellTemplate>
                     </PropertyColumn>
                     <PropertyColumn Property="x => x.TipoVisitaNombre" Title="Tipo" />
-                    <PropertyColumn Property="x => x.DireccionVisita" Title="Dirección" />
                     <PropertyColumn Property="x => x.EstadoAgendaNombre" Title="Estado" />
+                    <TemplateColumn Title="Geocerca">
+                        <CellTemplate Context="visita">
+                            @if (visita.Item.DentroGeocerca.HasValue)
+                            {
+                                <MudChip T="string" Size="Size.Small" Color="@(visita.Item.DentroGeocerca.Value ? Color.Success : Color.Warning)">
+                                    @(visita.Item.DentroGeocerca.Value ? "Dentro" : "Fuera")
+                                </MudChip>
+                                <MudText Typo="Typo.caption">@visita.Item.DistanciaGeocercaMts?.ToString("0.#") m</MudText>
+                            }
+                            else
+                            {
+                                <MudText Typo="Typo.caption">-</MudText>
+                            }
+                        </CellTemplate>
+                    </TemplateColumn>
+                    <TemplateColumn Title="Duración">
+                        <CellTemplate Context="visita">
+                            @if (visita.Item.DuracionMinutos.HasValue)
+                            {
+                                <MudText Typo="Typo.body2">@visita.Item.DuracionMinutos.Value.ToString("0.#") min</MudText>
+                            }
+                            else
+                            {
+                                <MudText Typo="Typo.caption">-</MudText>
+                            }
+                        </CellTemplate>
+                    </TemplateColumn>
+                    <PropertyColumn Property="x => x.Resultado" Title="Resultado" />
                     <TemplateColumn Title="Acciones">
                         <CellTemplate Context="visita">
                             @if (Ruta?.EstadoRutaNombre == "EnCurso" && visita.Item.EstadoAgendaNombre == "Pendiente")
@@ -72,12 +101,21 @@
 
     private async Task IniciarVisita(AgendaGestionDto visita)
     {
-        var result = await RutaService.IniciarVisitaAsync(visita.Id, new IniciarVisitaRequest());
-        if (result)
+        var coords = await ObtenerUbicacionActual();
+        var request = new IniciarVisitaRequest { Latitud = coords?.Lat, Longitud = coords?.Lng };
+        var result = await RutaService.IniciarVisitaAsync(visita.Id, request);
+        if (result is not null)
         {
             Snackbar.Add("Visita iniciada", Severity.Success);
             visita.EstadoAgendaNombre = "EnCurso";
-            visita.FechaInicio = DateTime.Now;
+            visita.FechaInicio = result.FechaInicio;
+            visita.DentroGeocerca = result.DentroGeocerca;
+            visita.DistanciaGeocercaMts = result.DistanciaGeocercaMts;
+            visita.Latitud = result.Latitud;
+            visita.Longitud = result.Longitud;
+
+            if (result.DentroGeocerca == false)
+                Snackbar.Add($"Fuera de la geocerca ({result.DistanciaGeocercaMts?.ToString("0.#")} m)", Severity.Warning);
         }
     }
 
@@ -89,16 +127,42 @@
         var result = await dialog.Result;
         if (!result.Canceled && result.Data is CompletarVisitaRequest request)
         {
-            var success = await RutaService.CompletarVisitaAsync(visita.Id, request);
-            if (success)
+            var actualizada = await RutaService.CompletarVisitaAsync(visita.Id, request);
+            if (actualizada is not null)
             {
                 Snackbar.Add("Visita completada", Severity.Success);
                 visita.EstadoAgendaNombre = "Realizada";
-                visita.FechaFin = DateTime.Now;
-                visita.Notas = request.Notas;
+                visita.FechaFin = actualizada.FechaFin;
+                visita.Notas = actualizada.Notas;
+                visita.Resultado = actualizada.Resultado;
+                visita.PersonaContacto = actualizada.PersonaContacto;
+                visita.DuracionMinutos = actualizada.DuracionMinutos;
+                visita.DentroGeocerca = actualizada.DentroGeocerca;
+                visita.DistanciaGeocercaMts = actualizada.DistanciaGeocercaMts;
+                visita.FirmaBase64 = actualizada.FirmaBase64;
+                visita.EvidenciaFotografica = actualizada.EvidenciaFotografica;
+                visita.RegistroGestionId = actualizada.RegistroGestionId;
             }
         }
     }
 
+    private async Task<GeolocationCoordinates?> ObtenerUbicacionActual()
+    {
+        try
+        {
+            return await JSRuntime.InvokeAsync<GeolocationCoordinates>("window.appInterop.getCurrentPosition");
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
     private void Close() => MudDialog.Cancel();
+
+    private class GeolocationCoordinates
+    {
+        public double Lat { get; set; }
+        public double Lng { get; set; }
+    }
 }

@@ -19,5 +19,7 @@ namespace Mikaela.Prestamos.Core.Domain.Entities
         public string? FirmaBase64 { get; set; }
         public string? EvidenciaFotografica { get; set; }
         public Point? Ubicacion { get; set; }
+
+        public Guid? AgendaGestionId { get; set; }
     }
 }

@@ -21,6 +21,7 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Repository
                 .Include(r => r.Visitas)
                     .ThenInclude(v => v.GestionCobranza)
                         .ThenInclude(g => g.Prestamo)
+                            .ThenInclude(p => p.Cliente)
                 .FirstOrDefaultAsync(r => r.Id == id, cancellationToken);
         }
 

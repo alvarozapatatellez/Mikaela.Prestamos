@@ -53,6 +53,7 @@ namespace Mikaela.Prestamos.Core.Application.Helpers
                     });
                 }
 
+                AjustarUltimaCuota(cuotas, monto);
                 return cuotas;
             }
 
@@ -63,12 +64,38 @@ namespace Mikaela.Prestamos.Core.Application.Helpers
                 _ => tasaInteres / 100m / periodosPorAnio,
             };
 
-            return metodoInteres switch
+            cuotas = metodoInteres switch
             {
                 2 => CalcularAleman(tenantId, prestamoId, monto, tasaPeriodica, plazo, diasPorPeriodo, fechaDesembolso, estadoPendienteId),
                 3 or 5 => CalcularAmericano(tenantId, prestamoId, monto, tasaPeriodica, plazo, diasPorPeriodo, fechaDesembolso, estadoPendienteId),
                 _ => CalcularFrances(tenantId, prestamoId, monto, tasaPeriodica, plazo, diasPorPeriodo, fechaDesembolso, estadoPendienteId),
             };
+
+            AjustarUltimaCuota(cuotas, monto);
+            return cuotas;
+        }
+
+        /// <summary>
+        /// Ajusta la última cuota para que la suma de capitales coincida exactamente con el monto,
+        /// eliminando la desviación por redondeo de cada cuota (ej: 30 x 233.33 = 6999.90 en vez de 7000.00).
+        /// </summary>
+        internal static void AjustarUltimaCuota(List<PlanPago> cuotas, decimal monto)
+        {
+            if (cuotas.Count == 0) return;
+
+            var diferencia = monto - cuotas.Sum(c => c.Capital);
+            if (diferencia == 0) return;
+
+            var ultima = cuotas[^1];
+            ultima.Capital = Math.Round(ultima.Capital + diferencia, 2);
+            ultima.MontoCuota = Math.Round(ultima.Capital + ultima.Interes, 2);
+
+            var saldo = monto;
+            foreach (var cuota in cuotas)
+            {
+                saldo -= cuota.Capital;
+                cuota.SaldoRestante = Math.Round(saldo < 0 ? 0 : saldo, 2);
+            }
         }
 
         private static List<PlanPago> CalcularFrances(

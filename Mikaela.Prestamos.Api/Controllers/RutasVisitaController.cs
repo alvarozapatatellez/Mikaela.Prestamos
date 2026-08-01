@@ -4,7 +4,9 @@ using Mikaela.Prestamos.Api.Authorization;
 using Mikaela.Prestamos.Api.DTOs;
 using Mikaela.Prestamos.Api.Services;
 using Mikaela.Prestamos.Core.Application.DTOs;
+using Mikaela.Prestamos.Core.Application.Interfaces;
 using Mikaela.Prestamos.Core.Application.Services;
+using Mikaela.Prestamos.Core.Infrastructure.Interfaces;
 
 namespace Mikaela.Prestamos.Api.Controllers
 {
@@ -15,11 +17,22 @@ namespace Mikaela.Prestamos.Api.Controllers
     {
         private readonly IRutaVisitaService _rutaService;
         private readonly ICurrentUserService _currentUser;
+        private readonly IGeneradorRutasCobroService _generador;
+        private readonly ITenantContext _tenantContext;
+        private readonly IZonaHorariaService _zonaHoraria;
 
-        public RutasVisitaController(IRutaVisitaService rutaService, ICurrentUserService currentUser)
+        public RutasVisitaController(
+            IRutaVisitaService rutaService,
+            ICurrentUserService currentUser,
+            IGeneradorRutasCobroService generador,
+            ITenantContext tenantContext,
+            IZonaHorariaService zonaHoraria)
         {
             _rutaService = rutaService;
             _currentUser = currentUser;
+            _generador = generador;
+            _tenantContext = tenantContext;
+            _zonaHoraria = zonaHoraria;
         }
 
         [Authorize(Policy = Permissions.Rutas_Read)]
@@ -36,6 +49,32 @@ namespace Mikaela.Prestamos.Api.Controllers
         {
             var rutas = await _rutaService.GetByFechaAsync(fecha, cancellationToken);
             return Ok(ApiResponse<List<RutaVisitaDto>>.Ok(rutas));
+        }
+
+        [Authorize(Policy = Permissions.Rutas_Read)]
+        [HttpGet("pendientes-cobro")]
+        public async Task<IActionResult> PendientesCobro([FromQuery] DateOnly? fecha, CancellationToken cancellationToken)
+        {
+            var tenantId = ObtenerTenantId();
+            var fechaObjetivo = fecha ?? DateOnly.FromDateTime(await _zonaHoraria.ObtenerHoyLocalAsync(tenantId, cancellationToken));
+            var sugerencias = await _generador.ObtenerSugerenciasAsync(tenantId, fechaObjetivo, cancellationToken);
+            return Ok(ApiResponse<List<RutaCobroSugeridaDto>>.Ok(sugerencias));
+        }
+
+        [Authorize(Policy = Permissions.Rutas_Manage)]
+        [HttpPost("generar-cobro")]
+        public async Task<IActionResult> GenerarCobro([FromBody] GenerarRutasCobroRequest request, CancellationToken cancellationToken)
+        {
+            try
+            {
+                var tenantId = ObtenerTenantId();
+                var rutas = await _generador.GenerarAsync(tenantId, request.Fecha, _currentUser.UserId, cancellationToken);
+                return Ok(ApiResponse<List<RutaVisitaDto>>.Ok(rutas, $"Se generaron {rutas.Count} rutas de cobro"));
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(ApiResponse.Failure(ex.Message, HttpContext.TraceIdentifier));
+            }
         }
 
         [Authorize(Policy = Permissions.Rutas_Read)]
@@ -160,6 +199,19 @@ namespace Mikaela.Prestamos.Api.Controllers
             {
                 return BadRequest(ApiResponse.Failure(ex.Message, HttpContext.TraceIdentifier));
             }
+        }
+        private Guid ObtenerTenantId()
+        {
+            var tenantId = _tenantContext.TenantId;
+            if (tenantId is null || tenantId == Guid.Empty)
+            {
+                var claim = _currentUser.TenantId;
+                if (Guid.TryParse(claim, out var parsed))
+                    tenantId = parsed;
+            }
+            if (tenantId is null || tenantId == Guid.Empty)
+                throw new InvalidOperationException("No se pudo determinar el tenant del usuario.");
+            return tenantId.Value;
         }
     }
 }

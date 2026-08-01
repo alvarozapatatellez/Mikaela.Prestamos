@@ -30,5 +30,16 @@ namespace Mikaela.Prestamos.Core.Domain.Entities
         public Point? UbicacionInicio { get; set; }
         public Point? UbicacionFin { get; set; }
         public string? Notas { get; set; }
+
+        public string? Resultado { get; set; }
+        public string? PersonaContacto { get; set; }
+        public string? FirmaBase64 { get; set; }
+        public string? EvidenciaFotografica { get; set; }
+
+        public bool? DentroGeocerca { get; set; }
+        public double? DistanciaGeocercaMts { get; set; }
+
+        public Guid? RegistroGestionId { get; set; }
+        public RegistroGestion? RegistroGestion { get; set; }
     }
 }

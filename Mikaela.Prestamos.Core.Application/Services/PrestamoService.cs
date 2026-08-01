@@ -281,6 +281,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
 
             var estadoPendiente = await _catalogoLookup.GetByNameAsync<EstadoCuota>("Pendiente", cancellationToken);
             var estadoPagada = await _catalogoLookup.GetByNameAsync<EstadoCuota>("Pagada", cancellationToken);
+            var estadoParcial = await _catalogoLookup.GetByNameAsync<EstadoCuota>("Parcial", cancellationToken);
             var tenantId = _tenantContext.TenantId ?? throw new InvalidOperationException("TenantId no disponible");
 
             var tipoCuota = prestamo.TipoCuotaId is not null
@@ -329,7 +330,11 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 await _unitOfWork.AddRangeAsync(nuevosPagos, cancellationToken);
                 await _context.SaveChangesAsync(cancellationToken);
 
-                prestamo.SaldoPendiente = nuevosPagos.LastOrDefault()?.SaldoRestante ?? 0;
+                prestamo.SaldoPendiente = nuevosPagos
+                    .Where(c => c.EstadoCuotaId != estadoPagada.Id)
+                    .Sum(c => c.EstadoCuotaId == estadoParcial?.Id
+                        ? (c.SaldoRestante ?? c.MontoCuota)
+                        : c.MontoCuota);
                 prestamo.SaldoCapital = nuevosPagos.Where(c => c.EstadoCuotaId != estadoPagada.Id).Sum(c => c.Capital);
                 prestamo.FechaVencimiento = nuevosPagos.LastOrDefault()?.FechaVencimiento ?? prestamo.FechaVencimiento;
                 prestamo.UpdatedAt = DateTime.UtcNow;

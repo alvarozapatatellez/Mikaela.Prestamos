@@ -9,6 +9,7 @@ namespace Mikaela.Prestamos.UI.Shared.Models.DTOs
         public DateOnly Fecha { get; set; }
         public Guid EstadoRutaId { get; set; }
         public string EstadoRutaNombre { get; set; } = string.Empty;
+        public bool EsRutaCobroAutomatica { get; set; }
         public DateTime CreatedAt { get; set; }
         public List<AgendaGestionDto> Visitas { get; set; } = new();
     }
@@ -34,6 +35,15 @@ namespace Mikaela.Prestamos.UI.Shared.Models.DTOs
         public double? LatitudFin { get; set; }
         public double? LongitudFin { get; set; }
         public string? Notas { get; set; }
+        public string? Resultado { get; set; }
+        public string? PersonaContacto { get; set; }
+        public string? FirmaBase64 { get; set; }
+        public string? EvidenciaFotografica { get; set; }
+        public bool? DentroGeocerca { get; set; }
+        public double? DistanciaGeocercaMts { get; set; }
+        public double? DuracionMinutos { get; set; }
+        public Guid? RegistroGestionId { get; set; }
+        public string? ClienteNombre { get; set; }
     }
 
     public class CreateRutaVisitaRequest
@@ -66,5 +76,37 @@ namespace Mikaela.Prestamos.UI.Shared.Models.DTOs
         public double? LatitudFin { get; set; }
         public double? LongitudFin { get; set; }
         public string? Notas { get; set; }
+        public string? Resultado { get; set; }
+        public string? PersonaContacto { get; set; }
+        public string? FirmaBase64 { get; set; }
+        public string? EvidenciaFotografica { get; set; }
+        public List<Guid> ActividadIds { get; set; } = new();
+    }
+
+    public class GenerarRutasCobroRequest
+    {
+        public DateOnly Fecha { get; set; }
+    }
+
+    public class RutaCobroSugeridaDto
+    {
+        public string GestorId { get; set; } = string.Empty;
+        public string GestorNombre { get; set; } = string.Empty;
+        public DateOnly Fecha { get; set; }
+        public List<VisitaCobroSugeridaDto> Visitas { get; set; } = new();
+    }
+
+    public class VisitaCobroSugeridaDto
+    {
+        public Guid GestionCobranzaId { get; set; }
+        public string ClienteNombre { get; set; } = string.Empty;
+        public string PrestamoCodigo { get; set; } = string.Empty;
+        public int NumeroCuota { get; set; }
+        public DateTime FechaProgramada { get; set; }
+        public string TipoVisitaNombre { get; set; } = string.Empty;
+        public string? Direccion { get; set; }
+        public double? Latitud { get; set; }
+        public double? Longitud { get; set; }
+        public decimal MontoCuota { get; set; }
     }
 }

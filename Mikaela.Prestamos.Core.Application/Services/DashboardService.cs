@@ -8,18 +8,27 @@ namespace Mikaela.Prestamos.Core.Application.Services
     public class DashboardService : IDashboardService
     {
         private readonly PrestamosDbContext _db;
+        private readonly IZonaHorariaService _zonaHoraria;
 
-        public DashboardService(PrestamosDbContext db)
+        public DashboardService(PrestamosDbContext db, IZonaHorariaService zonaHoraria)
         {
             _db = db;
+            _zonaHoraria = zonaHoraria;
         }
 
         public async Task<DashboardDto> GetDashboardAsync(CancellationToken cancellationToken = default)
         {
-            var now = DateTime.UtcNow;
-            var today = now.Date;
-            var startOfMonth = new DateTime(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Utc);
-            var sixMonthsAgo = startOfMonth.AddMonths(-5);
+            var tz = await _zonaHoraria.ObtenerZonaHorariaAsync(cancellationToken: cancellationToken);
+            var utcNow = DateTime.UtcNow;
+            var nowLocal = TimeZoneInfo.ConvertTimeFromUtc(utcNow, tz);
+            var todayLocal = nowLocal.Date;
+
+            var startOfMonthLocal = new DateTime(todayLocal.Year, todayLocal.Month, 1);
+            var startOfMonthUtc = TimeZoneInfo.ConvertTimeToUtc(startOfMonthLocal, tz);
+            var startNextMonthUtc = TimeZoneInfo.ConvertTimeToUtc(startOfMonthLocal.AddMonths(1), tz);
+            var sixMonthsAgoUtc = TimeZoneInfo.ConvertTimeToUtc(startOfMonthLocal.AddMonths(-5), tz);
+            var hoyInicioUtc = TimeZoneInfo.ConvertTimeToUtc(todayLocal, tz);
+            var mananaInicioUtc = TimeZoneInfo.ConvertTimeToUtc(todayLocal.AddDays(1), tz);
 
             var dto = new DashboardDto();
 
@@ -48,25 +57,33 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 .SumAsync(p => p.SaldoPendiente, cancellationToken);
 
             dto.PagosDelMes = await _db.Pagos
-                .Where(p => !p.Anulado && p.FechaPago >= startOfMonth)
+                .Where(p => !p.Anulado && p.FechaPago >= startOfMonthUtc && p.FechaPago < startNextMonthUtc)
                 .SumAsync(p => p.MontoPagado, cancellationToken);
 
             dto.PagosDelMesCount = await _db.Pagos
-                .Where(p => !p.Anulado && p.FechaPago >= startOfMonth)
+                .Where(p => !p.Anulado && p.FechaPago >= startOfMonthUtc && p.FechaPago < startNextMonthUtc)
                 .CountAsync(cancellationToken);
 
-            dto.DesembolsosUltimosMeses = await _db.Prestamos
-                .Where(p => p.FechaDesembolso >= sixMonthsAgo && p.EstadoId == activoId)
-                .GroupBy(p => new { p.FechaDesembolso.Year, p.FechaDesembolso.Month })
+            var desembolsosRaw = await _db.Prestamos
+                .Where(p => p.FechaDesembolso >= sixMonthsAgoUtc && p.EstadoId == activoId)
+                .Select(p => new { Fecha = p.FechaDesembolso, Monto = p.MontoAprobado })
+                .ToListAsync(cancellationToken);
+
+            dto.DesembolsosUltimosMeses = desembolsosRaw
+                .GroupBy(p =>
+                {
+                    var local = TimeZoneInfo.ConvertTimeFromUtc(p.Fecha, tz);
+                    return new { local.Year, local.Month };
+                })
                 .Select(g => new DesembolsoMensualDto
                 {
                     Anio = g.Key.Year,
                     MesNumero = g.Key.Month,
                     Mes = GetMonthName(g.Key.Month),
-                    Monto = g.Sum(p => p.MontoAprobado)
+                    Monto = g.Sum(p => p.Monto)
                 })
                 .OrderBy(d => d.Anio).ThenBy(d => d.MesNumero)
-                .ToListAsync(cancellationToken);
+                .ToList();
 
             var distribucionRaw = await _db.Prestamos
                 .GroupBy(p => p.EstadoId)
@@ -126,11 +143,11 @@ namespace Mikaela.Prestamos.Core.Application.Services
 
             foreach (var alerta in dto.MoraAlertas)
             {
-                alerta.DiasVencido = (int)(now - alerta.FechaVencimiento.ToUniversalTime()).TotalDays;
+                alerta.DiasVencido = (int)(utcNow - alerta.FechaVencimiento.ToUniversalTime()).TotalDays;
             }
 
             dto.GestionesDelDia = await _db.RegistrosGestion
-                .CountAsync(r => r.FechaGestion >= today && r.FechaGestion < today.AddDays(1), cancellationToken);
+                .CountAsync(r => r.FechaGestion >= hoyInicioUtc && r.FechaGestion < mananaInicioUtc, cancellationToken);
 
             dto.DesembolsosPendientes = await _db.GestionesCobranza
                 .CountAsync(g => g.EstadoId == pendienteDesembolsoId, cancellationToken);

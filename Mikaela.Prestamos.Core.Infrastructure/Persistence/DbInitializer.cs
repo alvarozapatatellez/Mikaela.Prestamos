@@ -28,16 +28,57 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence
         public static void SeedTenantDefaults(PrestamosDbContext db, Guid tenantId)
         {
             SeedCatalogsForTenant(db, tenantId);
+            SeedActividadesVisita(db, tenantId);
             SeedConsecutivos(db, tenantId);
             SeedParametrosConsecutivos(db, tenantId);
             SeedParametrosSolicitud(db, tenantId);
             SeedReglasRenovacion(db, tenantId);
             SeedReglasMora(db, tenantId);
             SeedReglasSolicitud(db, tenantId);
+            SeedParametrosRutaCobro(db, tenantId);
             SeedParametrosReglaNegocio(db, tenantId);
+            SeedParametrosSistema(db, tenantId);
             SeedContratoTemplate(db, tenantId);
             MarkSystemParameters(db, tenantId);
             db.SaveChanges();
+        }
+
+        private static void SeedActividadesVisita(PrestamosDbContext db, Guid tenantId)
+        {
+            var existentes = db.TiposGestion.IgnoreQueryFilters()
+                .Where(t => t.TenantId == tenantId)
+                .ToList();
+
+            void Asegurar(string nombre, string descripcion, bool activaParaVisita)
+            {
+                var item = existentes.FirstOrDefault(t => t.Nombre == nombre);
+                if (item is null)
+                {
+                    db.TiposGestion.Add(new TipoGestion
+                    {
+                        TenantId = tenantId,
+                        Nombre = nombre,
+                        Descripcion = descripcion,
+                        ActivaParaVisita = activaParaVisita,
+                    });
+                }
+                else if (item.ActivaParaVisita != activaParaVisita)
+                {
+                    item.ActivaParaVisita = activaParaVisita;
+                    item.UpdatedAt = DateTime.UtcNow;
+                }
+            }
+
+            Asegurar("Visita", "Visita domiciliaria o laboral", true);
+            Asegurar("Desembolso", "Entrega del desembolso al cliente", true);
+            Asegurar("Verificación de Garantía", "Verificación del bien en garantía", true);
+            Asegurar("Solicitud de Crédito", "Captación de nueva solicitud de crédito", true);
+            Asegurar("Georreferencia", "Actualización de la ubicación del cliente", true);
+
+            Asegurar("Llamada", "Gestión telefónica", false);
+            Asegurar("Correo", "Correo electrónico", false);
+            Asegurar("SMS", "Mensaje de texto", false);
+            Asegurar("WhatsApp", "Mensaje por WhatsApp", false);
         }
 
         private static void SeedCatalogsForTenant(PrestamosDbContext db, Guid tenantId)
@@ -226,6 +267,20 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence
             }
         }
 
+        private static void SeedParametrosSistema(PrestamosDbContext db, Guid tenantId)
+        {
+            var parametros = new[]
+            {
+                new ParametroGeneral { TenantId = tenantId, Clave = "Sistema.ZonaHoraria", Valor = "America/Costa_Rica", Descripcion = "Zona horaria (IANA) del negocio para métricas de dashboard como 'Pagos del Mes'", Modulo = "Sistema", CreatedBy = "seed" },
+            };
+
+            foreach (var p in parametros)
+            {
+                if (!db.ParametrosGenerales.IgnoreQueryFilters().Any(x => x.TenantId == tenantId && x.Clave == p.Clave))
+                    db.ParametrosGenerales.Add(p);
+            }
+        }
+
         private static void SeedReglasSolicitud(PrestamosDbContext db, Guid tenantId)
         {
             var globalTasas = new ParametroGeneral { TenantId = tenantId, Clave = "Solicitud.TasasDisponibles", Valor = "[\"18.00\",\"21.00\",\"24.00\"]", Descripcion = "Tasas de interés disponibles por defecto (JSON array)", Modulo = "Solicitud", CreatedBy = "seed" };
@@ -294,6 +349,23 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence
             {
                 SeedReglaSiNoExiste(db, tenantId, clasificacion.Id, "Prestamo", "TasaMoraDefault", "2.0", "Tasa moratoria mensual por defecto (%)");
                 SeedReglaSiNoExiste(db, tenantId, clasificacion.Id, "Prestamo", "DiasGraciaMora", "3", "Días de gracia antes de marcar cuota vencida como mora");
+            }
+        }
+
+        private static void SeedParametrosRutaCobro(PrestamosDbContext db, Guid tenantId)
+        {
+            var parametros = new[]
+            {
+                new ParametroGeneral { TenantId = tenantId, Clave = "RutaCobro.RadioGeocercaMts", Valor = "100", Descripcion = "Radio de geocerca por defecto (metros) para validar visitas de cobro", Modulo = "RutaCobro", CreatedBy = "seed" },
+                new ParametroGeneral { TenantId = tenantId, Clave = "RutaCobro.TiempoMinimoVisitaMinutos", Valor = "3", Descripcion = "Duración mínima (minutos) para considerar una visita efectiva", Modulo = "RutaCobro", CreatedBy = "seed" },
+                new ParametroGeneral { TenantId = tenantId, Clave = "RutaCobro.ResultadosVisita", Valor = "[\"Atendido\",\"No atendido\",\"Pago acordado\",\"Dirección errónea\"]", Descripcion = "Resultados posibles al completar una visita de cobro (JSON array)", Modulo = "RutaCobro", CreatedBy = "seed" },
+                new ParametroGeneral { TenantId = tenantId, Clave = "RutaCobro.HoraGeneracion", Valor = "22:00", Descripcion = "Hora diaria en que se generan automáticamente las rutas de cobro para el día siguiente", Modulo = "RutaCobro", CreatedBy = "seed" },
+            };
+
+            foreach (var p in parametros)
+            {
+                if (!db.ParametrosGenerales.IgnoreQueryFilters().Any(x => x.TenantId == tenantId && x.Clave == p.Clave))
+                    db.ParametrosGenerales.Add(p);
             }
         }
 

@@ -32,6 +32,7 @@ builder.Services.AddScoped<IAdminRoleService, AdminRoleService>();
 builder.Services.AddScoped<IAdminPermissionService, AdminPermissionService>();
 builder.Services.AddScoped<IAdminTenantService, AdminTenantService>();
             builder.Services.AddScoped<IAdminClasificacionService, AdminClasificacionService>();
+            builder.Services.AddScoped<IActividadesService, ActividadesService>();
             builder.Services.AddScoped<IAdminReglaNegocioService, AdminReglaNegocioService>();
             builder.Services.AddScoped<IAdminDashboardService, AdminDashboardService>();
             builder.Services.AddScoped<ISupervisorGestorService, SupervisorGestorService>();

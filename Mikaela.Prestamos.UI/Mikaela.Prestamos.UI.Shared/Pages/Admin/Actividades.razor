@@ -1,0 +1,153 @@
+@page "/actividades"
+@attribute [Authorize(Policy = "Rutas.Manage")]
+@using Mikaela.Prestamos.UI.Shared.Models.DTOs
+@inject IActividadesService ActividadesService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+@inject NavigationManager Navigation
+
+<PageTitle>Actividades de Visita</PageTitle>
+
+<MudLink Href="/actividades" StartIcon="@Icons.Material.Filled.Checklist" EndIcon="@Icons.Material.Filled.OpenInNew" Typo="Typo.body2" Class="mb-4 d-block">/actividades</MudLink>
+
+<MudPaper Elevation="2" Class="mt-3 pt-2">
+    <MudDataGrid Items="@_filteredItems"
+                 Hover="true"
+                 Striped="true"
+                 Dense="true"
+                 Loading="@_isLoading"
+                 RowsPerPage="10"
+                 @ref="_grid">
+        <ToolBarContent>
+            <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Style="width:100%;">
+                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                    <MudTextField Value="_searchString"
+                                  ValueChanged="@((string? v) => OnSearchChanged(v))"
+                                  Placeholder="Buscar..."
+                                  Adornment="Adornment.Start"
+                                  AdornmentIcon="@Icons.Material.Filled.Search"
+                                  Immediate="true"
+                                  DebounceInterval="300"
+                                  Style="width: 300px;" />
+                    <MudTooltip Text="Refrescar">
+                        <MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="ReloadGrid" />
+                    </MudTooltip>
+                </MudStack>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                           StartIcon="@Icons.Material.Filled.Add"
+                           OnClick="OpenCreateDialog">
+                    Nueva Actividad
+                </MudButton>
+            </MudStack>
+        </ToolBarContent>
+        <Columns>
+            <PropertyColumn Property="x => x.Nombre" Title="Nombre" />
+            <PropertyColumn Property="x => x.Descripcion" Title="Descripción" />
+            <TemplateColumn Title="Disponible en visita">
+                <CellTemplate>
+                    <MudSwitch T="bool"
+                               Value="context.Item.ActivaParaVisita"
+                               ValueChanged="@((bool v) => ToggleActivaParaVisita(context.Item, v))" />
+                </CellTemplate>
+            </TemplateColumn>
+            <TemplateColumn Title="Activo">
+                <CellTemplate>
+                    <MudChip Size="Size.Small" Color="@(context.Item.IsActive ? Color.Success : Color.Error)">
+                        @(context.Item.IsActive ? "Sí" : "No")
+                    </MudChip>
+                </CellTemplate>
+            </TemplateColumn>
+            <TemplateColumn Title="Acciones">
+                <CellTemplate>
+                    <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" Color="Color.Primary" OnClick="() => OpenEditDialog(context.Item)" Title="Editar" />
+                    <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" OnClick="() => ConfirmDelete(context.Item)" Title="Eliminar" />
+                </CellTemplate>
+            </TemplateColumn>
+        </Columns>
+        <NoRecordsContent>
+            <MudText Class="pa-4" Align="Align.Center">No se encontraron registros</MudText>
+        </NoRecordsContent>
+        <PagerContent>
+            <MudDataGridPager T="TipoGestionDto" />
+        </PagerContent>
+    </MudDataGrid>
+</MudPaper>
+
+@code {
+    private MudDataGrid<TipoGestionDto>? _grid;
+    private List<TipoGestionDto> _items = new();
+    private string? _searchString;
+    private bool _isLoading;
+
+    private IEnumerable<TipoGestionDto> _filteredItems => string.IsNullOrEmpty(_searchString)
+        ? _items
+        : _items.Where(x =>
+            (x.Nombre?.Contains(_searchString, StringComparison.OrdinalIgnoreCase) ?? false) ||
+            (x.Descripcion?.Contains(_searchString, StringComparison.OrdinalIgnoreCase) ?? false));
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadData();
+    }
+
+    private async Task LoadData()
+    {
+        _isLoading = true;
+        _items = (await ActividadesService.GetAllAsync()).ToList();
+        _isLoading = false;
+    }
+
+    private async Task ReloadGrid()
+    {
+        await LoadData();
+    }
+
+    private async Task OnSearchChanged(string? value)
+    {
+        _searchString = value;
+        StateHasChanged();
+    }
+
+    private async Task OpenCreateDialog()
+    {
+        var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true };
+        var dialog = await DialogService.ShowAsync<ActividadFormDialog>("Nueva Actividad", options);
+        var result = await dialog.Result;
+        if (!result.Canceled && result.Data is CreateTipoGestionRequest request)
+        {
+            await ActividadesService.CreateAsync(request);
+            Snackbar.Add("Actividad creada exitosamente", Severity.Success);
+            await LoadData();
+        }
+    }
+
+    private async Task OpenEditDialog(TipoGestionDto item)
+    {
+        var parameters = new DialogParameters { ["Item"] = item };
+        var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true };
+        var dialog = await DialogService.ShowAsync<ActividadFormDialog>("Editar Actividad", parameters, options);
+        var result = await dialog.Result;
+        if (!result.Canceled && result.Data is UpdateTipoGestionRequest request)
+        {
+            await ActividadesService.UpdateAsync(item.Id, request);
+            Snackbar.Add("Actividad actualizada exitosamente", Severity.Success);
+            await LoadData();
+        }
+    }
+
+    private async Task ToggleActivaParaVisita(TipoGestionDto item, bool value)
+    {
+        await ActividadesService.UpdateAsync(item.Id, new UpdateTipoGestionRequest { ActivaParaVisita = value });
+        item.ActivaParaVisita = value;
+        Snackbar.Add(value
+            ? $"{item.Nombre} disponible en visitas"
+            : $"{item.Nombre} ya no se ofrece en visitas", Severity.Success);
+    }
+
+    private async Task ConfirmDelete(TipoGestionDto item)
+    {
+        await ActividadesService.DeleteAsync(item.Id);
+        Snackbar.Add("Actividad desactivada exitosamente", Severity.Success);
+        await LoadData();
+    }
+}

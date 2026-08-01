@@ -51,6 +51,8 @@ Planificar y ejecutar rutas de visita de cobranza. Permitir a los gestores y sup
 - Las rutas pasadas quedan como histórico.
 - Cada visita de una ruta se materializa como `AgendaGestion` con `RutaVisitaId` y `GestionCobranzaId` (vincula la ruta con la cuenta de cobranza).
 - La agenda de desembolso creada al aprobar una solicitud queda sin `RutaVisitaId` hasta que un supervisor la incluya en una ruta manual.
+- Al **completar** una visita se crea automáticamente un `RegistroGestion` tipo "Visita" vinculado (`AgendaGestion.RegistroGestionId`), además de un `RegistroGestion` por cada **actividad** adicional seleccionada (`ActividadIds`); el resultado es obligatorio y se valida contra el parámetro `RutaCobro.ResultadosVisita`.
+- Al **iniciar** una visita se valida la geocerca del cliente (`Cliente.RadioGeocercaMts` o `RutaCobro.RadioGeocercaMts`); si está fuera se registra como advertencia sin bloquear. La duración se calcula como fin − inicio.
 
 ## 6. API Endpoints
 
@@ -63,8 +65,10 @@ Planificar y ejecutar rutas de visita de cobranza. Permitir a los gestores y sup
 | POST | `/api/rutas/{id}/iniciar` | Iniciar ruta |
 | POST | `/api/rutas/{id}/completar` | Completar ruta |
 | POST | `/api/rutas/{id}/cancelar` | Cancelar ruta |
-| POST | `/api/rutas/{rutaId}/visitas/{visitaId}/iniciar` | Iniciar visita |
-| POST | `/api/rutas/{rutaId}/visitas/{visitaId}/completar` | Completar visita |
+| POST | `/api/rutas/{rutaId}/visitas/{visitaId}/iniciar` | Iniciar visita (GPS inicio + validación de geocerca) |
+| POST | `/api/rutas/{rutaId}/visitas/{visitaId}/completar` | Completar visita (resultado, actividades, firma, foto, GPS fin; crea `RegistroGestion`) |
+| GET | `/api/rutas/pendientes-cobro` | Preview de visitas pendientes de cobro para una fecha (rutas automáticas) |
+| POST | `/api/rutas/generar-cobro` | Generar rutas automáticas de cobro para una fecha (rutas automáticas) |
 
 ## 7. Entidades Involucradas
 
@@ -94,7 +98,9 @@ Planificar y ejecutar rutas de visita de cobranza. Permitir a los gestores y sup
 
 ## 11. Próximos Pasos / Mejoras
 
-- Generación automática de rutas/agendas de cobro a partir de cuotas vencidas o gestiones en `EnMora`.
-- Optimización de ruta por geolocalización.
+- ✅ Generación automática de rutas/agendas de cobro a partir de cuotas vencidas o gestiones en mora (Fase B de [RUTAS-COBRO-DINAMICO.md](./RUTAS-COBRO-DINAMICO.md)).
+- ✅ Optimización de ruta por geolocalización (vecino más cercano en el generador automático).
+- ✅ Geocerca, duración y `RegistroGestion` automático al completar visita (Fase A de RUTAS-COBRO-DINAMICO).
+- Registro de pago dentro de la visita (Fase C de RUTAS-COBRO-DINAMICO).
 - Sugerencia automática de clientes a visitar.
 - Integración con mapa en Torre de Control.

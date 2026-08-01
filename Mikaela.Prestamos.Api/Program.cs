@@ -111,6 +111,7 @@ builder.Services.AddScoped<ISubscriptionLimitService>(sp => sp.GetRequiredServic
 
 builder.Services.AddHostedService<SolicitudVencimientoBackgroundService>();
 builder.Services.AddHostedService<MoraBackgroundService>();
+builder.Services.AddHostedService<RutaCobroBackgroundService>();
 
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();

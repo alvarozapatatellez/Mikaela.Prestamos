@@ -78,6 +78,7 @@ builder.Services.AddScoped<IAdminRoleService, Mikaela.Prestamos.UI.Shared.Servic
 builder.Services.AddScoped<IAdminPermissionService, Mikaela.Prestamos.UI.Shared.Services.AdminPermissionService>();
 builder.Services.AddScoped<IAdminTenantService, Mikaela.Prestamos.UI.Shared.Services.AdminTenantService>();
 builder.Services.AddScoped<IAdminClasificacionService, Mikaela.Prestamos.UI.Shared.Services.AdminClasificacionService>();
+builder.Services.AddScoped<IActividadesService, Mikaela.Prestamos.UI.Shared.Services.ActividadesService>();
 builder.Services.AddScoped<IAdminReglaNegocioService, Mikaela.Prestamos.UI.Shared.Services.AdminReglaNegocioService>();
 builder.Services.AddScoped<IAdminDashboardService, Mikaela.Prestamos.UI.Shared.Services.AdminDashboardService>();
         builder.Services.AddScoped<ISupervisorGestorService, Mikaela.Prestamos.UI.Shared.Services.SupervisorGestorService>();

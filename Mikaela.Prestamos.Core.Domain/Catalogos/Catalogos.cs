@@ -7,7 +7,13 @@ namespace Mikaela.Prestamos.Core.Domain.Catalogos
     public class EstadoCuota : CatalogoBase { }
     public class MetodoPago : CatalogoBase { }
     public class EstadoGestionCobranza : CatalogoBase { }
-    public class TipoGestion : CatalogoBase { }
+    public class TipoGestion : CatalogoBase
+    {
+        /// <summary>
+        /// Indica si la actividad está disponible para seleccionarse al completar una visita.
+        /// </summary>
+        public bool ActivaParaVisita { get; set; } = true;
+    }
     public class EstadoAgenda : CatalogoBase { }
     public class TipoAcceso : CatalogoBase { }
     public class TipoVisita : CatalogoBase { }

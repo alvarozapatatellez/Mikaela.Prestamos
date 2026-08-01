@@ -17,6 +17,8 @@ namespace Mikaela.Prestamos.Core.Application.Services
         private readonly ITenantContext _tenantContext;
         private readonly ICurrentUserContext _currentUser;
         private readonly IUserSupervisionAssignmentRepository _supervisorRepo;
+        private readonly IGeocercaService _geocercaService;
+        private readonly IRegistroGestionRepository _registroRepo;
 
         public RutaVisitaService(
             IRutaVisitaRepository rutaRepo,
@@ -25,7 +27,9 @@ namespace Mikaela.Prestamos.Core.Application.Services
             IUnitOfWork unitOfWork,
             ITenantContext tenantContext,
             ICurrentUserContext currentUser,
-            IUserSupervisionAssignmentRepository supervisorRepo)
+            IUserSupervisionAssignmentRepository supervisorRepo,
+            IGeocercaService geocercaService,
+            IRegistroGestionRepository registroRepo)
         {
             _rutaRepo = rutaRepo;
             _gestorRepo = gestorRepo;
@@ -34,6 +38,8 @@ namespace Mikaela.Prestamos.Core.Application.Services
             _tenantContext = tenantContext;
             _currentUser = currentUser;
             _supervisorRepo = supervisorRepo;
+            _geocercaService = geocercaService;
+            _registroRepo = registroRepo;
         }
 
         public async Task<List<RutaVisitaDto>> GetByGestorAsync(string gestorId, CancellationToken cancellationToken = default)
@@ -121,6 +127,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 await _rutaRepo.AddAsync(ruta, cancellationToken);
                 await _unitOfWork.SaveChangesAsync(cancellationToken);
 
+                var agendas = new List<AgendaGestion>();
                 foreach (var visitaReq in request.Visitas)
                 {
                     var agenda = new AgendaGestion
@@ -137,9 +144,10 @@ namespace Mikaela.Prestamos.Core.Application.Services
                         Notas = visitaReq.Notas,
                         CreatedBy = userId,
                     };
-                    ruta.Visitas.Add(agenda);
+                    agendas.Add(agenda);
                 }
 
+                await _unitOfWork.AddRangeAsync(agendas, cancellationToken);
                 await _unitOfWork.SaveChangesAsync(cancellationToken);
                 await _unitOfWork.CommitAsync(transaction, cancellationToken);
 
@@ -154,7 +162,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
 
         public async Task<bool> IniciarRutaAsync(Guid id, CancellationToken cancellationToken = default)
         {
-            var ruta = await _rutaRepo.GetByIdAsync(id, cancellationToken);
+            var ruta = await _rutaRepo.GetWithVisitasAsync(id, cancellationToken);
             if (ruta is null) return false;
 
             if (ruta.EstadoRuta.Nombre != "Programada")
@@ -197,7 +205,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
 
         public async Task<bool> CancelarRutaAsync(Guid id, CancellationToken cancellationToken = default)
         {
-            var ruta = await _rutaRepo.GetByIdAsync(id, cancellationToken);
+            var ruta = await _rutaRepo.GetWithVisitasAsync(id, cancellationToken);
             if (ruta is null) return false;
 
             if (ruta.EstadoRuta.Nombre is "Completada" or "Cancelada")
@@ -227,6 +235,17 @@ namespace Mikaela.Prestamos.Core.Application.Services
             agenda.EstadoAgendaId = estadoEnCurso.Id;
             agenda.FechaInicio = DateTime.UtcNow;
             agenda.UbicacionInicio = request.Latitud.ToPoint(request.Longitud);
+
+            var cliente = agenda.GestionCobranza?.Prestamo?.Cliente;
+            var geocerca = await _geocercaService.ValidarAsync(
+                _tenantContext.TenantId ?? throw new InvalidOperationException("TenantId no disponible"),
+                cliente?.Ubicacion,
+                request.Latitud,
+                request.Longitud,
+                cliente?.RadioGeocercaMts,
+                cancellationToken);
+            agenda.DentroGeocerca = geocerca.DentroGeocerca;
+            agenda.DistanciaGeocercaMts = geocerca.DistanciaMetros;
             agenda.UpdatedAt = DateTime.UtcNow;
 
             _rutaRepo.Update(ruta);
@@ -243,18 +262,101 @@ namespace Mikaela.Prestamos.Core.Application.Services
             if (agenda.EstadoAgenda.Nombre != "EnCurso")
                 throw new InvalidOperationException("Solo se puede completar visitas que estén en curso");
 
+            if (string.IsNullOrWhiteSpace(request.Resultado))
+                throw new InvalidOperationException("Debe indicar el resultado de la visita");
+
+            var tenantId = _tenantContext.TenantId ?? throw new InvalidOperationException("TenantId no disponible");
+            var resultadosValidos = await _geocercaService.ObtenerResultadosVisitaAsync(tenantId, cancellationToken);
+            if (resultadosValidos.Count > 0 && !resultadosValidos.Contains(request.Resultado))
+                throw new InvalidOperationException($"Resultado no válido. Opciones: {string.Join(", ", resultadosValidos)}");
+
             var estadoRealizada = await _catalogoLookup.GetByNameAsync<EstadoAgenda>("Realizada", cancellationToken);
-            agenda.EstadoAgendaId = estadoRealizada.Id;
-            agenda.FechaFin = DateTime.UtcNow;
-            agenda.FechaRealizada = DateTime.UtcNow;
-            agenda.UbicacionFin = request.LatitudFin.ToPoint(request.LongitudFin);
-            agenda.Notas = request.Notas;
-            agenda.UpdatedAt = DateTime.UtcNow;
+            var tipoGestionVisita = await _catalogoLookup.GetByNameAsync<TipoGestion>("Visita", cancellationToken);
 
-            _rutaRepo.Update(ruta);
-            await _unitOfWork.SaveChangesAsync(cancellationToken);
+            var fechaFin = DateTime.UtcNow;
+            var duracionMinutos = agenda.FechaInicio.HasValue
+                ? Math.Round((fechaFin - agenda.FechaInicio.Value).TotalMinutes, 1)
+                : 0;
 
-            return MapToAgendaDto(agenda);
+            using var transaction = await _unitOfWork.BeginTransactionAsync(cancellationToken);
+            try
+            {
+                agenda.EstadoAgendaId = estadoRealizada.Id;
+                agenda.FechaFin = fechaFin;
+                agenda.FechaRealizada = fechaFin;
+                agenda.UbicacionFin = request.LatitudFin.ToPoint(request.LongitudFin);
+                agenda.Notas = request.Notas;
+                agenda.Resultado = request.Resultado;
+                agenda.PersonaContacto = request.PersonaContacto;
+                agenda.FirmaBase64 = request.FirmaBase64;
+                agenda.EvidenciaFotografica = request.EvidenciaFotografica;
+                agenda.UpdatedAt = fechaFin;
+
+                var registro = new RegistroGestion
+                {
+                    TenantId = tenantId,
+                    GestionCobranzaId = agenda.GestionCobranzaId,
+                    AgendaGestionId = agenda.Id,
+                    TipoGestionId = tipoGestionVisita.Id,
+                    FechaGestion = fechaFin,
+                    Resultado = request.Resultado,
+                    Notas = request.Notas,
+                    PersonaContacto = request.PersonaContacto,
+                    FirmaBase64 = request.FirmaBase64,
+                    EvidenciaFotografica = request.EvidenciaFotografica,
+                    Ubicacion = request.LatitudFin.ToPoint(request.LongitudFin),
+                };
+
+                await _registroRepo.AddAsync(registro, cancellationToken);
+                await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+                agenda.RegistroGestionId = registro.Id;
+
+                if (request.ActividadIds is { Count: > 0 })
+                {
+                    var idsUnicos = request.ActividadIds.Distinct().ToList();
+                    var tiposGestion = await _registroRepo.GetTiposGestionByIdsAsync(idsUnicos, cancellationToken);
+                    if (tiposGestion.Count != idsUnicos.Count)
+                        throw new InvalidOperationException("Una o más actividades seleccionadas no existen");
+
+                    foreach (var tipoGestion in tiposGestion)
+                    {
+                        if (tipoGestion.Id == tipoGestionVisita.Id)
+                            continue;
+
+                        var registroActividad = new RegistroGestion
+                        {
+                            TenantId = tenantId,
+                            GestionCobranzaId = agenda.GestionCobranzaId,
+                            AgendaGestionId = agenda.Id,
+                            TipoGestionId = tipoGestion.Id,
+                            FechaGestion = fechaFin,
+                            Resultado = request.Resultado,
+                            Notas = request.Notas,
+                            PersonaContacto = request.PersonaContacto,
+                            FirmaBase64 = request.FirmaBase64,
+                            EvidenciaFotografica = request.EvidenciaFotografica,
+                            Ubicacion = request.LatitudFin.ToPoint(request.LongitudFin),
+                        };
+
+                        await _registroRepo.AddAsync(registroActividad, cancellationToken);
+                    }
+
+                    await _unitOfWork.SaveChangesAsync(cancellationToken);
+                }
+
+                _rutaRepo.Update(ruta);
+                await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+                await _unitOfWork.CommitAsync(transaction, cancellationToken);
+
+                return MapToAgendaDto(agenda);
+            }
+            catch
+            {
+                await _unitOfWork.RollbackAsync(transaction, cancellationToken);
+                throw;
+            }
         }
 
         public async Task<bool> ConfirmarVisitaAsync(Guid agendaId, CancellationToken cancellationToken = default)
@@ -299,6 +401,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 Fecha = r.Fecha,
                 EstadoRutaId = r.EstadoRutaId,
                 EstadoRutaNombre = r.EstadoRuta?.Nombre ?? string.Empty,
+                EsRutaCobroAutomatica = r.EsRutaCobroAutomatica,
                 CreatedAt = r.CreatedAt,
                 Visitas = r.Visitas?.Select(MapToAgendaDto).ToList() ?? [],
             };
@@ -327,6 +430,17 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 LatitudFin = a.UbicacionFin.GetLatitud(),
                 LongitudFin = a.UbicacionFin.GetLongitud(),
                 Notas = a.Notas,
+                Resultado = a.Resultado,
+                PersonaContacto = a.PersonaContacto,
+                FirmaBase64 = a.FirmaBase64,
+                EvidenciaFotografica = a.EvidenciaFotografica,
+                DentroGeocerca = a.DentroGeocerca,
+                DistanciaGeocercaMts = a.DistanciaGeocercaMts,
+                DuracionMinutos = a.FechaInicio.HasValue && a.FechaFin.HasValue
+                    ? Math.Round((a.FechaFin.Value - a.FechaInicio.Value).TotalMinutes, 1)
+                    : null,
+                RegistroGestionId = a.RegistroGestionId,
+                ClienteNombre = a.GestionCobranza?.Prestamo?.Cliente?.NombreCompleto,
             };
         }
     }

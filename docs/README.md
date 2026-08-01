@@ -17,10 +17,10 @@ Este directorio contiene los casos de uso, roadmaps y decisiones técnicas del p
 | 9 | [COBRANZA.md](./COBRANZA.md) | **Completado** | Dashboard de cobranza, gestiones, asignación de cuentas y compromisos de pago. |
 | 10 | [RUTAS.md](./RUTAS.md) | **Completado** | Creación y ejecución de rutas de visita. Visitas a clientes con inicio/fin. |
 | 11 | [PLANTILLAS-DOCUMENTOS.md](./PLANTILLAS-DOCUMENTOS.md) | **En progreso** | Generación de documentos: Solicitud de Crédito, Recibo de Desembolso y Contrato con Garantía Mobiliaria. Plantillas con datos dinámicos, editor RichText (Quill.js) y vista previa. |
-| 12 | [RUTAS-COBRO-DINAMICO.md](./RUTAS-COBRO-DINAMICO.md) | **En diseño** | Rutas de cobro automáticas, ejecución de visitas con GPS/geocerca, registro de pagos en ruta y estadísticas. |
+| 12 | [RUTAS-COBRO-DINAMICO.md](./RUTAS-COBRO-DINAMICO.md) | **En ejecución** | Rutas de cobro automáticas, ejecución de visitas con GPS/geocerca, registro de pagos en ruta y estadísticas. **Fases A y B implementadas** (visita con geocerca/duración/RegistroGestion + generador automático). |
 | 13 | [TORRE-CONTROL.md](./TORRE-CONTROL.md) | **PENDIENTE** | Dashboard web de supervisión en tiempo real: mapa, actividades, alertas, recorridos y reportes. |
 | 14 | [ROADMAP-MAUI-TORRE-CONTROL.md](./ROADMAP-MAUI-TORRE-CONTROL.md) | **En progreso** | Roadmap técnico MAUI offline-first + Torre de Control. Fase 0 completada, Fase 1 en cola. |
-| 15 | [ROADMAP-FASE7-RUTAS-COBRO.md](./ROADMAP-FASE7-RUTAS-COBRO.md) | **En ejecución** | Roadmap operativo de Fase 7 (Rutas de Cobro Dinámicas): fases A–E, inventario del código, modelo de datos, endpoints y criterios. |
+| 15 | [ROADMAP-FASE7-RUTAS-COBRO.md](./ROADMAP-FASE7-RUTAS-COBRO.md) | **En ejecución** | Roadmap operativo de Fase 7 (Rutas de Cobro Dinámicas): fases A–E, inventario del código, modelo de datos, endpoints y criterios. **Fases A (visita con geocerca/duración/RegistroGestion) y B (generador automático) implementadas.** |
 
 ## Leyenda de Estados
 
@@ -116,11 +116,13 @@ Este directorio contiene los casos de uso, roadmaps y decisiones técnicas del p
 
 | # | Tarea | Documento | Estado |
 |---|-------|-----------|--------|
-| 7.1 | Ciclo de vida de visita con GPS, geocerca y duración (+ `RegistroGestion` automático) | RUTAS-COBRO-DINAMICO.md · Fase A | 🔜 |
-| 7.2 | Generador automático de rutas desde cuotas vencidas/próximas | RUTAS-COBRO-DINAMICO.md · Fase B | 🔜 |
+| 7.1 | Ciclo de vida de visita con GPS, geocerca y duración + `RegistroGestion` automático (multi-actividad, resultado, firma y foto) | RUTAS-COBRO-DINAMICO.md · Fase A | ✅ |
+| 7.2 | Generador automático de rutas desde cuotas vencidas/próximas (background diario + generación manual con preview) | RUTAS-COBRO-DINAMICO.md · Fase B | ✅ |
 | 7.3 | Registro de pago dentro de la visita | RUTAS-COBRO-DINAMICO.md · Fase C | 🔜 |
 | 7.4 | MAUI offline-first para ejecución de rutas | ROADMAP-MAUI-TORRE-CONTROL.md · Fases 1-2 | 🔜 |
 | 7.5 | Base Torre de Control para rutas (hub SignalR + rutas activas/estadísticas; dashboard completo en Fase 8) | RUTAS-COBRO-DINAMICO.md · Fase D | 🔜 |
+
+> **Avance Fase 7:** implementados el ciclo de vida de la visita (geocerca por Haversine, duración, resultado validado contra el parámetro `RutaCobro.ResultadosVisita`, firma/foto, y `RegistroGestion` automático por actividad seleccionada) y el generador de rutas de cobro (agrupación por gestor/fecha, orden por vecino más cercano, `EsRutaCobroAutomatica`, background diario programado y generación manual con preview en `/rutas`). Soporte: catálogo de actividades (`/actividades`), parámetros `RutaCobro.*` y zona horaria del sistema. Siguiente: Fase C (pago en visita) y Fase D (Torre de Control).
 
 ### 🚀 FASE 8 — Torre de Control
 
@@ -164,7 +166,7 @@ FASE 3  ✅  Vencimiento + Notificaciones + Tasas por Clasificación
 FASE 4  ✅  Pruebas web (flujo parcial: solicitud→aprobación→desembolso OK)
 FASE 5  ✅  Gestión de Cartera (post-aprobación) + Refinanciación + Plantillas (sin PDF)
 FASE 6  ✅  Pagos UI (registro, recibo, anulación, historial y fixes de cierre) → siguiente: FASE 7
-FASE 7  🚀  Rutas de Cobro Dinámicas (roadmap: ROADMAP-FASE7-RUTAS-COBRO.md)
+FASE 7  🚀  Rutas de Cobro Dinámicas: Fases A ✅ y B ✅ (visitas con geocerca/duración/RegistroGestion + generador automático) → Fase C
 FASE 8  🚀  Torre de Control
 FASE 9  🚀  MAUI Offline-First
 FASE 10 📋  Plantillas PDF / Recibo / Solicitud / imágenes

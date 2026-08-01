@@ -184,6 +184,11 @@ namespace Mikaela.Prestamos.Core.Application.Services
 
                 await _unitOfWork.SaveChangesAsync(cancellationToken);
 
+                prestamo.SaldoCapital = planPagos.Sum(c => c.Capital);
+                prestamo.SaldoPendiente = planPagos.Sum(c => c.MontoCuota);
+                prestamo.UpdatedAt = DateTime.UtcNow;
+                await _unitOfWork.SaveChangesAsync(cancellationToken);
+
                 if (!string.IsNullOrEmpty(request.NumeroContrato))
                 {
                     prestamo.Contrato = new Contrato
@@ -289,6 +294,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 });
             }
 
+            AmortizacionHelper.AjustarUltimaCuota(cuotas, monto);
             return cuotas;
         }
 

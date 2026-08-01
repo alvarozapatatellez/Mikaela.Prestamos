@@ -12,6 +12,7 @@ namespace Mikaela.Prestamos.Core.Domain.Entities
         public string? Telefono { get; set; }
         public string? Direccion { get; set; }
         public Point? Ubicacion { get; set; }
+        public int? RadioGeocercaMts { get; set; }
 
         public Guid TipoDocumentoId { get; set; }
         public TipoDocumento TipoDocumento { get; set; } = null!;

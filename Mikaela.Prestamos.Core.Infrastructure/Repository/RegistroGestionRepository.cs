@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Mikaela.Prestamos.Core.Domain.Catalogos;
 using Mikaela.Prestamos.Core.Domain.Entities;
 using Mikaela.Prestamos.Core.Infrastructure.Persistence;
 
@@ -29,6 +30,13 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Repository
                 .Distinct()
                 .ToListAsync(cancellationToken);
             return new HashSet<Guid>(ids);
+        }
+
+        public async Task<List<TipoGestion>> GetTiposGestionByIdsAsync(List<Guid> ids, CancellationToken cancellationToken = default)
+        {
+            return await _context.Set<TipoGestion>()
+                .Where(t => ids.Contains(t.Id) && t.IsActive)
+                .ToListAsync(cancellationToken);
         }
     }
 }

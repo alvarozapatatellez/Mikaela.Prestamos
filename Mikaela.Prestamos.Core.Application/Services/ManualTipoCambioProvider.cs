@@ -7,10 +7,12 @@ namespace Mikaela.Prestamos.Core.Application.Services
     public class ManualTipoCambioProvider : ITipoCambioProvider
     {
         private readonly PrestamosDbContext _context;
+        private readonly IZonaHorariaService _zonaHoraria;
 
-        public ManualTipoCambioProvider(PrestamosDbContext context)
+        public ManualTipoCambioProvider(PrestamosDbContext context, IZonaHorariaService zonaHoraria)
         {
             _context = context;
+            _zonaHoraria = zonaHoraria;
         }
 
         public async Task<TipoCambioResult> GetTasaAsync(Guid monedaOrigenId, Guid monedaDestinoId, Guid tenantId)
@@ -18,7 +20,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
             if (monedaOrigenId == monedaDestinoId)
                 return new TipoCambioResult { Tasa = 1m, Fuente = "manual-misma-moneda" };
 
-            var hoy = DateOnly.FromDateTime(DateTime.UtcNow);
+            var hoy = DateOnly.FromDateTime(await _zonaHoraria.ObtenerHoyLocalAsync(tenantId));
             var tasa = await _context.TiposCambio
                 .Where(t => t.IsActive
                     && t.TenantId == tenantId

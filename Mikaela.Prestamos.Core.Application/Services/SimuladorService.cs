@@ -13,11 +13,13 @@ namespace Mikaela.Prestamos.Core.Application.Services
     {
         private readonly ICatalogoLookup _catalogoLookup;
         private readonly ITenantContext _tenantContext;
+        private readonly IZonaHorariaService _zonaHoraria;
 
-        public SimuladorService(ICatalogoLookup catalogoLookup, ITenantContext tenantContext)
+        public SimuladorService(ICatalogoLookup catalogoLookup, ITenantContext tenantContext, IZonaHorariaService zonaHoraria)
         {
             _catalogoLookup = catalogoLookup;
             _tenantContext = tenantContext;
+            _zonaHoraria = zonaHoraria;
         }
 
         public async Task<SimuladorCuotaResponse> CalcularAsync(SimuladorCuotaRequest request, CancellationToken cancellationToken = default)
@@ -69,7 +71,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
             }
 
             // Fecha de desembolso para el simulador: mañana (o hoy).
-            var fechaDesembolso = DateTime.UtcNow.Date;
+            var fechaDesembolso = await _zonaHoraria.ObtenerHoyLocalAsync(tenantId, cancellationToken);
 
             var planPagos = AmortizacionHelper.CalcularAmortizacion(
                 tenantId,

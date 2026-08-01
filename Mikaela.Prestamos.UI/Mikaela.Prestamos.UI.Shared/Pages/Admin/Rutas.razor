@@ -31,6 +31,15 @@
                     <MudTooltip Text="Refrescar">
                         <MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="ReloadGrid" />
                     </MudTooltip>
+                    <AuthorizeView Policy="Rutas.Manage">
+                        <Authorized>
+                            <MudButton Variant="Variant.Outlined" Color="Color.Tertiary"
+                                       StartIcon="@Icons.Material.Filled.AutoAwesome"
+                                       OnClick="OpenGenerarCobroDialog">
+                                Generar Rutas de Cobro
+                            </MudButton>
+                        </Authorized>
+                    </AuthorizeView>
                 </MudStack>
                 <MudButton Variant="Variant.Filled" Color="Color.Primary"
                            StartIcon="@Icons.Material.Filled.Add"
@@ -44,6 +53,14 @@
             <PropertyColumn Property="x => x.GestorNombre" Title="Gestor" />
             <PropertyColumn Property="x => x.Fecha" Title="Fecha" />
             <PropertyColumn Property="x => x.EstadoRutaNombre" Title="Estado" />
+            <TemplateColumn Title="Origen">
+                <CellTemplate>
+                    <MudChip Size="Size.Small" Variant="Variant.Outlined"
+                              Color="@(context.Item.EsRutaCobroAutomatica ? Color.Tertiary : Color.Default)">
+                        @(context.Item.EsRutaCobroAutomatica ? "Automática" : "Manual")
+                    </MudChip>
+                </CellTemplate>
+            </TemplateColumn>
              <TemplateColumn Title="Acciones">
                 <CellTemplate>
                     @if (context.Item.EstadoRutaNombre == "Programada")
@@ -114,6 +131,18 @@
         {
             await RutaService.CreateAsync(request);
             Snackbar.Add("Ruta creada exitosamente", Severity.Success);
+            await LoadData();
+        }
+    }
+
+    private async Task OpenGenerarCobroDialog()
+    {
+        var options = new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true };
+        var dialog = await DialogService.ShowAsync<GenerarRutasCobroDialog>("Generar Rutas de Cobro", options);
+        var result = await dialog.Result;
+        if (!result.Canceled && result.Data is List<RutaVisitaDto> rutas)
+        {
+            Snackbar.Add($"Se generaron {rutas.Count} rutas de cobro", Severity.Success);
             await LoadData();
         }
     }

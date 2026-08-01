@@ -1,4 +1,8 @@
 @using Mikaela.Prestamos.UI.Shared.Models.DTOs
+@using System.Text.Json
+@inject IParametroGeneralService ParametroService
+@inject ICatalogoService CatalogoService
+@inject IJSRuntime JSRuntime
 
 <MudDialog>
     <TitleContent>
@@ -7,10 +11,99 @@
     <DialogContent>
         <MudForm @ref="_form" @bind-IsValid="_formValid">
             <MudStack Spacing="3">
+                @if (Visita is not null)
+                {
+                    <MudPaper Elevation="0" Class="pa-3 mud-theme-primary" Style="border-radius:8px;">
+                        <MudText Typo="Typo.body2">
+                            <strong>Cliente:</strong> @Visita.ClienteNombre &nbsp;·&nbsp;
+                            <strong>Inicio:</strong> @(Visita.FechaInicio?.ToString("HH:mm") ?? "-")
+                        </MudText>
+                    </MudPaper>
+                }
+
+                <MudText Typo="Typo.body2" Class="text-medium-emphasis mb-n2">
+                    Actividades realizadas durante la visita. Las opciones se administran en la sección de Actividades.
+                </MudText>
+                <MudSelect @bind-SelectedValues="_actividadesSeleccionadas"
+                           Label="Actividades realizadas"
+                           Variant="Variant.Outlined"
+                           MultiSelection="true"
+                           T="CatalogoItemDto"
+                           ToStringFunc="@(a => a?.Nombre ?? "")">
+                    @foreach (var actividad in _actividades)
+                    {
+                        <MudSelectItem T="CatalogoItemDto" Value="actividad">@actividad.Nombre</MudSelectItem>
+                    }
+                </MudSelect>
+
+                <MudText Typo="Typo.body2" Class="text-medium-emphasis mb-n2">
+                    Resultado de la visita. Las opciones se configuran en Parámetros del sistema.
+                </MudText>
+                <MudSelect @bind-Value="_model.Resultado"
+                           Label="Resultado"
+                           Variant="Variant.Outlined"
+                           Required="true"
+                           RequiredError="Seleccione el resultado de la visita"
+                           ToStringFunc="@(r => r ?? "")">
+                    @foreach (var r in _resultados)
+                    {
+                        <MudSelectItem Value="r">@r</MudSelectItem>
+                    }
+                </MudSelect>
+
+                <MudTextField @bind-Value="_model.PersonaContacto"
+                              Label="Persona contacto"
+                              Variant="Variant.Outlined"
+                              Placeholder="Ej: Noelia Sandoval (cliente)" />
+
                 <MudTextField @bind-Value="_model.Notas"
                               Label="Notas de la visita"
                               Variant="Variant.Outlined"
                               Lines="3" />
+
+                <MudText Typo="Typo.body2" Class="text-medium-emphasis mb-n2">
+                    Ubicación GPS al completar la visita (opcional). Use el botón para obtener las coordenadas automáticamente.
+                </MudText>
+                <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center">
+                    <MudNumericField @bind-Value="_model.LatitudFin"
+                                     Label="Latitud"
+                                     Variant="Variant.Outlined"
+                                     Placeholder="-12.1234"
+                                     Style="flex:1;" />
+                    <MudNumericField @bind-Value="_model.LongitudFin"
+                                     Label="Longitud"
+                                     Variant="Variant.Outlined"
+                                     Placeholder="-77.1234"
+                                     Style="flex:1;" />
+                    <MudTooltip Text="Obtener coordenadas GPS del dispositivo">
+                        <MudIconButton Icon="@Icons.Material.Filled.MyLocation" Color="Color.Primary" OnClick="ObtenerUbicacionActual" Title="Obtener ubicación actual" />
+                    </MudTooltip>
+                </MudStack>
+
+                <MudText Typo="Typo.subtitle2" Class="mt-4">Firma del cliente</MudText>
+                <MudText Typo="Typo.body2" Class="text-medium-emphasis mb-n2">
+                    Capture la firma del cliente como evidencia de la visita (opcional).
+                </MudText>
+                <SignaturePad @bind-Base64Value="_model.FirmaBase64" />
+
+                <MudText Typo="Typo.subtitle2" Class="mt-4">Evidencia fotográfica</MudText>
+                <MudText Typo="Typo.body2" Class="text-medium-emphasis mb-n2">
+                    Adjunte una foto como evidencia de la visita (opcional).
+                </MudText>
+                <MudFileUpload T="IBrowserFile" FilesChanged="@(file => OnEvidenciaChanged(file))">
+                    <CustomContent>
+                        <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.CameraAlt">
+                            @(_model.EvidenciaFotografica is not null ? "Foto seleccionada" : "Seleccionar foto")
+                        </MudButton>
+                    </CustomContent>
+                </MudFileUpload>
+                @if (_model.EvidenciaFotografica is not null)
+                {
+                    <div style="border:1px solid var(--mud-palette-lines-default);border-radius:4px;overflow:hidden;background:white;max-width:300px;">
+                        <img src="@_model.EvidenciaFotografica" alt="Evidencia" style="width:100%;display:block;" />
+                    </div>
+                    <MudButton Variant="Variant.Text" Color="Color.Error" Size="Size.Small" OnClick="LimpiarEvidencia">Quitar foto</MudButton>
+                }
             </MudStack>
         </MudForm>
     </DialogContent>
@@ -25,9 +118,93 @@
 
     private MudForm? _form;
     private bool _formValid;
+    private List<string> _resultados = new();
+    private List<CatalogoItemDto> _actividades = new();
+    private IReadOnlyCollection<CatalogoItemDto> _actividadesSeleccionadas = new List<CatalogoItemDto>();
     private CompletarVisitaRequest _model = new();
+
+    [Parameter] public AgendaGestionDto? Visita { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _resultados = await CargarResultadosAsync();
+        _actividades = await CargarActividadesAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            _ = _form?.ValidateAsync();
+        }
+    }
+
+    private async Task<List<string>> CargarResultadosAsync()
+    {
+        try
+        {
+            var param = await ParametroService.GetByClaveAsync("RutaCobro.ResultadosVisita");
+            if (param is null || string.IsNullOrWhiteSpace(param.Valor)) return new();
+            return JsonSerializer.Deserialize<List<string>>(param.Valor) ?? new();
+        }
+        catch
+        {
+            return new();
+        }
+    }
+
+    private async Task<List<CatalogoItemDto>> CargarActividadesAsync()
+    {
+        try
+        {
+            var items = await CatalogoService.GetTiposGestionAsync();
+            return items
+                .Where(x => x.IsActive && x.ActivaParaVisita)
+                .OrderBy(x => x.Nombre)
+                .ToList();
+        }
+        catch
+        {
+            return new();
+        }
+    }
+
+    private async Task OnEvidenciaChanged(IBrowserFile file)
+    {
+        using var ms = new MemoryStream();
+        await file.OpenReadStream(5 * 1024 * 1024).CopyToAsync(ms);
+        _model.EvidenciaFotografica = $"data:{file.ContentType};base64,{Convert.ToBase64String(ms.ToArray())}";
+    }
+
+    private void LimpiarEvidencia()
+    {
+        _model.EvidenciaFotografica = null;
+    }
+
+    private async Task ObtenerUbicacionActual()
+    {
+        try
+        {
+            var coords = await JSRuntime.InvokeAsync<GeolocationCoordinates>("window.appInterop.getCurrentPosition");
+            _model.LatitudFin = coords.Lat;
+            _model.LongitudFin = coords.Lng;
+        }
+        catch
+        {
+        }
+    }
 
     private void Cancel() => MudDialog.Cancel();
 
-    private void Save() => MudDialog.Close(DialogResult.Ok(_model));
+    private void Save()
+    {
+        _model.ActividadIds = _actividadesSeleccionadas.Select(a => a.Id).ToList();
+        MudDialog.Close(DialogResult.Ok(_model));
+    }
+
+    private class GeolocationCoordinates
+    {
+        public double Lat { get; set; }
+        public double Lng { get; set; }
+    }
 }

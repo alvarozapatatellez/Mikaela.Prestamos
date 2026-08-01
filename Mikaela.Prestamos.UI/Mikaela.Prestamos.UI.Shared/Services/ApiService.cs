@@ -38,7 +38,11 @@ namespace Mikaela.Prestamos.UI.Shared.Services
         {
             var response = await _http.GetAsync($"api/proxy/{endpoint}");
             if (!response.IsSuccessStatusCode)
-                return [];
+            {
+                var errorContent = await response.Content.ReadAsStringAsync();
+                var error = ExtractError(errorContent) ?? $"Error HTTP {(int)response.StatusCode}";
+                throw new InvalidOperationException(error);
+            }
             var content = await response.Content.ReadAsStringAsync();
 
             // Try the expected ApiResponse<List<T>> wrapper first.
