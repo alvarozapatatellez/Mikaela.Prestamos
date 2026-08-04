@@ -118,11 +118,11 @@ Este directorio contiene los casos de uso, roadmaps y decisiones técnicas del p
 |---|-------|-----------|--------|
 | 7.1 | Ciclo de vida de visita con GPS, geocerca y duración + `RegistroGestion` automático (multi-actividad, resultado, firma y foto) | RUTAS-COBRO-DINAMICO.md · Fase A | ✅ |
 | 7.2 | Generador automático de rutas desde cuotas vencidas/próximas (background diario + generación manual con preview) | RUTAS-COBRO-DINAMICO.md · Fase B | ✅ |
-| 7.3 | Registro de pago dentro de la visita | RUTAS-COBRO-DINAMICO.md · Fase C | 🔜 |
+| 7.3 | Registro de pago dentro de la visita | RUTAS-COBRO-DINAMICO.md · Fase C | ✅ |
 | 7.4 | MAUI offline-first para ejecución de rutas | ROADMAP-MAUI-TORRE-CONTROL.md · Fases 1-2 | 🔜 |
 | 7.5 | Base Torre de Control para rutas (hub SignalR + rutas activas/estadísticas; dashboard completo en Fase 8) | RUTAS-COBRO-DINAMICO.md · Fase D | 🔜 |
 
-> **Avance Fase 7:** implementados el ciclo de vida de la visita (geocerca por Haversine, duración, resultado validado contra el parámetro `RutaCobro.ResultadosVisita`, firma/foto, y `RegistroGestion` automático por actividad seleccionada) y el generador de rutas de cobro (agrupación por gestor/fecha, orden por vecino más cercano, `EsRutaCobroAutomatica`, background diario programado y generación manual con preview en `/rutas`). Soporte: catálogo de actividades (`/actividades`), parámetros `RutaCobro.*` y zona horaria del sistema. **Verificado E2E** el ciclo crear ruta → iniciar ruta → iniciar visita → completar visita con actividades (`ActividadIds=[Visita, Georreferencia]` genera 2 `RegistroGestion`), con fixes de `RutaVisitaService` (`CreateAsync` 500 y NRE en iniciar/cancelar ruta) y de la duplicación de agendas en `GenerarAsync` (vincula la agenda PrimeraVisita suelta en vez de copiarla; dedup por gestión en cada ruta; script `docs/sql/rutas_cobro_dedupe_fix.sql` para BD existentes). Siguiente: Fase C (pago en visita) y Fase D (Torre de Control).
+> **Avance Fase 7:** implementados el ciclo de vida de la visita (geocerca por Haversine, duración, resultado validado contra el parámetro `RutaCobro.ResultadosVisita`, firma/foto, y `RegistroGestion` automático por actividad seleccionada), el generador de rutas de cobro (agrupación por gestor/fecha, orden por vecino más cercano, `EsRutaCobroAutomatica`, background diario programado y generación manual con preview en `/rutas`) y el **pago dentro de la visita** (endpoint `POST /api/rutasvisita/visitas/{agendaId}/registrar-pago`, `VisitaPagoService`, vínculos `Pago.AgendaGestionId`/`AgendaGestion.PagoId`/`RegistroGestion.PagoId` y botón "Registrar pago" en el detalle de ruta; script `docs/sql/rutas_cobro_fase_c_pago_visita.sql`). Soporte: catálogo de actividades (`/actividades`), parámetros `RutaCobro.*` y zona horaria del sistema. **Verificado E2E** el ciclo crear ruta → iniciar ruta → iniciar visita → registrar pago (recibo, saldo y cuota actualizados) → completar visita, con fixes de `RutaVisitaService` (`CreateAsync` 500 y NRE en iniciar/cancelar ruta) y de la duplicación de agendas en `GenerarAsync` (vincula la agenda PrimeraVisita suelta en vez de copiarla; dedup por gestión en cada ruta; script `docs/sql/rutas_cobro_dedupe_fix.sql` para BD existentes). Siguiente: Fase D (Torre de Control).
 
 ### 🚀 FASE 8 — Torre de Control
 
@@ -166,7 +166,7 @@ FASE 3  ✅  Vencimiento + Notificaciones + Tasas por Clasificación
 FASE 4  ✅  Pruebas web (flujo parcial: solicitud→aprobación→desembolso OK)
 FASE 5  ✅  Gestión de Cartera (post-aprobación) + Refinanciación + Plantillas (sin PDF)
 FASE 6  ✅  Pagos UI (registro, recibo, anulación, historial y fixes de cierre) → siguiente: FASE 7
-FASE 7  🚀  Rutas de Cobro Dinámicas: Fases A ✅ y B ✅ (visitas con geocerca/duración/RegistroGestion + generador automático) → Fase C
+FASE 7  🚀  Rutas de Cobro Dinámicas: Fases A ✅, B ✅ y C ✅ (visitas con geocerca/duración/RegistroGestion + generador automático + pago en visita) → Fase D
 FASE 8  🚀  Torre de Control
 FASE 9  🚀  MAUI Offline-First
 FASE 10 📋  Plantillas PDF / Recibo / Solicitud / imágenes
