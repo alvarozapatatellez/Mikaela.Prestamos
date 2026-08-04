@@ -12,13 +12,15 @@ namespace Mikaela.Prestamos.Core.Application.Services
         private readonly IZonaHorariaService _zonaHoraria;
         private readonly ICurrentUserContext _currentUser;
         private readonly IUserSupervisionAssignmentRepository _supervisorRepo;
+        private readonly IMoraService _moraService;
 
-        public DashboardService(PrestamosDbContext db, IZonaHorariaService zonaHoraria, ICurrentUserContext currentUser, IUserSupervisionAssignmentRepository supervisorRepo)
+        public DashboardService(PrestamosDbContext db, IZonaHorariaService zonaHoraria, ICurrentUserContext currentUser, IUserSupervisionAssignmentRepository supervisorRepo, IMoraService moraService)
         {
             _db = db;
             _zonaHoraria = zonaHoraria;
             _currentUser = currentUser;
             _supervisorRepo = supervisorRepo;
+            _moraService = moraService;
         }
 
         public async Task<DashboardDto> GetDashboardAsync(CancellationToken cancellationToken = default)
@@ -44,6 +46,11 @@ namespace Mikaela.Prestamos.Core.Application.Services
             var seeAllSolicitudes = _currentUser.Permissions.Contains("Solicitudes.ReadAll");
             var seeAllPagos = _currentUser.Permissions.Contains("Pagos.ReadAll");
             var seeAllCobranza = _currentUser.Permissions.Contains("Cobranza.ReadAll");
+
+            await _moraService.VerificarMoraAsync(cancellationToken);
+
+            var gestorScopeIds = new List<string> { userId };
+            gestorScopeIds.AddRange(subordinateIds);
 
             dto.TotalClientes = await _db.Clientes
                 .Where(c => seeAllClientes || c.GestorId == userId || (c.GestorId != null && subordinateIds.Contains(c.GestorId)))
@@ -172,6 +179,8 @@ namespace Mikaela.Prestamos.Core.Application.Services
             {
                 alerta.DiasVencido = (int)(utcNow - alerta.FechaVencimiento.ToUniversalTime()).TotalDays;
             }
+
+            dto.CuotasProximasMora = await _moraService.ObtenerCuotasProximasMoraAsync(seeAllCobranza, gestorScopeIds, cancellationToken);
 
             dto.GestionesDelDia = await _db.RegistrosGestion
                 .Where(r => r.FechaGestion >= hoyInicioUtc && r.FechaGestion < mananaInicioUtc

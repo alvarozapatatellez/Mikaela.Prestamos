@@ -16,6 +16,7 @@ namespace Mikaela.Prestamos.UI.Shared.Models.DTOs
         public List<SolicitudRecienteDto> UltimasSolicitudes { get; set; } = [];
         public List<PagoRecienteDto> UltimosPagos { get; set; } = [];
         public List<MoraAlertDto> MoraAlertas { get; set; } = [];
+        public List<CuotaProximaMoraDto> CuotasProximasMora { get; set; } = [];
         public int GestionesDelDia { get; set; }
         public int DesembolsosPendientes { get; set; }
         public List<GestionRecienteDto> GestionesRecientes { get; set; } = [];
@@ -71,5 +72,19 @@ namespace Mikaela.Prestamos.UI.Shared.Models.DTOs
         public decimal SaldoPendiente { get; set; }
         public DateTime FechaVencimiento { get; set; }
         public int DiasVencido { get; set; }
+    }
+
+    public class CuotaProximaMoraDto
+    {
+        public Guid PrestamoId { get; set; }
+        public string PrestamoCodigo { get; set; } = string.Empty;
+        public string Cliente { get; set; } = string.Empty;
+        public string Gestor { get; set; } = string.Empty;
+        public int NumeroCuota { get; set; }
+        public decimal MontoCuota { get; set; }
+        public DateTime FechaVencimiento { get; set; }
+        public int DiasVencido { get; set; }
+        public int DiasParaMora { get; set; }
+        public DateTime FechaEntradaMora { get; set; }
     }
 }

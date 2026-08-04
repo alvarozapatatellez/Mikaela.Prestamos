@@ -220,6 +220,40 @@
                 </MudTable>
             </MudPaper>
         }
+
+        @if (_data.CuotasProximasMora.Count > 0)
+        {
+            <MudPaper Class="pa-4" Elevation="1">
+                <MudText Typo="Typo.subtitle1" Class="mb-2">
+                    <MudIcon Icon="@Icons.Material.Filled.Schedule" Color="Color.Warning" Class="mr-1" />
+                    Próximas a caer en mora (@_data.CuotasProximasMora.Count)
+                </MudText>
+                <MudTable Items="@_data.CuotasProximasMora" Hover="true" Dense="true">
+                    <HeaderContent>
+                        <MudTh>Préstamo</MudTh>
+                        <MudTh>Cliente</MudTh>
+                        <MudTh>Gestor</MudTh>
+                        <MudTh>Cuota</MudTh>
+                        <MudTh>Monto</MudTh>
+                        <MudTh>Vence</MudTh>
+                        <MudTh>Días vencido</MudTh>
+                        <MudTh>Entra en mora</MudTh>
+                    </HeaderContent>
+                    <RowTemplate>
+                        <MudTd DataLabel="Préstamo">@context.PrestamoCodigo</MudTd>
+                        <MudTd DataLabel="Cliente">@context.Cliente</MudTd>
+                        <MudTd DataLabel="Gestor">@context.Gestor</MudTd>
+                        <MudTd DataLabel="Cuota">@context.NumeroCuota</MudTd>
+                        <MudTd DataLabel="Monto">@FormatMoney(context.MontoCuota)</MudTd>
+                        <MudTd DataLabel="Vence">@context.FechaVencimiento.ToString("dd/MM/yyyy")</MudTd>
+                        <MudTd DataLabel="Días vencido">@context.DiasVencido días</MudTd>
+                        <MudTd DataLabel="Entra en mora">
+                            <MudChip T="string" Size="Size.Small" Color="Color.Warning">@context.FechaEntradaMora.ToString("dd/MM/yyyy")</MudChip>
+                        </MudTd>
+                    </RowTemplate>
+                </MudTable>
+            </MudPaper>
+        }
     }
 </MudContainer>
 

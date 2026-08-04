@@ -25,8 +25,8 @@ namespace Mikaela.Prestamos.Api.Services
             {
                 try
                 {
-                    await Task.Delay(TimeSpan.FromMinutes(intervalMinutes), stoppingToken);
                     await RunAsync(stoppingToken);
+                    await Task.Delay(TimeSpan.FromMinutes(intervalMinutes), stoppingToken);
                 }
                 catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
                 {

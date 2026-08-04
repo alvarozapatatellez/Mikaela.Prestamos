@@ -38,10 +38,9 @@ namespace Mikaela.Prestamos.Api.Services
                         var horaGeneracion = ParseHora(await generador.ObtenerHoraGeneracionAsync(tenantId, stoppingToken));
 
                         var hoy = DateOnly.FromDateTime(ahoraLocal);
-                        if (ahoraLocal.TimeOfDay < horaGeneracion) continue;
                         if (ultimaGeneracion.TryGetValue(tenantId, out var ultima) && ultima == hoy) continue;
 
-                        var fecha = hoy.AddDays(1);
+                        var fecha = ahoraLocal.TimeOfDay >= horaGeneracion ? hoy.AddDays(1) : hoy;
                         try
                         {
                             var rutas = await generador.GenerarAsync(tenantId, fecha, "system-rutacobro", stoppingToken);
