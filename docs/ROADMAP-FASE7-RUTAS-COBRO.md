@@ -3,7 +3,7 @@
 | Campo | Valor |
 |-------|-------|
 | **Caso de uso base** | [RUTAS-COBRO-DINAMICO.md](./RUTAS-COBRO-DINAMICO.md) |
-| **Estado** | **En ejecución — Fases A y B implementadas y verificadas E2E** |
+| **Estado** | **En ejecución — Fases A, B y C implementadas y verificadas E2E** |
 | **Página web** | `/rutas`, `/rutas/{id}/ejecutar`, base para `/torre-control` (Fase 8) |
 | **Permisos clave** | `Rutas.Read`, `Rutas.Manage`, `Rutas.ReadAll`, `Cobranza.Read`, `Cobranza.Manage`, `Visitas.*` (nuevos) |
 
@@ -49,10 +49,10 @@ Automatizar el cobro físico: generar rutas de visita desde las cuotas vencidas/
 | `GeocercaService` | Validación dentro/fuera de geocerca (envuelve a `IGeoService`) + resultados de visita | ✅ |
 | `VisitaEjecucionService` | Geocerca + duración + `RegistroGestion` automático al completar (absorbido en `RutaVisitaService`) | ✅ |
 | `ZonaHorariaService` | Zona horaria del negocio para fechas de calendario y background | ✅ |
-| `VisitaPagoService` | Pago vinculado a la visita | 🔜 |
+| `VisitaPagoService` | Pago vinculado a la visita | ✅ |
 | `RutaEstadisticasService` | KPIs para Torre de Control | 🔜 |
 | SignalR hub `/hubs/visitas` | Eventos en tiempo real | 🔜 |
-| UI ejecución de ruta (tarjetas móvil-first `/rutas/{id}/ejecutar`) y pago en visita | El detalle de visita ya permite ejecutar; falta la vista móvil dedicada | 🔜 |
+| UI ejecución de ruta (tarjetas móvil-first `/rutas/{id}/ejecutar`) y pago en visita | Pago en visita ✅ (botón en `RutaVisitaDetalleDialog`); falta la vista móvil dedicada | 🔜 |
 
 ---
 
@@ -79,8 +79,9 @@ Automatizar el cobro físico: generar rutas de visita desde las cuotas vencidas/
 | `Cliente` | `RadioGeocercaMts` | `int?` default 100 | Override por cliente de la geocerca ✅ |
 | `RegistroGestion` | `AgendaGestionId` | `Guid?` | Relación inversa con la visita ✅ |
 | `TipoGestion` | `ActivaParaVisita` | `bool` default true | Catálogo de actividades de visita ✅ |
-
-> `AgendaGestion.PagoId` (pago en visita) queda diferido a la Fase C.
+| `Pago` | `AgendaGestionId` | `Guid?` | Visita que originó el pago (Fase C) ✅ |
+| `AgendaGestion` | `PagoId` | `Guid?` | Pago registrado durante la visita (Fase C) ✅ |
+| `RegistroGestion` | `PagoId` | `Guid?` | Referencia al pago cuando la visita cobró (Fase C) ✅ |
 
 ---
 
@@ -129,15 +130,17 @@ Automatizar el cobro físico: generar rutas de visita desde las cuotas vencidas/
 
 **Objetivo:** el gestor cobra y registra el pago sin salir de la visita.
 
-- [ ] **C.1** `PagoService.RegistrarPagoAsync`: aceptar `AgendaGestionId` opcional y vincular el `Pago` resultante.
-- [ ] **C.2** `VisitaPagoService`: registra el pago de la visita y setea `AgendaGestion.PagoId`.
-- [ ] **C.3** Endpoint `POST /api/rutas/{rutaId}/visitas/{visitaId}/registrar-pago`.
-- [ ] **C.4** UI de pago rápido dentro de la tarjeta de visita (reutiliza `PagoFormDialog`/flujo de Pagos).
-- [ ] **C.5** Si hay pago en la visita, el `RegistroGestion` de Fase A referencia el `PagoId`.
+- [x] **C.1** `PagoService.RegistrarPagoAsync`: aceptar `AgendaGestionId` opcional y vincular el `Pago` resultante.
+- [x] **C.2** `VisitaPagoService`: registra el pago de la visita y setea `AgendaGestion.PagoId`.
+- [x] **C.3** Endpoint `POST /api/rutasvisita/visitas/{agendaId}/registrar-pago` (ruta real del controlador; el roadmap original decía `/api/rutas/{rutaId}/visitas/{visitaId}/registrar-pago`).
+- [x] **C.4** UI de pago rápido dentro de la tarjeta de visita (reutiliza `PagoFormDialog`/flujo de Pagos) en `RutaVisitaDetalleDialog`.
+- [x] **C.5** Si hay pago en la visita, el `RegistroGestion` de Fase A referencia el `PagoId`.
 
 **Entregable:** registro de pago integrado en la ejecución de la visita.
 
 **Criterios:** el pago se registra con consecutivo RECIBO, actualiza saldo/estado del préstamo y queda visible en el historial de Pagos.
+
+**Verificado E2E (Fase C):** ruta Programada → `iniciar` → `200`; visita → `iniciar` → `200` (EnCurso); `registrar-pago` (monto de la cuota) → `200`, recibo `R000004`, cuota 2 → `Pagada`, saldo actualizado; en BD `pagos.agenda_gestion_id` y `agendas_gestion.pago_id` apuntan al pago; `completar` → `200` y el `registros_gestion` de la visita queda con `pago_id`. Validación: pago en visita no `EnCurso` → `400`. Script para BD existentes: `docs/sql/rutas_cobro_fase_c_pago_visita.sql`.
 
 ---
 
@@ -179,7 +182,7 @@ Automatizar el cobro físico: generar rutas de visita desde las cuotas vencidas/
 | POST | `/api/rutas/{id}/iniciar` · `/completar` · `/cancelar` | A (existe, ajustar) | ✅ |
 | POST | `/api/rutas/{rutaId}/visitas/{visitaId}/iniciar` | A | ✅ |
 | POST | `/api/rutas/{rutaId}/visitas/{visitaId}/completar` | A | ✅ |
-| POST | `/api/rutas/{rutaId}/visitas/{visitaId}/registrar-pago` | C | 🔜 |
+| POST | `/api/rutas/{rutaId}/visitas/{visitaId}/registrar-pago` | C (real: `/api/rutasvisita/visitas/{agendaId}/registrar-pago`) | ✅ |
 | GET | `/api/rutas/activas` · `/estadisticas` · `/{id}/recorrido` · `/{id}/detalle` | D | 🔜 (detalle ya existe) |
 | WS | `/hubs/visitas` (SignalR) | D | 🔜 |
 
@@ -203,10 +206,10 @@ Automatizar el cobro físico: generar rutas de visita desde las cuotas vencidas/
 | `RutaCobroBackgroundService` | nuevo | Ejecución diaria del generador (hora por tenant, 1 vez/día) | ✅ |
 | `ZonaHorariaService` | nuevo | Zona horaria del negocio (`Sistema.ZonaHoraria`) | ✅ |
 | `VisitaEjecucionService` | nuevo | Geocerca + duración + RegistroGestion al completar (absorbido en `RutaVisitaService`) | ✅ |
-| `VisitaPagoService` | nuevo | Pago vinculado a la visita | 🔜 |
+| `VisitaPagoService` | nuevo | Pago vinculado a la visita | ✅ |
 | `RutaEstadisticasService` | nuevo | KPIs para Torre de Control | 🔜 |
-| `RutaVisitaService` | modificar | Geocerca al iniciar; resultado/duración/evidencia + `RegistroGestion` por actividad al completar; `EsRutaCobroAutomatica` | ✅ |
-| `PagoService` | modificar | Aceptar `AgendaGestionId` opcional | 🔜 |
+| `RutaVisitaService` | modificar | Geocerca al iniciar; resultado/duración/evidencia + `RegistroGestion` por actividad al completar; vincula `RegistroGestion.PagoId` cuando la visita cobró; `EsRutaCobroAutomatica` | ✅ |
+| `PagoService` | modificar | Aceptar `AgendaGestionId` opcional | ✅ |
 
 ## 10. Orden de Ejecución Recomendado
 
@@ -227,7 +230,7 @@ FASE A (7.1) → FASE B (7.2) → FASE C (7.3) → FASE D (base Torre) → FASE 
 - [x] Validación de geocerca con radio por cliente o parámetro global (advertencia, no bloqueo).
 - [x] Finalización de visita con resultado, duración, firma, foto y notas.
 - [x] Creación automática de `RegistroGestion` tipo "Visita" vinculado a la visita (+ uno por actividad adicional).
-- [ ] Registro de pago dentro de la visita (consecutivo RECIBO, saldo y estado actualizados). — Fase C
+- [x] Registro de pago dentro de la visita (consecutivo RECIBO, saldo y estado actualizados). — Fase C
 - [ ] Endpoints y hub SignalR listos para la Torre de Control (Fase 8). — Fase D
 - [ ] MAUI: ruta del día descargada y ejecutable offline con sync posterior. — Fase E
 
