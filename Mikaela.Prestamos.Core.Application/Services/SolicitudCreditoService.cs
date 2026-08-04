@@ -371,7 +371,9 @@ namespace Mikaela.Prestamos.Core.Application.Services
                     fechaDesembolsoUtc,
                     estadoPendiente.Id,
                     metodoInteres: solicitud.MetodoInteres,
-                    tipoTasa: solicitud.TipoTasa);
+                    tipoTasa: solicitud.TipoTasa,
+                    diasExcluidos: AmortizacionHelper.DeserializarDias(solicitud.DiasExcluidosJson),
+                    diasEspecificos: AmortizacionHelper.DeserializarDias(solicitud.DiasEspecificosJson));
 
                 foreach (var plan in planPagos)
                     plan.Prestamo = prestamo;
@@ -381,6 +383,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
 
                 prestamo.SaldoCapital = planPagos.Sum(c => c.Capital);
                 prestamo.SaldoPendiente = planPagos.Sum(c => c.MontoCuota);
+                prestamo.FechaVencimiento = planPagos.LastOrDefault()?.FechaVencimiento ?? fechaVencimiento;
                 prestamo.UpdatedAt = DateTime.UtcNow;
 
                 if (prestamoAnterior is not null)

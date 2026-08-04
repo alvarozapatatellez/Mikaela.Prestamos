@@ -294,10 +294,16 @@ namespace Mikaela.Prestamos.Core.Application.Services
 
             try
             {
+                var planesViejos = prestamo.PlanPagos.ToList();
+                var pagoCuotasViejos = await _context.Set<PagoCuota>()
+                    .Where(pc => planesViejos.Select(pp => pp.Id).Contains(pc.PlanPagoId))
+                    .ToListAsync(cancellationToken);
+
+                _context.RemoveRange(pagoCuotasViejos);
                 foreach (var pago in prestamo.Pagos)
                     pago.PlanPagoId = null;
 
-                _context.PlanesPago.RemoveRange(prestamo.PlanPagos);
+                _context.PlanesPago.RemoveRange(planesViejos);
                 await _context.SaveChangesAsync(cancellationToken);
 
                 var nuevosPagos = AmortizacionHelper.CalcularAmortizacion(
@@ -311,23 +317,69 @@ namespace Mikaela.Prestamos.Core.Application.Services
                     prestamo.FechaDesembolso,
                     estadoPendiente.Id,
                     solicitud.MetodoInteres,
-                    solicitud.TipoTasa
+                    solicitud.TipoTasa,
+                    AmortizacionHelper.DeserializarDias(solicitud.DiasExcluidosJson),
+                    AmortizacionHelper.DeserializarDias(solicitud.DiasEspecificosJson)
                 );
 
-                var totalPagado = prestamo.Pagos.Sum(p => p.MontoPagado);
-                var saldoRestante = prestamo.MontoAprobado;
-                foreach (var cuota in nuevosPagos.OrderBy(c => c.NumeroCuota))
+                var cuotasOrdenadas = nuevosPagos.OrderBy(c => c.NumeroCuota).ToList();
+                var aplicadoPorCuota = cuotasOrdenadas.ToDictionary(c => c.Id, _ => 0m);
+                var nuevasPagoCuotas = new List<PagoCuota>();
+                var idxCuota = 0;
+
+                foreach (var pago in prestamo.Pagos.OrderBy(p => p.FechaPago).ToList())
                 {
-                    if (totalPagado > 0 && totalPagado >= cuota.MontoCuota)
+                    if (pago.Anulado) continue;
+
+                    var montoRestante = pago.MontoPagado;
+                    while (montoRestante > 0 && idxCuota < cuotasOrdenadas.Count)
                     {
-                        totalPagado -= cuota.MontoCuota;
-                        cuota.EstadoCuotaId = estadoPagada.Id;
+                        var cuota = cuotasOrdenadas[idxCuota];
+                        var aplicar = Math.Min(montoRestante, cuota.MontoCuota - aplicadoPorCuota[cuota.Id]);
+                        if (aplicar <= 0)
+                        {
+                            idxCuota++;
+                            continue;
+                        }
+
+                        if (pago.PlanPagoId is null)
+                            pago.PlanPagoId = cuota.Id;
+
+                        nuevasPagoCuotas.Add(new PagoCuota
+                        {
+                            Id = Guid.NewGuid(),
+                            TenantId = tenantId,
+                            PagoId = pago.Id,
+                            PlanPagoId = cuota.Id,
+                            NumeroCuota = cuota.NumeroCuota,
+                            MontoAplicado = aplicar,
+                            EstadoAnterior = "Pendiente",
+                            EstadoNuevo = aplicar + aplicadoPorCuota[cuota.Id] >= cuota.MontoCuota ? "Pagada" : "Parcial",
+                        });
+
+                        aplicadoPorCuota[cuota.Id] += aplicar;
+                        montoRestante -= aplicar;
+                        if (aplicadoPorCuota[cuota.Id] >= cuota.MontoCuota) idxCuota++;
                     }
+                }
+
+                var saldoRestante = prestamo.MontoAprobado;
+                foreach (var cuota in cuotasOrdenadas)
+                {
+                    var aplicado = aplicadoPorCuota[cuota.Id];
+                    cuota.EstadoCuotaId = aplicado >= cuota.MontoCuota
+                        ? estadoPagada.Id
+                        : aplicado > 0
+                            ? estadoParcial?.Id ?? estadoPendiente.Id
+                            : estadoPendiente.Id;
+
                     saldoRestante -= cuota.Capital;
                     cuota.SaldoRestante = saldoRestante < 0 ? 0 : Math.Round(saldoRestante, 2);
                 }
 
                 await _unitOfWork.AddRangeAsync(nuevosPagos, cancellationToken);
+                if (nuevasPagoCuotas.Count > 0)
+                    _context.Set<PagoCuota>().AddRange(nuevasPagoCuotas);
                 await _context.SaveChangesAsync(cancellationToken);
 
                 prestamo.SaldoPendiente = nuevosPagos

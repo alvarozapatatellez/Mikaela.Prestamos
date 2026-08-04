@@ -60,8 +60,16 @@ La aplicación usa **amortización francesa** (cuota fija) calculada por `Amorti
 
 - `tasaPeriodica = tasaInteresAnual / 100 / periodosPorAnio`
 - Cuota fija = `monto * tasaPeriodica * (1 + tasaPeriodica)^n / ((1 + tasaPeriodica)^n - 1)`
-- Frecuencias soportadas: diario, semanal, quincenal, mensual.
+- Frecuencias soportadas: diario, semanal, quincenal, mensual, mensual de 30 días y días específicos del mes.
 - Redondeo a 2 decimales.
+- Las fechas del plan se generan a partir de la fecha de desembolso en `AmortizacionHelper.CalcularFechas`:
+  - **Diario**: suma un día por cuota y salta los días excluidos (`DiasExcluidosJson`, domingo=0) y los días específicos (`DiasEspecificosJson`).
+  - **Mensual**: suma un mes por cuota (`AddMonths`).
+  - **Mensual 30**: suma un día por cuota y salta los días excluidos.
+  - **Semanal / Quincenal**: suma 7/15 días por cuota y salta los días excluidos.
+  - **Días específicos**: para cada cuota busca el siguiente día del mes en `DiasEspecificosJson` (clamped al último día del mes); si no queda ninguno en el mes, salta al primer día específico del mes siguiente.
+- `DiasExcluidosJson` y `DiasEspecificosJson` viajan como JSON string de `List<int>` y se deserializan con `AmortizacionHelper.DeserializarDias`.
+- El recálculo del plan (`POST /api/prestamos/{id}/recalcular-plan`) regenera las fechas con las mismas reglas, re-vincula los pagos existentes a las nuevas cuotas y recalcula saldos y estados de cuota.
 
 Ver detalles completos en [CONFIGURACION-PRESTAMOS.md](./CONFIGURACION-PRESTAMOS.md).
 

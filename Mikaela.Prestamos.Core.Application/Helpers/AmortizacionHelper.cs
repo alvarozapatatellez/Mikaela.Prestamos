@@ -15,11 +15,14 @@ namespace Mikaela.Prestamos.Core.Application.Helpers
             DateTime fechaDesembolso,
             Guid estadoPendienteId,
             int? metodoInteres = null,
-            int? tipoTasa = null)
+            int? tipoTasa = null,
+            List<int>? diasExcluidos = null,
+            List<int>? diasEspecificos = null)
         {
             if (plazo <= 0 || monto <= 0)
                 return [];
 
+            var fechas = CalcularFechas(fechaDesembolso, plazo, diasPorPeriodo, diasExcluidos, diasEspecificos);
             var cuotas = new List<PlanPago>();
             var saldo = monto;
             var esFlat = metodoInteres == 4;
@@ -44,7 +47,7 @@ namespace Mikaela.Prestamos.Core.Application.Helpers
                         TenantId = tenantId,
                         PrestamoId = prestamoId,
                         NumeroCuota = i,
-                        FechaVencimiento = CalcularFecha(fechaDesembolso, i, diasPorPeriodo),
+                        FechaVencimiento = i - 1 < fechas.Count ? fechas[i - 1] : fechaDesembolso,
                         MontoCuota = Math.Round(cuota, 2),
                         Capital = Math.Round(capital, 2),
                         Interes = Math.Round(interes, 2),
@@ -66,9 +69,9 @@ namespace Mikaela.Prestamos.Core.Application.Helpers
 
             cuotas = metodoInteres switch
             {
-                2 => CalcularAleman(tenantId, prestamoId, monto, tasaPeriodica, plazo, diasPorPeriodo, fechaDesembolso, estadoPendienteId),
-                3 or 5 => CalcularAmericano(tenantId, prestamoId, monto, tasaPeriodica, plazo, diasPorPeriodo, fechaDesembolso, estadoPendienteId),
-                _ => CalcularFrances(tenantId, prestamoId, monto, tasaPeriodica, plazo, diasPorPeriodo, fechaDesembolso, estadoPendienteId),
+                2 => CalcularAleman(tenantId, prestamoId, monto, tasaPeriodica, plazo, fechas, estadoPendienteId),
+                3 or 5 => CalcularAmericano(tenantId, prestamoId, monto, tasaPeriodica, plazo, fechas, estadoPendienteId),
+                _ => CalcularFrances(tenantId, prestamoId, monto, tasaPeriodica, plazo, fechas, estadoPendienteId),
             };
 
             AjustarUltimaCuota(cuotas, monto);
@@ -100,7 +103,7 @@ namespace Mikaela.Prestamos.Core.Application.Helpers
 
         private static List<PlanPago> CalcularFrances(
             Guid tenantId, Guid prestamoId, decimal monto, decimal tasaPeriodica,
-            int plazo, int diasPorPeriodo, DateTime fechaDesembolso, Guid estadoPendienteId)
+            int plazo, IReadOnlyList<DateTime> fechas, Guid estadoPendienteId)
         {
             var cuotas = new List<PlanPago>();
             var saldo = monto;
@@ -117,7 +120,7 @@ namespace Mikaela.Prestamos.Core.Application.Helpers
                     TenantId = tenantId,
                     PrestamoId = prestamoId,
                     NumeroCuota = i,
-                    FechaVencimiento = CalcularFecha(fechaDesembolso, i, diasPorPeriodo),
+                    FechaVencimiento = i - 1 < fechas.Count ? fechas[i - 1] : fechas.LastOrDefault(),
                     MontoCuota = Math.Round(cuotaFija, 2),
                     Capital = Math.Round(capital, 2),
                     Interes = Math.Round(interes, 2),
@@ -131,7 +134,7 @@ namespace Mikaela.Prestamos.Core.Application.Helpers
 
         private static List<PlanPago> CalcularAleman(
             Guid tenantId, Guid prestamoId, decimal monto, decimal tasaPeriodica,
-            int plazo, int diasPorPeriodo, DateTime fechaDesembolso, Guid estadoPendienteId)
+            int plazo, IReadOnlyList<DateTime> fechas, Guid estadoPendienteId)
         {
             var cuotas = new List<PlanPago>();
             var saldo = monto;
@@ -150,7 +153,7 @@ namespace Mikaela.Prestamos.Core.Application.Helpers
                     TenantId = tenantId,
                     PrestamoId = prestamoId,
                     NumeroCuota = i,
-                    FechaVencimiento = CalcularFecha(fechaDesembolso, i, diasPorPeriodo),
+                    FechaVencimiento = i - 1 < fechas.Count ? fechas[i - 1] : fechas.LastOrDefault(),
                     MontoCuota = Math.Round(cuota, 2),
                     Capital = Math.Round(capital, 2),
                     Interes = Math.Round(interes, 2),
@@ -164,7 +167,7 @@ namespace Mikaela.Prestamos.Core.Application.Helpers
 
         private static List<PlanPago> CalcularAmericano(
             Guid tenantId, Guid prestamoId, decimal monto, decimal tasaPeriodica,
-            int plazo, int diasPorPeriodo, DateTime fechaDesembolso, Guid estadoPendienteId)
+            int plazo, IReadOnlyList<DateTime> fechas, Guid estadoPendienteId)
         {
             var cuotas = new List<PlanPago>();
             var saldo = monto;
@@ -182,7 +185,7 @@ namespace Mikaela.Prestamos.Core.Application.Helpers
                     TenantId = tenantId,
                     PrestamoId = prestamoId,
                     NumeroCuota = i,
-                    FechaVencimiento = CalcularFecha(fechaDesembolso, i, diasPorPeriodo),
+                    FechaVencimiento = i - 1 < fechas.Count ? fechas[i - 1] : fechas.LastOrDefault(),
                     MontoCuota = Math.Round(cuota, 2),
                     Capital = Math.Round(capital, 2),
                     Interes = Math.Round(interes, 2),
@@ -234,16 +237,83 @@ namespace Mikaela.Prestamos.Core.Application.Helpers
                 : monto * tasaPeriodica * factor / (factor - 1);
         }
 
-        private static DateTime CalcularFecha(DateTime fechaInicio, int numeroCuota, int diasPorPeriodo)
+        private static List<DateTime> CalcularFechas(
+            DateTime inicio,
+            int cantidad,
+            int diasPorPeriodo,
+            List<int>? diasExcluidos,
+            List<int>? diasEspecificos)
         {
-            return diasPorPeriodo switch
+            var fechas = new List<DateTime>();
+            var fechaActual = inicio;
+            var maxIteraciones = cantidad * 10;
+            var iteraciones = 0;
+
+            while (fechas.Count < cantidad && iteraciones < maxIteraciones)
             {
-                1 => fechaInicio.AddDays(numeroCuota),
-                7 => fechaInicio.AddDays(numeroCuota * 7),
-                15 => fechaInicio.AddDays(numeroCuota * 15),
-                30 => fechaInicio.AddMonths(numeroCuota),
-                _ => fechaInicio.AddDays(numeroCuota * diasPorPeriodo),
-            };
+                iteraciones++;
+
+                fechaActual = diasEspecificos is { Count: > 0 }
+                    ? SiguienteDiaEspecifico(fechaActual, diasEspecificos)
+                    : diasPorPeriodo switch
+                    {
+                        1 => fechaActual.AddDays(1),
+                        7 => fechaActual.AddDays(7),
+                        15 => fechaActual.AddDays(15),
+                        30 => fechaActual.AddMonths(1),
+                        _ => fechaActual.AddDays(diasPorPeriodo > 0 ? diasPorPeriodo : 30),
+                    };
+
+                if (diasPorPeriodo == 1 && diasExcluidos is { Count: > 0 })
+                {
+                    while (diasExcluidos.Contains((int)fechaActual.DayOfWeek))
+                        fechaActual = fechaActual.AddDays(1);
+                }
+
+                fechas.Add(fechaActual);
+            }
+
+            return fechas;
+        }
+
+        private static DateTime SiguienteDiaEspecifico(DateTime fechaActual, List<int> diasEspecificos)
+        {
+            var diasOrdenados = diasEspecificos.OrderBy(d => d).ToList();
+            var diaActual = fechaActual.Day;
+
+            foreach (var dia in diasOrdenados)
+            {
+                if (dia > diaActual)
+                {
+                    var diaDelMes = Math.Min(dia, DateTime.DaysInMonth(fechaActual.Year, fechaActual.Month));
+                    var fechaCandidata = new DateTime(fechaActual.Year, fechaActual.Month, diaDelMes, 0, 0, 0, fechaActual.Kind);
+
+                    if (fechaCandidata > fechaActual) return fechaCandidata;
+                }
+            }
+
+            var siguienteMes = fechaActual.AddMonths(1);
+            var primerDia = Math.Min(diasOrdenados.First(), DateTime.DaysInMonth(siguienteMes.Year, siguienteMes.Month));
+            return new DateTime(siguienteMes.Year, siguienteMes.Month, primerDia, 0, 0, 0, fechaActual.Kind);
+        }
+
+        /// <summary>
+        /// Deserializa una lista de días (excluidos o específicos del mes) guardada como JSON.
+        /// Devuelve null si no hay datos o el JSON no es válido.
+        /// </summary>
+        public static List<int>? DeserializarDias(string? json)
+        {
+            if (string.IsNullOrWhiteSpace(json)) return null;
+
+            try
+            {
+                var lista = System.Text.Json.JsonSerializer.Deserialize<List<int>>(json);
+                return lista is { Count: > 0 } ? lista : null;
+            }
+            catch
+            {
+                return null;
+            }
         }
     }
 }
