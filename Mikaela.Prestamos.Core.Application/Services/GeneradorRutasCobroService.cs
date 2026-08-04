@@ -62,19 +62,44 @@ namespace Mikaela.Prestamos.Core.Application.Services
 
                 foreach (var visita in grupo.Visitas)
                 {
-                    ruta.Visitas.Add(new AgendaGestion
+                    if (visita.AgendaOrigenId.HasValue)
                     {
-                        TenantId = tenantId,
-                        GestionCobranzaId = visita.GestionCobranzaId,
-                        GestorId = grupo.GestorId,
-                        FechaProgramada = visita.FechaProgramada,
-                        DireccionVisita = visita.Direccion,
-                        TipoVisitaId = visita.TipoVisitaId,
-                        EstadoAgendaId = estadoPendiente.Id,
-                        UbicacionInicio = visita.Latitud.ToPoint(visita.Longitud),
-                        Notas = visita.Notas,
-                        CreatedBy = userId,
-                    });
+                        var agendaOrigen = await _context.AgendasGestion
+                            .IgnoreQueryFilters()
+                            .Include(a => a.TipoVisita)
+                            .Include(a => a.EstadoAgenda)
+                            .Include(a => a.GestionCobranza)
+                                .ThenInclude(g => g.Prestamo)
+                                    .ThenInclude(p => p.Cliente)
+                            .FirstOrDefaultAsync(a => a.Id == visita.AgendaOrigenId.Value && a.TenantId == tenantId, cancellationToken)
+                            ?? throw new InvalidOperationException($"Agenda de origen {visita.AgendaOrigenId} no encontrada");
+
+                        agendaOrigen.RutaVisitaId = ruta.Id;
+                        agendaOrigen.GestorId = grupo.GestorId;
+                        agendaOrigen.EstadoAgendaId = estadoPendiente.Id;
+                        agendaOrigen.DireccionVisita = visita.Direccion;
+                        agendaOrigen.UbicacionInicio = visita.Latitud.ToPoint(visita.Longitud);
+                        agendaOrigen.Notas = visita.Notas;
+                        agendaOrigen.UpdatedAt = DateTime.UtcNow;
+                        agendaOrigen.UpdatedBy = userId;
+                        ruta.Visitas.Add(agendaOrigen);
+                    }
+                    else
+                    {
+                        ruta.Visitas.Add(new AgendaGestion
+                        {
+                            TenantId = tenantId,
+                            GestionCobranzaId = visita.GestionCobranzaId,
+                            GestorId = grupo.GestorId,
+                            FechaProgramada = visita.FechaProgramada,
+                            DireccionVisita = visita.Direccion,
+                            TipoVisitaId = visita.TipoVisitaId,
+                            EstadoAgendaId = estadoPendiente.Id,
+                            UbicacionInicio = visita.Latitud.ToPoint(visita.Longitud),
+                            Notas = visita.Notas,
+                            CreatedBy = userId,
+                        });
+                    }
                 }
 
                 _context.RutasVisita.Add(ruta);
@@ -176,7 +201,8 @@ namespace Mikaela.Prestamos.Core.Application.Services
                     cliente?.Ubicacion?.Y,
                     cliente?.Ubicacion?.X,
                     0,
-                    agenda.Notas));
+                    agenda.Notas,
+                    agenda.Id));
             }
 
             return candidatas;
@@ -210,7 +236,19 @@ namespace Mikaela.Prestamos.Core.Application.Services
                     grupo.Key,
                     gestores.TryGetValue(grupo.Key, out var nombre) ? nombre : grupo.Key,
                     fecha,
-                    OrdenarPorVecinoMasCercano(grupo.ToList())))
+                    OrdenarPorVecinoMasCercano(DeduplicarVisitas(grupo.ToList()))))
+                .ToList();
+        }
+
+        private static List<VisitaCandidata> DeduplicarVisitas(List<VisitaCandidata> visitas)
+        {
+            return visitas
+                .GroupBy(v => v.GestionCobranzaId)
+                .Select(grupo =>
+                {
+                    var origen = grupo.FirstOrDefault(v => v.AgendaOrigenId.HasValue);
+                    return origen ?? grupo.First();
+                })
                 .ToList();
         }
 
@@ -352,7 +390,8 @@ namespace Mikaela.Prestamos.Core.Application.Services
             double? Latitud,
             double? Longitud,
             decimal MontoCuota,
-            string? Notas);
+            string? Notas,
+            Guid? AgendaOrigenId = null);
 
         private sealed record GrupoRuta(string GestorId, string GestorNombre, DateOnly Fecha, List<VisitaCandidata> Visitas);
     }

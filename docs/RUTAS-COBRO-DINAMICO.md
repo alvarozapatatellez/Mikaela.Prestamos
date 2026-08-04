@@ -312,5 +312,5 @@ Automatizar y dinamizar el proceso de cobro físico de cuotas: generar rutas de 
 6. ✅ Verificar E2E el ciclo completo (crear ruta → iniciar ruta → iniciar visita → completar con multi-actividad → 2 `RegistroGestion`) y corregir los bugs detectados (`CreateAsync` 500 y NRE en iniciar/cancelar ruta).
 7. ➡️ Implementar la Fase C (registro de pago dentro de la visita).
 8. ➡️ Implementar la Fase D (endpoints/estadísticas/hub SignalR base para Torre de Control).
-9. ➡️ Resolver duplicación de agendas en `GenerarAsync` (crea copias con `RutaVisitaId NULL`; el dedup actual solo cubre misma fecha).
+9. ✅ Resolver duplicación de agendas en `GenerarAsync`: el generador ahora **vincula** la agenda PrimeraVisita suelta (`RutaVisitaId` NULL) a la ruta en lugar de copiarla, y deduplica por gestión dentro de cada ruta (regla "una ruta no puede tener clientes duplicados"). Aplicable a BD existentes con `docs/sql/rutas_cobro_dedupe_fix.sql`. Verificado E2E: generar para 05/08 vinculó `d783752f`, `42b462e6` y `3010d537` a sus rutas (sin copias) y las rutas quedaron sin gestiones repetidas.
 10. ➡️ Ajustar/alinear migraciones o crear el script `docs/sql/rutas_cobro_dinamico.sql` para BD existentes.
