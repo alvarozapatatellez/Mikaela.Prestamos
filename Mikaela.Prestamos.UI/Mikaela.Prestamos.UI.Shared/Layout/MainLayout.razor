@@ -15,6 +15,7 @@
         <MudIconButton Icon="@Icons.Material.Filled.Menu" Color="Color.Inherit" Edge="Edge.Start" OnClick="@((e) => _drawerToggle())" />
         <MudText Typo="Typo.h6" Class="ml-2">Mikaela</MudText>
         <MudSpacer />
+        <NotificationBell OnOpen="@(() => _notificationsOpen = true)" />
         <MudHidden Breakpoint="Breakpoint.SmAndDown" Invert="false">
             <MudChip Icon="@Icons.Material.Filled.Person" Color="Color.Primary" Variant="Variant.Outlined" T="string" Class="user-chip">
                 @(_userName ?? "Usuario")
@@ -44,6 +45,10 @@
             </MudStack>
         </MudDrawerHeader>
         <NavMenu />
+    </MudDrawer>
+
+    <MudDrawer Open="_notificationsOpen" Anchor="Anchor.Right" Variant="DrawerVariant.Temporary" Elevation="2" Width="420px">
+        <NotificationPanel Open="_notificationsOpen" OnClose="@(() => _notificationsOpen = false)" />
     </MudDrawer>
 
     <MudMainContent>
@@ -87,6 +92,7 @@
 @code {
     private string? _tenantName;
     private bool _drawerOpen = true;
+    private bool _notificationsOpen;
     private bool _isDarkMode;
     private string? _userName;
 

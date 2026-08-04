@@ -84,6 +84,7 @@ builder.Services.AddScoped<IAdminDashboardService, Mikaela.Prestamos.UI.Shared.S
         builder.Services.AddScoped<ISupervisorGestorService, Mikaela.Prestamos.UI.Shared.Services.SupervisorGestorService>();
         builder.Services.AddScoped<ISupervisorService, Mikaela.Prestamos.UI.Shared.Services.SupervisorService>();
 builder.Services.AddScoped<IContratoTemplateService, Mikaela.Prestamos.UI.Shared.Services.ContratoTemplateService>();
+builder.Services.AddScoped<INotificacionService, Mikaela.Prestamos.UI.Shared.Services.NotificacionService>();
 
 builder.Services.AddMudServices();
 

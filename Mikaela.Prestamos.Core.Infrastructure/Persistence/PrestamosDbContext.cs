@@ -59,6 +59,7 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence
         public DbSet<ReglaNegocioClasificacion> ReglasNegocioClasificacion => Set<ReglaNegocioClasificacion>();
         public DbSet<UserSupervisionAssignment> UserSupervisionAssignments => Set<UserSupervisionAssignment>();
         public DbSet<ContratoTemplate> ContratoTemplates => Set<ContratoTemplate>();
+        public DbSet<Notificacion> Notificaciones => Set<Notificacion>();
 
         public PrestamosDbContext(DbContextOptions<PrestamosDbContext> options, ITenantContext tenantContext) : base(options)
         {
@@ -373,6 +374,20 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence
                 entity.Property(e => e.Sufijo).HasMaxLength(10);
                 entity.HasIndex(e => new { e.TenantId, e.Codigo }).IsUnique();
                 entity.HasIndex(e => new { e.TenantId, e.Entidad }).IsUnique();
+                entity.HasIndex(e => e.TenantId);
+                entity.HasQueryFilter(e => e.TenantId == CurrentTenantId);
+            });
+
+            modelBuilder.Entity<Notificacion>(entity =>
+            {
+                entity.HasKey(e => e.Id);
+                entity.Property(e => e.AuthUserId).HasMaxLength(100).IsRequired();
+                entity.Property(e => e.Tipo).HasMaxLength(50).IsRequired();
+                entity.Property(e => e.Titulo).HasMaxLength(250).IsRequired();
+                entity.Property(e => e.Mensaje).HasMaxLength(1000).IsRequired();
+                entity.Property(e => e.EntidadId).HasMaxLength(100);
+                entity.HasIndex(e => new { e.TenantId, e.AuthUserId });
+                entity.HasIndex(e => new { e.TenantId, e.AuthUserId, e.Tipo, e.EntidadId }).IsUnique();
                 entity.HasIndex(e => e.TenantId);
                 entity.HasQueryFilter(e => e.TenantId == CurrentTenantId);
             });

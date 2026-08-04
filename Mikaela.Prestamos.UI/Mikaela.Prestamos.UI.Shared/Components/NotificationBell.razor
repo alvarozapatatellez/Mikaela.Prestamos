@@ -1,0 +1,51 @@
+@using Mikaela.Prestamos.UI.Shared.Services
+@implements IDisposable
+@inject INotificacionService NotificacionService
+
+<MudBadge Color="Color.Error" Overlap="true" Visible="@(_count > 0)" Content="@(_count > 99 ? "99+" : _count.ToString())">
+    <MudIconButton Icon="@Icons.Material.Filled.Notifications"
+                   Color="Color.Inherit"
+                   Title="Notificaciones"
+                   OnClick="OpenPanel" />
+</MudBadge>
+
+@code {
+    [Parameter]
+    public EventCallback OnOpen { get; set; }
+
+    private int _count;
+    private System.Threading.Timer? _timer;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await RefreshAsync();
+        _timer = new System.Threading.Timer(
+            _ => InvokeAsync(RefreshAsync),
+            null,
+            TimeSpan.FromSeconds(30),
+            TimeSpan.FromSeconds(30));
+    }
+
+    private async Task RefreshAsync()
+    {
+        try
+        {
+            _count = await NotificacionService.ContarNoLeidasAsync();
+        }
+        catch
+        {
+            // Silently ignore si el servicio aún no está disponible (login pendiente).
+        }
+    }
+
+    private async Task OpenPanel()
+    {
+        await RefreshAsync();
+        await OnOpen.InvokeAsync();
+    }
+
+    public void Dispose()
+    {
+        _timer?.Dispose();
+    }
+}

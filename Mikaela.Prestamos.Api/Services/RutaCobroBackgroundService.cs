@@ -45,7 +45,23 @@ namespace Mikaela.Prestamos.Api.Services
                         {
                             var rutas = await generador.GenerarAsync(tenantId, fecha, "system-rutacobro", stoppingToken);
                             if (rutas.Count > 0)
+                            {
                                 _logger.LogInformation("RutaCobroBackgroundService: {Count} rutas generadas para tenant {TenantId} y fecha {Fecha}", rutas.Count, tenantId, fecha);
+
+                                var notificaciones = scope.ServiceProvider.GetRequiredService<INotificacionService>();
+                                foreach (var ruta in rutas)
+                                {
+                                    if (string.IsNullOrEmpty(ruta.GestorId)) continue;
+                                    await notificaciones.CrearAsync(
+                                        tenantId,
+                                        ruta.GestorId,
+                                        "RutaCobroGenerada",
+                                        "Ruta de cobro disponible",
+                                        $"Tu ruta de cobro \"{ruta.Nombre}\" del {fecha:dd/MM/yyyy} está lista.",
+                                        ruta.Id.ToString(),
+                                        stoppingToken);
+                                }
+                            }
                         }
                         catch (InvalidOperationException ex)
                         {

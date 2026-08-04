@@ -44,9 +44,13 @@ namespace Mikaela.Prestamos.Api.Services
         {
             using var scope = _serviceProvider.CreateScope();
             var service = scope.ServiceProvider.GetRequiredService<IMoraService>();
+            var notificaciones = scope.ServiceProvider.GetRequiredService<INotificacionService>();
             var enMora = await service.VerificarMoraAsync(cancellationToken);
+            var notificacionesCreadas = await notificaciones.GenerarNotificacionesMoraAsync(cancellationToken);
             if (enMora > 0)
                 _logger.LogInformation("{Count} préstamos marcados en mora automáticamente", enMora);
+            if (notificacionesCreadas > 0)
+                _logger.LogInformation("{Count} notificaciones de mora creadas", notificacionesCreadas);
         }
 
         private static int GetIntervalMinutes()
