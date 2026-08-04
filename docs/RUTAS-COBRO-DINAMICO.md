@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |-------|-------|
-| **Estado** | **En ejecución — Fases A y B implementadas (roadmap: [ROADMAP-FASE7-RUTAS-COBRO.md](./ROADMAP-FASE7-RUTAS-COBRO.md))** |
+| **Estado** | **En ejecución — Fases A y B implementadas y verificadas E2E (roadmap: [ROADMAP-FASE7-RUTAS-COBRO.md](./ROADMAP-FASE7-RUTAS-COBRO.md))** |
 | **Módulo** | Cobranza / Rutas de Visita / Torre de Control |
 | **Página** | `/rutas`, `/actividades`, `/rutas/{id}/ejecutar` (pendiente), `/torre-control` |
 | **Permisos clave** | `Rutas.Read`, `Rutas.Manage`, `Rutas.GenerarCobro`, `Cobranza.Read`, `Cobranza.Manage`, `Visitas.ControlTower` |
@@ -224,15 +224,17 @@ Automatizar y dinamizar el proceso de cobro físico de cuotas: generar rutas de 
 
 - [ ] Generación automática de rutas de cobro a partir de cuotas vencidas/próximas.
 - [ ] Agrupación por gestor y fecha, ordenación por proximidad geográfica.
-- [ ] Inicio de ruta desde web y MAUI.
-- [ ] Inicio de visita capturando GPS y hora de inicio.
-- [ ] Validación de geocerca del cliente.
-- [ ] Finalización de visita con resultado, duración, firma, foto y notas.
-- [ ] Creación automática de `RegistroGestion` vinculado a la visita.
+- [ ] Inicio de ruta desde web y MAUI (web ✅).
+- [x] Inicio de visita capturando GPS y hora de inicio.
+- [ ] Validación de geocerca del cliente (advertencia, no bloqueo).
+- [ ] Finalización de visita con resultado, duración, firma, foto y notas (resultado/duración ✅).
+- [x] Creación automática de `RegistroGestion` vinculado a la visita (uno por actividad seleccionada).
 - [ ] Registro de pago dentro de una visita de cobro.
 - [ ] Torre de Control muestra rutas/visitas activas y alertas.
 - [ ] Estadísticas de rutas y visitas.
 - [ ] Funcionamiento offline en MAUI.
+
+**Verificado E2E (ciclo completo, Fases A/B):** crear ruta → `201`; iniciar ruta → `200`; iniciar visita → `200`; completar visita con `ActividadIds=[Visita, Georreferencia]` y `Resultado="Pago acordado"` → `200` y **2 filas** en `prestamos.registros_gestion` (una por actividad). `Resultado` se valida contra los valores permitidos (`Atendido`, `No atendido`, `Pago acordado`, `Dirección errónea`); cualquier otro devuelve `400`.
 
 ## 12. Plan de Implementación
 
@@ -259,6 +261,10 @@ Automatizar y dinamizar el proceso de cobro físico de cuotas: generar rutas de 
 5. ✅ UI de generación con preview de rutas sugeridas antes de confirmar (`GenerarRutasCobroDialog`).
 
 **Entregable:** rutas de cobro se generan automáticamente cada noche, o bajo demanda desde la UI.
+
+**Notas de fixes (verificación E2E):**
+- `RutaVisitaService.CreateAsync` devolvía `500` (`DbUpdateConcurrencyException`) al crear la primera visita: agregar `AgendaGestion` solo vía `ruta.Visitas.Add(...)` dejaba la entidad en estado `Modified`. Se corrigió recopilando las agendas en una lista y usando `_unitOfWork.AddRangeAsync(agendas, ...)` antes del `SaveChanges`.
+- `IniciarRutaAsync`/`CancelarRutaAsync` lanzaban `NullReferenceException` al leer `ruta.EstadoRuta.Nombre`: usaban `GetByIdAsync` (sin incluir navegaciones). Se cambiaron a `GetWithVisitasAsync`. El flujo completo quedó verificado E2E (crear → iniciar → completar).
 
 ### Fase C — Registro de pago dentro de la visita
 
@@ -303,6 +309,8 @@ Automatizar y dinamizar el proceso de cobro físico de cuotas: generar rutas de 
 3. ✅ Definir catálogo de actividades de visita y resultados (`Atendido`, `No atendido`, `Pago acordado`, `Dirección errónea`).
 4. ✅ Empezar implementación de la Fase A (ciclo de vida de visita con geocerca).
 5. ✅ Implementar la Fase B (generador automático de rutas + background + UI con preview).
-6. ➡️ Implementar la Fase C (registro de pago dentro de la visita).
-7. ➡️ Implementar la Fase D (endpoints/estadísticas/hub SignalR base para Torre de Control).
-8. ➡️ Ajustar/alinear migraciones o crear el script `docs/sql/rutas_cobro_dinamico.sql` para BD existentes.
+6. ✅ Verificar E2E el ciclo completo (crear ruta → iniciar ruta → iniciar visita → completar con multi-actividad → 2 `RegistroGestion`) y corregir los bugs detectados (`CreateAsync` 500 y NRE en iniciar/cancelar ruta).
+7. ➡️ Implementar la Fase C (registro de pago dentro de la visita).
+8. ➡️ Implementar la Fase D (endpoints/estadísticas/hub SignalR base para Torre de Control).
+9. ➡️ Resolver duplicación de agendas en `GenerarAsync` (crea copias con `RutaVisitaId NULL`; el dedup actual solo cubre misma fecha).
+10. ➡️ Ajustar/alinear migraciones o crear el script `docs/sql/rutas_cobro_dinamico.sql` para BD existentes.

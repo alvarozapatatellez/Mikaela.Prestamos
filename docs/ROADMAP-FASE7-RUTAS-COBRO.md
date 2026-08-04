@@ -3,7 +3,7 @@
 | Campo | Valor |
 |-------|-------|
 | **Caso de uso base** | [RUTAS-COBRO-DINAMICO.md](./RUTAS-COBRO-DINAMICO.md) |
-| **Estado** | **En ejecución — Fases A y B implementadas** |
+| **Estado** | **En ejecución — Fases A y B implementadas y verificadas E2E** |
 | **Página web** | `/rutas`, `/rutas/{id}/ejecutar`, base para `/torre-control` (Fase 8) |
 | **Permisos clave** | `Rutas.Read`, `Rutas.Manage`, `Rutas.ReadAll`, `Cobranza.Read`, `Cobranza.Manage`, `Visitas.*` (nuevos) |
 
@@ -230,6 +230,8 @@ FASE A (7.1) → FASE B (7.2) → FASE C (7.3) → FASE D (base Torre) → FASE 
 - [ ] Registro de pago dentro de la visita (consecutivo RECIBO, saldo y estado actualizados). — Fase C
 - [ ] Endpoints y hub SignalR listos para la Torre de Control (Fase 8). — Fase D
 - [ ] MAUI: ruta del día descargada y ejecutable offline con sync posterior. — Fase E
+
+**Verificado E2E (cierre Fases A/B):** el ciclo crear ruta → iniciar ruta → iniciar visita → completar visita con `ActividadIds` multi-`RegistroGestion` quedó verificado contra la BD. Durante la verificación se corrigieron: el `500` en `RutaVisitaService.CreateAsync` (la agenda se agregaba con `ruta.Visitas.Add` quedando en estado `Modified`; ahora se agrega explícitamente con `AddRangeAsync`) y el NRE en `IniciarRutaAsync`/`CancelarRutaAsync` (usaban `GetByIdAsync`; ahora usan `GetWithVisitasAsync`). Pendiente resolver la duplicación de agendas en `GenerarAsync` (crea copias con `RutaVisitaId NULL`; el dedup solo cubre misma fecha).
 
 ## 12. Migración de BD
 

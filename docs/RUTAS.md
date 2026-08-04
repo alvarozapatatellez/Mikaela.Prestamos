@@ -100,7 +100,7 @@ Planificar y ejecutar rutas de visita de cobranza. Permitir a los gestores y sup
 
 - ✅ Generación automática de rutas/agendas de cobro a partir de cuotas vencidas o gestiones en mora (Fase B de [RUTAS-COBRO-DINAMICO.md](./RUTAS-COBRO-DINAMICO.md)).
 - ✅ Optimización de ruta por geolocalización (vecino más cercano en el generador automático).
-- ✅ Geocerca, duración y `RegistroGestion` automático al completar visita (Fase A de RUTAS-COBRO-DINAMICO).
+- ✅ Geocerca, duración y `RegistroGestion` automático al completar visita (Fase A de RUTAS-COBRO-DINAMICO) — flujo completo verificado E2E; fixes aplicados en `RutaVisitaService` (`CreateAsync` 500 y NRE en iniciar/cancelar ruta).
 - Registro de pago dentro de la visita (Fase C de RUTAS-COBRO-DINAMICO).
 - Sugerencia automática de clientes a visitar.
 - Integración con mapa en Torre de Control.
