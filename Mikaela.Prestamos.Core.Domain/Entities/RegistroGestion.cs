@@ -21,5 +21,8 @@ namespace Mikaela.Prestamos.Core.Domain.Entities
         public Point? Ubicacion { get; set; }
 
         public Guid? AgendaGestionId { get; set; }
+
+        public Guid? PagoId { get; set; }
+        public Pago? Pago { get; set; }
     }
 }

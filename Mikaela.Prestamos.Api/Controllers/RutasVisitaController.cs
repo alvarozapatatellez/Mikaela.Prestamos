@@ -20,19 +20,22 @@ namespace Mikaela.Prestamos.Api.Controllers
         private readonly IGeneradorRutasCobroService _generador;
         private readonly ITenantContext _tenantContext;
         private readonly IZonaHorariaService _zonaHoraria;
+        private readonly IVisitaPagoService _visitaPagoService;
 
         public RutasVisitaController(
             IRutaVisitaService rutaService,
             ICurrentUserService currentUser,
             IGeneradorRutasCobroService generador,
             ITenantContext tenantContext,
-            IZonaHorariaService zonaHoraria)
+            IZonaHorariaService zonaHoraria,
+            IVisitaPagoService visitaPagoService)
         {
             _rutaService = rutaService;
             _currentUser = currentUser;
             _generador = generador;
             _tenantContext = tenantContext;
             _zonaHoraria = zonaHoraria;
+            _visitaPagoService = visitaPagoService;
         }
 
         [Authorize(Policy = Permissions.Rutas_Read)]
@@ -200,6 +203,21 @@ namespace Mikaela.Prestamos.Api.Controllers
                 return BadRequest(ApiResponse.Failure(ex.Message, HttpContext.TraceIdentifier));
             }
         }
+        [Authorize(Policy = Permissions.Rutas_Manage)]
+        [HttpPost("visitas/{agendaId:guid}/registrar-pago")]
+        public async Task<IActionResult> RegistrarPagoVisita(Guid agendaId, [FromBody] CreatePagoRequest request, CancellationToken cancellationToken)
+        {
+            try
+            {
+                var resultado = await _visitaPagoService.RegistrarPagoVisitaAsync(agendaId, request, _currentUser.UserId, cancellationToken);
+                return Ok(ApiResponse<PagoResultDto>.Ok(resultado, "Pago registrado en la visita exitosamente"));
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(ApiResponse.Failure(ex.Message, HttpContext.TraceIdentifier));
+            }
+        }
+
         private Guid ObtenerTenantId()
         {
             var tenantId = _tenantContext.TenantId;

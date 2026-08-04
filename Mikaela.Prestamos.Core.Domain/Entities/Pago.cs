@@ -27,6 +27,9 @@ namespace Mikaela.Prestamos.Core.Domain.Entities
 
         public string NumeroRecibo { get; set; } = string.Empty;
 
+        public Guid? AgendaGestionId { get; set; }
+        public AgendaGestion? AgendaGestion { get; set; }
+
         public bool Anulado { get; set; }
         public DateTime? FechaAnulacion { get; set; }
         public string? UsuarioAnula { get; set; }

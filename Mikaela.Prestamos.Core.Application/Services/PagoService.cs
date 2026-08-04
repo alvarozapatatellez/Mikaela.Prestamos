@@ -88,6 +88,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
                     Notas = request.Notas,
                     UsuarioRegistra = usuario,
                     NumeroRecibo = numeroRecibo,
+                    AgendaGestionId = request.AgendaGestionId,
                 };
 
                 var montoRestante = request.MontoPagado;

@@ -192,9 +192,11 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence
                 entity.HasOne(e => e.PlanPago).WithMany().HasForeignKey(e => e.PlanPagoId).OnDelete(DeleteBehavior.SetNull);
                 entity.HasOne(e => e.MetodoPago).WithMany().HasForeignKey(e => e.MetodoPagoId).OnDelete(DeleteBehavior.Restrict);
                 entity.HasOne(e => e.Moneda).WithMany().HasForeignKey(e => e.MonedaId).OnDelete(DeleteBehavior.Restrict);
+                entity.HasOne(e => e.AgendaGestion).WithMany().HasForeignKey(e => e.AgendaGestionId).OnDelete(DeleteBehavior.SetNull);
                 entity.HasMany(e => e.Distribucion).WithOne(d => d.Pago).HasForeignKey(d => d.PagoId).OnDelete(DeleteBehavior.Cascade);
 
                 entity.HasIndex(e => e.TenantId);
+                entity.HasIndex(e => e.AgendaGestionId);
                 entity.HasQueryFilter(e => e.TenantId == CurrentTenantId);
             });
 
@@ -294,9 +296,11 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence
 
                 entity.HasOne(e => e.GestionCobranza).WithMany(g => g.Registros).HasForeignKey(e => e.GestionCobranzaId).OnDelete(DeleteBehavior.Cascade);
                 entity.HasOne(e => e.TipoGestion).WithMany().HasForeignKey(e => e.TipoGestionId).OnDelete(DeleteBehavior.Restrict);
+                entity.HasOne(e => e.Pago).WithMany().HasForeignKey(e => e.PagoId).OnDelete(DeleteBehavior.SetNull);
 
                 entity.HasIndex(e => e.TenantId);
                 entity.HasIndex(e => e.AgendaGestionId);
+                entity.HasIndex(e => e.PagoId);
                 entity.HasQueryFilter(e => e.TenantId == CurrentTenantId);
             });
 
@@ -317,9 +321,11 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence
                 entity.HasOne(e => e.TipoVisita).WithMany().HasForeignKey(e => e.TipoVisitaId).OnDelete(DeleteBehavior.Restrict);
                 entity.HasOne(e => e.EstadoAgenda).WithMany().HasForeignKey(e => e.EstadoAgendaId).OnDelete(DeleteBehavior.Restrict);
                 entity.HasOne(e => e.RegistroGestion).WithMany().HasForeignKey(e => e.RegistroGestionId).OnDelete(DeleteBehavior.SetNull);
+                entity.HasOne(e => e.Pago).WithMany().HasForeignKey(e => e.PagoId).OnDelete(DeleteBehavior.SetNull);
 
                 entity.HasIndex(e => e.TenantId);
                 entity.HasIndex(e => e.RegistroGestionId).IsUnique();
+                entity.HasIndex(e => e.PagoId);
                 entity.HasQueryFilter(e => e.TenantId == CurrentTenantId);
             });
 

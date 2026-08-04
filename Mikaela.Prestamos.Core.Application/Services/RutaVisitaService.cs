@@ -305,6 +305,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
                     FirmaBase64 = request.FirmaBase64,
                     EvidenciaFotografica = request.EvidenciaFotografica,
                     Ubicacion = request.LatitudFin.ToPoint(request.LongitudFin),
+                    PagoId = agenda.PagoId,
                 };
 
                 await _registroRepo.AddAsync(registro, cancellationToken);
@@ -337,6 +338,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
                             FirmaBase64 = request.FirmaBase64,
                             EvidenciaFotografica = request.EvidenciaFotografica,
                             Ubicacion = request.LatitudFin.ToPoint(request.LongitudFin),
+                            PagoId = agenda.PagoId,
                         };
 
                         await _registroRepo.AddAsync(registroActividad, cancellationToken);
@@ -440,6 +442,8 @@ namespace Mikaela.Prestamos.Core.Application.Services
                     ? Math.Round((a.FechaFin.Value - a.FechaInicio.Value).TotalMinutes, 1)
                     : null,
                 RegistroGestionId = a.RegistroGestionId,
+                PagoId = a.PagoId,
+                PrestamoId = a.GestionCobranza?.PrestamoId,
                 ClienteNombre = a.GestionCobranza?.Prestamo?.Cliente?.NombreCompleto,
             };
         }

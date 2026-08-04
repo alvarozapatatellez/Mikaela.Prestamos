@@ -15,6 +15,7 @@ namespace Mikaela.Prestamos.UI.Shared.Services
         Task<AgendaGestionDto?> IniciarVisitaAsync(Guid agendaId, IniciarVisitaRequest request);
         Task<AgendaGestionDto?> CompletarVisitaAsync(Guid agendaId, CompletarVisitaRequest request);
         Task<bool> ConfirmarVisitaAsync(Guid agendaId);
+        Task<PagoResultDto?> RegistrarPagoVisitaAsync(Guid agendaId, CreatePagoRequest request);
         Task<List<RutaCobroSugeridaDto>> ObtenerPendientesCobroAsync(DateOnly fecha);
         Task<List<RutaVisitaDto>?> GenerarRutasCobroAsync(DateOnly fecha);
     }

@@ -43,6 +43,8 @@ namespace Mikaela.Prestamos.UI.Shared.Models.DTOs
         public double? DistanciaGeocercaMts { get; set; }
         public double? DuracionMinutos { get; set; }
         public Guid? RegistroGestionId { get; set; }
+        public Guid? PagoId { get; set; }
+        public Guid? PrestamoId { get; set; }
         public string? ClienteNombre { get; set; }
     }
 

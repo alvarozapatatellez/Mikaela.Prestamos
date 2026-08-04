@@ -61,6 +61,18 @@
                         </CellTemplate>
                     </TemplateColumn>
                     <PropertyColumn Property="x => x.Resultado" Title="Resultado" />
+                    <TemplateColumn Title="Pago">
+                        <CellTemplate Context="visita">
+                            @if (visita.Item.PagoId.HasValue)
+                            {
+                                <MudChip T="string" Size="Size.Small" Color="Color.Success">Pago</MudChip>
+                            }
+                            else
+                            {
+                                <MudText Typo="Typo.caption">-</MudText>
+                            }
+                        </CellTemplate>
+                    </TemplateColumn>
                     <TemplateColumn Title="Acciones">
                         <CellTemplate Context="visita">
                             @if (Ruta?.EstadoRutaNombre == "EnCurso" && visita.Item.EstadoAgendaNombre == "Pendiente")
@@ -69,6 +81,7 @@
                             }
                             else if (Ruta?.EstadoRutaNombre == "EnCurso" && visita.Item.EstadoAgendaNombre == "EnCurso")
                             {
+                                <MudIconButton Icon="@Icons.Material.Filled.Payments" Size="Size.Small" Color="Color.Tertiary" OnClick="() => RegistrarPagoVisita(visita.Item)" Title="Registrar pago" />
                                 <MudIconButton Icon="@Icons.Material.Filled.Check" Size="Size.Small" Color="Color.Primary" OnClick="() => CompletarVisita(visita.Item)" Title="Completar" />
                             }
                         </CellTemplate>
@@ -142,6 +155,51 @@
                 visita.FirmaBase64 = actualizada.FirmaBase64;
                 visita.EvidenciaFotografica = actualizada.EvidenciaFotografica;
                 visita.RegistroGestionId = actualizada.RegistroGestionId;
+            }
+        }
+    }
+
+    private async Task RegistrarPagoVisita(AgendaGestionDto visita)
+    {
+        if (!visita.PrestamoId.HasValue)
+        {
+            Snackbar.Add("La visita no tiene un préstamo asociado", Severity.Error);
+            return;
+        }
+
+        var options = new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true };
+        var dialog = await DialogService.ShowAsync<PagoFormDialog>(
+            "Gestionar Pago",
+            new DialogParameters { ["PrestamoId"] = visita.PrestamoId.Value },
+            options);
+        var result = await dialog.Result;
+        if (result is { Canceled: false } && result.Data is CreatePagoRequest request)
+        {
+            try
+            {
+                var pagoResult = await RutaService.RegistrarPagoVisitaAsync(visita.Id, request);
+                if (pagoResult is not null)
+                {
+                    visita.PagoId = pagoResult.Pago?.Id;
+                    Snackbar.Add($"Pago registrado: {pagoResult.Pago?.MontoPagado:N2}. Saldo pendiente: {pagoResult.NuevoSaldoPendiente:N2}", Severity.Success);
+
+                    if (pagoResult.Pago is not null)
+                    {
+                        var reciboOptions = new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true };
+                        await DialogService.ShowAsync<ReciboPagoDialog>(
+                            "Recibo de Pago",
+                            new DialogParameters { ["PagoId"] = pagoResult.Pago.Id },
+                            reciboOptions);
+                    }
+                }
+            }
+            catch (InvalidOperationException ex)
+            {
+                Snackbar.Add(ex.Message, Severity.Error);
+            }
+            catch (Exception ex)
+            {
+                Snackbar.Add($"Error al registrar el pago: {ex.Message}", Severity.Error);
             }
         }
     }

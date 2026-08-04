@@ -41,5 +41,8 @@ namespace Mikaela.Prestamos.Core.Domain.Entities
 
         public Guid? RegistroGestionId { get; set; }
         public RegistroGestion? RegistroGestion { get; set; }
+
+        public Guid? PagoId { get; set; }
+        public Pago? Pago { get; set; }
     }
 }

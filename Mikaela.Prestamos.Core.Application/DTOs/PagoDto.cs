@@ -37,6 +37,7 @@ namespace Mikaela.Prestamos.Core.Application.DTOs
         public string? Banco { get; set; }
         public string? EvidenciaUrl { get; set; }
         public string? Notas { get; set; }
+        public Guid? AgendaGestionId { get; set; }
     }
 
     public class AnularPagoRequest

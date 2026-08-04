@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |-------|-------|
-| **Estado** | **En ejecución — Fases A y B implementadas y verificadas E2E (roadmap: [ROADMAP-FASE7-RUTAS-COBRO.md](./ROADMAP-FASE7-RUTAS-COBRO.md))** |
+| **Estado** | **En ejecución — Fases A, B y C implementadas y verificadas E2E (roadmap: [ROADMAP-FASE7-RUTAS-COBRO.md](./ROADMAP-FASE7-RUTAS-COBRO.md))** |
 | **Módulo** | Cobranza / Rutas de Visita / Torre de Control |
 | **Página** | `/rutas`, `/actividades`, `/rutas/{id}/ejecutar` (pendiente), `/torre-control` |
 | **Permisos clave** | `Rutas.Read`, `Rutas.Manage`, `Rutas.GenerarCobro`, `Cobranza.Read`, `Cobranza.Manage`, `Visitas.ControlTower` |
@@ -122,7 +122,7 @@ Automatizar y dinamizar el proceso de cobro físico de cuotas: generar rutas de 
 | POST | `/api/rutas/{id}/cancelar` | Cancelar ruta | ✅ |
 | POST | `/api/rutas/{rutaId}/visitas/{visitaId}/iniciar` | Iniciar visita (captura GPS inicio + valida geocerca) | ✅ |
 | POST | `/api/rutas/{rutaId}/visitas/{visitaId}/completar` | Completar visita (resultado, firma, foto, GPS fin; crea `RegistroGestion` por actividad) | ✅ |
-| POST | `/api/rutas/{rutaId}/visitas/{visitaId}/registrar-pago` | Registrar pago dentro de la visita | 🔜 |
+| POST | `/api/rutas/{rutaId}/visitas/{visitaId}/registrar-pago` | Registrar pago dentro de la visita (real: `/api/rutasvisita/visitas/{agendaId}/registrar-pago`) | ✅ |
 | POST | `/api/rutas/{rutaId}/visitas/{visitaId}/cancelar` | Cancelar visita | 🔜 |
 
 ### Torre de Control / estadísticas
@@ -162,6 +162,9 @@ Automatizar y dinamizar el proceso de cobro físico de cuotas: generar rutas de 
 | `ParametroGeneral` | Agregar `RutaCobro.RadioGeocercaMts`, `RutaCobro.TiempoMinimoVisitaMinutos`, `RutaCobro.ResultadosVisita`, `RutaCobro.HoraGeneracion`, `Sistema.ZonaHoraria` | ✅ |
 | `TipoGestion` | Agregar `bool ActivaParaVisita` (catálogo de actividades de visita) | ✅ |
 | `RegistroGestion` | Agregar `Guid? AgendaGestionId` (relación inversa) | ✅ |
+| `RegistroGestion` | Agregar `Guid? PagoId` (pago registrado durante la visita) | ✅ |
+| `AgendaGestion` | Agregar `Guid? PagoId` (pago asociado a la visita) | ✅ |
+| `Pago` | Agregar `Guid? AgendaGestionId` (visita que originó el pago) | ✅ |
 
 ## 9. Servicios Nuevos / Modificados
 
@@ -174,15 +177,15 @@ Automatizar y dinamizar el proceso de cobro físico de cuotas: generar rutas de 
 | `ZonaHorariaService` | Zona horaria del negocio (`Sistema.ZonaHoraria`) para fechas de calendario | ✅ |
 | `RutaCobroBackgroundService` | Ejecuta `GeneradorRutasCobroService` diariamente a la hora configurada (default 22:00) | ✅ |
 | `VisitaEjecucionService` | Iniciar/finalizar visita, calcular duración, crear RegistroGestion (absorbido en `RutaVisitaService`) | ✅ |
-| `VisitaPagoService` | Registrar pago asociado a una visita | 🔜 |
+| `VisitaPagoService` | Registrar pago asociado a una visita (valida visita `EnCurso` y préstamo, vincula `AgendaGestion.PagoId` y `Pago.AgendaGestionId`) | ✅ |
 | `RutaEstadisticasService` | KPIs de rutas y visitas | 🔜 |
 
 ### Modificados
 
 | Servicio | Cambio | Estado |
 |----------|--------|--------|
-| `RutaVisitaService` | Validación de geocerca al iniciar visita; resultado/duración/firma/foto al completar; crea `RegistroGestion` por actividad; transacción | ✅ |
-| `PagoService` | Permitir recibir `AgendaGestionId` opcional para vincular pago con visita | 🔜 |
+| `RutaVisitaService` | Validación de geocerca al iniciar visita; resultado/duración/firma/foto al completar; crea `RegistroGestion` por actividad; vincula `RegistroGestion.PagoId` cuando la visita tiene pago; transacción | ✅ |
+| `PagoService` | Permitir recibir `AgendaGestionId` opcional para vincular pago con visita | ✅ |
 | `RegistroGestionService` | Permitir recibir `AgendaGestionId` opcional para vincular registro con visita | 🔜 |
 | `MoraBackgroundService` | No cambia; continúa detectando mora, pero ahora las rutas automáticas también la usarán como input | — |
 | `DashboardService` / `ManualTipoCambioProvider` / `SimuladorService` | Métricas y fechas en zona horaria local (`Sistema.ZonaHoraria`) | ✅ |
@@ -229,7 +232,7 @@ Automatizar y dinamizar el proceso de cobro físico de cuotas: generar rutas de 
 - [ ] Validación de geocerca del cliente (advertencia, no bloqueo).
 - [ ] Finalización de visita con resultado, duración, firma, foto y notas (resultado/duración ✅).
 - [x] Creación automática de `RegistroGestion` vinculado a la visita (uno por actividad seleccionada).
-- [ ] Registro de pago dentro de una visita de cobro.
+- [x] Registro de pago dentro de una visita de cobro.
 - [ ] Torre de Control muestra rutas/visitas activas y alertas.
 - [ ] Estadísticas de rutas y visitas.
 - [ ] Funcionamiento offline en MAUI.
@@ -266,15 +269,17 @@ Automatizar y dinamizar el proceso de cobro físico de cuotas: generar rutas de 
 - `RutaVisitaService.CreateAsync` devolvía `500` (`DbUpdateConcurrencyException`) al crear la primera visita: agregar `AgendaGestion` solo vía `ruta.Visitas.Add(...)` dejaba la entidad en estado `Modified`. Se corrigió recopilando las agendas en una lista y usando `_unitOfWork.AddRangeAsync(agendas, ...)` antes del `SaveChanges`.
 - `IniciarRutaAsync`/`CancelarRutaAsync` lanzaban `NullReferenceException` al leer `ruta.EstadoRuta.Nombre`: usaban `GetByIdAsync` (sin incluir navegaciones). Se cambiaron a `GetWithVisitasAsync`. El flujo completo quedó verificado E2E (crear → iniciar → completar).
 
-### Fase C — Registro de pago dentro de la visita
+### Fase C — Registro de pago dentro de la visita ✅
 
-1. Modificar `PagoService` para aceptar `AgendaGestionId` opcional.
-2. Crear `VisitaPagoService` o extender `VisitaEjecucionService`.
-3. Agregar endpoint `POST /api/rutas/{rutaId}/visitas/{visitaId}/registrar-pago`.
-4. Agregar UI de pago rápido dentro de la tarjeta de visita.
-5. Vincular `RegistroGestion` con `PagoId` cuando corresponda.
+1. ✅ Modificar `PagoService` para aceptar `AgendaGestionId` opcional (`Pago.AgendaGestionId`).
+2. ✅ Crear `VisitaPagoService` (valida visita `EnCurso`, valida que el préstamo del pago corresponde a la visita y vincula `AgendaGestion.PagoId`).
+3. ✅ Agregar endpoint `POST /api/rutasvisita/visitas/{agendaId}/registrar-pago`.
+4. ✅ Agregar UI de pago rápido dentro de la tarjeta de visita (botón en `RutaVisitaDetalleDialog` + `PagoFormDialog` + recibo).
+5. ✅ Vincular `RegistroGestion` con `PagoId` cuando corresponda (en `CompletarVisitaAsync`).
 
 **Entregable:** el gestor cobra y registra el pago sin salir de la visita.
+
+**Verificación E2E (Fase C):** ruta Programada → `iniciar` → `200`; visita → `iniciar` → `200` (EnCurso); `registrar-pago` (monto de la cuota) → `200`, recibo `R000004`, cuota 2 → `Pagada`, saldo actualizado; en BD `pagos.agenda_gestion_id` y `agendas_gestion.pago_id` apuntan al pago; `completar` → `200` y el `registros_gestion` de la visita queda con `pago_id` del recibo. Validación: pago en visita no `EnCurso` → `400` ("Solo se puede registrar pagos en visitas que estén en curso").
 
 ### Fase D — Torre de Control en tiempo real
 
@@ -310,7 +315,7 @@ Automatizar y dinamizar el proceso de cobro físico de cuotas: generar rutas de 
 4. ✅ Empezar implementación de la Fase A (ciclo de vida de visita con geocerca).
 5. ✅ Implementar la Fase B (generador automático de rutas + background + UI con preview).
 6. ✅ Verificar E2E el ciclo completo (crear ruta → iniciar ruta → iniciar visita → completar con multi-actividad → 2 `RegistroGestion`) y corregir los bugs detectados (`CreateAsync` 500 y NRE en iniciar/cancelar ruta).
-7. ➡️ Implementar la Fase C (registro de pago dentro de la visita).
+7. ✅ Implementar la Fase C (registro de pago dentro de la visita): endpoint, `VisitaPagoService`, `Pago.AgendaGestionId`, `AgendaGestion.PagoId`, `RegistroGestion.PagoId` y botón "Registrar pago" en el detalle de ruta. Script para BD existentes: `docs/sql/rutas_cobro_fase_c_pago_visita.sql`.
 8. ➡️ Implementar la Fase D (endpoints/estadísticas/hub SignalR base para Torre de Control).
 9. ✅ Resolver duplicación de agendas en `GenerarAsync`: el generador ahora **vincula** la agenda PrimeraVisita suelta (`RutaVisitaId` NULL) a la ruta en lugar de copiarla, y deduplica por gestión dentro de cada ruta (regla "una ruta no puede tener clientes duplicados"). Aplicable a BD existentes con `docs/sql/rutas_cobro_dedupe_fix.sql`. Verificado E2E: generar para 05/08 vinculó `d783752f`, `42b462e6` y `3010d537` a sus rutas (sin copias) y las rutas quedaron sin gestiones repetidas.
 10. ➡️ Ajustar/alinear migraciones o crear el script `docs/sql/rutas_cobro_dinamico.sql` para BD existentes.

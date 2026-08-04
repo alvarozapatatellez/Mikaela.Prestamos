@@ -25,6 +25,21 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Repository
                 .FirstOrDefaultAsync(r => r.Id == id, cancellationToken);
         }
 
+        public async Task<RutaVisita?> GetByAgendaIdAsync(Guid agendaId, CancellationToken cancellationToken = default)
+        {
+            return await _dbSet
+                .Include(r => r.EstadoRuta)
+                .Include(r => r.Visitas)
+                    .ThenInclude(v => v.TipoVisita)
+                .Include(r => r.Visitas)
+                    .ThenInclude(v => v.EstadoAgenda)
+                .Include(r => r.Visitas)
+                    .ThenInclude(v => v.GestionCobranza)
+                        .ThenInclude(g => g.Prestamo)
+                            .ThenInclude(p => p.Cliente)
+                .FirstOrDefaultAsync(r => r.Visitas.Any(v => v.Id == agendaId), cancellationToken);
+        }
+
         public async Task<List<RutaVisita>> GetByGestorAsync(string gestorId, CancellationToken cancellationToken = default)
         {
             return await _dbSet
