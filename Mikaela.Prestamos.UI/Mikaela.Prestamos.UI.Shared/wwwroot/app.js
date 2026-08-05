@@ -212,3 +212,99 @@ window.appInterop = {
         });
     }
 };
+
+window.torreMap = (function () {
+    var map = null;
+    var markers = {};
+    var routeLayer = null;
+
+    function hasLeaflet() {
+        return typeof L !== 'undefined' && typeof L.map === 'function';
+    }
+
+    return {
+        init: function (elementId) {
+            if (!hasLeaflet()) return false;
+            var el = document.getElementById(elementId);
+            if (!el) return false;
+            if (map) {
+                map.remove();
+                map = null;
+                markers = {};
+                routeLayer = null;
+            }
+            map = L.map(elementId).setView([12.11499, -86.23617], 12);
+            L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+                attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/">CARTO</a>',
+                maxZoom: 19
+            }).addTo(map);
+            return true;
+        },
+
+        setMarker: function (id, lat, lng, color, title) {
+            if (!map || typeof lat !== 'number' || typeof lng !== 'number') return false;
+            if (markers[id]) {
+                markers[id].setLatLng([lat, lng]);
+                if (title) markers[id].setPopupContent(title);
+            } else {
+                markers[id] = L.circleMarker([lat, lng], {
+                    radius: 9,
+                    color: '#ffffff',
+                    weight: 2,
+                    fillColor: color || '#1976d2',
+                    fillOpacity: 0.95
+                }).addTo(map);
+                if (title) markers[id].bindPopup(title);
+            }
+            return true;
+        },
+
+        removeMarker: function (id) {
+            if (markers[id]) {
+                map.removeLayer(markers[id]);
+                delete markers[id];
+            }
+        },
+
+        clearMarkers: function () {
+            Object.keys(markers).forEach(function (id) {
+                map.removeLayer(markers[id]);
+                delete markers[id];
+            });
+        },
+
+        drawRoute: function (points) {
+            if (!map) return false;
+            if (routeLayer) {
+                map.removeLayer(routeLayer);
+                routeLayer = null;
+            }
+            var valid = (points || []).filter(function (p) {
+                return p && typeof p[0] === 'number' && typeof p[1] === 'number';
+            });
+            if (valid.length < 2) return false;
+            routeLayer = L.polyline(valid, { color: '#1565c0', weight: 3, opacity: 0.7 }).addTo(map);
+            return true;
+        },
+
+        clearRoute: function () {
+            if (routeLayer) {
+                map.removeLayer(routeLayer);
+                routeLayer = null;
+            }
+        },
+
+        fitToMarkers: function () {
+            if (!map) return;
+            var ids = Object.keys(markers);
+            if (ids.length === 0) return;
+            var group = L.featureGroup(Object.keys(markers).map(function (id) { return markers[id]; }));
+            map.fitBounds(group.getBounds(), { padding: [30, 30] });
+        },
+
+        setView: function (lat, lng, zoom) {
+            if (!map || typeof lat !== 'number' || typeof lng !== 'number') return;
+            map.setView([lat, lng], zoom || 12);
+        }
+    };
+})();

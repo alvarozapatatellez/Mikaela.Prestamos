@@ -21,6 +21,7 @@ namespace Mikaela.Prestamos.Api.Controllers
         private readonly ITenantContext _tenantContext;
         private readonly IZonaHorariaService _zonaHoraria;
         private readonly IVisitaPagoService _visitaPagoService;
+        private readonly IRutaEstadisticasService _estadisticasService;
 
         public RutasVisitaController(
             IRutaVisitaService rutaService,
@@ -28,7 +29,8 @@ namespace Mikaela.Prestamos.Api.Controllers
             IGeneradorRutasCobroService generador,
             ITenantContext tenantContext,
             IZonaHorariaService zonaHoraria,
-            IVisitaPagoService visitaPagoService)
+            IVisitaPagoService visitaPagoService,
+            IRutaEstadisticasService estadisticasService)
         {
             _rutaService = rutaService;
             _currentUser = currentUser;
@@ -36,6 +38,7 @@ namespace Mikaela.Prestamos.Api.Controllers
             _tenantContext = tenantContext;
             _zonaHoraria = zonaHoraria;
             _visitaPagoService = visitaPagoService;
+            _estadisticasService = estadisticasService;
         }
 
         [Authorize(Policy = Permissions.Rutas_Read)]
@@ -88,6 +91,39 @@ namespace Mikaela.Prestamos.Api.Controllers
             if (ruta is null)
                 return NotFound(ApiResponse.Failure("Ruta no encontrada", HttpContext.TraceIdentifier));
             return Ok(ApiResponse<RutaVisitaDto>.Ok(ruta));
+        }
+
+        [Authorize(Policy = Permissions.Visitas_ControlTower)]
+        [HttpGet("activas")]
+        public async Task<IActionResult> GetVisitasActivas(CancellationToken cancellationToken)
+        {
+            var visitas = await _estadisticasService.GetVisitasActivasAsync(cancellationToken);
+            return Ok(ApiResponse<List<VisitaActivaDto>>.Ok(visitas));
+        }
+
+        [Authorize(Policy = Permissions.Visitas_ControlTower)]
+        [HttpGet("{id:guid}/recorrido")]
+        public async Task<IActionResult> GetRecorrido(Guid id, CancellationToken cancellationToken)
+        {
+            try
+            {
+                var recorrido = await _estadisticasService.GetRecorridoAsync(id, cancellationToken);
+                if (recorrido is null)
+                    return NotFound(ApiResponse.Failure("Ruta no encontrada", HttpContext.TraceIdentifier));
+                return Ok(ApiResponse<RecorridoRutaDto>.Ok(recorrido));
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                return Forbid(ex.Message);
+            }
+        }
+
+        [Authorize(Policy = Permissions.Visitas_ControlTower)]
+        [HttpGet("estadisticas")]
+        public async Task<IActionResult> GetEstadisticas(CancellationToken cancellationToken)
+        {
+            var estadisticas = await _estadisticasService.GetEstadisticasAsync(cancellationToken);
+            return Ok(ApiResponse<RutasEstadisticasDto>.Ok(estadisticas));
         }
 
         [Authorize(Policy = Permissions.Rutas_Manage)]

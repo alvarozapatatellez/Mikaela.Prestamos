@@ -1,0 +1,14 @@
+<MudPaper Elevation="1" Class="pa-3 d-flex flex-column align-start" Style="min-height: 96px;">
+    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1" Class="mb-1">
+        <MudIcon Icon="@Icono" Color="@Color" Size="Size.Small" />
+        <MudText Typo="Typo.caption" Class="text-medium-emphasis">@Etiqueta</MudText>
+    </MudStack>
+    <MudText Typo="Typo.h6">@Valor</MudText>
+</MudPaper>
+
+@code {
+    [Parameter] public string Icono { get; set; } = string.Empty;
+    [Parameter] public string Etiqueta { get; set; } = string.Empty;
+    [Parameter] public string Valor { get; set; } = string.Empty;
+    [Parameter] public Color Color { get; set; } = Color.Default;
+}

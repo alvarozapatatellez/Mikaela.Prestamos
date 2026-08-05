@@ -7,6 +7,7 @@ using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 using Mikaela.Prestamos.Api.Authorization;
 using Mikaela.Prestamos.Api.Handlers;
+using Mikaela.Prestamos.Api.Hubs;
 using Mikaela.Prestamos.Api.Middlewares;
 using Mikaela.Prestamos.Api.Services;
 using Mikaela.Prestamos.Core.Application.DependencyInjection;
@@ -60,6 +61,22 @@ builder.Services.AddAuthentication(options =>
         NameClaimType = ClaimTypes.NameIdentifier,
         RoleClaimType = ClaimTypes.Role,
     };
+
+    options.Events = new JwtBearerEvents
+    {
+        OnMessageReceived = context =>
+        {
+            // SignalR no puede enviar el header Authorization, así que el token
+            // viaja en el query string access_token para las conexiones del hub.
+            var accessToken = context.Request.Query["access_token"];
+            var path = context.HttpContext.Request.Path;
+            if (!string.IsNullOrEmpty(accessToken) && path.StartsWithSegments("/hubs"))
+            {
+                context.Token = accessToken;
+            }
+            return Task.CompletedTask;
+        }
+    };
 });
 
 builder.Services.AddAuthorization(options =>
@@ -112,6 +129,10 @@ builder.Services.AddScoped<ISubscriptionLimitService>(sp => sp.GetRequiredServic
 builder.Services.AddHostedService<SolicitudVencimientoBackgroundService>();
 builder.Services.AddHostedService<MoraBackgroundService>();
 builder.Services.AddHostedService<RutaCobroBackgroundService>();
+builder.Services.AddHostedService<VisitaProlongadaBackgroundService>();
+
+builder.Services.AddScoped<IVisitaEventoPublisher, SignalRVisitaEventoPublisher>();
+builder.Services.AddSignalR();
 
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
@@ -194,6 +215,7 @@ app.UseAuthentication();
 app.UseMiddleware<TenantMiddleware>();
 app.UseAuthorization();
 app.MapControllers();
+app.MapHub<VisitaHub>("/hubs/visitas");
 
 using (var scope = app.Services.CreateScope())
 {

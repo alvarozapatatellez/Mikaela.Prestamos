@@ -85,6 +85,9 @@ builder.Services.AddScoped<IAdminDashboardService, Mikaela.Prestamos.UI.Shared.S
         builder.Services.AddScoped<ISupervisorService, Mikaela.Prestamos.UI.Shared.Services.SupervisorService>();
 builder.Services.AddScoped<IContratoTemplateService, Mikaela.Prestamos.UI.Shared.Services.ContratoTemplateService>();
 builder.Services.AddScoped<INotificacionService, Mikaela.Prestamos.UI.Shared.Services.NotificacionService>();
+builder.Services.AddScoped<ITorreControlService, Mikaela.Prestamos.UI.Shared.Services.TorreControlService>();
+builder.Services.AddScoped<ITorreControlTokenProvider, CookieTorreControlTokenProvider>();
+builder.Services.AddHttpContextAccessor();
 
 builder.Services.AddMudServices();
 

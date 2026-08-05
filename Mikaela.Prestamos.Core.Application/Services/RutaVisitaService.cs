@@ -19,6 +19,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
         private readonly IUserSupervisionAssignmentRepository _supervisorRepo;
         private readonly IGeocercaService _geocercaService;
         private readonly IRegistroGestionRepository _registroRepo;
+        private readonly IVisitaEventoPublisher _eventoPublisher;
 
         public RutaVisitaService(
             IRutaVisitaRepository rutaRepo,
@@ -29,7 +30,8 @@ namespace Mikaela.Prestamos.Core.Application.Services
             ICurrentUserContext currentUser,
             IUserSupervisionAssignmentRepository supervisorRepo,
             IGeocercaService geocercaService,
-            IRegistroGestionRepository registroRepo)
+            IRegistroGestionRepository registroRepo,
+            IVisitaEventoPublisher eventoPublisher)
         {
             _rutaRepo = rutaRepo;
             _gestorRepo = gestorRepo;
@@ -40,6 +42,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
             _supervisorRepo = supervisorRepo;
             _geocercaService = geocercaService;
             _registroRepo = registroRepo;
+            _eventoPublisher = eventoPublisher;
         }
 
         public async Task<List<RutaVisitaDto>> GetByGestorAsync(string gestorId, CancellationToken cancellationToken = default)
@@ -251,6 +254,8 @@ namespace Mikaela.Prestamos.Core.Application.Services
             _rutaRepo.Update(ruta);
             await _unitOfWork.SaveChangesAsync(cancellationToken);
 
+            await PublishVisitaIniciadaAsync(ruta, agenda, cancellationToken);
+
             return MapToAgendaDto(agenda);
         }
 
@@ -352,6 +357,8 @@ namespace Mikaela.Prestamos.Core.Application.Services
 
                 await _unitOfWork.CommitAsync(transaction, cancellationToken);
 
+                await PublishVisitaFinalizadaAsync(ruta, agenda, cancellationToken);
+
                 return MapToAgendaDto(agenda);
             }
             catch
@@ -372,6 +379,83 @@ namespace Mikaela.Prestamos.Core.Application.Services
             _rutaRepo.Update(ruta);
             await _unitOfWork.SaveChangesAsync(cancellationToken);
             return true;
+        }
+
+        private async Task PublishVisitaIniciadaAsync(RutaVisita ruta, AgendaGestion agenda, CancellationToken cancellationToken)
+        {
+            var tenantId = _tenantContext.TenantId ?? throw new InvalidOperationException("TenantId no disponible");
+            var gestorNombre = await ObtenerGestorNombreAsync(ruta.GestorId, cancellationToken);
+            var clienteNombre = agenda.GestionCobranza?.Prestamo?.Cliente?.NombreCompleto ?? string.Empty;
+
+            var visita = new VisitaActivaDto
+            {
+                VisitaId = agenda.Id,
+                RutaId = ruta.Id,
+                NombreRuta = ruta.Nombre ?? string.Empty,
+                GestorId = ruta.GestorId,
+                GestorNombre = gestorNombre,
+                ClienteId = agenda.GestionCobranza?.Prestamo?.ClienteId,
+                ClienteNombre = clienteNombre,
+                PrestamoCodigo = agenda.GestionCobranza?.Prestamo?.Codigo,
+                Direccion = agenda.GestionCobranza?.Prestamo?.Cliente?.Direccion ?? agenda.DireccionVisita,
+                Telefono = agenda.GestionCobranza?.Prestamo?.Cliente?.Telefono,
+                Latitud = agenda.UbicacionInicio.GetLatitud(),
+                Longitud = agenda.UbicacionInicio.GetLongitud(),
+                FechaProgramada = agenda.FechaProgramada,
+                FechaInicio = agenda.FechaInicio,
+                DentroGeocerca = agenda.DentroGeocerca,
+                DistanciaGeocercaMts = agenda.DistanciaGeocercaMts,
+                EstadoAgendaNombre = agenda.EstadoAgenda?.Nombre ?? string.Empty,
+            };
+
+            await _eventoPublisher.VisitaIniciadaAsync(tenantId, visita, cancellationToken);
+
+            if (agenda.DentroGeocerca == false)
+            {
+                await _eventoPublisher.AlertaGeocercaAsync(tenantId, new AlertaTorreDto
+                {
+                    Tipo = "Geocerca",
+                    Severidad = "warning",
+                    Mensaje = $"Visita iniciada fuera de la geocerca del cliente {clienteNombre} (distancia {agenda.DistanciaGeocercaMts ?? 0:N0} m).",
+                    VisitaId = agenda.Id,
+                    RutaId = ruta.Id,
+                    GestorId = ruta.GestorId,
+                    GestorNombre = gestorNombre,
+                    ClienteNombre = clienteNombre,
+                    Fecha = DateTime.UtcNow,
+                    Latitud = agenda.UbicacionInicio.GetLatitud(),
+                    Longitud = agenda.UbicacionInicio.GetLongitud(),
+                }, cancellationToken);
+            }
+        }
+
+        private async Task PublishVisitaFinalizadaAsync(RutaVisita ruta, AgendaGestion agenda, CancellationToken cancellationToken)
+        {
+            var tenantId = _tenantContext.TenantId ?? throw new InvalidOperationException("TenantId no disponible");
+
+            await _eventoPublisher.VisitaFinalizadaAsync(tenantId, new VisitaFinalizadaDto
+            {
+                VisitaId = agenda.Id,
+                RutaId = ruta.Id,
+                GestorId = ruta.GestorId,
+                GestorNombre = await ObtenerGestorNombreAsync(ruta.GestorId, cancellationToken),
+                ClienteNombre = agenda.GestionCobranza?.Prestamo?.Cliente?.NombreCompleto ?? string.Empty,
+                PrestamoCodigo = agenda.GestionCobranza?.Prestamo?.Codigo,
+                FechaInicio = agenda.FechaInicio ?? agenda.FechaFin ?? DateTime.UtcNow,
+                FechaFin = agenda.FechaFin ?? DateTime.UtcNow,
+                DuracionMinutos = agenda.FechaInicio.HasValue && agenda.FechaFin.HasValue
+                    ? Math.Round((agenda.FechaFin.Value - agenda.FechaInicio.Value).TotalMinutes, 1)
+                    : 0,
+                Resultado = agenda.Resultado ?? string.Empty,
+                DentroGeocerca = agenda.DentroGeocerca,
+                RegistroPago = agenda.PagoId.HasValue,
+            }, cancellationToken);
+        }
+
+        private async Task<string> ObtenerGestorNombreAsync(string gestorId, CancellationToken cancellationToken)
+        {
+            var gestor = await _gestorRepo.GetByAuthUserIdAsync(gestorId, cancellationToken);
+            return gestor?.NombreCompleto ?? gestorId;
         }
 
         private async Task<RutaVisita> FindRutaByAgendaIdAsync(Guid agendaId, CancellationToken cancellationToken)

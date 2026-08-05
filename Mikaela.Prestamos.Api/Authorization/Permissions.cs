@@ -41,6 +41,11 @@ namespace Mikaela.Prestamos.Api.Authorization
         public const string Rutas_Assign = "Rutas.Assign";
         public const string Rutas_GenerarCobro = "Rutas.GenerarCobro";
 
+        public const string Visitas_Read = "Visitas.Read";
+        public const string Visitas_ReadAll = "Visitas.ReadAll";
+        public const string Visitas_ControlTower = "Visitas.ControlTower";
+        public const string Visitas_MenuView = "Visitas.MenuView";
+
         public const string Supervisores_Read = "Supervisores.Read";
         public const string Supervisores_Manage = "Supervisores.Manage";
 

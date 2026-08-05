@@ -75,6 +75,8 @@ namespace Mikaela.Prestamos.UI
             builder.Services.AddScoped<IAdminDashboardService, AdminDashboardService>();
             builder.Services.AddScoped<ISupervisorGestorService, SupervisorGestorService>();
             builder.Services.AddScoped<ISupervisorService, SupervisorService>();
+            builder.Services.AddScoped<ITorreControlService, TorreControlService>();
+            builder.Services.AddScoped<ITorreControlTokenProvider, MauiTorreControlTokenProvider>();
 
             // Authentication & authorization
             builder.Services.AddScoped<CookieAuthenticationStateProvider>();
