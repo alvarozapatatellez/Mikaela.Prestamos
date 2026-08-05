@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |-------|-------|
-| **Estado** | **PENDIENTE** |
+| **Estado** | **Base Fase D implementada y verificada E2E** (hub SignalR + activas/estadísticas/recorrido + página `/torre-control` con mapa, KPIs y feed). El dashboard completo (recorridos por gestor, filtros, reportes) queda para la Fase 8. |
 | **Módulo** | Cobranza / Supervisión |
 | **Página** | `/torre-control` |
 | **Permisos clave** | `Visitas.ControlTower`, `Visitas.ReadAll` |
@@ -58,18 +58,23 @@ Proporcionar a supervisores y gerentes un dashboard web de supervisión en tiemp
 
 | Método | Endpoint | Descripción |
 |--------|----------|-------------|
-| GET | `/api/visitas/activas` | Visitas en curso |
-| GET | `/api/visitas/historial` | Historial de visitas |
-| GET | `/api/visitas/{id}` | Detalle de visita |
-| GET | `/api/gestores/ubicacion` | Última ubicación GPS de gestores |
-| GET | `/api/reportes/visitas` | Métricas de visitas |
-| GET | `/api/reportes/actividades` | Resumen de actividades |
-| GET | `/api/clientes/{id}/geocerca` | Datos de geocerca del cliente |
+| GET | `/api/rutasvisita/activas` | Visitas en curso (implementado, `Visitas.ControlTower`) |
+| GET | `/api/rutasvisita/estadisticas` | KPIs de rutas/visitas (implementado) |
+| GET | `/api/rutasvisita/{rutaId}/recorrido` | Recorrido de una ruta (implementado) |
+| GET | `/api/torre-control/token` | Token SignalR + hubUrl para el hub (Web Server, cookie `access_token`) |
+| GET | `/api/visitas/historial` | Historial de visitas (Fase 8) |
+| GET | `/api/visitas/{id}` | Detalle de visita (Fase 8) |
+| GET | `/api/gestores/ubicacion` | Última ubicación GPS de gestores (Fase 8) |
+| GET | `/api/reportes/visitas` | Métricas de visitas (Fase 8) |
+| GET | `/api/reportes/actividades` | Resumen de actividades (Fase 8) |
+| GET | `/api/clientes/{id}/geocerca` | Datos de geocerca del cliente (Fase 8) |
 
 ### SignalR Hub
 
 ```csharp
-// Hub: /hubs/visitas
+// Hub: /hubs/visitas  (implementado: grupos por tenant `tenant-{tenantId}`,
+// JWT vía `?access_token=` solo en rutas /hubs; eventos emitidos por
+// SignalRVisitaEventoPublisher; AlertaVisitaProlongada por VisitaProlongadaBackgroundService)
 public interface IVisitHubClient
 {
     Task VisitaIniciada(VisitaActivaDto visita);
@@ -79,6 +84,8 @@ public interface IVisitHubClient
     Task AlertaVisitaProlongada(AlertaDto alerta);
 }
 ```
+
+Eventos implementados en el cliente (`TorreControl.razor`): `VisitaIniciada`, `VisitaFinalizada`, `AlertaGeocerca`, `AlertaVisitaProlongada`. Auth del cliente por `accessTokenFactory` (re-fetch del token en cada reconnect).
 
 ## 7. Entidades Involucradas
 
@@ -103,22 +110,26 @@ public interface IVisitHubClient
 
 ## 10. Criterios de Aceptación
 
-- [ ] Mapa carga clientes y gestores.
-- [ ] Feed de actividades se actualiza en tiempo real.
-- [ ] Se generan alertas de geocerca y visitas prolongadas.
-- [ ] Se filtran visitas por gestor, fecha y estado.
-- [ ] Reportes muestran métricas correctas.
-- [ ] Funciona en web (MAUI solo recibe notificaciones).
+- [x] Mapa carga clientes y visitas activas (Leaflet + JSInterop). — base Fase D
+- [x] Feed de actividades se actualiza en tiempo real (SignalR). — base Fase D
+- [x] Se generan alertas de geocerca y visitas prolongadas. — base Fase D
+- [ ] Se filtran visitas por gestor, fecha y estado. — Fase 8
+- [ ] Reportes muestran métricas correctas. — Fase 8
+- [x] Funciona en web (MAUI solo recibe notificaciones; página compartida en `UI.Shared` con token desde SecureStorage). — base Fase D
 
 ## 11. Próximos Pasos / Mejoras
 
+- [x] Base Fase D: hub, endpoints, página `/torre-control` (mapa + KPIs + feed), verificado E2E.
+- Recorrido del gestor por día en el mapa (polyline por gestor, no solo por ruta).
 - Tracking continuo de gestor (no solo inicio/fin de visita).
+- Filtros por gestor, supervisor, fecha, estado y geocerca.
+- Reportes de visitas/actividades y exportación Excel/CSV.
 - Geocercas poligonales.
 - Video/foto de evidencia en visita.
 - Notificaciones push a supervisores.
 
 ## 12. Dependencias
 
-- Finalizar Fase 1 del roadmap MAUI: visitas offline + GPS + geocerca.
-- Finalizar Fase 2: sync operaciones bidireccional.
-- Luego implementar Fase 3: Torre de Control Web.
+- ✅ Fase D de Rutas de Cobro (hub SignalR + endpoints + página base) — implementada.
+- MAUI (Fases 1-2 del roadmap MAUI): el gestor inicia/finaliza visitas con GPS desde la app; la Torre de Control los ve en vivo vía el hub.
+- Los reportes y filtros de la Fase 8 dependen de que las visitas se sincronicen desde MAUI.

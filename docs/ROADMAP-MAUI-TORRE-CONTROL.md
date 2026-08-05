@@ -285,21 +285,21 @@ public record GeocercaResult(
 | **Reporte actividades** | MudDataGrid + Export | Resumen diario/semanal/mensual de actividad por gestor |
 | **Recorrido** | Leaflet Polyline | Ruta del gestor en el mapa durante sus visitas del día |
 
-### 7.2 API Endpoints Necesarios
+### 7.2 API Endpoints (implementados en Fase D de Rutas de Cobro)
 
 ```http
-GET /api/visitas/activas       → Lista de visitas en curso (para mapa en vivo)
-GET /api/visitas/historial     → Historial con filtros (gestor, fecha, estado, geocerca)
-GET /api/visitas/{id}          → Detalle completo de una visita (con timeline)
-GET /api/gestores/ubicacion    → Última posición GPS conocida de cada gestor
-GET /api/reportes/visitas      → Métricas agregadas (duración promedio, % geocerca, etc.)
-GET /api/reportes/actividades  → Resumen de actividad por gestor (visitados, pendientes, etc.)
+GET /api/rutasvisita/activas       ✅ Lista de visitas en curso (mapa en vivo) — política Visitas.ControlTower
+GET /api/rutasvisita/estadisticas  ✅ KPIs (rutas/visitas en curso, completadas hoy, % geocerca, cobros, alertas, gestores en campo)
+GET /api/rutasvisita/{rutaId}/recorrido ✅ Puntos GPS de las visitas de una ruta
+GET /api/torre-control/token       ✅ Web Server: accessToken + hubUrl para el hub (cookie / fetch / SecureStorage)
+GET /api/visitas/historial         ⏳ Fase 8
+GET /api/visitas/{id}              ⏳ Fase 8
+GET /api/gestores/ubicacion        ⏳ Fase 8
+GET /api/reportes/visitas|actividades ⏳ Fase 8
 
-WebSocket / SignalR Hub:
-- VisitaIniciada
-- VisitaFinalizada
-- GestorEntroGeocerca / GestorSalioGeocerca
-- AlertaVisitaProlongada
+WebSocket / SignalR Hub /hubs/visitas (✅, grupos por tenant):
+- VisitaIniciada ✅      - VisitaFinalizada ✅
+- AlertaGeocerca ✅      - AlertaVisitaProlongada ✅ (VisitaProlongadaBackgroundService)
 ```
 
 ### 7.3 Página de Torre de Control (Nueva en UI.Shared/Pages/Admin)
@@ -407,17 +407,17 @@ Los permisos existentes en `RegisterService.cs` cubren la mayoría. Añadir:
 - [ ] **2.5** `ConnectivityBackgroundService` — detectar reconexión y disparar sync
 - [ ] **2.6** Integrar SignalR en MAUI para recibir notificaciones push del servidor
 
-### Fase 3: Torre de Control Web
+### Fase 3: Torre de Control Web  `(base Fase D ✅; dashboard completo en Fase 8)`
 
 **Objetivo:** Dashboard web con mapa en tiempo real, feed de actividades y alertas.
 
-- [ ] **3.1** Agregar Leaflet/MapLibre al proyecto Web
-- [ ] **3.2** Página `TorreControl.razor` (mapa + grid + alertas)
-- [ ] **3.3** SignalR Hub en API (`VisitHub.cs`)
-- [ ] **3.4** API endpoints de visitas activas e historial
+- [x] **3.1** Agregar Leaflet/MapLibre al proyecto Web (Leaflet 1.9.4 en shells Web y MAUI)
+- [x] **3.2** Página `TorreControl.razor` (mapa + KPIs + feed) en `UI.Shared`
+- [x] **3.3** SignalR Hub en API (`VisitaHub.cs`, `/hubs/visitas`)
+- [x] **3.4** API endpoints de visitas activas/estadísticas/recorrido (`/api/rutasvisita/...`)
 - [ ] **3.5** Geocercas en mapa (círculos alrededor de clientes)
-- [ ] **3.6** Recorrido del gestor en mapa (Leaflet Polyline)
-- [ ] **3.7** Alertas en tiempo real (SignalR → MudAlert)
+- [x] **3.6** Recorrido de la ruta en mapa (Leaflet Polyline)
+- [x] **3.7** Alertas en tiempo real (SignalR → feed)
 - [ ] **3.8** Filtros por gestor, fecha, estado, geocerca
 
 ### Fase 4: Reportes + Pulido
@@ -535,10 +535,10 @@ Mikaela.Prestamos.UI\Mikaela.Prestamos.UI\
 4. **⬅️ Siguiente: Fase 1 — Visitas Offline + GPS + Geocerca**
 
 ```
-Estado actual: ████████░░ 80% — Fase 0 completada ✅
+Estado actual: ██████████ 90% — Fase 0 completada ✅ + Torre de Control base (Fase D de Rutas) ✅
 Fase 0:      ██████████ SQLite + Catálogos + SyncStepper ✅
 Fase 1:      ░░░░░░░░░░ Visitas + GPS + Geocerca (siguiente)
 Fase 2:      ░░░░░░░░░░ Sync bidireccional + Background
-Fase 3:      ░░░░░░░░░░ Torre de Control Web
+Fase 3:      ██████████ Torre de Control base (mapa + hub + KPIs + feed) ✅ — dashboard completo en Fase 8
 Fase 4:      ░░░░░░░░░░ Reportes + Pulido
 ```

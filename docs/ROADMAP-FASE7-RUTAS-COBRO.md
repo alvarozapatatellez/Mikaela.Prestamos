@@ -159,16 +159,18 @@ Automatizar el cobro físico: generar rutas de visita desde las cuotas vencidas/
 
 ---
 
-### FASE D — Base de supervisión para Torre de Control  `(base para README Fase 8)`
+### FASE D — Base de supervisión para Torre de Control  `(base para README Fase 8)` ✅
 
 **Objetivo:** exponer rutas/visitas activas y estadísticas, con notificaciones en tiempo real, para que Fase 8 construya el dashboard completo.
 
-- [ ] **D.1** `RutaEstadisticasService`: duración promedio, % visitas efectivas, visitas fuera de geocerca, cobros en ruta, por gestor/fecha.
-- [ ] **D.2** Endpoints: `GET /api/rutas/activas`, `GET /api/rutas/{id}/recorrido`, `GET /api/rutas/estadisticas`, `GET /api/rutas/{id}/detalle`.
-- [ ] **D.3** SignalR hub `/hubs/visitas`: `VisitaIniciada`, `VisitaFinalizada`, `AlertaGeocerca`, `AlertaVisitaProlongada`.
-- [ ] **D.4** Página mínima `/torre-control` (mapa Leaflet + feed de alertas + estadísticas) — punto de partida de Fase 8.
+- [x] **D.1** `RutaEstadisticasService` (Core.Application): KPIs `rutasEnCurso`, `visitasEnCurso`, `visitasProgramadasHoy`, `visitasCompletadasHoy`, `duracionPromedioMinutos`, `porcentajeDentroGeocerca`, `fueraDeGeocerca`, `cobrosRegistradosHoy`, `montoCobradoHoy`, `alertasProlongadasActivas`, `totalGestoresEnCampo`. Emisión de eventos `IVisitaEventoPublisher` en `RutaVisitaService` (iniciar/finalizar/geocerca).
+- [x] **D.2** Endpoints reales en `RutasVisitaController` bajo `[Authorize(Policy = Permissions.Visitas_ControlTower)]`: `GET /api/rutasvisita/activas`, `GET /api/rutasvisita/{rutaId}/recorrido`, `GET /api/rutasvisita/estadisticas`.
+- [x] **D.3** SignalR hub `/hubs/visitas` (`VisitaHub`): `VisitaIniciada`, `VisitaFinalizada`, `AlertaGeocerca`, `AlertaVisitaProlongada`; grupos por tenant (`tenant-{tenantId}`); JWT vía `?access_token=` solo para rutas `/hubs`; `SignalRVisitaEventoPublisher` traduce los eventos de dominio; `VisitaProlongadaBackgroundService` emite la alerta (fix: fija `ITenantContext` por scope).
+- [x] **D.4** Página `/torre-control` (`Pages/Admin/TorreControl.razor` en `UI.Shared`): mapa Leaflet + KPIs (`KpiCard`) + feed/alertas en vivo via SignalR; auth por token `GET /api/torre-control/token` (Web: cookie `access_token`; Web.Client y MAUI: fetch/SecureStorage) y `accessTokenFactory` con re-fetch en cada reconnect — punto de partida de Fase 8.
 
 **Entregable:** la información de rutas está disponible y en tiempo real para la Torre de Control.
+
+**Verificado E2E (Fase D):** JWT de `nzapata` incluye claims `Visitas.*`. `GET /activas` → 1 visita EnCurso (Mario Altamirano, fuera de geocerca, duración >20 h); `GET /estadisticas` → KPIs correctos; `GET /{rutaId}/recorrido` → puntos de la visita. `POST /hubs/visitas/negotiate?access_token=...` → 200 (sin token → 401). Web Server `GET /api/torre-control/token` con sesión → `{accessToken, hubUrl}` (sin sesión → 401). Cliente SignalR conectado recibió en vivo `VisitaIniciada`, `AlertaGeocerca` (inicio fuera de geocerca) y `VisitaFinalizada` (resultado Atendido) durante el ciclo iniciar ruta → iniciar visita → completar visita, más la `AlertaVisitaProlongada` del background service. Permisos `Visitas.*` + menú "Torre de Control" insertados en BD para el tenant real (seed JSON actualizado; reseed del contenedor Auth bloqueado por menús duplicados preexistentes — ver README). Build: UI.Shared/Web/Web.Client/MAUI 0 errores/avisos.
 
 ---
 
@@ -198,17 +200,17 @@ Automatizar el cobro físico: generar rutas de visita desde las cuotas vencidas/
 | POST | `/api/rutas/{rutaId}/visitas/{visitaId}/iniciar` | A | ✅ |
 | POST | `/api/rutas/{rutaId}/visitas/{visitaId}/completar` | A | ✅ |
 | POST | `/api/rutas/{rutaId}/visitas/{visitaId}/registrar-pago` | C (real: `/api/rutasvisita/visitas/{agendaId}/registrar-pago`) | ✅ |
-| GET | `/api/rutas/activas` · `/estadisticas` · `/{id}/recorrido` · `/{id}/detalle` | D | 🔜 (detalle ya existe) |
-| WS | `/hubs/visitas` (SignalR) | D | 🔜 |
+| GET | `/api/rutasvisita/activas` · `/api/rutasvisita/estadisticas` · `/api/rutasvisita/{rutaId}/recorrido` | D | ✅ (detalle ya existe) |
+| WS | `/hubs/visitas` (SignalR) + `GET /api/torre-control/token` (Web Server) | D | ✅ |
 
 ## 8. Permisos Nuevos
 
 | Permiso | Recurso | Acción | Uso | Estado |
 |---------|---------|--------|-----|--------|
-| `Visitas.MenuView` | Visitas | MenuView | Menú MAUI | 🔜 |
-| `Visitas.Read` / `Visitas.ReadAll` | Visitas | Read / ReadAll | Listar visitas propias / todas | 🔜 |
-| `Visitas.Start` / `Visitas.Finish` | Visitas | Start / Finish | Iniciar / finalizar visita | 🔜 |
-| `Visitas.ControlTower` | Visitas | ControlTower | Acceso a Torre de Control | 🔜 |
+| `Visitas.MenuView` | Visitas | MenuView | Menú MAUI + Torre de Control | ✅ |
+| `Visitas.Read` / `Visitas.ReadAll` | Visitas | Read / ReadAll | Listar visitas propias / todas | ✅ |
+| `Visitas.Start` / `Visitas.Finish` | Visitas | Start / Finish | Iniciar / finalizar visita | 🔜 (los endpoints usan `Rutas.*`; aplicar políticas al detalle) |
+| `Visitas.ControlTower` | Visitas | ControlTower | Acceso a Torre de Control | ✅ |
 | `Visitas.GeocercaOverride` | Visitas | GeocercaOverride | Ignorar alerta de geocerca | 🔜 |
 | `Rutas.GenerarCobro` | Rutas | GenerarCobro | Generar rutas automáticas (admin/supervisor) | ✅ (declarado; el endpoint usa `Rutas.Manage`) |
 
@@ -222,7 +224,10 @@ Automatizar el cobro físico: generar rutas de visita desde las cuotas vencidas/
 | `ZonaHorariaService` | nuevo | Zona horaria del negocio (`Sistema.ZonaHoraria`) | ✅ |
 | `VisitaEjecucionService` | nuevo | Geocerca + duración + RegistroGestion al completar (absorbido en `RutaVisitaService`) | ✅ |
 | `VisitaPagoService` | nuevo | Pago vinculado a la visita | ✅ |
-| `RutaEstadisticasService` | nuevo | KPIs para Torre de Control | 🔜 |
+| `RutaEstadisticasService` | nuevo | KPIs para Torre de Control | ✅ |
+| `SignalRVisitaEventoPublisher` | nuevo | Traduce `IVisitaEventoPublisher` → clientes SignalR | ✅ |
+| `VisitaHub` | nuevo | Hub `/hubs/visitas` con grupos por tenant | ✅ |
+| `VisitaProlongadaBackgroundService` | nuevo | Alerta de visita prolongada (fija `ITenantContext` por scope) | ✅ |
 | `RutaVisitaService` | modificar | Geocerca al iniciar; resultado/duración/evidencia + `RegistroGestion` por actividad al completar; vincula `RegistroGestion.PagoId` cuando la visita cobró; `EsRutaCobroAutomatica` | ✅ |
 | `PagoService` | modificar | Aceptar `AgendaGestionId` opcional | ✅ |
 
@@ -248,7 +253,7 @@ FASE A (7.1) → FASE B (7.2) → FASE C (7.3) → FASE C.2 (flujo guiado móvil
 - [x] Creación automática de `RegistroGestion` tipo "Visita" vinculado a la visita (+ uno por actividad adicional).
 - [x] Registro de pago dentro de la visita (consecutivo RECIBO, saldo y estado actualizados). — Fase C
 - [x] Flujo guiado móvil-first de ejecución de ruta (`/mis-rutas` + `/rutas/{id}/ejecutar`) en `UI.Shared`, con actividades dinámicas y pago inline. — Fase C.2
-- [ ] Endpoints y hub SignalR listos para la Torre de Control (Fase 8). — Fase D
+- [x] Endpoints y hub SignalR listos para la Torre de Control (base `/torre-control` con mapa, KPIs y feed en vivo). — Fase D
 - [ ] MAUI: ruta del día descargada y ejecutable offline con sync posterior. — Fase E
 
 **Verificado E2E (cierre Fases A/B):** el ciclo crear ruta → iniciar ruta → iniciar visita → completar visita con `ActividadIds` multi-`RegistroGestion` quedó verificado contra la BD. Durante la verificación se corrigieron: el `500` en `RutaVisitaService.CreateAsync` (la agenda se agregaba con `ruta.Visitas.Add` quedando en estado `Modified`; ahora se agrega explícitamente con `AddRangeAsync`) y el NRE en `IniciarRutaAsync`/`CancelarRutaAsync` (usaban `GetByIdAsync`; ahora usan `GetWithVisitasAsync`). ✅ **Resuelta la duplicación de agendas en `GenerarAsync`**: el generador ahora vincula la agenda PrimeraVisita suelta (mismo ID, `RutaVisitaId` asignado) en vez de copiarla, y deduplica por gestión dentro de cada ruta (regla "una ruta no puede tener clientes duplicados"). Para BD existentes aplicar `docs/sql/rutas_cobro_dedupe_fix.sql` (elimina copias, conserva una agenda por gestión y borra rutas automáticas vacías).

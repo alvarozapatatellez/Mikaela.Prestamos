@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |-------|-------|
-| **Estado** | **En ejecución — Fases A, B y C implementadas y verificadas E2E + flujo guiado de ejecución móvil-first (Mis Rutas + Ejecutar Ruta) en `UI.Shared` (roadmap: [ROADMAP-FASE7-RUTAS-COBRO.md](./ROADMAP-FASE7-RUTAS-COBRO.md))** |
+| **Estado** | **En ejecución — Fases A, B, C, C.2 y D implementadas y verificadas E2E (Torre de Control base con hub SignalR, activas/estadísticas/recorrido y página `/torre-control`) (roadmap: [ROADMAP-FASE7-RUTAS-COBRO.md](./ROADMAP-FASE7-RUTAS-COBRO.md))** |
 | **Módulo** | Cobranza / Rutas de Visita / Torre de Control |
 | **Página** | `/rutas`, `/mis-rutas`, `/rutas/{id}/ejecutar`, `/actividades`, `/torre-control` |
 | **Permisos clave** | `Rutas.Read`, `Rutas.Manage`, `Rutas.GenerarCobro`, `Cobranza.Read`, `Cobranza.Manage`, `Visitas.ControlTower` |
@@ -213,10 +213,11 @@ Automatizar y dinamizar el proceso de cobro físico de cuotas: generar rutas de 
 
 ### Web: `/torre-control`
 
-- Mapa con pines de rutas/visitas activas.
-- Feed de actividades en tiempo real (SignalR).
-- Alertas: visita fuera de geocerca, visita prolongada, ruta no iniciada.
-- Panel de estadísticas: visitas efectivas, duración promedio, cobros en ruta.
+- ✅ Mapa Leaflet con pines de rutas/visitas activas y KPIs (`KpiCard`: rutas en curso, visitas en curso/completadas, fuera de geocerca, cobros y monto del día, alertas prolongadas, gestores en campo).
+- ✅ Feed de actividades y alertas en tiempo real (SignalR): `VisitaIniciada`, `VisitaFinalizada`, `AlertaGeocerca`, `AlertaVisitaProlongada` (grupos por tenant).
+- ✅ Backend: `GET /api/rutasvisita/activas`, `GET /api/rutasvisita/estadisticas`, `GET /api/rutasvisita/{rutaId}/recorrido` (política `Visitas.ControlTower`); auth del hub vía `?access_token=` y token desde `GET /api/torre-control/token` (cookie Web / fetch Web.Client / SecureStorage MAUI).
+- ✅ Alertas de visita prolongada emitidas por `VisitaProlongadaBackgroundService` (con `ITenantContext` fijado por scope).
+- Panel de estadísticas ampliado, recorridos por gestor y reportes quedan para la Fase 8 (TORRE-CONTROL.md).
 
 ### MAUI
 
@@ -237,8 +238,8 @@ Automatizar y dinamizar el proceso de cobro físico de cuotas: generar rutas de 
 - [x] Creación automática de `RegistroGestion` vinculado a la visita (uno por actividad seleccionada).
 - [x] Registro de pago dentro de una visita de cobro.
 - [x] Flujo guiado de ejecución de ruta móvil-first desde web (`/mis-rutas` + `/rutas/{id}/ejecutar`), reutilizable en MAUI.
-- [ ] Torre de Control muestra rutas/visitas activas y alertas.
-- [ ] Estadísticas de rutas y visitas.
+- [x] Torre de Control muestra rutas/visitas activas, mapa, feed y alertas en tiempo real (SignalR).
+- [x] Estadísticas de rutas y visitas (`GET /api/rutasvisita/estadisticas`).
 - [ ] Funcionamiento offline en MAUI.
 
 **Verificado E2E (ciclo completo, Fases A/B):** crear ruta → `201`; iniciar ruta → `200`; iniciar visita → `200`; completar visita con `ActividadIds=[Visita, Georreferencia]` y `Resultado="Pago acordado"` → `200` y **2 filas** en `prestamos.registros_gestion` (una por actividad). `Resultado` se valida contra los valores permitidos (`Atendido`, `No atendido`, `Pago acordado`, `Dirección errónea`); cualquier otro devuelve `400`.
@@ -287,14 +288,17 @@ Automatizar y dinamizar el proceso de cobro físico de cuotas: generar rutas de 
 
 **Verificación E2E (Fase C):** ruta Programada → `iniciar` → `200`; visita → `iniciar` → `200` (EnCurso); `registrar-pago` (monto de la cuota) → `200`, recibo `R000004`, cuota 2 → `Pagada`, saldo actualizado; en BD `pagos.agenda_gestion_id` y `agendas_gestion.pago_id` apuntan al pago; `completar` → `200` y el `registros_gestion` de la visita queda con `pago_id` del recibo. Validación: pago en visita no `EnCurso` → `400` ("Solo se puede registrar pagos en visitas que estén en curso").
 
-### Fase D — Torre de Control en tiempo real
+### Fase D — Torre de Control en tiempo real ✅
 
-1. Crear SignalR hub `/hubs/visitas` con eventos: VisitaIniciada, VisitaFinalizada, AlertaGeocerca, AlertaVisitaProlongada.
-2. Crear `RutaEstadisticasService` con KPIs.
-3. Agregar endpoints `/api/rutas/activas`, `/api/rutas/{id}/recorrido`, `/api/rutas/estadisticas`.
-4. Implementar `/torre-control` con mapa y feed de alertas.
+1. ✅ SignalR hub `/hubs/visitas` (`VisitaHub`) con eventos: `VisitaIniciada`, `VisitaFinalizada`, `AlertaGeocerca`, `AlertaVisitaProlongada`; grupos por tenant (`tenant-{tenantId}`); JWT vía `?access_token=` solo en rutas `/hubs`; `SignalRVisitaEventoPublisher` traduce los eventos de dominio.
+2. ✅ `RutaEstadisticasService` con KPIs (rutas/visitas en curso, completadas hoy, duración promedio, % dentro de geocerca, cobros y monto del día, alertas prolongadas, gestores en campo).
+3. ✅ Endpoints reales: `GET /api/rutasvisita/activas`, `GET /api/rutasvisita/{rutaId}/recorrido`, `GET /api/rutasvisita/estadisticas` (política `Visitas.ControlTower`).
+4. ✅ `/torre-control` en `UI.Shared` (`TorreControl.razor`): mapa Leaflet + KPIs (`KpiCard`) + feed/alertas en vivo; auth del hub por `accessTokenFactory` con `GET /api/torre-control/token` (cookie Web / fetch Web.Client / SecureStorage MAUI).
+5. ✅ `VisitaProlongadaBackgroundService` emite la alerta de visitas prolongadas (fija `ITenantContext` por scope).
 
 **Entregable:** supervisor ve en vivo las rutas, alertas y estadísticas.
+
+**Verificado E2E (Fase D):** JWT con claims `Visitas.*`; `activas` (1 visita EnCurso) / `estadisticas` / `recorrido` → 200, sin token → 401; negotiate del hub con token → 200, sin token → 401; Web Server `GET /api/torre-control/token` → 200 con sesión / 401 sin sesión; cliente SignalR recibió en vivo `VisitaIniciada`, `AlertaGeocerca`, `VisitaFinalizada` (ciclo iniciar ruta → iniciar visita → completar) y `AlertaVisitaProlongada` del background.
 
 ### Fase E — MAUI offline-first
 
@@ -323,6 +327,6 @@ Automatizar y dinamizar el proceso de cobro físico de cuotas: generar rutas de 
 6. ✅ Verificar E2E el ciclo completo (crear ruta → iniciar ruta → iniciar visita → completar con multi-actividad → 2 `RegistroGestion`) y corregir los bugs detectados (`CreateAsync` 500 y NRE en iniciar/cancelar ruta).
 7. ✅ Implementar la Fase C (registro de pago dentro de la visita): endpoint, `VisitaPagoService`, `Pago.AgendaGestionId`, `AgendaGestion.PagoId`, `RegistroGestion.PagoId` y botón "Registrar pago" en el detalle de ruta. Script para BD existentes: `docs/sql/rutas_cobro_fase_c_pago_visita.sql`.
 8. ✅ Implementar el flujo guiado de ejecución móvil-first en `UI.Shared` (`/mis-rutas` + `/rutas/{id}/ejecutar`), verificado E2E (iniciar ruta → visita con pago y actividades → completar → finalizar ruta). `GetByGestorAsync` ahora incluye visitas completas (`DireccionCliente`/`TelefonoCliente`).
-10. ➡️ Implementar la Fase D (endpoints/estadísticas/hub SignalR base para Torre de Control).
+10. ✅ Implementar la Fase D (endpoints/estadísticas/hub SignalR + página `/torre-control` con mapa/KPIs/feed), verificada E2E en vivo (VisitaIniciada/AlertaGeocerca/VisitaFinalizada/AlertaVisitaProlongada). Fix: `VisitaProlongadaBackgroundService` fija `ITenantContext` por scope.
 9. ✅ Resolver duplicación de agendas en `GenerarAsync`: el generador ahora **vincula** la agenda PrimeraVisita suelta (`RutaVisitaId` NULL) a la ruta en lugar de copiarla, y deduplica por gestión dentro de cada ruta (regla "una ruta no puede tener clientes duplicados"). Aplicable a BD existentes con `docs/sql/rutas_cobro_dedupe_fix.sql`. Verificado E2E: generar para 05/08 vinculó `d783752f`, `42b462e6` y `3010d537` a sus rutas (sin copias) y las rutas quedaron sin gestiones repetidas.
 11. ➡️ Ajustar/alinear migraciones o crear el script `docs/sql/rutas_cobro_dinamico.sql` para BD existentes.
