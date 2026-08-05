@@ -1,0 +1,57 @@
+@namespace Mikaela.Prestamos.UI.Shared.Components
+
+<MudPaper Elevation="2" Class="pa-4 mb-3">
+    <MudStack Row="true" AlignItems="AlignItems.Start" Justify="Justify.SpaceBetween">
+        <MudStack Spacing="0">
+            <MudText Typo="Typo.h6">@Ruta.Nombre</MudText>
+            <MudText Typo="Typo.body2" Class="text-medium-emphasis">
+                @Ruta.Fecha.ToString("dd/MM/yyyy") · @Ruta.GestorNombre
+            </MudText>
+        </MudStack>
+        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
+            @if (Ruta.EsRutaCobroAutomatica)
+            {
+                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Tertiary">Automática</MudChip>
+            }
+            <MudChip T="string" Size="Size.Small" Color="@EstadoColor(Ruta.EstadoRutaNombre)">@Ruta.EstadoRutaNombre</MudChip>
+        </MudStack>
+    </MudStack>
+
+    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mt-3">
+        <MudProgressLinear Value="@Progreso" Rounded="true" Color="Color.Primary" Class="flex-grow-1" />
+        <MudText Typo="Typo.body2">@VisitasRealizadas/@Ruta.Visitas.Count</MudText>
+    </MudStack>
+
+    <MudButton Variant="Variant.Filled" Color="Color.Primary" FullWidth="true"
+               StartIcon="@Icons.Material.Filled.Route" Class="mt-3"
+               OnClick="@(() => OnEjecutar.InvokeAsync(Ruta))">
+        @(Accionable ? "Ejecutar ruta" : "Ver detalle")
+    </MudButton>
+</MudPaper>
+
+@code {
+    [Parameter] public RutaVisitaDto Ruta { get; set; } = new();
+    [Parameter] public bool Accionable { get; set; } = true;
+    [Parameter] public EventCallback<RutaVisitaDto> OnEjecutar { get; set; }
+
+    private int VisitasRealizadas =>
+        Ruta.Visitas.Count(v => v.EstadoAgendaNombre is "Realizada" or "Cancelada");
+
+    private double Progreso
+    {
+        get
+        {
+            if (Ruta.Visitas.Count == 0) return 0;
+            return Math.Round((double)VisitasRealizadas / Ruta.Visitas.Count * 100);
+        }
+    }
+
+    private static Color EstadoColor(string estado) => estado?.ToLowerInvariant() switch
+    {
+        "programada" => Color.Info,
+        "encurso" => Color.Warning,
+        "completada" => Color.Success,
+        "cancelada" => Color.Error,
+        _ => Color.Default,
+    };
+}

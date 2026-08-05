@@ -31,6 +31,11 @@
                     <MudTooltip Text="Refrescar">
                         <MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="ReloadGrid" />
                     </MudTooltip>
+                    <MudButton Variant="Variant.Outlined" Color="Color.Primary"
+                               StartIcon="@Icons.Material.Filled.Route"
+                               OnClick="@(() => Navigation.NavigateTo("/mis-rutas"))">
+                        Mis Rutas
+                    </MudButton>
                     <AuthorizeView Policy="Rutas.Manage">
                         <Authorized>
                             <MudButton Variant="Variant.Outlined" Color="Color.Tertiary"
@@ -74,6 +79,7 @@
                         <MudIconButton Icon="@Icons.Material.Filled.Cancel" Size="Size.Small" Color="Color.Error" OnClick="() => CancelarRuta(context.Item)" Title="Cancelar" />
                     }
                     <MudIconButton Icon="@Icons.Material.Filled.Visibility" Size="Size.Small" Color="Color.Info" OnClick="() => VerDetalle(context.Item)" Title="Ver detalle" />
+                    <MudIconButton Icon="@Icons.Material.Filled.Route" Size="Size.Small" Color="Color.Primary" OnClick="() => EjecutarRuta(context.Item)" Title="Ejecutar ruta" />
                 </CellTemplate>
             </TemplateColumn>
         </Columns>
@@ -189,5 +195,10 @@
         var parameters = new DialogParameters { ["Ruta"] = detalle };
         var options = new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true };
         await DialogService.ShowAsync<RutaVisitaDetalleDialog>("Detalle de Ruta", parameters, options);
+    }
+
+    private void EjecutarRuta(RutaVisitaDto item)
+    {
+        Navigation.NavigateTo($"/rutas/{item.Id}/ejecutar");
     }
 }

@@ -124,11 +124,19 @@
     private CompletarVisitaRequest _model = new();
 
     [Parameter] public AgendaGestionDto? Visita { get; set; }
+    [Parameter] public List<Guid>? ActividadPreseleccionadaIds { get; set; }
 
     protected override async Task OnInitializedAsync()
     {
         _resultados = await CargarResultadosAsync();
         _actividades = await CargarActividadesAsync();
+
+        if (ActividadPreseleccionadaIds is { Count: > 0 } && _actividades.Count > 0)
+        {
+            _actividadesSeleccionadas = _actividades
+                .Where(a => ActividadPreseleccionadaIds.Contains(a.Id))
+                .ToList();
+        }
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)

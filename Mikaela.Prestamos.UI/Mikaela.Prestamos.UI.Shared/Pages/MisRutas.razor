@@ -1,0 +1,136 @@
+@page "/mis-rutas"
+@attribute [Authorize(Policy = "Rutas.Read")]
+@implements IDisposable
+@inject IAuthService AuthService
+@inject IRutaVisitaService RutaService
+@inject ISnackbar Snackbar
+@inject NavigationManager Navigation
+
+<PageTitle>Mis Rutas</PageTitle>
+
+<MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="mb-4">
+    <MudText Typo="Typo.h5">Mis Rutas</MudText>
+    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+        <MudTooltip Text="Actualizar">
+            <MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="LoadData" />
+        </MudTooltip>
+        <MudLink Href="/rutas" Typo="Typo.body2">Ver todas las rutas</MudLink>
+    </MudStack>
+</MudStack>
+
+@if (_isLoading)
+{
+    <div class="d-flex justify-center pa-8">
+        <MudProgressCircular Indeterminate="true" />
+    </div>
+}
+else if (_rutasActivas.Count == 0 && _rutasHistoricas.Count == 0)
+{
+    <MudPaper Elevation="1" Class="pa-6 text-center">
+        <MudIcon Icon="@Icons.Material.Filled.Route" Size="Size.Large" Class="mb-2" Style="opacity:.5" />
+        <MudText Typo="Typo.h6">No tienes rutas asignadas</MudText>
+        <MudText Typo="Typo.body2" Class="text-medium-emphasis mb-4">
+            Cuando un supervisor te asigne rutas de cobro aparecerán aquí.
+        </MudText>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Href="/rutas">Ir a Rutas</MudButton>
+    </MudPaper>
+}
+else
+{
+    <MudText Typo="Typo.subtitle1" Class="mb-2">
+        Por ejecutar
+        <MudChip T="string" Size="Size.Small" Color="Color.Primary">@_rutasActivas.Count</MudChip>
+    </MudText>
+
+    @foreach (var ruta in _rutasActivas)
+    {
+        <RutaCard Ruta="ruta" Accionable="true" OnEjecutar="@(() => Ejecutar(ruta))" />
+    }
+
+    @if (_rutasHistoricas.Count > 0)
+    {
+        <MudExpansionPanels MultiExpansion="false" Class="mt-4">
+            <MudExpansionPanel>
+                <TitleContent>
+                    <MudText Typo="Typo.subtitle1">
+                        Finalizadas
+                        <MudChip T="string" Size="Size.Small" Color="Color.Default">@_rutasHistoricas.Count</MudChip>
+                    </MudText>
+                </TitleContent>
+                <ChildContent>
+                    @foreach (var ruta in _rutasHistoricas)
+                    {
+                        <RutaCard Ruta="ruta" Accionable="false" OnEjecutar="@(() => Ejecutar(ruta))" />
+                    }
+                </ChildContent>
+            </MudExpansionPanel>
+        </MudExpansionPanels>
+    }
+}
+
+@code {
+    private List<RutaVisitaDto> _rutas = new();
+    private bool _isLoading = true;
+    private CancellationTokenSource? _cts;
+
+    private List<RutaVisitaDto> _rutasActivas =>
+        _rutas.Where(r => r.EstadoRutaNombre is "Programada" or "EnCurso").ToList();
+
+    private List<RutaVisitaDto> _rutasHistoricas =>
+        _rutas.Where(r => r.EstadoRutaNombre is not ("Programada" or "EnCurso")).ToList();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadData();
+        _cts = new CancellationTokenSource();
+        _ = AutoRefreshAsync(_cts.Token);
+    }
+
+    private async Task LoadData()
+    {
+        try
+        {
+            var user = await AuthService.GetCurrentUserAsync();
+            if (user is null)
+                return;
+
+            _rutas = await RutaService.GetByGestorAsync(user.UserId.ToString());
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error al cargar las rutas: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private async Task AutoRefreshAsync(CancellationToken token)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(30));
+        try
+        {
+            while (await timer.WaitForNextTickAsync(token))
+            {
+                var user = await AuthService.GetCurrentUserAsync();
+                if (user is null)
+                    continue;
+
+                _rutas = await RutaService.GetByGestorAsync(user.UserId.ToString());
+                await InvokeAsync(StateHasChanged);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    private void Ejecutar(RutaVisitaDto ruta) => Navigation.NavigateTo($"/rutas/{ruta.Id}/ejecutar");
+
+    public void Dispose()
+    {
+        _cts?.Cancel();
+        _cts?.Dispose();
+    }
+}

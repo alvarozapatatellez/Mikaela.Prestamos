@@ -44,6 +44,14 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Repository
         {
             return await _dbSet
                 .Include(r => r.EstadoRuta)
+                .Include(r => r.Visitas)
+                    .ThenInclude(v => v.TipoVisita)
+                .Include(r => r.Visitas)
+                    .ThenInclude(v => v.EstadoAgenda)
+                .Include(r => r.Visitas)
+                    .ThenInclude(v => v.GestionCobranza)
+                        .ThenInclude(g => g.Prestamo)
+                            .ThenInclude(p => p.Cliente)
                 .Where(r => r.GestorId == gestorId)
                 .OrderByDescending(r => r.Fecha)
                 .ToListAsync(cancellationToken);

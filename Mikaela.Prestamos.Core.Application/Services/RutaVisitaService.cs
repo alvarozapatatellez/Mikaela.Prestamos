@@ -445,6 +445,8 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 PagoId = a.PagoId,
                 PrestamoId = a.GestionCobranza?.PrestamoId,
                 ClienteNombre = a.GestionCobranza?.Prestamo?.Cliente?.NombreCompleto,
+                DireccionCliente = a.GestionCobranza?.Prestamo?.Cliente?.Direccion,
+                TelefonoCliente = a.GestionCobranza?.Prestamo?.Cliente?.Telefono,
             };
         }
     }

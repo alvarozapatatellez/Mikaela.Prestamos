@@ -46,6 +46,8 @@ namespace Mikaela.Prestamos.UI.Shared.Models.DTOs
         public Guid? PagoId { get; set; }
         public Guid? PrestamoId { get; set; }
         public string? ClienteNombre { get; set; }
+        public string? DireccionCliente { get; set; }
+        public string? TelefonoCliente { get; set; }
     }
 
     public class CreateRutaVisitaRequest

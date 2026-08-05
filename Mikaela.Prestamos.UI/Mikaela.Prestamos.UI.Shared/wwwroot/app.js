@@ -130,6 +130,12 @@ window.appInterop = {
         return true;
     },
 
+    scrollToElement: function (elementId) {
+        var el = document.getElementById(elementId);
+        if (!el) return;
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    },
+
     compressImageToSize: function (base64Image, maxBytes, options) {
         options = options || {};
         var maxWidth = options.maxWidth || 1920;
