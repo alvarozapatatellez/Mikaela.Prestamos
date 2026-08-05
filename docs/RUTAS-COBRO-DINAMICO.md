@@ -2,9 +2,9 @@
 
 | Campo | Valor |
 |-------|-------|
-| **Estado** | **En ejecución — Fases A, B y C implementadas y verificadas E2E (roadmap: [ROADMAP-FASE7-RUTAS-COBRO.md](./ROADMAP-FASE7-RUTAS-COBRO.md))** |
+| **Estado** | **En ejecución — Fases A, B y C implementadas y verificadas E2E + flujo guiado de ejecución móvil-first (Mis Rutas + Ejecutar Ruta) en `UI.Shared` (roadmap: [ROADMAP-FASE7-RUTAS-COBRO.md](./ROADMAP-FASE7-RUTAS-COBRO.md))** |
 | **Módulo** | Cobranza / Rutas de Visita / Torre de Control |
-| **Página** | `/rutas`, `/actividades`, `/rutas/{id}/ejecutar` (pendiente), `/torre-control` |
+| **Página** | `/rutas`, `/mis-rutas`, `/rutas/{id}/ejecutar`, `/actividades`, `/torre-control` |
 | **Permisos clave** | `Rutas.Read`, `Rutas.Manage`, `Rutas.GenerarCobro`, `Cobranza.Read`, `Cobranza.Manage`, `Visitas.ControlTower` |
 
 ## 1. Objetivo
@@ -201,8 +201,11 @@ Automatizar y dinamizar el proceso de cobro físico de cuotas: generar rutas de 
 ### Web: detalle de ruta / ejecución de visita
 
 - ✅ `RutaVisitaDetalleDialog`: columna geocerca (Dentro/Fuera + distancia), duración y resultado por visita; GPS automático al iniciar.
-- ✅ `CompletarVisitaDialog` ampliado: actividades multi-select, resultado (obligatorio), persona de contacto, notas, GPS de fin, firma (SignaturePad) y evidencia fotográfica.
-- ⏳ Vista móvil dedicada `/rutas/{id}/ejecutar` (tarjetas móvil-first) — pendiente.
+- ✅ `CompletarVisitaDialog` ampliado: actividades multi-select, resultado (obligatorio), persona de contacto, notas, GPS de fin, firma (SignaturePad) y evidencia fotográfica. Recibe `ActividadPreseleccionadaIds` para preseleccionar los chips elegidos en la tarjeta de la visita.
+- ✅ Flujo guiado móvil-first en `UI.Shared` (compartido web + MAUI):
+  - `/mis-rutas` (`MisRutas.razor`): rutas del gestor autenticado vía `GET /api/rutasvisita/gestor/{gestorId}`, tarjetas con progreso (X/Y visitas), secciones "Por ejecutar" (Programada/EnCurso) y "Finalizadas", auto-refresh 30 s con `PeriodicTimer`.
+  - `/rutas/{id}/ejecutar` (`EjecutarRuta.razor`): header con progreso, tarjetas por visita ordenadas por fecha programada con borde de color por estado, chips dinámicos de actividades (`TiposGestion.ActivaParaVisita`), botones inline (iniciar ruta/visita, registrar pago si `PrestamoId`, completar visita), footer sticky, aviso de geocerca y scroll automático a la siguiente visita pendiente.
+  - `/rutas` (`Rutas.razor`): botón "Mis Rutas" + acción "Ejecutar ruta" por fila.
 
 ### Web: `/actividades`
 
@@ -233,11 +236,14 @@ Automatizar y dinamizar el proceso de cobro físico de cuotas: generar rutas de 
 - [ ] Finalización de visita con resultado, duración, firma, foto y notas (resultado/duración ✅).
 - [x] Creación automática de `RegistroGestion` vinculado a la visita (uno por actividad seleccionada).
 - [x] Registro de pago dentro de una visita de cobro.
+- [x] Flujo guiado de ejecución de ruta móvil-first desde web (`/mis-rutas` + `/rutas/{id}/ejecutar`), reutilizable en MAUI.
 - [ ] Torre de Control muestra rutas/visitas activas y alertas.
 - [ ] Estadísticas de rutas y visitas.
 - [ ] Funcionamiento offline en MAUI.
 
 **Verificado E2E (ciclo completo, Fases A/B):** crear ruta → `201`; iniciar ruta → `200`; iniciar visita → `200`; completar visita con `ActividadIds=[Visita, Georreferencia]` y `Resultado="Pago acordado"` → `200` y **2 filas** en `prestamos.registros_gestion` (una por actividad). `Resultado` se valida contra los valores permitidos (`Atendido`, `No atendido`, `Pago acordado`, `Dirección errónea`); cualquier otro devuelve `400`.
+
+**Verificado E2E (flujo guiado, Fase C + UI ejecución):** ruta `Cobro 2026-08-05 - David Rodriguez Zapata` → `iniciar` → `200`; visita 1 (`PRES000002`) → `iniciar` (dentro de geocerca, 0 m) → `registrar-pago` (cuota 983.33) → `200` con `PagoId` → `completar` con `ActividadIds=[Visita, Desembolso]` y `Resultado="Atendido"` → `200` (**2** `RegistroGestion` con `pago_id`); visita 2 (`PRES000001`) → `iniciar` → `completar` con `ActividadIds=[Visita]` y `Resultado="Pago acordado"` → `200` (**1** `RegistroGestion`, sin pago); ruta → `completar` → `200` y queda **Completada**. El endpoint `GET /api/rutasvisita/gestor/{gestorId}` ahora devuelve visitas completas con `DireccionCliente`/`TelefonoCliente`.
 
 ## 12. Plan de Implementación
 
@@ -250,7 +256,7 @@ Automatizar y dinamizar el proceso de cobro físico de cuotas: generar rutas de 
    - Calcular duración (fin − inicio).
    - Crear `RegistroGestion` tipo "Visita" al finalizar + uno por actividad adicional seleccionada (transacción).
 4. ✅ Endpoints de ejecución de visita en `RutasVisitaController` (inician/completan y devuelven `AgendaGestionDto`).
-5. ✅ UI web: `CompletarVisitaDialog` ampliado (actividades, resultado, firma, foto, GPS) y `RutaVisitaDetalleDialog` (geocerca/duración/resultado). Vista móvil `/rutas/{id}/ejecutar` queda pendiente.
+5. ✅ UI web: `CompletarVisitaDialog` ampliado (actividades, resultado, firma, foto, GPS) y `RutaVisitaDetalleDialog` (geocerca/duración/resultado). Vista móvil `/rutas/{id}/ejecutar` + `/mis-rutas` implementada en `UI.Shared` (flujo guiado, compartido web + MAUI).
 6. ✅ Catálogo de actividades: `TipoGestion.ActivaParaVisita` + seed `SeedActividadesVisita` + CRUD `/api/actividades` + página `/actividades`.
 
 **Entregable:** visitas ejecutables desde web con GPS, duración, geocerca y RegistroGestion.
@@ -316,6 +322,7 @@ Automatizar y dinamizar el proceso de cobro físico de cuotas: generar rutas de 
 5. ✅ Implementar la Fase B (generador automático de rutas + background + UI con preview).
 6. ✅ Verificar E2E el ciclo completo (crear ruta → iniciar ruta → iniciar visita → completar con multi-actividad → 2 `RegistroGestion`) y corregir los bugs detectados (`CreateAsync` 500 y NRE en iniciar/cancelar ruta).
 7. ✅ Implementar la Fase C (registro de pago dentro de la visita): endpoint, `VisitaPagoService`, `Pago.AgendaGestionId`, `AgendaGestion.PagoId`, `RegistroGestion.PagoId` y botón "Registrar pago" en el detalle de ruta. Script para BD existentes: `docs/sql/rutas_cobro_fase_c_pago_visita.sql`.
-8. ➡️ Implementar la Fase D (endpoints/estadísticas/hub SignalR base para Torre de Control).
+8. ✅ Implementar el flujo guiado de ejecución móvil-first en `UI.Shared` (`/mis-rutas` + `/rutas/{id}/ejecutar`), verificado E2E (iniciar ruta → visita con pago y actividades → completar → finalizar ruta). `GetByGestorAsync` ahora incluye visitas completas (`DireccionCliente`/`TelefonoCliente`).
+10. ➡️ Implementar la Fase D (endpoints/estadísticas/hub SignalR base para Torre de Control).
 9. ✅ Resolver duplicación de agendas en `GenerarAsync`: el generador ahora **vincula** la agenda PrimeraVisita suelta (`RutaVisitaId` NULL) a la ruta en lugar de copiarla, y deduplica por gestión dentro de cada ruta (regla "una ruta no puede tener clientes duplicados"). Aplicable a BD existentes con `docs/sql/rutas_cobro_dedupe_fix.sql`. Verificado E2E: generar para 05/08 vinculó `d783752f`, `42b462e6` y `3010d537` a sus rutas (sin copias) y las rutas quedaron sin gestiones repetidas.
-10. ➡️ Ajustar/alinear migraciones o crear el script `docs/sql/rutas_cobro_dinamico.sql` para BD existentes.
+11. ➡️ Ajustar/alinear migraciones o crear el script `docs/sql/rutas_cobro_dinamico.sql` para BD existentes.
