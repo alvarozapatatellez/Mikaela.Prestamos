@@ -1,9 +1,10 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using Mikaela.Prestamos.Core.Application.DTOs;
 using Mikaela.Prestamos.Core.Application.Helpers;
 using Mikaela.Prestamos.Core.Domain.Catalogos;
 using Mikaela.Prestamos.Core.Domain.Entities;
 using Mikaela.Prestamos.Core.Infrastructure.Persistence;
+using NetTopologySuite.Geometries;
 using System.Security.Cryptography;
 using System.Text;
 
@@ -13,7 +14,7 @@ namespace Mikaela.Prestamos.Api.Services
     /// Siembra datos demo del tenant "Prestamos Mikaela" (solo Development).
     /// Genera los planes de pago con AmortizacionHelper para que siempre sean
     /// consistentes (mismos montos/tasas/gestores que la data demo original,
-    /// sin necesidad de scripts de corrección de saldos).
+    /// sin necesidad de scripts de correcciÃ³n de saldos).
     /// </summary>
     public static class DemoDataSeeder
     {
@@ -22,29 +23,39 @@ namespace Mikaela.Prestamos.Api.Services
 
         private static readonly DateTime FechaBase = new(2026, 7, 31, 6, 0, 0, DateTimeKind.Utc);
 
+        private const string NombreRutaMatutina = "Ruta cobro matutina";
+        private const string NombreRutaVespertina = "Ruta cobro vespertina";
+
         public static void Seed(PrestamosDbContext db)
         {
-            // Asegura catálogos, consecutivos, parámetros y plantillas del tenant demo.
+            // Asegura catÃ¡logos, consecutivos, parÃ¡metros y plantillas del tenant demo.
             DbInitializer.SeedTenantDefaults(db, DemoTenantId);
 
+            // Idempotente: asigna ubicaciÃ³n/geocerca a clientes demo que aÃºn no la tengan.
+            SeedUbicacionesCliente(db, DemoTenantId);
+
             if (db.Clientes.IgnoreQueryFilters().Any(c => c.TenantId == DemoTenantId))
+            {
+                // Base ya sembrada (arranque posterior): solo rellena rutas/visitas si faltan.
+                SeedVisitasDemo(db, DemoTenantId);
                 return;
+            }
 
             var tenantId = DemoTenantId;
 
-            var cedula = Buscar(db.TiposDocumento, "Cédula");
+            var cedula = Buscar(db.TiposDocumento, "CÃ©dula");
             var personaNatural = Buscar(db.TiposPersona, "Natural");
             var clasificacionNatural = Buscar(db.ClasificacionesCliente, "Natural");
             var clasificacionVip = Buscar(db.ClasificacionesCliente, "VIP");
             var tipoPrestamo = Buscar(db.TiposPrestamo, "Personal");
             var tipoCuotaDiario = Buscar(db.TiposCuota, "Diario");
             var tipoCuotaQuincenal = Buscar(db.TiposCuota, "Quincenal");
-            var tipoCuotaDiasEspecificos = Buscar(db.TiposCuota, "Días Específicos");
+            var tipoCuotaDiasEspecificos = Buscar(db.TiposCuota, "DÃ­as EspecÃ­ficos");
             var estadoCuotaPendiente = Buscar(db.EstadosCuota, "Pendiente");
             var estadoCuotaPagada = Buscar(db.EstadosCuota, "Pagada");
             var estadoPrestamoActivo = Buscar(db.EstadosPrestamo, "Activo");
             var metodoEfectivo = Buscar(db.MetodosPago, "Efectivo");
-            var estadoAlDia = Buscar(db.EstadosGestionCobranza, "AlDía");
+            var estadoAlDia = Buscar(db.EstadosGestionCobranza, "AlDÃ­a");
             var estadoPendienteDesembolso = Buscar(db.EstadosGestionCobranza, "PendienteDesembolso");
             var monedaNio = db.Monedas.First(m => m.Codigo == "NIO");
 
@@ -56,7 +67,7 @@ namespace Mikaela.Prestamos.Api.Services
             var gestorNoe = CrearGestor(db, tenantId, gestorNoeId, "Noe Perez", "nperez@prestamosmikaela.com");
 
             var clienteNoelia = CrearCliente(db, tenantId, "Noelia Sandoval Vargas", "2812307880012S",
-                "noeliasandovalvargas@gmail.com", "85674315", "Praderas de nuevo León, CASA F20",
+                "noeliasandovalvargas@gmail.com", "85674315", "Praderas de nuevo LeÃ³n, CASA F20",
                 cedula.Id, personaNatural.Id, clasificacionNatural.Id, gestorDavid.Id);
 
             var clienteLuis = CrearCliente(db, tenantId, "Luis Manuel Zapata Millon", "2811509540004P",
@@ -67,7 +78,7 @@ namespace Mikaela.Prestamos.Api.Services
                 "josemario_altamirano@yahoo.com", "76829603", "Costado Norte Cancha de las Palmeras",
                 cedula.Id, personaNatural.Id, clasificacionNatural.Id, gestorNoe.Id);
 
-            // Préstamo 1: Noelia - 7000 @18% / 30 cuotas diarias (salta domingos), gestor David.
+            // PrÃ©stamo 1: Noelia - 7000 @18% / 30 cuotas diarias (salta domingos), gestor David.
             var prestamo1 = CrearPrestamo(db, tenantId, "PRES000001", clienteNoelia, tipoPrestamo,
                 tipoCuotaDiario, estadoPrestamoActivo, estadoCuotaPendiente, monedaNio,
                 monto: 7000m, tasa: 18m, plazo: 30,
@@ -76,7 +87,7 @@ namespace Mikaela.Prestamos.Api.Services
                 gestorId: gestorDavidId.ToString(), gestor: gestorDavid, fechaFirma: FechaBase,
                 numeroContrato: "CONT000001");
 
-            // Préstamo 2: Luis - 5000 @18% / 6 cuotas quincenales, gestor David.
+            // PrÃ©stamo 2: Luis - 5000 @18% / 6 cuotas quincenales, gestor David.
             var prestamo2 = CrearPrestamo(db, tenantId, "PRES000002", clienteLuis, tipoPrestamo,
                 tipoCuotaQuincenal, estadoPrestamoActivo, estadoCuotaPendiente, monedaNio,
                 monto: 5000m, tasa: 18m, plazo: 6,
@@ -85,7 +96,7 @@ namespace Mikaela.Prestamos.Api.Services
                 gestorId: gestorDavidId.ToString(), gestor: gestorDavid, fechaFirma: FechaBase.AddDays(1),
                 numeroContrato: "CONT000002");
 
-            // Préstamo 3: Mario - 6000 @18% / 30 cuotas diarias (salta domingos), gestor Noe.
+            // PrÃ©stamo 3: Mario - 6000 @18% / 30 cuotas diarias (salta domingos), gestor Noe.
             var prestamo3 = CrearPrestamo(db, tenantId, "PRES000003", clienteMario, tipoPrestamo,
                 tipoCuotaDiario, estadoPrestamoActivo, estadoCuotaPendiente, monedaNio,
                 monto: 6000m, tasa: 18m, plazo: 30,
@@ -94,7 +105,7 @@ namespace Mikaela.Prestamos.Api.Services
                 gestorId: gestorNoeId.ToString(), gestor: gestorNoe, fechaFirma: FechaBase.AddDays(1),
                 numeroContrato: "CONT000003");
 
-            // Préstamo 4: Mario - 1000 @5% / 6 cuotas en días específicos 5 y 20, gestor David.
+            // PrÃ©stamo 4: Mario - 1000 @5% / 6 cuotas en dÃ­as especÃ­ficos 5 y 20, gestor David.
             var prestamo4 = CrearPrestamo(db, tenantId, "PRES000004", clienteMario, tipoPrestamo,
                 tipoCuotaDiasEspecificos, estadoPrestamoActivo, estadoCuotaPendiente, monedaNio,
                 monto: 1000m, tasa: 5m, plazo: 6,
@@ -117,11 +128,11 @@ namespace Mikaela.Prestamos.Api.Services
             RegistrarPago(db, tenantId, prestamo2, 1, 983.33m, new DateTime(2026, 8, 4, 18, 15, 15, DateTimeKind.Utc),
                 usuarioNoemaId.ToString(), "R000006", estadoCuotaPendiente, estadoCuotaPagada);
 
-            // Gestiones de cobranza: 3 al día, 1 pendiente de desembolso.
-            CrearGestion(db, tenantId, prestamo1, gestorDavid, estadoAlDia, "Creada automáticamente al aprobar solicitud SOL000001");
-            CrearGestion(db, tenantId, prestamo2, gestorDavid, estadoAlDia, "Creada automáticamente al aprobar solicitud SOL000002");
-            CrearGestion(db, tenantId, prestamo3, gestorNoe, estadoAlDia, "Creada automáticamente al aprobar solicitud SOL000003");
-            CrearGestion(db, tenantId, prestamo4, gestorDavid, estadoPendienteDesembolso, "Creada automáticamente al aprobar solicitud SOL000004");
+            // Gestiones de cobranza: 3 al dÃ­a, 1 pendiente de desembolso.
+            CrearGestion(db, tenantId, prestamo1, gestorDavid, estadoAlDia, "Creada automÃ¡ticamente al aprobar solicitud SOL000001");
+            CrearGestion(db, tenantId, prestamo2, gestorDavid, estadoAlDia, "Creada automÃ¡ticamente al aprobar solicitud SOL000002");
+            CrearGestion(db, tenantId, prestamo3, gestorNoe, estadoAlDia, "Creada automÃ¡ticamente al aprobar solicitud SOL000003");
+            CrearGestion(db, tenantId, prestamo4, gestorDavid, estadoPendienteDesembolso, "Creada automÃ¡ticamente al aprobar solicitud SOL000004");
 
             // Los consecutivos quedan alineados con la data sembrada.
             ActualizarConsecutivo(db, tenantId, "PRESTAMO", 4);
@@ -129,7 +140,154 @@ namespace Mikaela.Prestamos.Api.Services
             ActualizarConsecutivo(db, tenantId, "CONTRATO", 4);
 
             db.SaveChanges();
+
+            // Base reciÃ©n sembrada: agrega rutas/visitas demo para la torre de control.
+            SeedVisitasDemo(db, DemoTenantId);
         }
+
+        private static void SeedUbicacionesCliente(PrestamosDbContext db, Guid tenantId)
+        {
+            var clientes = db.Clientes.IgnoreQueryFilters().Where(c => c.TenantId == tenantId).ToList();
+            var cambios = false;
+
+            foreach (var cliente in clientes)
+            {
+                var (lat, lng, radio) = UbicacionDemo(cliente.NombreCompleto);
+                if (lat.HasValue && (cliente.Ubicacion is null || cliente.RadioGeocercaMts is null))
+                {
+                    cliente.Ubicacion ??= lat.ToPoint(lng);
+                    cliente.RadioGeocercaMts ??= radio;
+                    cambios = true;
+                }
+            }
+
+            if (cambios)
+                db.SaveChanges();
+        }
+
+        private static void SeedVisitasDemo(PrestamosDbContext db, Guid tenantId)
+        {
+            if (db.RutasVisita.IgnoreQueryFilters().Any(r => r.TenantId == tenantId &&
+                    (r.Nombre == NombreRutaMatutina || r.Nombre == NombreRutaVespertina)))
+                return;
+
+            var hoy = DateTime.UtcNow.Date;
+            var ayer = hoy.AddDays(-1);
+            var ahora = DateTime.UtcNow;
+
+            var estadoAgendaEnCurso = Buscar(db.EstadosAgenda, "EnCurso");
+            var estadoAgendaRealizada = Buscar(db.EstadosAgenda, "Realizada");
+            var estadoRutaEnCurso = Buscar(db.EstadosRuta, "EnCurso");
+            var estadoRutaCompletada = Buscar(db.EstadosRuta, "Completada");
+            var tipoVisita = Buscar(db.TiposVisita, "Cobro");
+
+            var clientes = db.Clientes.IgnoreQueryFilters()
+                .Where(c => c.TenantId == tenantId && c.Ubicacion != null)
+                .ToDictionary(c => c.NombreCompleto);
+            var gestionPorPrestamo = db.GestionesCobranza.IgnoreQueryFilters()
+                .Where(g => g.TenantId == tenantId)
+                .ToDictionary(g => g.PrestamoId);
+
+            var noelia = clientes["Noelia Sandoval Vargas"];
+            var luis = clientes["Luis Manuel Zapata Millon"];
+            var mario = clientes["Mario Altamirano"];
+
+            var prestamos = db.Prestamos.IgnoreQueryFilters().Where(p => p.TenantId == tenantId).ToList();
+            var prestamoNoelia = prestamos.First(p => p.Codigo == "PRES000001");
+            var prestamoLuis = prestamos.First(p => p.Codigo == "PRES000002");
+            var prestamoMario = prestamos.First(p => p.Codigo == "PRES000003");
+
+            var gestorDavid = AuthUserGuid("drodriguez").ToString();
+            var gestorNoe = AuthUserGuid("nperez").ToString();
+
+            // Punto dentro de la geocerca (a ~80 m del cliente).
+            var puntoDentro = (Cliente c) => ((double?)(c.Ubicacion!.Y + 0.0006)).ToPoint((double?)(c.Ubicacion!.X - 0.0004));
+            // Punto fuera de la geocerca (a ~500 m del cliente).
+            var puntoFuera = (Cliente c) => ((double?)(c.Ubicacion!.Y - 0.0030)).ToPoint((double?)(c.Ubicacion!.X + 0.0040));
+
+            // --- Rutas en curso de HOY ---
+            var rutaDavidHoy = CrearRuta(db, tenantId, gestorDavid, NombreRutaMatutina, DateOnly.FromDateTime(hoy), estadoRutaEnCurso);
+            CrearVisita(db, tenantId, rutaDavidHoy, gestionPorPrestamo[prestamoNoelia.Id], gestorDavid,
+                hoy.AddHours(7), ahora.AddMinutes(-90), null, true, 62, null, estadoAgendaEnCurso, tipoVisita,
+                puntoDentro(noelia), null);
+            CrearVisita(db, tenantId, rutaDavidHoy, gestionPorPrestamo[prestamoLuis.Id], gestorDavid,
+                hoy.AddHours(8), ahora.AddMinutes(-45), null, false, 470, null, estadoAgendaEnCurso, tipoVisita,
+                puntoFuera(luis), null);
+
+            var rutaNoeHoy = CrearRuta(db, tenantId, gestorNoe, NombreRutaVespertina, DateOnly.FromDateTime(hoy), estadoRutaEnCurso);
+            CrearVisita(db, tenantId, rutaNoeHoy, gestionPorPrestamo[prestamoMario.Id], gestorNoe,
+                hoy.AddHours(9), ahora.AddMinutes(-30), null, true, 38, null, estadoAgendaEnCurso, tipoVisita,
+                puntoDentro(mario), null);
+
+            // --- Rutas completadas de AYER (histÃ³rico) ---
+            var rutaDavidAyer = CrearRuta(db, tenantId, gestorDavid, NombreRutaMatutina, DateOnly.FromDateTime(ayer), estadoRutaCompletada);
+            CrearVisita(db, tenantId, rutaDavidAyer, gestionPorPrestamo[prestamoNoelia.Id], gestorDavid,
+                ayer.AddHours(7), ayer.AddHours(7), ayer.AddHours(7).AddMinutes(30), true, 41, "Atendido",
+                estadoAgendaRealizada, tipoVisita, puntoDentro(noelia), puntoDentro(noelia));
+            CrearVisita(db, tenantId, rutaDavidAyer, gestionPorPrestamo[prestamoLuis.Id], gestorDavid,
+                ayer.AddHours(8), ayer.AddHours(8), ayer.AddHours(8).AddMinutes(45), false, 430, "Pago acordado",
+                estadoAgendaRealizada, tipoVisita, puntoFuera(luis), puntoFuera(luis));
+
+            var rutaNoeAyer = CrearRuta(db, tenantId, gestorNoe, NombreRutaVespertina, DateOnly.FromDateTime(ayer), estadoRutaCompletada);
+            CrearVisita(db, tenantId, rutaNoeAyer, gestionPorPrestamo[prestamoMario.Id], gestorNoe,
+                ayer.AddHours(9), ayer.AddHours(9), ayer.AddHours(9).AddMinutes(25), true, 55, "Atendido",
+                estadoAgendaRealizada, tipoVisita, puntoDentro(mario), puntoDentro(mario));
+
+            db.SaveChanges();
+        }
+
+        private static RutaVisita CrearRuta(PrestamosDbContext db, Guid tenantId, string gestorId, string nombre,
+            DateOnly fecha, EstadoRuta estadoRuta)
+        {
+            var ruta = new RutaVisita
+            {
+                TenantId = tenantId,
+                GestorId = gestorId,
+                Nombre = nombre,
+                Fecha = fecha,
+                EstadoRutaId = estadoRuta.Id,
+                EsRutaCobroAutomatica = true,
+                CreatedBy = "seed",
+            };
+            db.RutasVisita.Add(ruta);
+            return ruta;
+        }
+
+        private static AgendaGestion CrearVisita(PrestamosDbContext db, Guid tenantId, RutaVisita ruta,
+            GestionCobranza gestion, string gestorId, DateTime fechaProgramada, DateTime? inicio, DateTime? fin,
+            bool dentroGeocerca, double distanciaMts, string? resultado, EstadoAgenda estadoAgenda,
+            TipoVisita tipoVisita, Point? ubicacionInicio, Point? ubicacionFin)
+        {
+            var visita = new AgendaGestion
+            {
+                TenantId = tenantId,
+                GestionCobranzaId = gestion.Id,
+                RutaVisitaId = ruta.Id,
+                GestorId = gestorId,
+                FechaProgramada = fechaProgramada,
+                FechaInicio = inicio,
+                FechaFin = fin,
+                FechaRealizada = fin,
+                TipoVisitaId = tipoVisita.Id,
+                EstadoAgendaId = estadoAgenda.Id,
+                UbicacionInicio = ubicacionInicio,
+                UbicacionFin = ubicacionFin,
+                DentroGeocerca = dentroGeocerca,
+                DistanciaGeocercaMts = distanciaMts,
+                Resultado = resultado,
+                CreatedBy = "seed",
+            };
+            db.AgendasGestion.Add(visita);
+            return visita;
+        }
+
+        private static (double? Lat, double? Lng, int? Radio) UbicacionDemo(string nombreCompleto) => nombreCompleto switch
+        {
+            "Noelia Sandoval Vargas" => (12.1396, -86.2444, 120),
+            "Luis Manuel Zapata Millon" => (12.1215, -86.2297, 150),
+            "Mario Altamirano" => (12.0967, -86.2101, 100),
+            _ => (null, null, null),
+        };
 
         private static GestorCobranza CrearGestor(PrestamosDbContext db, Guid tenantId, Guid authUserId, string nombre, string email)
         {
@@ -169,6 +327,9 @@ namespace Mikaela.Prestamos.Api.Services
                 GestorId = gestorId.ToString(),
                 CreatedBy = "seed",
             };
+            var (lat, lng, radio) = UbicacionDemo(nombre);
+            cliente.Ubicacion = lat.ToPoint(lng);
+            cliente.RadioGeocercaMts = radio;
             db.Clientes.Add(cliente);
             return cliente;
         }
@@ -335,7 +496,7 @@ namespace Mikaela.Prestamos.Api.Services
         private static T Buscar<T>(DbSet<T> dbSet, string nombre) where T : CatalogoBase =>
             dbSet.IgnoreQueryFilters().First(e => e.TenantId == DemoTenantId && e.Nombre == nombre);
 
-        // Misma derivación que Merakodesoft.Auth.Controller.Api/JsonSeedService.DeterministicUserId.
+        // Misma derivaciÃ³n que Merakodesoft.Auth.Controller.Api/JsonSeedService.DeterministicUserId.
         private static Guid AuthUserGuid(string userName)
         {
             var seed = $"merakodesoft.auth.user:{DemoTenantId}:{userName.ToLowerInvariant()}";

@@ -33,6 +33,32 @@ namespace Mikaela.Prestamos.UI.Shared.Services
             return await _api.GetAsync<RutasEstadisticasDto>("rutasvisita/estadisticas") ?? new RutasEstadisticasDto();
         }
 
+        public Task<List<ClienteMapaDto>> GetClientesMapaAsync() => _api.GetListAsync<ClienteMapaDto>("rutasvisita/clientes");
+
+        public Task<List<VisitaMapaDto>> GetVisitasMapaAsync(DateOnly? desde, DateOnly? hasta, string? gestorId)
+        {
+            var parametros = new List<string>();
+            if (desde.HasValue)
+                parametros.Add($"desde={desde:yyyy-MM-dd}");
+            if (hasta.HasValue)
+                parametros.Add($"hasta={hasta:yyyy-MM-dd}");
+            if (!string.IsNullOrWhiteSpace(gestorId))
+                parametros.Add($"gestorId={Uri.EscapeDataString(gestorId)}");
+
+            var endpoint = "rutasvisita/visitas";
+            if (parametros.Count > 0)
+                endpoint += "?" + string.Join("&", parametros);
+            return _api.GetListAsync<VisitaMapaDto>(endpoint);
+        }
+
+        public Task<List<RutaDiaDto>> GetRutasPorDiaAsync(DateOnly fecha, string? gestorId)
+        {
+            var parametros = new List<string> { $"fecha={fecha:yyyy-MM-dd}" };
+            if (!string.IsNullOrWhiteSpace(gestorId))
+                parametros.Add($"gestorId={Uri.EscapeDataString(gestorId)}");
+            return _api.GetListAsync<RutaDiaDto>($"rutasvisita/rutas-dia?{string.Join("&", parametros)}");
+        }
+
         public async Task ConnectAsync()
         {
             if (_connection is not null)

@@ -97,6 +97,55 @@ namespace Mikaela.Prestamos.UI.Shared.Models.DTOs
         public int TotalGestoresEnCampo { get; set; }
     }
 
+    public class ClienteMapaDto
+    {
+        public Guid ClienteId { get; set; }
+        public string NombreCompleto { get; set; } = string.Empty;
+        public string? Direccion { get; set; }
+        public string? Telefono { get; set; }
+        public double? Latitud { get; set; }
+        public double? Longitud { get; set; }
+        public int? RadioGeocercaMts { get; set; }
+        public string? GestorId { get; set; }
+        public string GestorNombre { get; set; } = string.Empty;
+        public bool TieneVisitaActiva { get; set; }
+    }
+
+    public class VisitaMapaDto
+    {
+        public Guid VisitaId { get; set; }
+        public Guid RutaId { get; set; }
+        public string NombreRuta { get; set; } = string.Empty;
+        public string GestorId { get; set; } = string.Empty;
+        public string GestorNombre { get; set; } = string.Empty;
+        public Guid? ClienteId { get; set; }
+        public string ClienteNombre { get; set; } = string.Empty;
+        public string? PrestamoCodigo { get; set; }
+        public string? Direccion { get; set; }
+        public double? Latitud { get; set; }
+        public double? Longitud { get; set; }
+        public DateTime FechaProgramada { get; set; }
+        public DateTime? FechaInicio { get; set; }
+        public DateTime? FechaFin { get; set; }
+        public double? DuracionMinutos { get; set; }
+        public string EstadoAgendaNombre { get; set; } = string.Empty;
+        public bool? DentroGeocerca { get; set; }
+        public string? Resultado { get; set; }
+        public int? RadioGeocercaMts { get; set; }
+    }
+
+    public class RutaDiaDto
+    {
+        public Guid RutaId { get; set; }
+        public string Nombre { get; set; } = string.Empty;
+        public string GestorId { get; set; } = string.Empty;
+        public string GestorNombre { get; set; } = string.Empty;
+        public DateOnly Fecha { get; set; }
+        public string EstadoRutaNombre { get; set; } = string.Empty;
+        public int TotalVisitas { get; set; }
+        public int VisitasConUbicacion { get; set; }
+    }
+
     public class TorreControlConnectionInfo
     {
         public string AccessToken { get; set; } = string.Empty;

@@ -214,6 +214,145 @@ namespace Mikaela.Prestamos.Core.Application.Services
             return dto;
         }
 
+        public async Task<List<ClienteMapaDto>> GetClientesMapaAsync(CancellationToken cancellationToken = default)
+        {
+            var scope = await ObtenerScopeAsync(cancellationToken);
+
+            var query = _db.Clientes.AsQueryable();
+            if (scope is not null)
+                query = query.Where(c => c.GestorId != null && scope.Contains(c.GestorId));
+
+            var clientes = await query.ToListAsync(cancellationToken);
+
+            var gestorLocalIds = clientes.Select(c => c.GestorId).Where(id => !string.IsNullOrWhiteSpace(id)).Select(id => id!).Distinct().ToList();
+            var gestorNombres = gestorLocalIds.Count == 0
+                ? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+                : await _db.GestoresCobranza
+                    .Where(g => gestorLocalIds.Contains(g.Id.ToString()))
+                    .ToDictionaryAsync(g => g.Id.ToString(), g => g.NombreCompleto, StringComparer.OrdinalIgnoreCase, cancellationToken);
+
+            var estadoEnCurso = await _db.EstadosAgenda.FirstOrDefaultAsync(e => e.Nombre == "EnCurso", cancellationToken);
+            var clienteIdsEnVisita = estadoEnCurso is null
+                ? new HashSet<Guid>()
+                : (await _db.AgendasGestion
+                    .Where(a => a.EstadoAgendaId == estadoEnCurso.Id)
+                    .Select(a => a.GestionCobranza.Prestamo.ClienteId)
+                    .ToListAsync(cancellationToken)).ToHashSet();
+
+            return clientes.Select(c => new ClienteMapaDto
+            {
+                ClienteId = c.Id,
+                NombreCompleto = c.NombreCompleto,
+                Direccion = c.Direccion,
+                Telefono = c.Telefono,
+                Latitud = c.Ubicacion.GetLatitud(),
+                Longitud = c.Ubicacion.GetLongitud(),
+                RadioGeocercaMts = c.RadioGeocercaMts,
+                GestorId = c.GestorId,
+                GestorNombre = c.GestorId is not null
+                    ? gestorNombres.GetValueOrDefault(c.GestorId) ?? c.GestorId
+                    : string.Empty,
+                TieneVisitaActiva = clienteIdsEnVisita.Contains(c.Id),
+            }).ToList();
+        }
+
+        public async Task<List<VisitaMapaDto>> GetVisitasMapaAsync(DateOnly? desde, DateOnly? hasta, string? gestorId, CancellationToken cancellationToken = default)
+        {
+            var scope = await ObtenerScopeAsync(cancellationToken);
+            var tenantId = _tenantContext.TenantId ?? Guid.Empty;
+
+            DateTime? desdeUtc = null;
+            DateTime? hastaUtc = null;
+            if (desde.HasValue)
+                desdeUtc = await _zonaHoraria.ConvertirLocalAUtoAsync(desde.Value.ToDateTime(TimeOnly.MinValue), tenantId, cancellationToken);
+            if (hasta.HasValue)
+                hastaUtc = (await _zonaHoraria.ConvertirLocalAUtoAsync(hasta.Value.ToDateTime(TimeOnly.MinValue), tenantId, cancellationToken)).AddDays(1);
+
+            var query = _db.AgendasGestion
+                .Include(a => a.RutaVisita)
+                .Include(a => a.EstadoAgenda)
+                .Include(a => a.GestionCobranza)
+                    .ThenInclude(g => g.Prestamo)
+                        .ThenInclude(p => p.Cliente)
+                .AsQueryable();
+
+            if (desdeUtc.HasValue)
+                query = query.Where(a => a.FechaProgramada >= desdeUtc.Value);
+            if (hastaUtc.HasValue)
+                query = query.Where(a => a.FechaProgramada < hastaUtc.Value);
+            if (!string.IsNullOrWhiteSpace(gestorId))
+                query = query.Where(a => a.GestorId == gestorId);
+            if (scope is not null)
+                query = query.Where(a => scope.Contains(a.GestorId));
+
+            var visitas = await query
+                .OrderBy(a => a.GestorId)
+                .ThenBy(a => a.FechaProgramada)
+                .ToListAsync(cancellationToken);
+
+            var gestorNombres = await ObtenerGestorNombresAsync(visitas.Select(v => v.GestorId), cancellationToken);
+
+            return visitas.Select(a => new VisitaMapaDto
+            {
+                VisitaId = a.Id,
+                RutaId = a.RutaVisitaId ?? Guid.Empty,
+                NombreRuta = a.RutaVisita?.Nombre ?? string.Empty,
+                GestorId = a.GestorId,
+                GestorNombre = gestorNombres.GetValueOrDefault(a.GestorId) ?? a.GestorId,
+                ClienteId = a.GestionCobranza?.Prestamo?.ClienteId,
+                ClienteNombre = a.GestionCobranza?.Prestamo?.Cliente?.NombreCompleto ?? string.Empty,
+                PrestamoCodigo = a.GestionCobranza?.Prestamo?.Codigo,
+                Direccion = a.GestionCobranza?.Prestamo?.Cliente?.Direccion ?? a.DireccionVisita,
+                Latitud = a.UbicacionInicio.GetLatitud(),
+                Longitud = a.UbicacionInicio.GetLongitud(),
+                FechaProgramada = a.FechaProgramada,
+                FechaInicio = a.FechaInicio,
+                FechaFin = a.FechaFin,
+                DuracionMinutos = a.FechaInicio.HasValue && a.FechaFin.HasValue
+                    ? Math.Round((a.FechaFin.Value - a.FechaInicio.Value).TotalMinutes, 1)
+                    : null,
+                EstadoAgendaNombre = a.EstadoAgenda?.Nombre ?? string.Empty,
+                DentroGeocerca = a.DentroGeocerca,
+                Resultado = a.Resultado,
+                RadioGeocercaMts = a.GestionCobranza?.Prestamo?.Cliente?.RadioGeocercaMts,
+            }).ToList();
+        }
+
+        public async Task<List<RutaDiaDto>> GetRutasPorDiaAsync(DateOnly fecha, string? gestorId, CancellationToken cancellationToken = default)
+        {
+            var scope = await ObtenerScopeAsync(cancellationToken);
+
+            var query = _db.RutasVisita
+                .Include(r => r.EstadoRuta)
+                .Include(r => r.Visitas)
+                .Where(r => r.Fecha == fecha)
+                .AsQueryable();
+
+            if (!string.IsNullOrWhiteSpace(gestorId))
+                query = query.Where(r => r.GestorId == gestorId);
+            if (scope is not null)
+                query = query.Where(r => scope.Contains(r.GestorId));
+
+            var rutas = await query
+                .OrderBy(r => r.GestorId)
+                .ThenBy(r => r.Nombre)
+                .ToListAsync(cancellationToken);
+
+            var gestorNombres = await ObtenerGestorNombresAsync(rutas.Select(r => r.GestorId), cancellationToken);
+
+            return rutas.Select(r => new RutaDiaDto
+            {
+                RutaId = r.Id,
+                Nombre = r.Nombre ?? string.Empty,
+                GestorId = r.GestorId,
+                GestorNombre = gestorNombres.GetValueOrDefault(r.GestorId) ?? r.GestorId,
+                Fecha = r.Fecha,
+                EstadoRutaNombre = r.EstadoRuta?.Nombre ?? string.Empty,
+                TotalVisitas = r.Visitas.Count,
+                VisitasConUbicacion = r.Visitas.Count(v => v.UbicacionInicio is not null),
+            }).ToList();
+        }
+
         private async Task<HashSet<string>?> ObtenerScopeAsync(CancellationToken cancellationToken)
         {
             if (_currentUser.IsPlatformOwner

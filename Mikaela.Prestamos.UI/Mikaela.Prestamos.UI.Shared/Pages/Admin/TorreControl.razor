@@ -4,6 +4,7 @@
 @inject ITorreControlService Torre
 @inject IJSRuntime JS
 @inject ISnackbar Snackbar
+@inject IGestorCobranzaService Gestores
 
 <PageTitle>Torre de Control</PageTitle>
 
@@ -18,7 +19,7 @@
                 @(Torre.IsConnected ? "Conectado" : "Sin conexión")
             </MudChip>
             <MudTooltip Text="Actualizar datos">
-                <MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="CargarDatos" Disabled="@_isLoading" />
+                <MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="RecargarTodoAsync" Disabled="@_isLoading" />
             </MudTooltip>
         </MudStack>
     </MudStack>
@@ -31,22 +32,108 @@
     }
     else
     {
-        <MudGrid Spacing="2">
-            <MudItem xs="6" sm="4" md="3"><KpiCard Icono="@Icons.Material.Filled.Route" Etiqueta="Rutas en curso" Valor="@_estadisticas.RutasEnCurso.ToString()" Color="Color.Primary" /></MudItem>
-            <MudItem xs="6" sm="4" md="3"><KpiCard Icono="@Icons.Material.Filled.Explore" Etiqueta="Visitas en curso" Valor="@_estadisticas.VisitasEnCurso.ToString()" Color="Color.Info" /></MudItem>
-            <MudItem xs="6" sm="4" md="3"><KpiCard Icono="@Icons.Material.Filled.CheckCircle" Etiqueta="Completadas hoy" Valor="@_estadisticas.VisitasCompletadasHoy.ToString()" Color="Color.Success" /></MudItem>
-            <MudItem xs="6" sm="4" md="3"><KpiCard Icono="@Icons.Material.Filled.AvTimer" Etiqueta="Duración prom. (min)" Valor="@FormatoDuracion(_estadisticas.DuracionPromedioMinutos)" Color="Color.Default" /></MudItem>
-            <MudItem xs="6" sm="4" md="3"><KpiCard Icono="@Icons.Material.Filled.Radar" Etiqueta="% dentro de geocerca" Valor="@($"{_estadisticas.PorcentajeDentroGeocerca}%")" Color="Color.Success" /></MudItem>
-            <MudItem xs="6" sm="4" md="3"><KpiCard Icono="@Icons.Material.Filled.LocationOff" Etiqueta="Fuera de geocerca" Valor="@_estadisticas.FueraDeGeocerca.ToString()" Color="@(_estadisticas.FueraDeGeocerca > 0 ? Color.Warning : Color.Default)" /></MudItem>
-            <MudItem xs="6" sm="4" md="3"><KpiCard Icono="@Icons.Material.Filled.Payments" Etiqueta="Cobros hoy" Valor="@_estadisticas.CobrosRegistradosHoy.ToString()" Color="Color.Success" /></MudItem>
-            <MudItem xs="6" sm="4" md="3"><KpiCard Icono="@Icons.Material.Filled.AttachMoney" Etiqueta="Monto cobrado hoy" Valor="@_estadisticas.MontoCobradoHoy.ToString("N2")" Color="Color.Success" /></MudItem>
-        </MudGrid>
+        <MudTabs ActivePanelIndex="_tabActivo" ActivePanelIndexChanged="CambiarTabAsync" Rounded="false" Outlined="true" Class="mb-3">
+            <MudTabPanel Text="En vivo" Icon="@Icons.Material.Filled.NotificationsActive">
+                <div class="pt-3">
+                    <MudText Typo="Typo.body2" Class="text-medium-emphasis">
+                        Visitas y gestores en tiempo real: quién está visitando, dónde y las alertas de geocerca.
+                    </MudText>
+                </div>
+                @if (_tabActivo == 0)
+                {
+                    <MudGrid Spacing="2" Class="pt-3">
+                        <MudItem xs="6" sm="4" md="3"><KpiCard Icono="@Icons.Material.Filled.Route" Etiqueta="Rutas en curso" Valor="@_estadisticas.RutasEnCurso.ToString()" Color="Color.Primary" /></MudItem>
+                        <MudItem xs="6" sm="4" md="3"><KpiCard Icono="@Icons.Material.Filled.Explore" Etiqueta="Visitas en curso" Valor="@_estadisticas.VisitasEnCurso.ToString()" Color="Color.Info" /></MudItem>
+                        <MudItem xs="6" sm="4" md="3"><KpiCard Icono="@Icons.Material.Filled.CheckCircle" Etiqueta="Completadas hoy" Valor="@_estadisticas.VisitasCompletadasHoy.ToString()" Color="Color.Success" /></MudItem>
+                        <MudItem xs="6" sm="4" md="3"><KpiCard Icono="@Icons.Material.Filled.AvTimer" Etiqueta="Duración prom. (min)" Valor="@FormatoDuracion(_estadisticas.DuracionPromedioMinutos)" Color="Color.Default" /></MudItem>
+                        <MudItem xs="6" sm="4" md="3"><KpiCard Icono="@Icons.Material.Filled.Radar" Etiqueta="% dentro de geocerca" Valor="@($"{_estadisticas.PorcentajeDentroGeocerca}%")" Color="Color.Success" /></MudItem>
+                        <MudItem xs="6" sm="4" md="3"><KpiCard Icono="@Icons.Material.Filled.LocationOff" Etiqueta="Fuera de geocerca" Valor="@_estadisticas.FueraDeGeocerca.ToString()" Color="@(_estadisticas.FueraDeGeocerca > 0 ? Color.Warning : Color.Default)" /></MudItem>
+                        <MudItem xs="6" sm="4" md="3"><KpiCard Icono="@Icons.Material.Filled.Payments" Etiqueta="Cobros hoy" Valor="@_estadisticas.CobrosRegistradosHoy.ToString()" Color="Color.Success" /></MudItem>
+                        <MudItem xs="6" sm="4" md="3"><KpiCard Icono="@Icons.Material.Filled.AttachMoney" Etiqueta="Monto cobrado hoy" Valor="@_estadisticas.MontoCobradoHoy.ToString("N2")" Color="Color.Success" /></MudItem>
+                    </MudGrid>
+                }
+            </MudTabPanel>
+
+            <MudTabPanel Text="Clientes" Icon="@Icons.Material.Filled.PersonPin">
+                <MudPaper Elevation="0" Class="pa-3 mt-3" Outlined="true">
+                    <MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center" Spacing="3">
+                        <MudText Typo="Typo.subtitle1">Ubicación de clientes</MudText>
+                        <MudSelect T="Guid?" Value="_clienteFiltroId" ValueChanged="OnClienteSeleccionado" Label="Centrar en cliente" Clearable="true" Dense="true" Margin="Margin.Dense" Style="min-width: 260px;">
+                            @foreach (var cliente in ClientesConUbicacion)
+                            {
+                                <MudSelectItem T="Guid?" Value="@cliente.ClienteId">@cliente.NombreCompleto</MudSelectItem>
+                            }
+                        </MudSelect>
+                        <MudSwitch T="bool" Value="_verGeocercas" ValueChanged="ToggleGeocercas" Label="Geocercas" Color="Color.Warning" />
+                    </MudStack>
+                    <MudText Typo="Typo.caption" Class="text-medium-emphasis mt-2">
+                        Muestra la cartera con sus geocercas. Haz clic en un punto o en la lista lateral para ver el resumen del cliente.
+                    </MudText>
+                </MudPaper>
+            </MudTabPanel>
+
+            <MudTabPanel Text="Histórico" Icon="@Icons.Material.Filled.DateRange">
+                <MudPaper Elevation="0" Class="pa-3 mt-3" Outlined="true">
+                    <MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center" Spacing="2">
+                        <MudText Typo="Typo.subtitle1">Histórico de visitas</MudText>
+                        <MudDatePicker @bind-Date="_desde" Label="Desde" Dense="true" Margin="Margin.Dense" />
+                        <MudDatePicker @bind-Date="_hasta" Label="Hasta" Dense="true" Margin="Margin.Dense" />
+                        <MudSelect T="string" @bind-Value="_gestorFiltro" Label="Gestor" Clearable="true" Dense="true" Margin="Margin.Dense" Style="min-width: 180px;">
+                            @foreach (var gestor in _gestores)
+                            {
+                                <MudSelectItem T="string" Value="@gestor.AuthUserId">@gestor.NombreCompleto</MudSelectItem>
+                            }
+                        </MudSelect>
+                        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.FilterAlt" OnClick="AplicarFiltroVisitas" Disabled="@_cargandoCapas">Aplicar</MudButton>
+                        <MudButton Variant="Variant.Text" StartIcon="@Icons.Material.Filled.ClearAll" OnClick="LimpiarFiltroVisitas">Limpiar</MudButton>
+                        @if (_visitasMapa.Count > 0)
+                        {
+                            <MudChip T="string" Size="Size.Small" Color="Color.Info">@_visitasMapa.Count visitas</MudChip>
+                        }
+                    </MudStack>
+                    <MudText Typo="Typo.caption" Class="text-medium-emphasis mt-2">
+                        Filtra visitas por rango de fechas y gestor. El color del punto indica el estado.
+                    </MudText>
+                </MudPaper>
+            </MudTabPanel>
+
+            <MudTabPanel Text="Ruta por día" Icon="@Icons.Material.Filled.Route">
+                <MudPaper Elevation="0" Class="pa-3 mt-3" Outlined="true">
+                    <MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center" Spacing="2">
+                        <MudText Typo="Typo.subtitle1">Ruta del gestor por fecha</MudText>
+                        <MudDatePicker @bind-Date="_fechaRuta" Label="Fecha" Dense="true" Margin="Margin.Dense" />
+                        <MudSelect T="string" @bind-Value="_gestorRuta" Label="Gestor" Clearable="true" Dense="true" Margin="Margin.Dense" Style="min-width: 180px;">
+                            @foreach (var gestor in _gestores)
+                            {
+                                <MudSelectItem T="string" Value="@gestor.AuthUserId">@gestor.NombreCompleto</MudSelectItem>
+                            }
+                        </MudSelect>
+                        <MudButton Variant="Variant.Filled" Color="Color.Secondary" StartIcon="@Icons.Material.Filled.Route" OnClick="BuscarRutasDia" Disabled="@_cargandoCapas">Buscar rutas</MudButton>
+                    </MudStack>
+                    <MudText Typo="Typo.caption" Class="text-medium-emphasis mt-2">
+                        Busca las rutas de un día y revisa el recorrido del gestor en el mapa.
+                    </MudText>
+                </MudPaper>
+            </MudTabPanel>
+        </MudTabs>
 
         <MudGrid Spacing="3">
             <MudItem xs="12" lg="8">
-                <MudPaper Elevation="1" Class="d-flex flex-column" Style="height: 560px; overflow: hidden;">
-                    <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="px-4 pt-3">
-                        <MudText Typo="Typo.h6">Mapa de visitas</MudText>
+                <MudPaper Elevation="1" Class="d-flex flex-column" Style="height: 600px; overflow: hidden;">
+                    <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="px-4 pt-3" Wrap="Wrap.Wrap">
+                        <MudText Typo="Typo.h6">@TituloMapa</MudText>
+                        <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center">
+                            @foreach (var item in Leyenda)
+                            {
+                                <MudStack Row="true" Spacing="1" AlignItems="AlignItems.Center">
+                                    <span class="leyenda-punto" style="background-color: @item.Color;"></span>
+                                    <MudText Typo="Typo.caption">@item.Texto</MudText>
+                                </MudStack>
+                            }
+                        </MudStack>
+                    </MudStack>
+                    <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="px-4 pt-2">
+                        <MudText Typo="Typo.caption" Class="text-medium-emphasis">@DescripcionVista</MudText>
                         <MudStack Row="true" Spacing="1">
                             <MudButton Size="Size.Small" Variant="Variant.Text" StartIcon="@Icons.Material.Filled.ZoomOutMap" OnClick="AjustarMapa">Ajustar</MudButton>
                             <MudButton Size="Size.Small" Variant="Variant.Text" StartIcon="@Icons.Material.Filled.ClearAll" OnClick="LimpiarRecorrido" Disabled="@(_recorrido is null)">Limpiar recorrido</MudButton>
@@ -65,106 +152,214 @@
             </MudItem>
 
             <MudItem xs="12" lg="4">
-                <MudPaper Elevation="1" Class="d-flex flex-column" Style="height: 560px;">
-                    <MudTabs Class="flex-grow-1" Rounded="false" Outlined="false">
-                        <MudTabPanel Text="Feed en vivo" Icon="@Icons.Material.Filled.NotificationsActive">
-                            <div class="pa-3" style="height: 440px; overflow-y: auto;">
-                                @if (_feed.Count == 0)
+                @switch (_tabActivo)
+                {
+                    case 0:
+                        <MudPaper Elevation="1" Class="d-flex flex-column" Style="height: 600px;">
+                            <MudTabs Class="flex-grow-1" Rounded="false" Outlined="false">
+                                <MudTabPanel Text="Feed en vivo" Icon="@Icons.Material.Filled.NotificationsActive">
+                                    <div class="pa-3" style="height: 480px; overflow-y: auto;">
+                                        @if (_feed.Count == 0)
+                                        {
+                                            <MudText Typo="Typo.body2" Class="text-medium-emphasis">Aún no hay actividad en vivo.</MudText>
+                                        }
+                                        else
+                                        {
+                                            @foreach (var item in _feed)
+                                            {
+                                                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="pa-2">
+                                                    <MudIcon Icon="@item.Icono" Color="@item.Color" Size="Size.Small" />
+                                                    <MudStack Spacing="0">
+                                                        <MudText Typo="Typo.body2">@item.Texto</MudText>
+                                                        <MudText Typo="Typo.caption" Class="text-medium-emphasis">@item.Hora.ToString("HH:mm:ss")</MudText>
+                                                    </MudStack>
+                                                </MudStack>
+                                                <MudDivider />
+                                            }
+                                        }
+                                    </div>
+                                </MudTabPanel>
+                                <MudTabPanel Text="Alertas" Icon="@Icons.Material.Filled.Warning">
+                                    <div class="pa-3" style="height: 480px; overflow-y: auto;">
+                                        @if (_alertas.Count == 0)
+                                        {
+                                            <MudText Typo="Typo.body2" Class="text-medium-emphasis">Sin alertas.</MudText>
+                                        }
+                                        else
+                                        {
+                                            @foreach (var alerta in _alertas)
+                                            {
+                                                <MudAlert Severity="@(alerta.Severidad == "error" ? Severity.Error : Severity.Warning)" Dense="true" Class="mb-2" Variant="Variant.Text">
+                                                    <MudText Typo="Typo.body2">@alerta.Mensaje</MudText>
+                                                    <MudText Typo="Typo.caption">@alerta.GestorNombre · @alerta.ClienteNombre · @alerta.Fecha.ToString("HH:mm:ss")</MudText>
+                                                </MudAlert>
+                                            }
+                                        }
+                                    </div>
+                                </MudTabPanel>
+                            </MudTabs>
+                        </MudPaper>
+                        break;
+
+                    case 1:
+                        <MudPaper Elevation="1" Class="d-flex flex-column" Style="height: 600px;">
+                            <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="px-4 pt-3 pb-2">
+                                <MudText Typo="Typo.h6">Clientes (@ClientesConUbicacion.Count)</MudText>
+                                <MudChip T="string" Size="Size.Small" Color="Color.Info">@_clientesMapa.Count(c => c.TieneVisitaActiva) en visita</MudChip>
+                            </MudStack>
+                            <div class="flex-grow-1" style="overflow-y: auto;">
+                                @foreach (var cliente in ClientesConUbicacion)
                                 {
-                                    <MudText Typo="Typo.body2" Class="text-medium-emphasis">Aún no hay actividad en vivo.</MudText>
-                                }
-                                else
-                                {
-                                    @foreach (var item in _feed)
-                                    {
-                                        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="pa-2">
-                                            <MudIcon Icon="@item.Icono" Color="@item.Color" Size="Size.Small" />
-                                            <MudStack Spacing="0">
-                                                <MudText Typo="Typo.body2">@item.Texto</MudText>
-                                                <MudText Typo="Typo.caption" Class="text-medium-emphasis">@item.Hora.ToString("HH:mm:ss")</MudText>
+                                    <div class="px-4 py-2" style="cursor:pointer; border-bottom: 1px solid rgba(0,0,0,.06);" @onclick="() => OnClienteSeleccionado(cliente.ClienteId)">
+                                        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                                            <MudIcon Icon="@Icons.Material.Filled.PersonPin" Size="Size.Small" Color="@(cliente.TieneVisitaActiva ? Color.Info : Color.Default)" />
+                                            <MudStack Spacing="0" Class="flex-grow-1">
+                                                <MudText Typo="Typo.body2">@cliente.NombreCompleto</MudText>
+                                                <MudText Typo="Typo.caption" Class="text-medium-emphasis">@cliente.GestorNombre</MudText>
                                             </MudStack>
+                                            @if (cliente.TieneVisitaActiva)
+                                            {
+                                                <MudChip T="string" Size="Size.Small" Color="Color.Info">En visita</MudChip>
+                                            }
                                         </MudStack>
-                                        <MudDivider />
-                                    }
+                                    </div>
+                                }
+                                @if (ClientesConUbicacion.Count == 0)
+                                {
+                                    <MudText Typo="Typo.body2" Class="text-medium-emphasis pa-4">Aún no hay clientes con ubicación registrada.</MudText>
                                 }
                             </div>
-                        </MudTabPanel>
-                        <MudTabPanel Text="Alertas" Icon="@Icons.Material.Filled.Warning">
-                            <div class="pa-3" style="height: 440px; overflow-y: auto;">
-                                @if (_alertas.Count == 0)
+                        </MudPaper>
+                        break;
+
+                    case 2:
+                        <MudPaper Elevation="1" Class="d-flex flex-column" Style="height: 600px;">
+                            <MudText Typo="Typo.h6" Class="px-4 pt-3 pb-2">Visitas (@VisitasHistoricasConUbicacion.Count)</MudText>
+                            <div class="flex-grow-1" style="overflow-y: auto;">
+                                @foreach (var visita in VisitasHistoricasConUbicacion)
                                 {
-                                    <MudText Typo="Typo.body2" Class="text-medium-emphasis">Sin alertas.</MudText>
+                                    var detalle = visita.FechaInicio?.ToString("HH:mm") ?? visita.FechaProgramada.ToString("dd/MM HH:mm");
+                                    <div class="px-4 py-2" style="cursor:pointer; border-bottom: 1px solid rgba(0,0,0,.06);" @onclick="() => CentrarVisita(visita.VisitaId)">
+                                        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                                            <MudStack Spacing="0" Class="flex-grow-1">
+                                                <MudText Typo="Typo.body2">@visita.ClienteNombre</MudText>
+                                                <MudText Typo="Typo.caption" Class="text-medium-emphasis">@visita.GestorNombre · @detalle</MudText>
+                                            </MudStack>
+                                            <MudChip T="string" Size="Size.Small" Color="@ChipColorVisita(visita)">@visita.EstadoAgendaNombre</MudChip>
+                                        </MudStack>
+                                    </div>
+                                }
+                                @if (VisitasHistoricasConUbicacion.Count == 0)
+                                {
+                                    <MudText Typo="Typo.body2" Class="text-medium-emphasis pa-4">
+                                        @(_visitasMapa.Count == 0 ? "Usa los filtros y pulsa Aplicar para ver visitas en el mapa." : "Las visitas del rango no tienen ubicación.")
+                                    </MudText>
+                                }
+                            </div>
+                        </MudPaper>
+                        break;
+
+                    default:
+                        <MudPaper Elevation="1" Class="d-flex flex-column" Style="height: 600px;">
+                            <MudText Typo="Typo.h6" Class="px-4 pt-3 pb-2">Rutas @(_fechaRuta?.ToString("dd/MM/yyyy"))</MudText>
+                            <div class="flex-grow-1 pa-2" style="overflow-y: auto;">
+                                @if (_rutasDia.Count == 0)
+                                {
+                                    <MudText Typo="Typo.body2" Class="text-medium-emphasis pa-4">
+                                        @(_cargandoCapas ? "Buscando..." : "Usa los filtros y pulsa Buscar rutas.")
+                                    </MudText>
                                 }
                                 else
                                 {
-                                    @foreach (var alerta in _alertas)
+                                    @foreach (var ruta in _rutasDia)
                                     {
-                                        <MudAlert Severity="@(alerta.Severidad == "error" ? Severity.Error : Severity.Warning)" Dense="true" Class="mb-2" Variant="Variant.Text">
-                                            <MudText Typo="Typo.body2">@alerta.Mensaje</MudText>
-                                            <MudText Typo="Typo.caption">@alerta.GestorNombre · @alerta.ClienteNombre · @alerta.Fecha.ToString("HH:mm:ss")</MudText>
-                                        </MudAlert>
+                                        <MudPaper Elevation="0" Outlined="true" Class="pa-3 mb-2">
+                                            <MudStack Spacing="1">
+                                                <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
+                                                    <MudText Typo="Typo.subtitle2">@ruta.Nombre</MudText>
+                                                    <MudChip T="string" Size="Size.Small" Color="ChipColorRuta(ruta)">@ruta.EstadoRutaNombre</MudChip>
+                                                </MudStack>
+                                                <MudText Typo="Typo.caption" Class="text-medium-emphasis">@ruta.GestorNombre · @ruta.VisitasConUbicacion/@ruta.TotalVisitas visitas con ubicación</MudText>
+                                                <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Secondary" StartIcon="@Icons.Material.Filled.Polyline" OnClick="() => VerRecorrido(ruta.RutaId)" Disabled="@_cargandoCapas">
+                                                    Ver recorrido
+                                                </MudButton>
+                                            </MudStack>
+                                        </MudPaper>
                                     }
                                 }
                             </div>
-                        </MudTabPanel>
-                    </MudTabs>
-                </MudPaper>
+                        </MudPaper>
+                        break;
+                }
             </MudItem>
         </MudGrid>
-
-        @if (_visitasActivas.Count > 0)
-        {
-            <MudPaper Elevation="1" Class="pa-4">
-                <MudText Typo="Typo.h6" Class="mb-2">
-                    Visitas activas
-                    <MudChip T="string" Size="Size.Small" Color="Color.Info">@_visitasActivas.Count</MudChip>
-                </MudText>
-
-                <MudTable Items="@_visitasActivas" Dense="true" Hover="true">
-                    <HeaderContent>
-                        <MudTh>Gestor</MudTh>
-                        <MudTh>Cliente</MudTh>
-                        <MudTh>Ruta</MudTh>
-                        <MudTh>Inicio</MudTh>
-                        <MudTh>Duración</MudTh>
-                        <MudTh>Geocerca</MudTh>
-                        <MudTh></MudTh>
-                    </HeaderContent>
-                    <RowTemplate>
-                        <MudTd>@context.GestorNombre</MudTd>
-                        <MudTd>@context.ClienteNombre</MudTd>
-                        <MudTd>@context.NombreRuta</MudTd>
-                        <MudTd>@context.FechaInicio?.ToString("HH:mm")</MudTd>
-                        <MudTd>@context.DuracionMinutos.ToString("N1") min</MudTd>
-                        <MudTd>
-                            <MudChip T="string" Size="Size.Small"
-                                      Color="@(context.DentroGeocerca == true ? Color.Success : (context.DentroGeocerca == false ? Color.Warning : Color.Default))">
-                                @(context.DentroGeocerca == true ? "Dentro" : context.DentroGeocerca == false ? "Fuera" : "—")
-                            </MudChip>
-                        </MudTd>
-                        <MudTd>
-                            <MudButton Size="Size.Small" Variant="Variant.Text" StartIcon="@Icons.Material.Filled.Polyline" OnClick="() => VerRecorrido(context.RutaId)">Recorrido</MudButton>
-                        </MudTd>
-                    </RowTemplate>
-                </MudTable>
-            </MudPaper>
-        }
     }
 </MudStack>
 
 @code {
+    private const int TabEnVivo = 0;
+    private const int TabClientes = 1;
+    private const int TabHistorico = 2;
+    private const int TabRutaDia = 3;
+
     private RutasEstadisticasDto _estadisticas = new();
     private List<VisitaActivaDto> _visitasActivas = new();
     private RecorridoRutaDto? _recorrido;
     private readonly List<FeedItem> _feed = new();
     private readonly List<AlertaTorreDto> _alertas = new();
+    private List<ClienteMapaDto> _clientesMapa = new();
+    private List<VisitaMapaDto> _visitasMapa = new();
+    private List<RutaDiaDto> _rutasDia = new();
+    private List<GestorCobranzaDto> _gestores = new();
     private bool _isLoading = true;
     private bool _mapError;
     private bool _mapInit;
+    private bool _verGeocercas = true;
+    private bool _cargandoCapas;
+    private DateTime? _desde;
+    private DateTime? _hasta;
+    private DateTime? _fechaRuta = DateTime.Today;
+    private string? _gestorFiltro;
+    private string? _gestorRuta;
+    private Guid? _clienteFiltroId;
+    private int _tabActivo;
+
+    private List<ClienteMapaDto> ClientesConUbicacion
+        => _clientesMapa.Where(c => c.Latitud.HasValue && c.Longitud.HasValue).ToList();
+
+    private List<VisitaMapaDto> VisitasHistoricasConUbicacion
+        => _visitasMapa.Where(v => v.Latitud.HasValue && v.Longitud.HasValue).ToList();
+
+    private string TituloMapa => _tabActivo switch
+    {
+        TabEnVivo => "Visitas en curso",
+        TabClientes => "Ubicación de clientes",
+        TabHistorico => "Histórico de visitas",
+        _ => "Recorrido de ruta"
+    };
+
+    private string DescripcionVista => _tabActivo switch
+    {
+        TabEnVivo => "Sigue en tiempo real las visitas en curso y las alertas de geocerca.",
+        TabClientes => "Cartera de clientes con geocercas. Haz clic en un punto para ver el resumen.",
+        TabHistorico => "Visitas según el rango de fechas y gestor seleccionados.",
+        _ => _recorrido is not null
+            ? $"Recorrido de {_recorrido.GestorNombre} · {_recorrido.Nombre}"
+            : "Selecciona una ruta para dibujar el recorrido del gestor."
+    };
+
+    private List<LeyendaItem> Leyenda => _tabActivo switch
+    {
+        TabEnVivo => new() { new("#1565c0", "Dentro de geocerca"), new("#ed6c02", "Fuera de geocerca") },
+        TabClientes => new() { new("#7b1fa2", "Cliente"), new("#1565c0", "En visita") },
+        TabHistorico => new() { new("#2e7d32", "Realizada"), new("#1565c0", "En curso"), new("#ed6c02", "Fuera de geocerca"), new("#9e9e9e", "Pendiente/Otra") },
+        _ => new() { new("#2e7d32", "Realizada"), new("#1565c0", "En curso"), new("#ed6c02", "Fuera de geocerca") }
+    };
 
     protected override async Task OnInitializedAsync()
     {
         await CargarDatos();
+        await CargarCapasAsync();
 
         try
         {
@@ -185,11 +380,30 @@
     {
         if (firstRender)
         {
-            _mapInit = await JS.InvokeAsync<bool>("torreMap.init", "torre-map");
+            for (var intento = 0; intento < 5 && !_mapInit; intento++)
+            {
+                _mapInit = await JS.InvokeAsync<bool>("torreMap.init", "torre-map");
+                if (!_mapInit)
+                    await Task.Delay(1000);
+            }
             _mapError = !_mapInit;
-            await RenderMarcadoresAsync();
+            if (_mapInit)
+                await RefrescarVistaAsync();
             StateHasChanged();
         }
+    }
+
+    private async Task CambiarTabAsync(int tab)
+    {
+        _tabActivo = tab;
+        await RefrescarVistaAsync();
+    }
+
+    private async Task RecargarTodoAsync()
+    {
+        await CargarDatos();
+        await CargarCapasAsync();
+        await RefrescarVistaAsync();
     }
 
     private async Task CargarDatos()
@@ -199,7 +413,6 @@
         {
             _estadisticas = await Torre.GetEstadisticasAsync();
             _visitasActivas = await Torre.GetVisitasActivasAsync();
-            await RenderMarcadoresAsync();
         }
         catch (Exception ex)
         {
@@ -211,11 +424,33 @@
         }
     }
 
-    private async Task RenderMarcadoresAsync()
+    private async Task RefrescarVistaAsync()
     {
         if (!_mapInit) return;
 
-        await JS.InvokeVoidAsync("torreMap.clearMarkers");
+        await JS.InvokeVoidAsync("torreMap.resetLayers");
+
+        switch (_tabActivo)
+        {
+            case TabEnVivo:
+                await RenderVisitasActivasAsync();
+                break;
+            case TabClientes:
+                await RenderClientesAsync();
+                break;
+            case TabHistorico:
+                await RenderVisitasHistoricasAsync();
+                break;
+            case TabRutaDia:
+                if (_recorrido is not null)
+                    await VerRecorrido(_recorrido.RutaId);
+                break;
+        }
+    }
+
+    private async Task RenderVisitasActivasAsync()
+    {
+        if (!_mapInit) return;
 
         foreach (var visita in _visitasActivas)
         {
@@ -223,8 +458,43 @@
                 continue;
 
             var color = visita.DentroGeocerca == false ? "#ed6c02" : "#1565c0";
-            var titulo = $"<b>{visita.ClienteNombre}</b><br/>{visita.GestorNombre}<br/>{visita.NombreRuta}<br/>{visita.DuracionMinutos:N1} min";
-            await JS.InvokeVoidAsync("torreMap.setMarker", visita.VisitaId.ToString(), visita.Latitud, visita.Longitud, color, titulo);
+            var titulo = $"<b>{visita.ClienteNombre}</b><br/>Gestor: {visita.GestorNombre}<br/>Ruta: {visita.NombreRuta}<br/>Inicio: {visita.FechaInicio?.ToString("HH:mm")} · {visita.DuracionMinutos:N1} min<br/>Geocerca: {(visita.DentroGeocerca == false ? "Fuera" : "Dentro")}";
+            await JS.InvokeVoidAsync("torreMap.setMarker", visita.VisitaId.ToString(), visita.Latitud!.Value, visita.Longitud!.Value, color, titulo, visita.ClienteNombre);
+        }
+
+        await JS.InvokeVoidAsync("torreMap.fitToMarkers");
+    }
+
+    private async Task RenderVisitasHistoricasAsync()
+    {
+        if (!_mapInit) return;
+
+        foreach (var visita in _visitasMapa)
+        {
+            if (!visita.Latitud.HasValue || !visita.Longitud.HasValue)
+                continue;
+
+            var color = ColorVisitaMapa(visita);
+            var detalle = visita.FechaInicio?.ToString("HH:mm") ?? visita.FechaProgramada.ToString("dd/MM HH:mm");
+            var titulo = $"<b>{visita.ClienteNombre}</b><br/>Préstamo: {visita.PrestamoCodigo}<br/>Gestor: {visita.GestorNombre}<br/>{visita.EstadoAgendaNombre} · {detalle}{(visita.DentroGeocerca.HasValue ? $" · {(visita.DentroGeocerca.Value ? "Dentro" : "Fuera")} de geocerca" : "")}{(visita.Resultado is not null ? $" · {visita.Resultado}" : "")}";
+            await JS.InvokeVoidAsync("torreMap.setMarker", $"h-{visita.VisitaId}", visita.Latitud!.Value, visita.Longitud!.Value, color, titulo, visita.ClienteNombre);
+        }
+
+        await JS.InvokeVoidAsync("torreMap.fitToMarkers");
+    }
+
+    private async Task RenderClientesAsync()
+    {
+        if (!_mapInit) return;
+
+        await JS.InvokeVoidAsync("torreMap.clearClients");
+
+        foreach (var cliente in ClientesConUbicacion)
+        {
+            var color = cliente.TieneVisitaActiva ? "#1565c0" : "#7b1fa2";
+            var radio = cliente.RadioGeocercaMts ?? 100;
+            var titulo = $"<b>{cliente.NombreCompleto}</b><br/>Gestor: {cliente.GestorNombre}<br/>Dirección: {cliente.Direccion}<br/>Tel: {TelefonoCliente(cliente.Telefono)}{(cliente.TieneVisitaActiva ? "<br/>En visita activa" : "")}";
+            await JS.InvokeVoidAsync("torreMap.setClient", cliente.ClienteId.ToString(), cliente.Latitud!.Value, cliente.Longitud!.Value, radio, color, titulo, cliente.NombreCompleto);
         }
 
         await JS.InvokeVoidAsync("torreMap.fitToMarkers");
@@ -234,6 +504,7 @@
     {
         try
         {
+            _cargandoCapas = true;
             _recorrido = await Torre.GetRecorridoAsync(rutaId);
             if (_recorrido is null)
             {
@@ -241,8 +512,7 @@
                 return;
             }
 
-            await JS.InvokeVoidAsync("torreMap.clearRoute");
-            await JS.InvokeVoidAsync("torreMap.clearMarkers");
+            await JS.InvokeVoidAsync("torreMap.resetLayers");
 
             var puntos = new List<double[]>();
             var index = 1;
@@ -251,8 +521,8 @@
                 puntos.Add(new[] { punto.Latitud!.Value, punto.Longitud!.Value });
                 var color = punto.EstadoAgendaNombre == "EnCurso" ? "#1565c0"
                     : punto.DentroGeocerca == false ? "#ed6c02" : "#2e7d32";
-                var titulo = $"<b>{index}. {punto.ClienteNombre}</b><br/>{punto.PrestamoCodigo}<br/>{punto.EstadoAgendaNombre}{(punto.Resultado is not null ? $" · {punto.Resultado}" : "")}";
-                await JS.InvokeVoidAsync("torreMap.setMarker", $"r-{punto.VisitaId}", punto.Latitud!.Value, punto.Longitud!.Value, color, titulo);
+                var titulo = $"<b>{index}. {punto.ClienteNombre}</b><br/>Préstamo: {punto.PrestamoCodigo}<br/>{punto.EstadoAgendaNombre}{(punto.Resultado is not null ? $" · {punto.Resultado}" : "")}";
+                await JS.InvokeVoidAsync("torreMap.setMarker", $"r-{punto.VisitaId}", punto.Latitud!.Value, punto.Longitud!.Value, color, titulo, index.ToString());
                 index++;
             }
 
@@ -265,13 +535,17 @@
         {
             Snackbar.Add($"Error al cargar el recorrido: {ex.Message}", Severity.Error);
         }
+        finally
+        {
+            _cargandoCapas = false;
+        }
     }
 
     private async Task LimpiarRecorrido()
     {
         _recorrido = null;
         await JS.InvokeVoidAsync("torreMap.clearRoute");
-        await RenderMarcadoresAsync();
+        await RefrescarVistaAsync();
     }
 
     private Task AjustarMapa()
@@ -342,16 +616,131 @@
         }
 
         if (_mapInit)
-        {
-            await JS.InvokeVoidAsync("torreMap.clearMarkers");
-            foreach (var visita in _visitasActivas.Where(v => v.Latitud.HasValue && v.Longitud.HasValue))
-            {
-                var color = visita.DentroGeocerca == false ? "#ed6c02" : "#1565c0";
-                await JS.InvokeVoidAsync("torreMap.setMarker", visita.VisitaId.ToString(), visita.Latitud, visita.Longitud, color, visita.ClienteNombre);
-            }
-        }
+            await RefrescarVistaAsync();
 
         await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task CargarCapasAsync()
+    {
+        try
+        {
+            _gestores = await Gestores.GetAllAsync();
+            _clientesMapa = await Torre.GetClientesMapaAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"No se pudieron cargar las capas del mapa: {ex.Message}", Severity.Warning);
+        }
+    }
+
+    private async Task ToggleGeocercas(bool activo)
+    {
+        _verGeocercas = activo;
+        if (_mapInit)
+            await JS.InvokeVoidAsync("torreMap.setGeofencesVisible", activo);
+    }
+
+    private async Task OnClienteSeleccionado(Guid? clienteId)
+    {
+        _clienteFiltroId = clienteId;
+        if (!clienteId.HasValue) return;
+
+        var cliente = _clientesMapa.FirstOrDefault(c => c.ClienteId == clienteId.Value);
+        if (cliente is null) return;
+
+        if (!_verGeocercas)
+        {
+            _verGeocercas = true;
+            if (_mapInit)
+                await JS.InvokeVoidAsync("torreMap.setGeofencesVisible", true);
+        }
+
+        if (_tabActivo != TabClientes)
+        {
+            _tabActivo = TabClientes;
+            await RefrescarVistaAsync();
+        }
+
+        if (_mapInit)
+            await JS.InvokeVoidAsync("torreMap.focusClient", clienteId.Value.ToString());
+
+        Snackbar.Add(cliente.NombreCompleto, Severity.Info);
+    }
+
+    private Task CentrarVisita(Guid visitaId)
+    {
+        if (!_mapInit) return Task.CompletedTask;
+        return JS.InvokeVoidAsync("torreMap.focusMarker", $"h-{visitaId}").AsTask();
+    }
+
+    private async Task AplicarFiltroVisitas()
+    {
+        if (_desde.HasValue && _hasta.HasValue && _hasta.Value.Date < _desde.Value.Date)
+        {
+            Snackbar.Add("La fecha final debe ser posterior o igual a la inicial", Severity.Warning);
+            return;
+        }
+
+        _cargandoCapas = true;
+        try
+        {
+            _visitasMapa = await Torre.GetVisitasMapaAsync(
+                _desde.HasValue ? DateOnly.FromDateTime(_desde.Value) : null,
+                _hasta.HasValue ? DateOnly.FromDateTime(_hasta.Value) : null,
+                string.IsNullOrWhiteSpace(_gestorFiltro) ? null : _gestorFiltro);
+
+            await RenderVisitasHistoricasAsync();
+            Snackbar.Add(_visitasMapa.Count == 0
+                ? "No hay visitas en el rango seleccionado"
+                : $"Se mostraron {_visitasMapa.Count} visitas en el mapa", Severity.Info);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error al filtrar visitas: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _cargandoCapas = false;
+        }
+    }
+
+    private async Task LimpiarFiltroVisitas()
+    {
+        _desde = null;
+        _hasta = null;
+        _gestorFiltro = null;
+        _visitasMapa = new();
+        await RenderVisitasHistoricasAsync();
+    }
+
+    private async Task BuscarRutasDia()
+    {
+        if (!_fechaRuta.HasValue)
+        {
+            Snackbar.Add("Seleccione una fecha", Severity.Warning);
+            return;
+        }
+
+        _cargandoCapas = true;
+        try
+        {
+            _rutasDia = await Torre.GetRutasPorDiaAsync(
+                DateOnly.FromDateTime(_fechaRuta.Value),
+                string.IsNullOrWhiteSpace(_gestorRuta) ? null : _gestorRuta);
+
+            Snackbar.Add(_rutasDia.Count == 0
+                ? "No hay rutas para la fecha seleccionada"
+                : $"Se encontraron {_rutasDia.Count} rutas", Severity.Info);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error al buscar rutas: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _cargandoCapas = false;
+        }
     }
 
     private void AgregarFeed(FeedItem item)
@@ -363,6 +752,27 @@
 
     private static string FormatoDuracion(double? minutos)
         => minutos.HasValue ? minutos.Value.ToString("N1") : "—";
+
+    private static string ColorVisitaMapa(VisitaMapaDto visita)
+    {
+        if (visita.EstadoAgendaNombre == "EnCurso") return "#1565c0";
+        if (visita.DentroGeocerca == false) return "#ed6c02";
+        if (visita.EstadoAgendaNombre == "Realizada") return "#2e7d32";
+        return "#9e9e9e";
+    }
+
+    private static Color ChipColorVisita(VisitaMapaDto visita)
+        => visita.EstadoAgendaNombre == "Realizada" ? Color.Success
+            : visita.EstadoAgendaNombre == "EnCurso" ? Color.Info
+            : visita.DentroGeocerca == false ? Color.Warning : Color.Default;
+
+    private static Color ChipColorRuta(RutaDiaDto ruta)
+        => ruta.EstadoRutaNombre == "Completada" ? Color.Success
+            : ruta.EstadoRutaNombre == "EnCurso" ? Color.Info
+            : ruta.EstadoRutaNombre == "Programada" ? Color.Default : Color.Warning;
+
+    private static string TelefonoCliente(string? telefono)
+        => string.IsNullOrWhiteSpace(telefono) ? string.Empty : telefono;
 
     public void Dispose()
     {
@@ -379,4 +789,6 @@
         public string Icono { get; set; } = string.Empty;
         public Color Color { get; set; }
     }
+
+    private record LeyendaItem(string Color, string Texto);
 }

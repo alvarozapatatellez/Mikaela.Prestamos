@@ -119,6 +119,30 @@ namespace Mikaela.Prestamos.Api.Controllers
         }
 
         [Authorize(Policy = Permissions.Visitas_ControlTower)]
+        [HttpGet("clientes")]
+        public async Task<IActionResult> GetClientesMapa(CancellationToken cancellationToken)
+        {
+            var clientes = await _estadisticasService.GetClientesMapaAsync(cancellationToken);
+            return Ok(ApiResponse<List<ClienteMapaDto>>.Ok(clientes));
+        }
+
+        [Authorize(Policy = Permissions.Visitas_ControlTower)]
+        [HttpGet("visitas")]
+        public async Task<IActionResult> GetVisitasMapa([FromQuery] DateOnly? desde, [FromQuery] DateOnly? hasta, [FromQuery] string? gestorId, CancellationToken cancellationToken)
+        {
+            var visitas = await _estadisticasService.GetVisitasMapaAsync(desde, hasta, gestorId, cancellationToken);
+            return Ok(ApiResponse<List<VisitaMapaDto>>.Ok(visitas));
+        }
+
+        [Authorize(Policy = Permissions.Visitas_ControlTower)]
+        [HttpGet("rutas-dia")]
+        public async Task<IActionResult> GetRutasDia([FromQuery] DateOnly fecha, [FromQuery] string? gestorId, CancellationToken cancellationToken)
+        {
+            var rutas = await _estadisticasService.GetRutasPorDiaAsync(fecha, gestorId, cancellationToken);
+            return Ok(ApiResponse<List<RutaDiaDto>>.Ok(rutas));
+        }
+
+        [Authorize(Policy = Permissions.Visitas_ControlTower)]
         [HttpGet("estadisticas")]
         public async Task<IActionResult> GetEstadisticas(CancellationToken cancellationToken)
         {

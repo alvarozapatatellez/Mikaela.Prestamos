@@ -217,21 +217,67 @@ window.torreMap = (function () {
     var map = null;
     var markers = {};
     var routeLayer = null;
+    var clientLayer = {};
+    var clientInfo = {};
+    var geofenceCircles = {};
+    var geofencesVisible = false;
 
     function hasLeaflet() {
         return typeof L !== 'undefined' && typeof L.map === 'function';
     }
 
+    function addGeofence(id) {
+        var info = clientInfo[id];
+        if (!info || !geofencesVisible) return;
+        if (typeof info.radio !== 'number' || info.radio <= 0) return;
+        if (geofenceCircles[id]) return;
+        geofenceCircles[id] = L.circle([info.lat, info.lng], {
+            radius: info.radio,
+            color: info.color,
+            weight: 1,
+            fillColor: info.color,
+            fillOpacity: 0.12
+        }).addTo(map);
+    }
+
+    function removeGeofence(id) {
+        if (geofenceCircles[id]) {
+            map.removeLayer(geofenceCircles[id]);
+            delete geofenceCircles[id];
+        }
+    }
+
+    function bindLabel(layer, label) {
+        if (!label) return;
+        layer.bindTooltip(label, {
+            permanent: true,
+            direction: 'top',
+            offset: [0, -6],
+            opacity: 1,
+            className: 'torre-map-label'
+        });
+    }
+
     return {
         init: function (elementId) {
-            if (!hasLeaflet()) return false;
             var el = document.getElementById(elementId);
-            if (!el) return false;
+            if (!el) {
+                console.warn('[torreMap] Elemento #' + elementId + ' no encontrado en el DOM.');
+                return false;
+            }
+            if (!hasLeaflet()) {
+                console.warn('[torreMap] Leaflet (L) no está cargado en esta página. Revisa la referencia al script leaflet.js.');
+                return false;
+            }
             if (map) {
                 map.remove();
                 map = null;
                 markers = {};
                 routeLayer = null;
+                clientLayer = {};
+                clientInfo = {};
+                geofenceCircles = {};
+                geofencesVisible = false;
             }
             map = L.map(elementId).setView([12.11499, -86.23617], 12);
             L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
@@ -241,7 +287,7 @@ window.torreMap = (function () {
             return true;
         },
 
-        setMarker: function (id, lat, lng, color, title) {
+        setMarker: function (id, lat, lng, color, title, label) {
             if (!map || typeof lat !== 'number' || typeof lng !== 'number') return false;
             if (markers[id]) {
                 markers[id].setLatLng([lat, lng]);
@@ -255,6 +301,7 @@ window.torreMap = (function () {
                     fillOpacity: 0.95
                 }).addTo(map);
                 if (title) markers[id].bindPopup(title);
+                bindLabel(markers[id], label);
             }
             return true;
         },
@@ -294,12 +341,104 @@ window.torreMap = (function () {
             }
         },
 
+        resetLayers: function () {
+            var ids;
+            ids = Object.keys(markers);
+            for (var i = 0; i < ids.length; i++) {
+                map.removeLayer(markers[ids[i]]);
+                delete markers[ids[i]];
+            }
+            ids = Object.keys(clientLayer);
+            for (var j = 0; j < ids.length; j++) {
+                map.removeLayer(clientLayer[ids[j]]);
+                delete clientLayer[ids[j]];
+            }
+            ids = Object.keys(geofenceCircles);
+            for (var k = 0; k < ids.length; k++) {
+                map.removeLayer(geofenceCircles[k]);
+                delete geofenceCircles[k];
+            }
+            clientInfo = {};
+            if (routeLayer) {
+                map.removeLayer(routeLayer);
+                routeLayer = null;
+            }
+        },
+
         fitToMarkers: function () {
             if (!map) return;
             var ids = Object.keys(markers);
             if (ids.length === 0) return;
             var group = L.featureGroup(Object.keys(markers).map(function (id) { return markers[id]; }));
             map.fitBounds(group.getBounds(), { padding: [30, 30] });
+        },
+
+        setClient: function (id, lat, lng, radio, color, title, label) {
+            if (!map || typeof lat !== 'number' || typeof lng !== 'number') return false;
+            clientInfo[id] = { lat: lat, lng: lng, radio: radio, color: color || '#7b1fa2', title: title || '' };
+            if (clientLayer[id]) {
+                clientLayer[id].setLatLng([lat, lng]);
+                if (title) clientLayer[id].setPopupContent(title);
+            } else {
+                clientLayer[id] = L.circleMarker([lat, lng], {
+                    radius: 6,
+                    color: '#ffffff',
+                    weight: 1,
+                    fillColor: color || '#7b1fa2',
+                    fillOpacity: 0.9
+                }).addTo(map);
+                if (title) clientLayer[id].bindPopup(title);
+                bindLabel(clientLayer[id], label);
+            }
+            if (geofencesVisible) addGeofence(id);
+            return true;
+        },
+
+        removeClient: function (id) {
+            if (clientLayer[id]) {
+                map.removeLayer(clientLayer[id]);
+                delete clientLayer[id];
+            }
+            removeGeofence(id);
+            delete clientInfo[id];
+        },
+
+        clearClients: function () {
+            Object.keys(clientLayer).forEach(function (id) {
+                map.removeLayer(clientLayer[id]);
+                delete clientLayer[id];
+            });
+            Object.keys(geofenceCircles).forEach(function (id) {
+                map.removeLayer(geofenceCircles[id]);
+                delete geofenceCircles[id];
+            });
+            clientInfo = {};
+        },
+
+        setGeofencesVisible: function (show) {
+            geofencesVisible = !!show;
+            if (geofencesVisible) {
+                Object.keys(clientInfo).forEach(addGeofence);
+            } else {
+                Object.keys(geofenceCircles).forEach(removeGeofence);
+            }
+        },
+
+        focusClient: function (id) {
+            if (!map) return false;
+            var info = clientInfo[id];
+            if (!info) return false;
+            map.setView([info.lat, info.lng], Math.max(map.getZoom(), 15));
+            return true;
+        },
+
+        focusMarker: function (id) {
+            if (!map) return false;
+            var m = markers[id];
+            if (!m) return false;
+            var ll = m.getLatLng();
+            map.setView([ll.lat, ll.lng], Math.max(map.getZoom(), 15));
+            return true;
         },
 
         setView: function (lat, lng, zoom) {

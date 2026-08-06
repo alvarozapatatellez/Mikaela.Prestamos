@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |-------|-------|
-| **Estado** | **Base Fase D implementada y verificada E2E** (hub SignalR + activas/estadísticas/recorrido + página `/torre-control` con mapa, KPIs y feed). El dashboard completo (recorridos por gestor, filtros, reportes) queda para la Fase 8. |
+| **Estado** | **Base Fase D implementada y verificada E2E** (hub SignalR + activas/estadísticas/recorrido + página `/torre-control` con mapa, KPIs y feed). **Página rediseñada por pestañas de flujo del usuario** (En vivo, Clientes, Histórico, Ruta por día) con filtros por vista, leyenda, labels permanentes y panel lateral contextual. El dashboard completo (recorridos por gestor con tracking continuo, reportes) queda para la Fase 8. |
 | **Módulo** | Cobranza / Supervisión |
 | **Página** | `/torre-control` |
 | **Permisos clave** | `Visitas.ControlTower`, `Visitas.ReadAll` |
@@ -61,6 +61,9 @@ Proporcionar a supervisores y gerentes un dashboard web de supervisión en tiemp
 | GET | `/api/rutasvisita/activas` | Visitas en curso (implementado, `Visitas.ControlTower`) |
 | GET | `/api/rutasvisita/estadisticas` | KPIs de rutas/visitas (implementado) |
 | GET | `/api/rutasvisita/{rutaId}/recorrido` | Recorrido de una ruta (implementado) |
+| GET | `/api/rutasvisita/clientes` | Clientes con ubicación para el mapa (implementado, `Visitas.ControlTower`) |
+| GET | `/api/rutasvisita/visitas?desde=&hasta=&gestorId=` | Histórico de visitas por rango de fechas y gestor para el mapa (implementado, `Visitas.ControlTower`) |
+| GET | `/api/rutasvisita/rutas-dia?fecha=&gestorId=` | Rutas de un día por fecha y gestor con sus visitas con ubicación (implementado, `Visitas.ControlTower`) |
 | GET | `/api/torre-control/token` | Token SignalR + hubUrl para el hub (Web Server, cookie `access_token`) |
 | GET | `/api/visitas/historial` | Historial de visitas (Fase 8) |
 | GET | `/api/visitas/{id}` | Detalle de visita (Fase 8) |
@@ -98,7 +101,12 @@ Eventos implementados en el cliente (`TorreControl.razor`): `VisitaIniciada`, `V
 
 ## 8. UI/UX
 
-- **Web**: layout de dos columnas (mapa grande + panel de alertas/actividades), grids de reportes, filtros en toolbar.
+- **Web**: página `/torre-control` organizada en **pestañas por flujo del usuario**, con un solo mapa compartido (Leaflet, self-hosted en `wwwroot/lib/leaflet`) y panel lateral contextual por vista:
+  - **En vivo**: KPIs (`KpiCard`) + mapa con rutas/visitas activas y feed/alertas en tiempo real (SignalR).
+  - **Clientes**: mapa de la cartera con geocercas (switch para mostrar/ocultar), selector "Centrar en cliente" y lista lateral clickeable con resumen.
+  - **Histórico**: filtros desde/hasta/gestor + botones Aplicar/Limpiar; puntos de visitas por estado (color) y lista lateral clickeable con centrado en el punto.
+  - **Ruta por día**: fecha/gestor + tarjetas de ruta (gestor, visitas totales/con ubicación) con botón "Ver recorrido" (polyline con puntos numerados y estado/resultado de cada visita).
+  - Labels permanentes breves en los puntos (nombre del cliente, o índice en el recorrido) + **popup** con el resumen completo al hacer clic. Leyenda y descripción por pestaña.
 - **MAUI**: la Torre de Control es principalmente web; en MAUI se puede ofrecer una vista reducida de "Mi actividad" o notificaciones push.
 
 ## 9. Consideraciones MAUI
@@ -113,16 +121,20 @@ Eventos implementados en el cliente (`TorreControl.razor`): `VisitaIniciada`, `V
 - [x] Mapa carga clientes y visitas activas (Leaflet + JSInterop). — base Fase D
 - [x] Feed de actividades se actualiza en tiempo real (SignalR). — base Fase D
 - [x] Se generan alertas de geocerca y visitas prolongadas. — base Fase D
-- [ ] Se filtran visitas por gestor, fecha y estado. — Fase 8
+- [x] Se filtran visitas por gestor, fecha y estado. — pestañas Clientes / Histórico / Ruta por día
+- [x] Mapa de clientes con geocercas y centrado por cliente (pestaña Clientes).
+- [x] Recorrido por ruta en el mapa con puntos numerados (pestaña Ruta por día).
+- [x] Labels permanentes + popup con resumen al hacer clic en un punto.
 - [ ] Reportes muestran métricas correctas. — Fase 8
 - [x] Funciona en web (MAUI solo recibe notificaciones; página compartida en `UI.Shared` con token desde SecureStorage). — base Fase D
 
 ## 11. Próximos Pasos / Mejoras
 
 - [x] Base Fase D: hub, endpoints, página `/torre-control` (mapa + KPIs + feed), verificado E2E.
+- [x] Página rediseñada por pestañas (En vivo / Clientes / Histórico / Ruta por día) con endpoints `clientes`, `visitas` y `rutas-dia`, labels permanentes, popups, geocercas y panel lateral contextual.
 - Recorrido del gestor por día en el mapa (polyline por gestor, no solo por ruta).
 - Tracking continuo de gestor (no solo inicio/fin de visita).
-- Filtros por gestor, supervisor, fecha, estado y geocerca.
+- Filtros por supervisor, estado y geocerca (los filtros de gestor/fecha ya existen por pestaña).
 - Reportes de visitas/actividades y exportación Excel/CSV.
 - Geocercas poligonales.
 - Video/foto de evidencia en visita.
