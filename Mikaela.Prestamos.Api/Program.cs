@@ -236,6 +236,12 @@ using (var scope = app.Services.CreateScope())
     if (shouldSeed)
     {
         DbInitializer.Initialize(db);
+
+        // Datos demo del tenant "Prestamos Mikaela" (solo desarrollo).
+        if (environment == "development")
+        {
+            DemoDataSeeder.Seed(db);
+        }
     }
 }
 

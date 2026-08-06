@@ -49,6 +49,14 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence
                 .Where(t => t.TenantId == tenantId)
                 .ToList();
 
+            // SeedCatalogsForTenant ya agregó tipos pendientes de persistir; sin esto
+            // se duplicarían nombres dentro del mismo SaveChanges (ix_tipos_gestion_tenant_id_nombre).
+            foreach (var local in db.TiposGestion.Local.Where(t => t.TenantId == tenantId))
+            {
+                if (existentes.All(t => t.Nombre != local.Nombre))
+                    existentes.Add(local);
+            }
+
             void Asegurar(string nombre, string descripcion, bool activaParaVisita)
             {
                 var item = existentes.FirstOrDefault(t => t.Nombre == nombre);
