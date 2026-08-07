@@ -6,13 +6,21 @@ namespace Mikaela.Prestamos.Core.Domain.Entities
 {
     public class RegistroGestion : TenantEntity
     {
-        public Guid GestionCobranzaId { get; set; }
-        public GestionCobranza GestionCobranza { get; set; } = null!;
+        public Guid? GestionCobranzaId { get; set; }
+        public GestionCobranza? GestionCobranza { get; set; }
+
+        public Guid? GestionClienteId { get; set; }
+        public GestionCliente? GestionCliente { get; set; }
 
         public Guid TipoGestionId { get; set; }
         public TipoGestion TipoGestion { get; set; } = null!;
 
         public DateTime FechaGestion { get; set; }
+
+        /// <summary>
+        /// Momento en que el gestor inició la actividad; permite calcular la duración de cada gestión.
+        /// </summary>
+        public DateTime? FechaInicio { get; set; }
         public string? Resultado { get; set; }
         public string? Notas { get; set; }
         public string? PersonaContacto { get; set; }

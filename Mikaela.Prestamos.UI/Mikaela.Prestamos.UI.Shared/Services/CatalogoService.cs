@@ -17,6 +17,7 @@ namespace Mikaela.Prestamos.UI.Shared.Services
         public Task<List<TipoPrestamoDto>> GetTiposPrestamoAsync() => _api.GetListAsync<TipoPrestamoDto>("catalogos/tipos-prestamo");
         public Task<List<CatalogoItemDto>> GetClasificacionesClienteAsync() => _api.GetListAsync<CatalogoItemDto>("catalogos/clasificaciones-cliente");
         public Task<List<CatalogoItemDto>> GetEstadosGestionCobranzaAsync() => _api.GetListAsync<CatalogoItemDto>("catalogos/estados-gestion-cobranza");
+        public Task<List<CatalogoItemDto>> GetEstadosGestionClienteAsync() => _api.GetListAsync<CatalogoItemDto>("catalogos/estados-gestion-cliente");
         public Task<List<CatalogoItemDto>> GetTiposGestionAsync() => _api.GetListAsync<CatalogoItemDto>("catalogos/tipos-gestion");
         public Task<List<CatalogoItemDto>> GetEstadosAgendaAsync() => _api.GetListAsync<CatalogoItemDto>("catalogos/estados-agenda");
         public Task<List<CatalogoItemDto>> GetTiposVisitaAsync() => _api.GetListAsync<CatalogoItemDto>("catalogos/tipos-visita");

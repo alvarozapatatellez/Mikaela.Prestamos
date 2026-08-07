@@ -42,7 +42,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
 
             return new NotificacionesResumenDto
             {
-                TotalNoLeidas = noLeidas + cuotasProximas.Count,
+                TotalNoLeidas = noLeidas,
                 Notificaciones = notificaciones.Select(MapToDto).ToList(),
                 CuotasProximasMora = cuotasProximas
             };
@@ -51,10 +51,8 @@ namespace Mikaela.Prestamos.Core.Application.Services
         public async Task<int> ContarNoLeidasAsync(CancellationToken cancellationToken = default)
         {
             var userId = _currentUser.UserId;
-            var noLeidas = await _context.Notificaciones
+            return await _context.Notificaciones
                 .CountAsync(n => n.AuthUserId == userId && !n.Leida, cancellationToken);
-            var cuotasProximas = await ObtenerCuotasProximasMoraScopedAsync(cancellationToken);
-            return noLeidas + cuotasProximas.Count;
         }
 
         public async Task<int> GenerarNotificacionesMoraAsync(CancellationToken cancellationToken = default)

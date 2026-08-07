@@ -21,6 +21,27 @@
                        Label="Disponible para seleccionar al completar una visita"
                        Color="Color.Primary"
                        AdornmentIcon="@Icons.Material.Filled.Checklist" />
+            <MudStack Spacing="2">
+                <MudDatePicker @bind-Value="_activaDesde"
+                               Label="Vigente desde (temporada)"
+                               Variant="Variant.Outlined"
+                               HelperText="Opcional: inicio de la temporada de la actividad"
+                               FullWidth="true" />
+                <MudDatePicker @bind-Value="_activaHasta"
+                               Label="Vigente hasta (temporada)"
+                               Variant="Variant.Outlined"
+                               HelperText="Opcional: fin de la temporada de la actividad"
+                               FullWidth="true" />
+            </MudStack>
+            <MudSelect @bind-Value="_tipoAccion"
+                       Label="Acción asociada"
+                       Variant="Variant.Outlined"
+                       HelperText="Si se selecciona, la actividad ejecuta una acción real al registrarse en la visita"
+                       FullWidth="true">
+                <MudSelectItem Value="TipoAccionGestion.Ninguna">Ninguna</MudSelectItem>
+                <MudSelectItem Value="TipoAccionGestion.Desembolso">Desembolso de préstamo</MudSelectItem>
+                <MudSelectItem Value="TipoAccionGestion.SolicitudCredito">Solicitud de crédito</MudSelectItem>
+            </MudSelect>
         </MudForm>
     </DialogContent>
     <DialogActions>
@@ -40,6 +61,9 @@
     private string _nombre = "";
     private string? _descripcion;
     private bool _activaParaVisita = true;
+    private DateTime? _activaDesde;
+    private DateTime? _activaHasta;
+    private TipoAccionGestion _tipoAccion = TipoAccionGestion.Ninguna;
 
     [Parameter] public TipoGestionDto? Item { get; set; }
 
@@ -51,6 +75,9 @@
             _nombre = Item.Nombre;
             _descripcion = Item.Descripcion;
             _activaParaVisita = Item.ActivaParaVisita;
+            _activaDesde = Item.ActivaDesde;
+            _activaHasta = Item.ActivaHasta;
+            _tipoAccion = Item.TipoAccion;
         }
     }
 
@@ -64,7 +91,10 @@
             {
                 Nombre = _nombre,
                 Descripcion = _descripcion,
-                ActivaParaVisita = _activaParaVisita
+                ActivaParaVisita = _activaParaVisita,
+                TipoAccion = _tipoAccion,
+                ActivaDesde = _activaDesde,
+                ActivaHasta = _activaHasta
             }));
         }
         else
@@ -73,7 +103,10 @@
             {
                 Nombre = _nombre,
                 Descripcion = _descripcion,
-                ActivaParaVisita = _activaParaVisita
+                ActivaParaVisita = _activaParaVisita,
+                TipoAccion = _tipoAccion,
+                ActivaDesde = _activaDesde,
+                ActivaHasta = _activaHasta
             }));
         }
     }

@@ -1,6 +1,7 @@
 @page "/cobranza"
 @attribute [Authorize(Policy = "Cobranza.Read")]
 @inject IGestionCobranzaService GestionService
+@inject IGestionClienteService GestionClienteService
 @inject IPrestamoService PrestamoService
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
@@ -173,13 +174,23 @@
     private async Task OpenCreateDialog()
     {
         var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true };
-        var dialog = await DialogService.ShowAsync<GestionCobranzaFormDialog>("Nueva Gestión", options);
+        var dialog = await DialogService.ShowAsync<GestionClienteFormDialog>("Nueva Gestión", options);
         var result = await dialog.Result;
-        if (!result.Canceled && result.Data is CreateGestionCobranzaRequest request)
+        if (!result.Canceled && result.Data is CreateGestionClienteRequest request)
         {
-            await GestionService.CreateAsync(request);
-            Snackbar.Add("Gestión de cobranza creada exitosamente", Severity.Success);
-            await LoadData();
+            try
+            {
+                var created = await GestionClienteService.CreateAsync(request);
+                if (created is not null)
+                {
+                    Snackbar.Add("Gestión creada exitosamente", Severity.Success);
+                    await LoadData();
+                }
+            }
+            catch (InvalidOperationException ex)
+            {
+                Snackbar.Add(ex.Message, Severity.Error);
+            }
         }
     }
 

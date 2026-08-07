@@ -23,6 +23,9 @@ namespace Mikaela.Prestamos.UI.Shared.Services
         public Task<bool> CancelarRutaAsync(Guid id) => _api.PostAsync<bool>($"rutasvisita/{id}/cancelar", new { });
         public Task<AgendaGestionDto?> IniciarVisitaAsync(Guid agendaId, IniciarVisitaRequest request) => _api.PostAsync<AgendaGestionDto>($"rutasvisita/visitas/{agendaId}/iniciar", request);
         public Task<AgendaGestionDto?> CompletarVisitaAsync(Guid agendaId, CompletarVisitaRequest request) => _api.PostAsync<AgendaGestionDto>($"rutasvisita/visitas/{agendaId}/completar", request);
+        public Task<AgendaGestionDto?> RegistrarActividadAsync(Guid agendaId, RegistrarActividadVisitaRequest request) => _api.PostAsync<AgendaGestionDto>($"rutasvisita/visitas/{agendaId}/registrar-actividad", request);
+        public Task<AgendaGestionDto?> MaterializarDesembolsoAsync(Guid agendaId, DesembolsoVisitaRequest request) => _api.PostAsync<AgendaGestionDto>($"rutasvisita/visitas/{agendaId}/desembolso", request);
+        public Task<AgendaGestionDto?> CrearSolicitudCreditoAsync(Guid agendaId, SolicitudCreditoVisitaRequest request) => _api.PostAsync<AgendaGestionDto>($"rutasvisita/visitas/{agendaId}/solicitud-credito", request);
         public Task<bool> ConfirmarVisitaAsync(Guid agendaId) => _api.PostAsync<bool>($"rutasvisita/visitas/{agendaId}/confirmar", new { });
         public Task<PagoResultDto?> RegistrarPagoVisitaAsync(Guid agendaId, CreatePagoRequest request) => _api.PostAsync<PagoResultDto>($"rutasvisita/visitas/{agendaId}/registrar-pago", request);
         public Task<List<RutaCobroSugeridaDto>> ObtenerPendientesCobroAsync(DateOnly fecha) => _api.GetListAsync<RutaCobroSugeridaDto>($"rutasvisita/pendientes-cobro?fecha={fecha:yyyy-MM-dd}");

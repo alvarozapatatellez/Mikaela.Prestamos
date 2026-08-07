@@ -1,7 +1,6 @@
 @using Mikaela.Prestamos.UI.Shared.Models.DTOs
 @using System.Text.Json
 @inject IParametroGeneralService ParametroService
-@inject ICatalogoService CatalogoService
 @inject IJSRuntime JSRuntime
 
 <MudDialog>
@@ -22,21 +21,6 @@
                 }
 
                 <MudText Typo="Typo.body2" Class="text-medium-emphasis mb-n2">
-                    Actividades realizadas durante la visita. Las opciones se administran en la sección de Actividades.
-                </MudText>
-                <MudSelect @bind-SelectedValues="_actividadesSeleccionadas"
-                           Label="Actividades realizadas"
-                           Variant="Variant.Outlined"
-                           MultiSelection="true"
-                           T="CatalogoItemDto"
-                           ToStringFunc="@(a => a?.Nombre ?? "")">
-                    @foreach (var actividad in _actividades)
-                    {
-                        <MudSelectItem T="CatalogoItemDto" Value="actividad">@actividad.Nombre</MudSelectItem>
-                    }
-                </MudSelect>
-
-                <MudText Typo="Typo.body2" Class="text-medium-emphasis mb-n2">
                     Resultado de la visita. Las opciones se configuran en Parámetros del sistema.
                 </MudText>
                 <MudSelect @bind-Value="_model.Resultado"
@@ -54,7 +38,7 @@
                 <MudTextField @bind-Value="_model.PersonaContacto"
                               Label="Persona contacto"
                               Variant="Variant.Outlined"
-                              Placeholder="Ej: Noelia Sandoval (cliente)" />
+                              Placeholder="Ej: Juan Pérez (cliente)" />
 
                 <MudTextField @bind-Value="_model.Notas"
                               Label="Notas de la visita"
@@ -62,7 +46,7 @@
                               Lines="3" />
 
                 <MudText Typo="Typo.body2" Class="text-medium-emphasis mb-n2">
-                    Ubicación GPS al completar la visita (opcional). Use el botón para obtener las coordenadas automáticamente.
+                    Ubicación GPS al completar la visita: @_gpsStatus
                 </MudText>
                 <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center">
                     <MudNumericField @bind-Value="_model.LatitudFin"
@@ -119,24 +103,14 @@
     private MudForm? _form;
     private bool _formValid;
     private List<string> _resultados = new();
-    private List<CatalogoItemDto> _actividades = new();
-    private IReadOnlyCollection<CatalogoItemDto> _actividadesSeleccionadas = new List<CatalogoItemDto>();
     private CompletarVisitaRequest _model = new();
+    private string _gpsStatus = "se captura automáticamente al abrir esta ventana. Puede editarla o usar el botón si lo requiere.";
 
     [Parameter] public AgendaGestionDto? Visita { get; set; }
-    [Parameter] public List<Guid>? ActividadPreseleccionadaIds { get; set; }
 
     protected override async Task OnInitializedAsync()
     {
         _resultados = await CargarResultadosAsync();
-        _actividades = await CargarActividadesAsync();
-
-        if (ActividadPreseleccionadaIds is { Count: > 0 } && _actividades.Count > 0)
-        {
-            _actividadesSeleccionadas = _actividades
-                .Where(a => ActividadPreseleccionadaIds.Contains(a.Id))
-                .ToList();
-        }
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -144,6 +118,7 @@
         if (firstRender)
         {
             _ = _form?.ValidateAsync();
+            await ObtenerUbicacionActual();
         }
     }
 
@@ -154,22 +129,6 @@
             var param = await ParametroService.GetByClaveAsync("RutaCobro.ResultadosVisita");
             if (param is null || string.IsNullOrWhiteSpace(param.Valor)) return new();
             return JsonSerializer.Deserialize<List<string>>(param.Valor) ?? new();
-        }
-        catch
-        {
-            return new();
-        }
-    }
-
-    private async Task<List<CatalogoItemDto>> CargarActividadesAsync()
-    {
-        try
-        {
-            var items = await CatalogoService.GetTiposGestionAsync();
-            return items
-                .Where(x => x.IsActive && x.ActivaParaVisita)
-                .OrderBy(x => x.Nombre)
-                .ToList();
         }
         catch
         {
@@ -196,9 +155,15 @@
             var coords = await JSRuntime.InvokeAsync<GeolocationCoordinates>("window.appInterop.getCurrentPosition");
             _model.LatitudFin = coords.Lat;
             _model.LongitudFin = coords.Lng;
+            _gpsStatus = "capturada automáticamente. Puede editarla o usar el botón para recargarla.";
         }
         catch
         {
+            _gpsStatus = "no se pudo obtener automáticamente. Use el botón para reintentar o ingrese las coordenadas manualmente.";
+        }
+        finally
+        {
+            StateHasChanged();
         }
     }
 
@@ -206,7 +171,6 @@
 
     private void Save()
     {
-        _model.ActividadIds = _actividadesSeleccionadas.Select(a => a.Id).ToList();
         MudDialog.Close(DialogResult.Ok(_model));
     }
 

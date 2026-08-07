@@ -248,6 +248,51 @@ namespace Mikaela.Prestamos.Api.Controllers
         }
 
         [Authorize(Policy = Permissions.Rutas_Manage)]
+        [HttpPost("visitas/{agendaId:guid}/registrar-actividad")]
+        public async Task<IActionResult> RegistrarActividad(Guid agendaId, [FromBody] RegistrarActividadVisitaRequest request, CancellationToken cancellationToken)
+        {
+            try
+            {
+                var agenda = await _rutaService.RegistrarActividadAsync(agendaId, request, _currentUser.UserId, cancellationToken);
+                return Ok(ApiResponse<AgendaGestionDto>.Ok(agenda, "Actividad registrada exitosamente"));
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(ApiResponse.Failure(ex.Message, HttpContext.TraceIdentifier));
+            }
+        }
+
+        [Authorize(Policy = Permissions.Rutas_Manage)]
+        [HttpPost("visitas/{agendaId:guid}/desembolso")]
+        public async Task<IActionResult> MaterializarDesembolso(Guid agendaId, [FromBody] DesembolsoVisitaRequest request, CancellationToken cancellationToken)
+        {
+            try
+            {
+                var agenda = await _rutaService.MaterializarDesembolsoAsync(agendaId, request, _currentUser.UserId, cancellationToken);
+                return Ok(ApiResponse<AgendaGestionDto>.Ok(agenda, "Desembolso entregado exitosamente"));
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(ApiResponse.Failure(ex.Message, HttpContext.TraceIdentifier));
+            }
+        }
+
+        [Authorize(Policy = Permissions.Rutas_Manage)]
+        [HttpPost("visitas/{agendaId:guid}/solicitud-credito")]
+        public async Task<IActionResult> CrearSolicitudCredito(Guid agendaId, [FromBody] SolicitudCreditoVisitaRequest request, CancellationToken cancellationToken)
+        {
+            try
+            {
+                var agenda = await _rutaService.CrearSolicitudCreditoAsync(agendaId, request, _currentUser.UserId, cancellationToken);
+                return Ok(ApiResponse<AgendaGestionDto>.Ok(agenda, "Solicitud de crédito creada exitosamente"));
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(ApiResponse.Failure(ex.Message, HttpContext.TraceIdentifier));
+            }
+        }
+
+        [Authorize(Policy = Permissions.Rutas_Manage)]
         [HttpPost("visitas/{agendaId:guid}/confirmar")]
         public async Task<IActionResult> ConfirmarVisita(Guid agendaId, CancellationToken cancellationToken)
         {

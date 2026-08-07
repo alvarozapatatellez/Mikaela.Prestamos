@@ -9,7 +9,7 @@ using Mikaela.Prestamos.Core.Infrastructure.Persistence;
 
 namespace Mikaela.Prestamos.Api.Controllers
 {
-    [Authorize(Policy = Permissions.Rutas_Manage)]
+    [Authorize(Policy = Permissions.Actividades_Manage)]
     [ApiController]
     [Route("api/[controller]")]
     public class ActividadesController : ControllerBase
@@ -46,6 +46,9 @@ namespace Mikaela.Prestamos.Api.Controllers
             if (string.IsNullOrWhiteSpace(request.Nombre))
                 return BadRequest(ApiResponse.Failure("Debe indicar el nombre de la actividad"));
 
+            if (request.ActivaDesde.HasValue && request.ActivaHasta.HasValue && request.ActivaHasta < request.ActivaDesde)
+                return BadRequest(ApiResponse.Failure("La fecha de fin de temporada no puede ser anterior a la de inicio"));
+
             var exists = await _context.TiposGestion
                 .AnyAsync(c => c.Nombre == request.Nombre, cancellationToken);
             if (exists)
@@ -57,6 +60,9 @@ namespace Mikaela.Prestamos.Api.Controllers
                 Nombre = request.Nombre.Trim(),
                 Descripcion = request.Descripcion,
                 ActivaParaVisita = request.ActivaParaVisita,
+                TipoAccion = request.TipoAccion,
+                ActivaDesde = request.ActivaDesde,
+                ActivaHasta = request.ActivaHasta,
             };
 
             _context.TiposGestion.Add(entity);
@@ -86,6 +92,17 @@ namespace Mikaela.Prestamos.Api.Controllers
                 entity.Descripcion = request.Descripcion;
             if (request.ActivaParaVisita.HasValue)
                 entity.ActivaParaVisita = request.ActivaParaVisita.Value;
+            if (request.IsActive.HasValue)
+                entity.IsActive = request.IsActive.Value;
+            if (request.TipoAccion.HasValue)
+                entity.TipoAccion = request.TipoAccion.Value;
+            if (request.ActivaDesde.HasValue)
+                entity.ActivaDesde = request.ActivaDesde.Value;
+            if (request.ActivaHasta.HasValue)
+                entity.ActivaHasta = request.ActivaHasta.Value;
+
+            if (entity.ActivaDesde.HasValue && entity.ActivaHasta.HasValue && entity.ActivaHasta < entity.ActivaDesde)
+                return BadRequest(ApiResponse.Failure("La fecha de fin de temporada no puede ser anterior a la de inicio"));
 
             entity.UpdatedAt = DateTime.UtcNow;
 
@@ -117,6 +134,9 @@ namespace Mikaela.Prestamos.Api.Controllers
                 Descripcion = entity.Descripcion,
                 IsActive = entity.IsActive,
                 ActivaParaVisita = entity.ActivaParaVisita,
+                TipoAccion = entity.TipoAccion,
+                ActivaDesde = entity.ActivaDesde,
+                ActivaHasta = entity.ActivaHasta,
             };
         }
     }

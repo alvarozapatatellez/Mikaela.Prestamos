@@ -9,5 +9,6 @@ namespace Mikaela.Prestamos.UI.Shared.Models.DTOs
         public string? Simbolo { get; set; }
         public bool IsActive { get; set; }
         public bool ActivaParaVisita { get; set; } = true;
+        public TipoAccionGestion TipoAccion { get; set; }
     }
 }

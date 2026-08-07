@@ -43,6 +43,10 @@ namespace Mikaela.Prestamos.Api.Services
                         var fecha = ahoraLocal.TimeOfDay >= horaGeneracion ? hoy.AddDays(1) : hoy;
                         try
                         {
+                            var cerradas = await generador.CerrarRutasVencidasAsync(tenantId, fecha, "system-rutacobro", stoppingToken);
+                            if (cerradas > 0)
+                                _logger.LogInformation("RutaCobroBackgroundService: {Count} rutas vencidas cerradas para tenant {TenantId}", cerradas, tenantId);
+
                             var rutas = await generador.GenerarAsync(tenantId, fecha, "system-rutacobro", stoppingToken);
                             if (rutas.Count > 0)
                             {

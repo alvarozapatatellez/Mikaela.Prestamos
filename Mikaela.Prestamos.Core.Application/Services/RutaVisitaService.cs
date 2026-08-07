@@ -2,6 +2,7 @@ using Mikaela.Prestamos.Core.Application.DTOs;
 using Mikaela.Prestamos.Core.Application.Helpers;
 using Mikaela.Prestamos.Core.Application.Interfaces;
 using Mikaela.Prestamos.Core.Domain.Catalogos;
+using Mikaela.Prestamos.Core.Domain.Common;
 using Mikaela.Prestamos.Core.Domain.Entities;
 using Mikaela.Prestamos.Core.Infrastructure.Interfaces;
 using Mikaela.Prestamos.Core.Infrastructure.Repository;
@@ -20,6 +21,8 @@ namespace Mikaela.Prestamos.Core.Application.Services
         private readonly IGeocercaService _geocercaService;
         private readonly IRegistroGestionRepository _registroRepo;
         private readonly IVisitaEventoPublisher _eventoPublisher;
+        private readonly IGestionCobranzaRepository _gestionRepo;
+        private readonly ISolicitudCreditoService _solicitudCreditoService;
 
         public RutaVisitaService(
             IRutaVisitaRepository rutaRepo,
@@ -31,7 +34,9 @@ namespace Mikaela.Prestamos.Core.Application.Services
             IUserSupervisionAssignmentRepository supervisorRepo,
             IGeocercaService geocercaService,
             IRegistroGestionRepository registroRepo,
-            IVisitaEventoPublisher eventoPublisher)
+            IVisitaEventoPublisher eventoPublisher,
+            IGestionCobranzaRepository gestionRepo,
+            ISolicitudCreditoService solicitudCreditoService)
         {
             _rutaRepo = rutaRepo;
             _gestorRepo = gestorRepo;
@@ -43,6 +48,8 @@ namespace Mikaela.Prestamos.Core.Application.Services
             _geocercaService = geocercaService;
             _registroRepo = registroRepo;
             _eventoPublisher = eventoPublisher;
+            _gestionRepo = gestionRepo;
+            _solicitudCreditoService = solicitudCreditoService;
         }
 
         public async Task<List<RutaVisitaDto>> GetByGestorAsync(string gestorId, CancellationToken cancellationToken = default)
@@ -239,7 +246,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
             agenda.FechaInicio = DateTime.UtcNow;
             agenda.UbicacionInicio = request.Latitud.ToPoint(request.Longitud);
 
-            var cliente = agenda.GestionCobranza?.Prestamo?.Cliente;
+            var cliente = agenda.GestionCobranza?.Prestamo?.Cliente ?? agenda.GestionCliente?.Cliente;
             var geocerca = await _geocercaService.ValidarAsync(
                 _tenantContext.TenantId ?? throw new InvalidOperationException("TenantId no disponible"),
                 cliente?.Ubicacion,
@@ -277,6 +284,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
 
             var estadoRealizada = await _catalogoLookup.GetByNameAsync<EstadoAgenda>("Realizada", cancellationToken);
             var tipoGestionVisita = await _catalogoLookup.GetByNameAsync<TipoGestion>("Visita", cancellationToken);
+            var estadoGestionClienteAtendida = await _catalogoLookup.GetByNameAsync<EstadoGestionCliente>("Atendida", cancellationToken);
 
             var fechaFin = DateTime.UtcNow;
             var duracionMinutos = agenda.FechaInicio.HasValue
@@ -301,6 +309,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 {
                     TenantId = tenantId,
                     GestionCobranzaId = agenda.GestionCobranzaId,
+                    GestionClienteId = agenda.GestionClienteId,
                     AgendaGestionId = agenda.Id,
                     TipoGestionId = tipoGestionVisita.Id,
                     FechaGestion = fechaFin,
@@ -318,38 +327,11 @@ namespace Mikaela.Prestamos.Core.Application.Services
 
                 agenda.RegistroGestionId = registro.Id;
 
-                if (request.ActividadIds is { Count: > 0 })
+                if (agenda.GestionClienteId.HasValue && agenda.GestionCliente is not null)
                 {
-                    var idsUnicos = request.ActividadIds.Distinct().ToList();
-                    var tiposGestion = await _registroRepo.GetTiposGestionByIdsAsync(idsUnicos, cancellationToken);
-                    if (tiposGestion.Count != idsUnicos.Count)
-                        throw new InvalidOperationException("Una o más actividades seleccionadas no existen");
-
-                    foreach (var tipoGestion in tiposGestion)
-                    {
-                        if (tipoGestion.Id == tipoGestionVisita.Id)
-                            continue;
-
-                        var registroActividad = new RegistroGestion
-                        {
-                            TenantId = tenantId,
-                            GestionCobranzaId = agenda.GestionCobranzaId,
-                            AgendaGestionId = agenda.Id,
-                            TipoGestionId = tipoGestion.Id,
-                            FechaGestion = fechaFin,
-                            Resultado = request.Resultado,
-                            Notas = request.Notas,
-                            PersonaContacto = request.PersonaContacto,
-                            FirmaBase64 = request.FirmaBase64,
-                            EvidenciaFotografica = request.EvidenciaFotografica,
-                            Ubicacion = request.LatitudFin.ToPoint(request.LongitudFin),
-                            PagoId = agenda.PagoId,
-                        };
-
-                        await _registroRepo.AddAsync(registroActividad, cancellationToken);
-                    }
-
-                    await _unitOfWork.SaveChangesAsync(cancellationToken);
+                    agenda.GestionCliente.EstadoId = estadoGestionClienteAtendida.Id;
+                    agenda.GestionCliente.FechaEjecucion = fechaFin;
+                    agenda.GestionCliente.UpdatedAt = fechaFin;
                 }
 
                 _rutaRepo.Update(ruta);
@@ -366,6 +348,199 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 await _unitOfWork.RollbackAsync(transaction, cancellationToken);
                 throw;
             }
+        }
+
+        public async Task<AgendaGestionDto> RegistrarActividadAsync(Guid agendaId, RegistrarActividadVisitaRequest request, string userId, CancellationToken cancellationToken = default)
+        {
+            var ruta = await FindRutaByAgendaIdAsync(agendaId, cancellationToken);
+            var agenda = ruta.Visitas.First(v => v.Id == agendaId);
+            ValidarVisitaEnCurso(agenda);
+
+            var tipoGestion = await _catalogoLookup.GetByIdAsync<TipoGestion>(request.TipoGestionId, cancellationToken)
+                ?? throw new InvalidOperationException("Tipo de gestión no encontrado");
+
+            if (tipoGestion.TipoAccion != TipoAccionGestion.Ninguna)
+                throw new InvalidOperationException($"La actividad '{tipoGestion.Nombre}' tiene una acción asociada y debe registrarse desde su propio botón.");
+
+            var tenantId = _tenantContext.TenantId ?? throw new InvalidOperationException("TenantId no disponible");
+            var fecha = DateTime.UtcNow;
+
+            var registro = new RegistroGestion
+            {
+                TenantId = tenantId,
+                GestionCobranzaId = agenda.GestionCobranzaId,
+                GestionClienteId = agenda.GestionClienteId,
+                AgendaGestionId = agenda.Id,
+                TipoGestionId = tipoGestion.Id,
+                FechaGestion = fecha,
+                FechaInicio = request.FechaInicio,
+                Resultado = request.Resultado,
+                Notas = request.Notas,
+                PersonaContacto = request.PersonaContacto,
+                FirmaBase64 = request.FirmaBase64,
+                EvidenciaFotografica = request.EvidenciaFotografica,
+                Ubicacion = request.Latitud.ToPoint(request.Longitud),
+                PagoId = agenda.PagoId,
+                CreatedBy = userId,
+            };
+
+            await _registroRepo.AddAsync(registro, cancellationToken);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+            return MapToAgendaDto(agenda);
+        }
+
+        public async Task<AgendaGestionDto> MaterializarDesembolsoAsync(Guid agendaId, DesembolsoVisitaRequest request, string userId, CancellationToken cancellationToken = default)
+        {
+            var ruta = await FindRutaByAgendaIdAsync(agendaId, cancellationToken);
+            var agenda = ruta.Visitas.First(v => v.Id == agendaId);
+            ValidarVisitaEnCurso(agenda);
+
+            GestionCobranza gestion;
+            if (agenda.GestionCobranzaId.HasValue)
+            {
+                gestion = await _gestionRepo.GetWithDetailsAsync(agenda.GestionCobranzaId.Value, cancellationToken)
+                    ?? throw new InvalidOperationException("Gestión de cobranza no encontrada");
+            }
+            else
+            {
+                gestion = agenda.GestionCliente?.Prestamo?.GestionCobranza
+                    ?? throw new InvalidOperationException("La visita no tiene gestión de cobranza asociada");
+            }
+
+            if (gestion.Estado?.Nombre != "PendienteDesembolso")
+                throw new InvalidOperationException("El préstamo no está pendiente de desembolso");
+
+            var registrosPrevios = await _registroRepo.GetByGestionCobranzaAsync(gestion.Id, cancellationToken);
+            if (registrosPrevios.Any(r => r.TipoGestion?.Nombre == "Desembolso" && r.Resultado != "Pendiente"))
+                throw new InvalidOperationException("El desembolso ya fue entregado");
+
+            var tipoDesembolso = await _catalogoLookup.GetByNameAsync<TipoGestion>("Desembolso", cancellationToken);
+            var estadoAlDia = await _catalogoLookup.GetByNameAsync<EstadoGestionCobranza>("AlDía", cancellationToken);
+            var estadoGestionClienteAtendida = await _catalogoLookup.GetByNameAsync<EstadoGestionCliente>("Atendida", cancellationToken);
+
+            var tenantId = _tenantContext.TenantId ?? throw new InvalidOperationException("TenantId no disponible");
+            var fecha = DateTime.UtcNow;
+
+            var registro = new RegistroGestion
+            {
+                TenantId = tenantId,
+                GestionCobranzaId = gestion.Id,
+                GestionClienteId = agenda.GestionClienteId,
+                AgendaGestionId = agenda.Id,
+                TipoGestionId = tipoDesembolso.Id,
+                FechaGestion = fecha,
+                FechaInicio = request.FechaInicio,
+                Resultado = string.IsNullOrWhiteSpace(request.Resultado) ? "Entregado" : request.Resultado,
+                Notas = request.Notas,
+                PersonaContacto = request.PersonaContacto,
+                FirmaBase64 = request.FirmaBase64,
+                EvidenciaFotografica = request.EvidenciaFotografica,
+                Ubicacion = request.Latitud.ToPoint(request.Longitud),
+                PagoId = agenda.PagoId,
+                CreatedBy = userId,
+            };
+
+            await _registroRepo.AddAsync(registro, cancellationToken);
+
+            gestion.EstadoId = estadoAlDia.Id;
+            gestion.UpdatedAt = fecha;
+            gestion.UpdatedBy = userId;
+
+            if (agenda.GestionClienteId.HasValue && agenda.GestionCliente is not null)
+            {
+                agenda.GestionCliente.EstadoId = estadoGestionClienteAtendida.Id;
+                agenda.GestionCliente.FechaEjecucion = fecha;
+                agenda.GestionCliente.UpdatedAt = fecha;
+            }
+
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+            return MapToAgendaDto(agenda);
+        }
+
+        public async Task<AgendaGestionDto> CrearSolicitudCreditoAsync(Guid agendaId, SolicitudCreditoVisitaRequest request, string userId, CancellationToken cancellationToken = default)
+        {
+            var ruta = await FindRutaByAgendaIdAsync(agendaId, cancellationToken);
+            var agenda = ruta.Visitas.First(v => v.Id == agendaId);
+            ValidarVisitaEnCurso(agenda);
+
+            GestionCobranza gestion;
+            if (agenda.GestionCobranzaId.HasValue)
+            {
+                gestion = await _gestionRepo.GetWithDetailsAsync(agenda.GestionCobranzaId.Value, cancellationToken)
+                    ?? throw new InvalidOperationException("Gestión de cobranza no encontrada");
+            }
+            else
+            {
+                gestion = agenda.GestionCliente?.Prestamo?.GestionCobranza
+                    ?? throw new InvalidOperationException("La visita no tiene gestión de cobranza asociada");
+            }
+
+            var prestamo = gestion.Prestamo;
+            var cliente = prestamo?.Cliente;
+            if (cliente is null)
+                throw new InvalidOperationException("No se puede crear la solicitud: la visita no tiene cliente asociado");
+
+            if (request.MontoSolicitado <= 0)
+                throw new InvalidOperationException("Debe indicar el monto solicitado");
+            if (request.Plazo <= 0)
+                throw new InvalidOperationException("Debe indicar el plazo de la solicitud");
+            if (prestamo is null)
+                throw new InvalidOperationException("No se puede crear la solicitud: la visita no tiene préstamo asociado");
+            if (!prestamo.TipoCuotaId.HasValue)
+                throw new InvalidOperationException("No se puede crear la solicitud: el préstamo no tiene tipo de cuota asociado");
+
+            var tipoSolicitud = await _catalogoLookup.GetByNameAsync<TipoGestion>("Solicitud de Crédito", cancellationToken);
+
+            var solicitud = await _solicitudCreditoService.CreateAsync(new CreateSolicitudCreditoRequest
+            {
+                TipoOperacion = string.IsNullOrWhiteSpace(request.TipoOperacion) ? SolicitudCreditoTipoOperacion.Nuevo : request.TipoOperacion,
+                ClienteId = cliente.Id,
+                PrestamoId = prestamo.Id,
+                NombreSolicitante = cliente.NombreCompleto,
+                TipoDocumentoId = cliente.TipoDocumentoId,
+                NumeroDocumento = cliente.NumeroDocumento,
+                Direccion = cliente.Direccion,
+                Telefono = cliente.Telefono,
+                Email = cliente.Email,
+                MontoSolicitado = request.MontoSolicitado,
+                Plazo = request.Plazo,
+                TasaInteres = request.TasaInteres,
+                TipoCuotaId = prestamo.TipoCuotaId.Value,
+                MonedaId = prestamo.MonedaId,
+                TipoPrestamoId = prestamo.TipoPrestamoId,
+                GestorId = userId,
+                FirmaBase64 = request.FirmaBase64,
+            }, userId, cancellationToken);
+
+            var tenantId = _tenantContext.TenantId ?? throw new InvalidOperationException("TenantId no disponible");
+            var fecha = DateTime.UtcNow;
+
+            var registro = new RegistroGestion
+            {
+                TenantId = tenantId,
+                GestionCobranzaId = gestion.Id,
+                GestionClienteId = agenda.GestionClienteId,
+                AgendaGestionId = agenda.Id,
+                TipoGestionId = tipoSolicitud.Id,
+                FechaGestion = fecha,
+                FechaInicio = request.FechaInicio,
+                Resultado = "Borrador",
+                Notas = string.IsNullOrWhiteSpace(request.Notas)
+                    ? $"Solicitud {solicitud.CodigoSolicitud} creada por monto {request.MontoSolicitado:N2}"
+                    : request.Notas,
+                PersonaContacto = request.PersonaContacto,
+                FirmaBase64 = request.FirmaBase64,
+                Ubicacion = request.Latitud.ToPoint(request.Longitud),
+                PagoId = agenda.PagoId,
+                CreatedBy = userId,
+            };
+
+            await _registroRepo.AddAsync(registro, cancellationToken);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+            return MapToAgendaDto(agenda);
         }
 
         public async Task<bool> ConfirmarVisitaAsync(Guid agendaId, CancellationToken cancellationToken = default)
@@ -385,7 +560,9 @@ namespace Mikaela.Prestamos.Core.Application.Services
         {
             var tenantId = _tenantContext.TenantId ?? throw new InvalidOperationException("TenantId no disponible");
             var gestorNombre = await ObtenerGestorNombreAsync(ruta.GestorId, cancellationToken);
-            var clienteNombre = agenda.GestionCobranza?.Prestamo?.Cliente?.NombreCompleto ?? string.Empty;
+            var clienteNombre = agenda.GestionCobranza?.Prestamo?.Cliente?.NombreCompleto
+                ?? agenda.GestionCliente?.Cliente?.NombreCompleto
+                ?? string.Empty;
 
             var visita = new VisitaActivaDto
             {
@@ -394,11 +571,13 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 NombreRuta = ruta.Nombre ?? string.Empty,
                 GestorId = ruta.GestorId,
                 GestorNombre = gestorNombre,
-                ClienteId = agenda.GestionCobranza?.Prestamo?.ClienteId,
+                ClienteId = agenda.GestionCobranza?.Prestamo?.ClienteId ?? agenda.GestionCliente?.ClienteId,
                 ClienteNombre = clienteNombre,
-                PrestamoCodigo = agenda.GestionCobranza?.Prestamo?.Codigo,
-                Direccion = agenda.GestionCobranza?.Prestamo?.Cliente?.Direccion ?? agenda.DireccionVisita,
-                Telefono = agenda.GestionCobranza?.Prestamo?.Cliente?.Telefono,
+                PrestamoCodigo = agenda.GestionCobranza?.Prestamo?.Codigo ?? agenda.GestionCliente?.Prestamo?.Codigo,
+                Direccion = agenda.GestionCobranza?.Prestamo?.Cliente?.Direccion
+                    ?? agenda.GestionCliente?.Cliente?.Direccion
+                    ?? agenda.DireccionVisita,
+                Telefono = agenda.GestionCobranza?.Prestamo?.Cliente?.Telefono ?? agenda.GestionCliente?.Cliente?.Telefono,
                 Latitud = agenda.UbicacionInicio.GetLatitud(),
                 Longitud = agenda.UbicacionInicio.GetLongitud(),
                 FechaProgramada = agenda.FechaProgramada,
@@ -439,8 +618,10 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 RutaId = ruta.Id,
                 GestorId = ruta.GestorId,
                 GestorNombre = await ObtenerGestorNombreAsync(ruta.GestorId, cancellationToken),
-                ClienteNombre = agenda.GestionCobranza?.Prestamo?.Cliente?.NombreCompleto ?? string.Empty,
-                PrestamoCodigo = agenda.GestionCobranza?.Prestamo?.Codigo,
+                ClienteNombre = agenda.GestionCobranza?.Prestamo?.Cliente?.NombreCompleto
+                    ?? agenda.GestionCliente?.Cliente?.NombreCompleto
+                    ?? string.Empty,
+                PrestamoCodigo = agenda.GestionCobranza?.Prestamo?.Codigo ?? agenda.GestionCliente?.Prestamo?.Codigo,
                 FechaInicio = agenda.FechaInicio ?? agenda.FechaFin ?? DateTime.UtcNow,
                 FechaFin = agenda.FechaFin ?? DateTime.UtcNow,
                 DuracionMinutos = agenda.FechaInicio.HasValue && agenda.FechaFin.HasValue
@@ -499,6 +680,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
             {
                 Id = a.Id,
                 GestionCobranzaId = a.GestionCobranzaId,
+                GestionClienteId = a.GestionClienteId,
                 RutaVisitaId = a.RutaVisitaId,
                 GestorId = a.GestorId,
                 FechaProgramada = a.FechaProgramada,
@@ -527,11 +709,48 @@ namespace Mikaela.Prestamos.Core.Application.Services
                     : null,
                 RegistroGestionId = a.RegistroGestionId,
                 PagoId = a.PagoId,
-                PrestamoId = a.GestionCobranza?.PrestamoId,
-                ClienteNombre = a.GestionCobranza?.Prestamo?.Cliente?.NombreCompleto,
-                DireccionCliente = a.GestionCobranza?.Prestamo?.Cliente?.Direccion,
-                TelefonoCliente = a.GestionCobranza?.Prestamo?.Cliente?.Telefono,
+                PrestamoId = a.GestionCobranza?.PrestamoId ?? a.GestionCliente?.PrestamoId,
+                GestionEstadoNombre = a.GestionCobranza?.Estado?.Nombre
+                    ?? a.GestionCliente?.Prestamo?.GestionCobranza?.Estado?.Nombre,
+                ClienteNombre = a.GestionCobranza?.Prestamo?.Cliente?.NombreCompleto
+                    ?? a.GestionCliente?.Cliente?.NombreCompleto,
+                DireccionCliente = a.GestionCobranza?.Prestamo?.Cliente?.Direccion
+                    ?? a.GestionCliente?.Cliente?.Direccion,
+                TelefonoCliente = a.GestionCobranza?.Prestamo?.Cliente?.Telefono
+                    ?? a.GestionCliente?.Cliente?.Telefono,
+                Registros = a.Registros?.Select(MapRegistroDto).ToList(),
             };
+        }
+
+        private static RegistroGestionDto MapRegistroDto(RegistroGestion r)
+        {
+            return new RegistroGestionDto
+            {
+                Id = r.Id,
+                GestionCobranzaId = r.GestionCobranzaId,
+                GestionClienteId = r.GestionClienteId,
+                TipoGestionId = r.TipoGestionId,
+                TipoGestionNombre = r.TipoGestion?.Nombre ?? string.Empty,
+                FechaGestion = r.FechaGestion,
+                FechaInicio = r.FechaInicio,
+                DuracionMinutos = r.FechaInicio.HasValue
+                    ? Math.Round((r.FechaGestion - r.FechaInicio.Value).TotalMinutes, 1)
+                    : null,
+                Resultado = r.Resultado,
+                Notas = r.Notas,
+                PersonaContacto = r.PersonaContacto,
+                FirmaBase64 = r.FirmaBase64,
+                EvidenciaFotografica = r.EvidenciaFotografica,
+                Latitud = r.Ubicacion.GetLatitud(),
+                Longitud = r.Ubicacion.GetLongitud(),
+                CreatedAt = r.CreatedAt,
+            };
+        }
+
+        private static void ValidarVisitaEnCurso(AgendaGestion agenda)
+        {
+            if (agenda.EstadoAgenda?.Nombre != "EnCurso")
+                throw new InvalidOperationException("Solo se pueden registrar actividades en visitas en curso");
         }
     }
 }

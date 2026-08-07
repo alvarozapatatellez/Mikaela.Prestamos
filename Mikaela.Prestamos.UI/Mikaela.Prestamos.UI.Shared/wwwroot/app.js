@@ -215,6 +215,8 @@ window.appInterop = {
 
 window.torreMap = (function () {
     var map = null;
+    var layerControl = null;
+    var baseLayers = {};
     var markers = {};
     var routeLayer = null;
     var clientLayer = {};
@@ -224,6 +226,42 @@ window.torreMap = (function () {
 
     function hasLeaflet() {
         return typeof L !== 'undefined' && typeof L.map === 'function';
+    }
+
+    function createBaseLayers() {
+        var standard = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+            maxZoom: 19
+        });
+        var satellite = L.layerGroup([
+            L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+                maxZoom: 19
+            }),
+            L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', {
+                maxZoom: 19
+            })
+        ]);
+        return {
+            layers: {
+                'Estándar (Google)': standard,
+                'Satélite': satellite
+            },
+            default: standard
+        };
+    }
+
+    function pinIcon(color, size) {
+        size = size || 34;
+        var fill = color || '#1976d2';
+        var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + size + '" height="' + size + '" viewBox="0 0 24 24" style="filter: drop-shadow(0 1px 2px rgba(0,0,0,.4));">' +
+            '<path d="M12 1.5C7.6 1.5 4 5.1 4 9.5c0 5.4 7.4 13 8 13s8-7.6 8-13c0-4.4-3.6-8-8-8z" fill="' + fill + '" stroke="#ffffff" stroke-width="1.4"/>' +
+            '<circle cx="12" cy="9.5" r="3" fill="#ffffff"/></svg>';
+        return L.divIcon({
+            html: svg,
+            className: 'torre-map-pin',
+            iconSize: [size, size],
+            iconAnchor: [size / 2, size],
+            popupAnchor: [0, -size + 4]
+        });
     }
 
     function addGeofence(id) {
@@ -252,7 +290,7 @@ window.torreMap = (function () {
         layer.bindTooltip(label, {
             permanent: true,
             direction: 'top',
-            offset: [0, -6],
+            offset: [0, -8],
             opacity: 1,
             className: 'torre-map-label'
         });
@@ -270,6 +308,10 @@ window.torreMap = (function () {
                 return false;
             }
             if (map) {
+                if (layerControl) {
+                    map.removeControl(layerControl);
+                    layerControl = null;
+                }
                 map.remove();
                 map = null;
                 markers = {};
@@ -279,11 +321,10 @@ window.torreMap = (function () {
                 geofenceCircles = {};
                 geofencesVisible = false;
             }
-            map = L.map(elementId).setView([12.11499, -86.23617], 12);
-            L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
-                attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/">CARTO</a>',
-                maxZoom: 19
-            }).addTo(map);
+            map = L.map(elementId, { attributionControl: false }).setView([12.11499, -86.23617], 12);
+            baseLayers = createBaseLayers();
+            baseLayers.default.addTo(map);
+            layerControl = L.control.layers(baseLayers.layers).addTo(map);
             return true;
         },
 
@@ -293,12 +334,9 @@ window.torreMap = (function () {
                 markers[id].setLatLng([lat, lng]);
                 if (title) markers[id].setPopupContent(title);
             } else {
-                markers[id] = L.circleMarker([lat, lng], {
-                    radius: 9,
-                    color: '#ffffff',
-                    weight: 2,
-                    fillColor: color || '#1976d2',
-                    fillOpacity: 0.95
+                markers[id] = L.marker([lat, lng], {
+                    icon: pinIcon(color || '#1976d2', 34),
+                    riseOnHover: true
                 }).addTo(map);
                 if (title) markers[id].bindPopup(title);
                 bindLabel(markers[id], label);
@@ -367,9 +405,11 @@ window.torreMap = (function () {
 
         fitToMarkers: function () {
             if (!map) return;
-            var ids = Object.keys(markers);
-            if (ids.length === 0) return;
-            var group = L.featureGroup(Object.keys(markers).map(function (id) { return markers[id]; }));
+            var all = [];
+            Object.keys(markers).forEach(function (id) { all.push(markers[id]); });
+            Object.keys(clientLayer).forEach(function (id) { all.push(clientLayer[id]); });
+            if (all.length === 0) return;
+            var group = L.featureGroup(all);
             map.fitBounds(group.getBounds(), { padding: [30, 30] });
         },
 
@@ -380,12 +420,9 @@ window.torreMap = (function () {
                 clientLayer[id].setLatLng([lat, lng]);
                 if (title) clientLayer[id].setPopupContent(title);
             } else {
-                clientLayer[id] = L.circleMarker([lat, lng], {
-                    radius: 6,
-                    color: '#ffffff',
-                    weight: 1,
-                    fillColor: color || '#7b1fa2',
-                    fillOpacity: 0.9
+                clientLayer[id] = L.marker([lat, lng], {
+                    icon: pinIcon(color || '#7b1fa2', 28),
+                    riseOnHover: true
                 }).addTo(map);
                 if (title) clientLayer[id].bindPopup(title);
                 bindLabel(clientLayer[id], label);

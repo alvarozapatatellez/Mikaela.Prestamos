@@ -156,7 +156,7 @@ Este directorio contiene los casos de uso, roadmaps y decisiones técnicas del p
 
 | # | Tarea | Documento | Estado |
 |---|-------|-----------|--------|
-| 11.1 | Resolver problema de cookie grande (access_token JWT ~5KB) | — | 📋 |
+| 11.1 | Resolver problema de cookie grande (access_token JWT ~5KB) | — | ✅ |
 
 ---
 
@@ -169,11 +169,11 @@ FASE 3  ✅  Vencimiento + Notificaciones + Tasas por Clasificación
 FASE 4  ✅  Pruebas web (flujo parcial: solicitud→aprobación→desembolso OK)
 FASE 5  ✅  Gestión de Cartera (post-aprobación) + Refinanciación + Plantillas (sin PDF)
 FASE 6  ✅  Pagos UI (registro, recibo, anulación, historial y fixes de cierre) → siguiente: FASE 7
-FASE 7  🚀  Rutas de Cobro Dinámicas: Fases A ✅, B ✅, C ✅, C.2 ✅ y D ✅ (visitas con geocerca/duración/RegistroGestion + generador automático + pago en visita + flujo guiado móvil-first + Torre de Control por pestañas con hub SignalR y página /torre-control) → Fase E (MAUI offline)
+FASE 7  🚀  Rutas de Cobro Dinámicas: Fases A ✅, B ✅, C ✅, C.2 ✅ y D ✅ (visitas con geocerca/duración/RegistroGestion + generador automático — ahora incluye todo lo atrasado, auto-crea GestionCobranza en EnMora, agrega a rutas existentes y cierra rutas viejas diariamente + pago en visita + flujo guiado móvil-first + Torre de Control por pestañas con hub SignalR y página /torre-control) → Fase E (MAUI offline)
 FASE 8  🚀  Torre de Control (dashboard completo; base Fase D ya en producción)
 FASE 9  🚀  MAUI Offline-First
 FASE 10 📋  Plantillas PDF / Recibo / Solicitud / imágenes
-FASE 11 📋  Cookie fix (optimización)
+FASE 11 ✅  Cookie fix: access_token JWT (~5KB) movido de cookie a memoria server-side (MemoryCache keyed por usuario); refresh_token (~88B) queda en cookie.
 ```
 
 > **Regla:** Completar una fase antes de pasar a la siguiente. Cada fase puede tener tareas paralelas dentro de ella, pero no mezclar fases.

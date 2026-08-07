@@ -1,9 +1,11 @@
 using System.Net.Http.Headers;
+using System.Security.Claims;
 using System.Text;
 using System.Text.Json;
 using Merakodesoft.Auth.Contracts.DTOs;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Mikaela.Prestamos.UI.Web.Services;
 
 namespace Mikaela.Prestamos.UI.Web.Controllers
 {
@@ -13,11 +15,13 @@ namespace Mikaela.Prestamos.UI.Web.Controllers
     public class ProxyController : ControllerBase
     {
         private readonly IHttpClientFactory _httpClientFactory;
+        private readonly ServerAccessTokenStore _accessTokenStore;
         private static readonly JsonSerializerOptions _jsonOptions = new() { PropertyNameCaseInsensitive = true };
 
-        public ProxyController(IHttpClientFactory httpClientFactory)
+        public ProxyController(IHttpClientFactory httpClientFactory, ServerAccessTokenStore accessTokenStore)
         {
             _httpClientFactory = httpClientFactory;
+            _accessTokenStore = accessTokenStore;
         }
 
         [HttpGet("{**path}")]
@@ -71,7 +75,8 @@ namespace Mikaela.Prestamos.UI.Web.Controllers
         private async Task<HttpResponseMessage> SendWithRefreshAsync(HttpRequestMessage request)
         {
             var client = _httpClientFactory.CreateClient("PrestamosApi");
-            var accessToken = Request.Cookies["access_token"];
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            var accessToken = string.IsNullOrEmpty(userId) ? null : _accessTokenStore.Get(userId);
             if (!string.IsNullOrEmpty(accessToken))
                 client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
 
@@ -84,6 +89,8 @@ namespace Mikaela.Prestamos.UI.Web.Controllers
             var refreshed = await TryRefreshAsync();
             if (!refreshed)
             {
+                if (!string.IsNullOrEmpty(userId))
+                    _accessTokenStore.Remove(userId);
                 Response.Cookies.Delete("access_token");
                 Response.Cookies.Delete("refresh_token");
                 return response;
@@ -91,7 +98,7 @@ namespace Mikaela.Prestamos.UI.Web.Controllers
 
             // Retry original request with new token
             var retryRequest = CloneRequest(request);
-            var newAccessToken = Request.Cookies["access_token"];
+            var newAccessToken = string.IsNullOrEmpty(userId) ? null : _accessTokenStore.Get(userId);
             client.DefaultRequestHeaders.Authorization = null;
             if (!string.IsNullOrEmpty(newAccessToken))
                 client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", newAccessToken);
@@ -117,13 +124,9 @@ namespace Mikaela.Prestamos.UI.Web.Controllers
                     return false;
 
                 var data = wrapper.Data;
-                Response.Cookies.Append("access_token", data.AccessToken, new CookieOptions
-                {
-                    HttpOnly = true,
-                    Secure = Request.IsHttps,
-                    SameSite = SameSiteMode.Lax,
-                    Expires = data.ExpiresAt
-                });
+                var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+                if (!string.IsNullOrEmpty(userId))
+                    _accessTokenStore.Set(userId, data.AccessToken, data.ExpiresAt);
 
                 Response.Cookies.Append("refresh_token", data.RefreshToken, new CookieOptions
                 {

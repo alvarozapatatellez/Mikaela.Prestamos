@@ -87,9 +87,9 @@ Gestionar el ciclo de vida completo del préstamo después de la aprobación: de
 - `AgendaGestion` es el punto de enlace entre `GestionCobranza` y `RutaVisita`.
 - `AgendaGestion.GestionCobranzaId` vincula la visita a una gestión de cobranza (cliente/préstamo).
 - `AgendaGestion.RutaVisitaId` vincula la visita a una ruta de visita específica.
-- **Al aprobar una solicitud** se crea una `AgendaGestion` para la fecha de desembolso, pero **queda sin `RutaVisitaId`** (es una agenda suelta que espera ser incluida en una ruta manual).
+- **Al aprobar una solicitud** se crea una `AgendaGestion` para la fecha de desembolso, pero **queda sin `RutaVisitaId`** (es una agenda suelta que espera ser incluida en una ruta manual o automática).
 - **Al crear una ruta** (`/rutas`) el supervisor selecciona gestiones de cobranza y el sistema genera `AgendaGestion` con `RutaVisitaId` asignado.
-- **Gap actual**: no hay generación automática de agendas ni rutas de cobro cuando una cuota vence o la gestión pasa a `EnMora`.
+- **Generación automática de rutas de cobro:** cuando una cuota vence o está atrasada, el `RutaCobroBackgroundService` (nocturno) y el botón "Generar Rutas de Cobro" crean/agregan visitas de cobro a las rutas del gestor. Si un préstamo con cuotas atrasadas no tiene `GestionCobranza`, el generador la crea automáticamente en estado `EnMora`.
 
 ## 6. Reglas de Negocio
 
@@ -115,7 +115,7 @@ Los "cobros" no son una entidad aparte: **surgen del `PlanPago` generado al apro
 - Cada `Cuota` representa un cobro programado.
 - El cliente paga a través de `PagoService` (`/api/pagos`), que distribuye el monto entre cuotas `Pendiente`, `Vencida` o `Parcial`.
 - `MoraBackgroundService` revisa periódicamente las cuotas vencidas y cambia el préstamo y la gestión a `EnMora`.
-- **Gap actual**: el sistema no genera automáticamente visitas/agendas de cobro a partir de las cuotas próximas a vencer o vencidas. Las rutas de cobro se crean manualmente en `/rutas`.
+- `RutaCobroBackgroundService` y el botón "Generar Rutas de Cobro" generan/agregan automáticamente visitas de cobro a partir de cuotas `Pendiente`/`Vencida` con fecha de vencimiento menor o igual a la fecha objetivo, incluyendo todo lo atrasado.
 
 ## 7. API Endpoints
 
@@ -152,10 +152,13 @@ Los "cobros" no son una entidad aparte: **surgen del `PlanPago` generado al apro
   - Nuevo Registro (solo si no está Cancelado/Castigado).
   - Ver Gestiones (siempre).
 
-### Diálogo: Nueva Gestión (`GestionCobranzaFormDialog`)
-- Buscador de préstamo filtrado (solo préstamos sin gestión de cobranza asociada + sin estado Cancelado/Castigado).
-- Selector de gestor con búsqueda.
-- Selector de estado con chips (opcional, default "PendienteDesembolso").
+### Diálogo: Nueva Gestión (`GestionClienteFormDialog`)
+- Selector de cliente (carga sus préstamos y dirección).
+- Selector de préstamo opcional (clearable).
+- Selector de tipo de gestión (catálogo).
+- Selector de estado con chips (opcional, default "Pendiente").
+- Selector de gestor.
+- Fecha programada (default hoy), prioridad numérica 1–5 (default 3).
 - Notas (textarea opcional).
 - Validación en `OnAfterRenderAsync`.
 

@@ -136,6 +136,9 @@
     [Parameter]
     public EventCallback OnClose { get; set; }
 
+    [Parameter]
+    public EventCallback OnChanged { get; set; }
+
     private NotificacionesResumenDto? _resumen;
     private bool _loading = true;
     private System.Threading.Timer? _timer;
@@ -178,6 +181,8 @@
     {
         await NotificacionService.MarcarTodasComoLeidasAsync();
         await CargarAsync();
+        await OnChanged.InvokeAsync();
+        await Cerrar();
     }
 
     private async Task MarcarLeida(NotificacionDto notificacion)
@@ -189,6 +194,7 @@
             if (_resumen is not null && _resumen.TotalNoLeidas > 0)
                 _resumen.TotalNoLeidas--;
             StateHasChanged();
+            await OnChanged.InvokeAsync();
         }
     }
 

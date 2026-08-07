@@ -1,0 +1,146 @@
+@using Mikaela.Prestamos.UI.Shared.Models.DTOs
+@inject IJSRuntime JSRuntime
+
+<MudDialog>
+    <TitleContent>
+        <MudText Typo="Typo.h5">Solicitud de Crédito</MudText>
+    </TitleContent>
+    <DialogContent>
+        <MudForm @ref="_form" @bind-IsValid="_formValid">
+            <MudStack Spacing="3">
+                <MudPaper Elevation="0" Class="pa-3 mud-theme-primary" Style="border-radius:8px;">
+                    <MudText Typo="Typo.body2">
+                        <strong>Cliente:</strong> @Visita.ClienteNombre
+                    </MudText>
+                    @if (FechaInicio.HasValue)
+                    {
+                        <MudText Typo="Typo.body2" Class="text-medium-emphasis">
+                            <strong>Inicio de la actividad:</strong> @FechaInicio.Value.ToLocalTime().ToString("HH:mm")
+                        </MudText>
+                    }
+                    <MudText Typo="Typo.body2" Class="text-medium-emphasis">
+                        Se creará una solicitud de crédito en estado <strong>Borrador</strong> para el cliente.
+                    </MudText>
+                </MudPaper>
+
+                <MudNumericField @bind-Value="_model.MontoSolicitado"
+                                 T="decimal"
+                                 Label="Monto solicitado *"
+                                 Variant="Variant.Outlined"
+                                 Currency="C$"
+                                 Required="true"
+                                 RequiredError="Indique el monto solicitado"
+                                 Min="0.01m"
+                                 Format="N2" />
+
+                <MudNumericField @bind-Value="_model.Plazo"
+                                 T="int"
+                                 Label="Plazo (meses) *"
+                                 Variant="Variant.Outlined"
+                                 Required="true"
+                                 RequiredError="Indique el plazo en meses"
+                                 Min="1" />
+
+                <MudNumericField @bind-Value="_model.TasaInteres"
+                                 T="decimal"
+                                 Label="Tasa de interés (%) *"
+                                 Variant="Variant.Outlined"
+                                 Required="true"
+                                 RequiredError="Indique la tasa de interés"
+                                 Min="0.01m"
+                                 Format="N2" />
+
+                <MudTextField @bind-Value="_model.PersonaContacto"
+                              Label="Persona contacto"
+                              Variant="Variant.Outlined"
+                              Placeholder="Ej: Juan Pérez (cliente)" />
+
+                <MudTextField @bind-Value="_model.Notas"
+                              Label="Notas de la solicitud"
+                              Variant="Variant.Outlined"
+                              Lines="3" />
+
+                <MudText Typo="Typo.body2" Class="text-medium-emphasis mb-n2">
+                    Ubicación GPS de la solicitud: @_gpsStatus
+                </MudText>
+                <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center">
+                    <MudNumericField @bind-Value="_model.Latitud"
+                                     Label="Latitud"
+                                     Variant="Variant.Outlined"
+                                     Placeholder="-12.1234"
+                                     Style="flex:1;" />
+                    <MudNumericField @bind-Value="_model.Longitud"
+                                     Label="Longitud"
+                                     Variant="Variant.Outlined"
+                                     Placeholder="-77.1234"
+                                     Style="flex:1;" />
+                    <MudTooltip Text="Obtener coordenadas GPS del dispositivo">
+                        <MudIconButton Icon="@Icons.Material.Filled.MyLocation" Color="Color.Primary" OnClick="ObtenerUbicacionActual" Title="Obtener ubicación actual" />
+                    </MudTooltip>
+                </MudStack>
+
+                <MudText Typo="Typo.subtitle2" Class="mt-2">Firma del cliente</MudText>
+                <SignaturePad @bind-Base64Value="_model.FirmaBase64" />
+            </MudStack>
+        </MudForm>
+    </DialogContent>
+    <DialogActions>
+        <MudButton Variant="Variant.Text" Color="Color.Default" OnClick="Cancel">Cancelar</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(!_formValid)" OnClick="Save">Crear solicitud</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    private MudForm? _form;
+    private bool _formValid;
+    private SolicitudCreditoVisitaRequest _model = new();
+    private string _gpsStatus = "se captura automáticamente al abrir esta ventana. Puede editarla o usar el botón si lo requiere.";
+
+    [Parameter] public AgendaGestionDto Visita { get; set; } = null!;
+    [Parameter] public DateTime? FechaInicio { get; set; }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            _ = _form?.ValidateAsync();
+            await ObtenerUbicacionActual();
+        }
+    }
+
+    private async Task ObtenerUbicacionActual()
+    {
+        try
+        {
+            var coords = await JSRuntime.InvokeAsync<GeolocationCoordinates>("window.appInterop.getCurrentPosition");
+            _model.Latitud = coords.Lat;
+            _model.Longitud = coords.Lng;
+            _gpsStatus = "capturada automáticamente. Puede editarla o usar el botón para recargarla.";
+        }
+        catch
+        {
+            _gpsStatus = "no se pudo obtener automáticamente. Use el botón para reintentar o ingrese las coordenadas manualmente.";
+        }
+        finally
+        {
+            StateHasChanged();
+        }
+    }
+
+    private void Cancel() => MudDialog.Cancel();
+
+    private void Save()
+    {
+        _model.FechaInicio = FechaInicio;
+        _model.TipoOperacion = "Nuevo";
+        MudDialog.Close(DialogResult.Ok(_model));
+    }
+
+    private class GeolocationCoordinates
+    {
+        public double Lat { get; set; }
+        public double Lng { get; set; }
+    }
+}

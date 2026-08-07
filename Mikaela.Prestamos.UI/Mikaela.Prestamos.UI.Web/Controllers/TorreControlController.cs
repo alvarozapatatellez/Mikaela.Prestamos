@@ -1,5 +1,7 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Mikaela.Prestamos.UI.Web.Services;
 
 namespace Mikaela.Prestamos.UI.Web.Controllers
 {
@@ -9,16 +11,19 @@ namespace Mikaela.Prestamos.UI.Web.Controllers
     public class TorreControlController : ControllerBase
     {
         private readonly IConfiguration _configuration;
+        private readonly ServerAccessTokenStore _accessTokenStore;
 
-        public TorreControlController(IConfiguration configuration)
+        public TorreControlController(IConfiguration configuration, ServerAccessTokenStore accessTokenStore)
         {
             _configuration = configuration;
+            _accessTokenStore = accessTokenStore;
         }
 
         [HttpGet("token")]
         public IActionResult Token()
         {
-            var accessToken = Request.Cookies["access_token"];
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            var accessToken = string.IsNullOrEmpty(userId) ? null : _accessTokenStore.Get(userId);
             if (string.IsNullOrEmpty(accessToken))
                 return Unauthorized(new { success = false, error = "No hay sesión activa." });
 

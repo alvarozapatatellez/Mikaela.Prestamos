@@ -38,7 +38,8 @@ namespace Mikaela.Prestamos.Core.Application.DTOs
     public class AgendaGestionDto
     {
         public Guid Id { get; set; }
-        public Guid GestionCobranzaId { get; set; }
+        public Guid? GestionCobranzaId { get; set; }
+        public Guid? GestionClienteId { get; set; }
         public Guid? RutaVisitaId { get; set; }
         public string GestorId { get; set; } = string.Empty;
         public DateTime FechaProgramada { get; set; }
@@ -66,9 +67,11 @@ namespace Mikaela.Prestamos.Core.Application.DTOs
         public Guid? RegistroGestionId { get; set; }
         public Guid? PagoId { get; set; }
         public Guid? PrestamoId { get; set; }
+        public string? GestionEstadoNombre { get; set; }
         public string? ClienteNombre { get; set; }
         public string? DireccionCliente { get; set; }
         public string? TelefonoCliente { get; set; }
+        public List<RegistroGestionDto>? Registros { get; set; }
     }
 
     public class IniciarVisitaRequest
@@ -89,6 +92,54 @@ namespace Mikaela.Prestamos.Core.Application.DTOs
         public List<Guid> ActividadIds { get; set; } = [];
     }
 
+    /// <summary>
+    /// Registra una actividad genérica (TipoGestion sin acción real) realizada en una visita.
+    /// </summary>
+    public class RegistrarActividadVisitaRequest
+    {
+        public Guid TipoGestionId { get; set; }
+        public DateTime? FechaInicio { get; set; }
+        public string? Resultado { get; set; }
+        public string? Notas { get; set; }
+        public string? PersonaContacto { get; set; }
+        public string? FirmaBase64 { get; set; }
+        public string? EvidenciaFotografica { get; set; }
+        public double? Latitud { get; set; }
+        public double? Longitud { get; set; }
+    }
+
+    /// <summary>
+    /// Materializa la entrega del desembolso desde una visita de ruta.
+    /// </summary>
+    public class DesembolsoVisitaRequest
+    {
+        public DateTime? FechaInicio { get; set; }
+        public string? Resultado { get; set; }
+        public string? Notas { get; set; }
+        public string? PersonaContacto { get; set; }
+        public string? FirmaBase64 { get; set; }
+        public string? EvidenciaFotografica { get; set; }
+        public double? Latitud { get; set; }
+        public double? Longitud { get; set; }
+    }
+
+    /// <summary>
+    /// Crea una solicitud de crédito (Borrador) desde una visita de ruta.
+    /// </summary>
+    public class SolicitudCreditoVisitaRequest
+    {
+        public DateTime? FechaInicio { get; set; }
+        public string TipoOperacion { get; set; } = "Nuevo";
+        public decimal MontoSolicitado { get; set; }
+        public int Plazo { get; set; }
+        public decimal TasaInteres { get; set; }
+        public string? Notas { get; set; }
+        public string? PersonaContacto { get; set; }
+        public string? FirmaBase64 { get; set; }
+        public double? Latitud { get; set; }
+        public double? Longitud { get; set; }
+    }
+
     public class GenerarRutasCobroRequest
     {
         public DateOnly Fecha { get; set; }
@@ -105,6 +156,7 @@ namespace Mikaela.Prestamos.Core.Application.DTOs
     public class VisitaCobroSugeridaDto
     {
         public Guid GestionCobranzaId { get; set; }
+        public Guid? GestionClienteId { get; set; }
         public string ClienteNombre { get; set; } = string.Empty;
         public string PrestamoCodigo { get; set; } = string.Empty;
         public int NumeroCuota { get; set; }

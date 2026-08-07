@@ -195,6 +195,10 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 TipoGestionId = r.TipoGestionId,
                 TipoGestionNombre = r.TipoGestion?.Nombre ?? string.Empty,
                 FechaGestion = r.FechaGestion,
+                FechaInicio = r.FechaInicio,
+                DuracionMinutos = r.FechaInicio.HasValue
+                    ? Math.Round((r.FechaGestion - r.FechaInicio.Value).TotalMinutes, 1)
+                    : null,
                 Resultado = r.Resultado,
                 Notas = r.Notas,
                 PersonaContacto = r.PersonaContacto,

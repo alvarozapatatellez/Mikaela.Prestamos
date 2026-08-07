@@ -36,10 +36,13 @@ namespace Mikaela.Prestamos.UI.Shared.Models.DTOs
     public class RegistroGestionDto
     {
         public Guid Id { get; set; }
-        public Guid GestionCobranzaId { get; set; }
+        public Guid? GestionCobranzaId { get; set; }
+        public Guid? GestionClienteId { get; set; }
         public Guid TipoGestionId { get; set; }
         public string TipoGestionNombre { get; set; } = string.Empty;
         public DateTime FechaGestion { get; set; }
+        public DateTime? FechaInicio { get; set; }
+        public double? DuracionMinutos { get; set; }
         public string? Resultado { get; set; }
         public string? Notas { get; set; }
         public string? PersonaContacto { get; set; }

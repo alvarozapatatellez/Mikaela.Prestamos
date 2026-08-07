@@ -29,5 +29,6 @@ namespace Mikaela.Prestamos.Core.Domain.Entities
 
         public ICollection<SolicitudPrestamo> Solicitudes { get; set; } = new List<SolicitudPrestamo>();
         public ICollection<Prestamo> Prestamos { get; set; } = new List<Prestamo>();
+        public ICollection<GestionCliente> Gestiones { get; set; } = new List<GestionCliente>();
     }
 }

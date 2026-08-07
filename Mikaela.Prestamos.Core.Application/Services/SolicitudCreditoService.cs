@@ -24,6 +24,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
         private readonly IUserSupervisionAssignmentRepository _supervisorRepo;
         private readonly IGestorCobranzaRepository _gestorCobranzaRepo;
         private readonly IGestionCobranzaRepository _gestionCobranzaRepo;
+        private readonly IGestionClienteRepository _gestionClienteRepo;
         private readonly IContratoTemplateRepository _contratoTemplateRepo;
         private readonly IZonaHorariaService _zonaHoraria;
 
@@ -40,6 +41,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
             IUserSupervisionAssignmentRepository supervisorRepo,
             IGestorCobranzaRepository gestorCobranzaRepo,
             IGestionCobranzaRepository gestionCobranzaRepo,
+            IGestionClienteRepository gestionClienteRepo,
             IContratoTemplateRepository contratoTemplateRepo,
             IZonaHorariaService zonaHoraria)
         {
@@ -55,6 +57,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
             _supervisorRepo = supervisorRepo;
             _gestorCobranzaRepo = gestorCobranzaRepo;
             _gestionCobranzaRepo = gestionCobranzaRepo;
+            _gestionClienteRepo = gestionClienteRepo;
             _contratoTemplateRepo = contratoTemplateRepo;
             _zonaHoraria = zonaHoraria;
         }
@@ -321,6 +324,8 @@ namespace Mikaela.Prestamos.Core.Application.Services
                     var resolucion = await ObtenerOCrearClienteAsync(solicitud, userId, cancellationToken);
                     cliente = resolucion.Cliente;
                     clienteVinculadoExistente = resolucion.VinculadoExistente;
+
+                    await ValidarSinPrestamoActivoAsync(cliente.Id, cancellationToken);
                 }
 
                 var estadoAprobado = await _catalogoLookup.GetByNameAsync<EstadoSolicitud>("Aprobado", cancellationToken);
@@ -442,20 +447,25 @@ namespace Mikaela.Prestamos.Core.Application.Services
                     CreatedBy = userId,
                 });
 
-                var estadoAgendaPendiente = await _catalogoLookup.GetByNameAsync<EstadoAgenda>("Pendiente", cancellationToken);
-                var tipoVisitaDesembolso = await _catalogoLookup.GetByNameAsync<TipoVisita>("PrimeraVisita", cancellationToken);
-                gestion.Agendas.Add(new AgendaGestion
+                var estadoGestionClientePendiente = await _catalogoLookup.GetByNameAsync<EstadoGestionCliente>("Pendiente", cancellationToken);
+                var gestionCliente = new GestionCliente
                 {
                     TenantId = solicitud.TenantId,
+                    ClienteId = cliente.Id,
+                    PrestamoId = prestamo.Id,
+                    TipoGestionId = tipoDesembolso.Id,
+                    EstadoId = estadoGestionClientePendiente.Id,
                     GestorId = solicitud.GestorId ?? string.Empty,
+                    GestorNombre = gestorCobranza?.NombreCompleto ?? solicitud.GestorId ?? "Sin gestor asignado",
                     FechaProgramada = prestamo.FechaDesembolso,
-                    TipoVisitaId = tipoVisitaDesembolso.Id,
-                    EstadoAgendaId = estadoAgendaPendiente.Id,
-                    DireccionVisita = solicitud.Direccion,
+                    FechaAsignacion = DateTime.UtcNow,
+                    Direccion = solicitud.Direccion,
                     Notas = "Entrega de desembolso",
+                    Prioridad = 10,
                     CreatedBy = userId,
-                });
+                };
 
+                await _gestionClienteRepo.AddAsync(gestionCliente, cancellationToken);
                 await _gestionCobranzaRepo.AddAsync(gestion, cancellationToken);
                 await _unitOfWork.SaveChangesAsync(cancellationToken);
 
@@ -573,6 +583,19 @@ namespace Mikaela.Prestamos.Core.Application.Services
 
         #region Validaciones
 
+        private async Task ValidarSinPrestamoActivoAsync(Guid clienteId, CancellationToken cancellationToken)
+        {
+            var prestamosActivos = await _prestamoRepo.GetAllAsync(
+                p => p.ClienteId == clienteId
+                    && (p.Estado.Nombre == "Activo" || p.Estado.Nombre == "Mora"),
+                cancellationToken);
+
+            var prestamo = prestamosActivos.FirstOrDefault();
+            if (prestamo is not null)
+                throw new InvalidOperationException(
+                    $"El cliente ya tiene un préstamo activo ({prestamo.Codigo}). Solo puede acceder a un nuevo crédito cuando cancele su préstamo vigente o mediante una renovación.");
+        }
+
         private async Task ValidarDatosCreacionAsync(CreateSolicitudCreditoRequest request, string tipoOperacion, CancellationToken cancellationToken)
         {
             if (tipoOperacion == SolicitudCreditoTipoOperacion.Renovacion)
@@ -602,6 +625,9 @@ namespace Mikaela.Prestamos.Core.Application.Services
             {
                 _ = await _clienteRepo.GetByIdAsync(request.ClienteId.Value, cancellationToken)
                     ?? throw new InvalidOperationException("Cliente no encontrado");
+
+                if (tipoOperacion != SolicitudCreditoTipoOperacion.Renovacion)
+                    await ValidarSinPrestamoActivoAsync(request.ClienteId.Value, cancellationToken);
             }
 
             await ValidarCondicionesProductoAsync(

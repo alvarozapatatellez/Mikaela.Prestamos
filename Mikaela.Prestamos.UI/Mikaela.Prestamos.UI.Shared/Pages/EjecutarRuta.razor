@@ -136,7 +136,7 @@ else
                         }
 
                         <MudText Typo="Typo.body2" Class="text-medium-emphasis mb-1">
-                            Actividades realizadas durante la visita
+                            Actividades durante la visita
                         </MudText>
                         @if (_actividades.Count == 0)
                         {
@@ -147,17 +147,17 @@ else
                             <MudStack Row="true" Wrap="Wrap.Wrap" Spacing="1" Class="mb-3">
                                 @foreach (var actividad in _actividades)
                                 {
-                                    var seleccionada = EsActividadSeleccionada(visita.Id, actividad.Id);
-                                    <MudChip T="CatalogoItemDto" Value="actividad" Clickable="true"
-                                             Color="@(seleccionada ? Color.Primary : Color.Default)"
-                                             Variant="@(seleccionada ? Variant.Filled : Variant.Outlined)"
-                                             OnClick="() => ToggleActividad(visita.Id, actividad.Id)">
-                                        @if (seleccionada)
-                                        {
-                                            <MudIcon Icon="@Icons.Material.Filled.Check" Size="Size.Small" Class="mr-1" />
-                                        }
-                                        @actividad.Nombre
-                                    </MudChip>
+                                    @if (AccionDisponible(visita, actividad))
+                                    {
+                                        <MudButton Variant="Variant.Filled"
+                                                   Size="Size.Small"
+                                                   Color="@AccionColor(actividad.TipoAccion)"
+                                                   StartIcon="@AccionIcon(actividad.TipoAccion)"
+                                                   Disabled="@_accionEnProceso"
+                                                   OnClick="() => RegistrarActividad(visita, actividad)">
+                                            @actividad.Nombre
+                                        </MudButton>
+                                    }
                                 }
                             </MudStack>
                         }
@@ -209,6 +209,41 @@ else
                             </MudButton>
                         }
                     </div>
+                }
+
+                @if (visita.Registros is { Count: > 0 })
+                {
+                    <MudDivider Class="my-3" />
+                    <MudText Typo="Typo.body2" Class="text-medium-emphasis mb-1">
+                        Registros de la visita
+                    </MudText>
+                    <MudList Dense="true" Class="pa-0" T="string">
+                        @foreach (var reg in visita.Registros.OrderBy(r => r.FechaGestion))
+                        {
+                            <MudListItem Class="pa-1" T="string">
+                                <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Spacing="1">
+                                    <MudStack Spacing="1" Class="flex-grow-1">
+                                        <MudText Typo="Typo.body2"><strong>@reg.TipoGestionNombre</strong></MudText>
+                                        <MudText Typo="Typo.caption" Class="text-medium-emphasis">
+                                            @reg.FechaGestion.ToLocalTime().ToString("HH:mm")
+                                            @if (reg.DuracionMinutos.HasValue)
+                                            {
+                                                <text> · @reg.DuracionMinutos.Value.ToString("0.#") min</text>
+                                            }
+                                        </MudText>
+                                        @if (!string.IsNullOrEmpty(reg.Notas))
+                                        {
+                                            <MudText Typo="Typo.caption">@reg.Notas</MudText>
+                                        }
+                                    </MudStack>
+                                    @if (!string.IsNullOrEmpty(reg.Resultado))
+                                    {
+                                        <MudChip T="string" Size="Size.Small" Color="Color.Primary">@reg.Resultado</MudChip>
+                                    }
+                                </MudStack>
+                            </MudListItem>
+                        }
+                    </MudList>
                 }
             </MudPaper>
         }
@@ -268,7 +303,6 @@ else
 
     private RutaVisitaDto? _ruta;
     private List<CatalogoItemDto> _actividades = new();
-    private Dictionary<Guid, HashSet<Guid>> _seleccionActividades = new();
     private bool _cargando = true;
     private bool _accionEnProceso;
 
@@ -475,7 +509,6 @@ else
         var parameters = new DialogParameters
         {
             ["Visita"] = visita,
-            ["ActividadPreseleccionadaIds"] = ObtenerActividadesSeleccionadas(visita.Id),
         };
         var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true };
         var dialog = await DialogService.ShowAsync<CompletarVisitaDialog>("Completar Visita", parameters, options);
@@ -577,23 +610,137 @@ else
         }
     }
 
-    private bool EsActividadSeleccionada(Guid visitaId, Guid actividadId) =>
-        _seleccionActividades.TryGetValue(visitaId, out var set) && set.Contains(actividadId);
-
-    private List<Guid>? ObtenerActividadesSeleccionadas(Guid visitaId) =>
-        _seleccionActividades.TryGetValue(visitaId, out var set) && set.Count > 0 ? set.ToList() : null;
-
-    private void ToggleActividad(Guid visitaId, Guid actividadId)
+    private async Task RegistrarActividad(AgendaGestionDto visita, CatalogoItemDto actividad)
     {
-        if (!_seleccionActividades.TryGetValue(visitaId, out var set))
+        var fechaInicio = DateTime.UtcNow;
+        switch (actividad.TipoAccion)
         {
-            set = new HashSet<Guid>();
-            _seleccionActividades[visitaId] = set;
+            case TipoAccionGestion.Desembolso:
+                await EntregarDesembolso(visita, fechaInicio);
+                break;
+            case TipoAccionGestion.SolicitudCredito:
+                await CrearSolicitudCredito(visita, fechaInicio);
+                break;
+            default:
+                await RegistrarActividadGenerica(visita, actividad, fechaInicio);
+                break;
         }
-
-        if (!set.Add(actividadId))
-            set.Remove(actividadId);
     }
+
+    private async Task RegistrarActividadGenerica(AgendaGestionDto visita, CatalogoItemDto actividad, DateTime fechaInicio)
+    {
+        var parameters = new DialogParameters
+        {
+            ["Actividad"] = actividad,
+            ["Visita"] = visita,
+            ["FechaInicio"] = fechaInicio,
+        };
+        var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true };
+        var dialog = await DialogService.ShowAsync<RegistrarActividadDialog>(actividad.Nombre, parameters, options);
+        var result = await dialog.Result;
+
+        if (result is { Canceled: false } && result.Data is RegistrarActividadVisitaRequest request)
+        {
+            await EjecutarAccionVisitaAsync(async () =>
+            {
+                var actualizada = await RutaService.RegistrarActividadAsync(visita.Id, request);
+                if (actualizada is not null)
+                {
+                    Snackbar.Add($"Actividad registrada para {actualizada.ClienteNombre}", Severity.Success);
+                    ActualizarVisitaLocal(actualizada);
+                }
+            });
+        }
+    }
+
+    private async Task EntregarDesembolso(AgendaGestionDto visita, DateTime fechaInicio)
+    {
+        var parameters = new DialogParameters
+        {
+            ["Visita"] = visita,
+            ["FechaInicio"] = fechaInicio,
+        };
+        var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true };
+        var dialog = await DialogService.ShowAsync<DesembolsoDialog>("Entregar Desembolso", parameters, options);
+        var result = await dialog.Result;
+
+        if (result is { Canceled: false } && result.Data is DesembolsoVisitaRequest request)
+        {
+            await EjecutarAccionVisitaAsync(async () =>
+            {
+                var actualizada = await RutaService.MaterializarDesembolsoAsync(visita.Id, request);
+                if (actualizada is not null)
+                {
+                    Snackbar.Add($"Desembolso entregado a {actualizada.ClienteNombre}", Severity.Success);
+                    ActualizarVisitaLocal(actualizada);
+                }
+            });
+        }
+    }
+
+    private async Task CrearSolicitudCredito(AgendaGestionDto visita, DateTime fechaInicio)
+    {
+        var parameters = new DialogParameters
+        {
+            ["Visita"] = visita,
+            ["FechaInicio"] = fechaInicio,
+        };
+        var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true };
+        var dialog = await DialogService.ShowAsync<SolicitudCreditoDialog>("Solicitud de Crédito", parameters, options);
+        var result = await dialog.Result;
+
+        if (result is { Canceled: false } && result.Data is SolicitudCreditoVisitaRequest request)
+        {
+            await EjecutarAccionVisitaAsync(async () =>
+            {
+                var actualizada = await RutaService.CrearSolicitudCreditoAsync(visita.Id, request);
+                if (actualizada is not null)
+                {
+                    Snackbar.Add($"Solicitud de crédito creada para {actualizada.ClienteNombre}", Severity.Success);
+                    ActualizarVisitaLocal(actualizada);
+                }
+            });
+        }
+    }
+
+    private async Task EjecutarAccionVisitaAsync(Func<Task> accion)
+    {
+        _accionEnProceso = true;
+        try
+        {
+            await accion();
+        }
+        catch (InvalidOperationException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error al realizar la acción: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _accionEnProceso = false;
+        }
+    }
+
+    private static Color AccionColor(TipoAccionGestion accion) => accion switch
+    {
+        TipoAccionGestion.Desembolso => Color.Warning,
+        TipoAccionGestion.SolicitudCredito => Color.Info,
+        _ => Color.Default,
+    };
+
+    private static bool AccionDisponible(AgendaGestionDto visita, CatalogoItemDto actividad) =>
+        actividad.TipoAccion != TipoAccionGestion.Desembolso
+        || visita.GestionEstadoNombre == "PendienteDesembolso";
+
+    private static string AccionIcon(TipoAccionGestion accion) => accion switch
+    {
+        TipoAccionGestion.Desembolso => Icons.Material.Filled.Payments,
+        TipoAccionGestion.SolicitudCredito => Icons.Material.Filled.ReceiptLong,
+        _ => Icons.Material.Filled.Checklist,
+    };
 
     private static string? DireccionVisita(AgendaGestionDto visita) =>
         !string.IsNullOrWhiteSpace(visita.DireccionVisita) ? visita.DireccionVisita : visita.DireccionCliente;

@@ -13,6 +13,7 @@ namespace Mikaela.Prestamos.UI.Shared.Services
         Task<List<TipoPrestamoDto>> GetTiposPrestamoAsync();
         Task<List<CatalogoItemDto>> GetClasificacionesClienteAsync();
         Task<List<CatalogoItemDto>> GetEstadosGestionCobranzaAsync();
+        Task<List<CatalogoItemDto>> GetEstadosGestionClienteAsync();
         Task<List<CatalogoItemDto>> GetTiposGestionAsync();
         Task<List<CatalogoItemDto>> GetEstadosAgendaAsync();
         Task<List<CatalogoItemDto>> GetTiposVisitaAsync();

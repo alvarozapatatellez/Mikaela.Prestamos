@@ -274,9 +274,13 @@ Automatizar y dinamizar el proceso de cobro físico de cuotas: generar rutas de 
 
 **Entregable:** rutas de cobro se generan automáticamente cada noche, o bajo demanda desde la UI.
 
-**Notas de fixes (verificación E2E):**
+**Notas de fixes / mejoras recientes (Fase B+):**
 - `RutaVisitaService.CreateAsync` devolvía `500` (`DbUpdateConcurrencyException`) al crear la primera visita: agregar `AgendaGestion` solo vía `ruta.Visitas.Add(...)` dejaba la entidad en estado `Modified`. Se corrigió recopilando las agendas en una lista y usando `_unitOfWork.AddRangeAsync(agendas, ...)` antes del `SaveChanges`.
 - `IniciarRutaAsync`/`CancelarRutaAsync` lanzaban `NullReferenceException` al leer `ruta.EstadoRuta.Nombre`: usaban `GetByIdAsync` (sin incluir navegaciones). Se cambiaron a `GetWithVisitasAsync`. El flujo completo quedó verificado E2E (crear → iniciar → completar).
+- **Generación con todo lo atrasado:** `GeneradorRutasCobroService.ObtenerCuotasAtrasadasAsync` ahora incluye cuotas `Pendiente` o `Vencida` con `FechaVencimiento <= fecha objetivo` (todo lo atrasado, no solo las ya marcadas como `Vencida` por el background de mora). Anteriormente una cuota en gracia (ej. vence día 5, hoy día 6, aún no entra en mora) quedaba fuera.
+- **Auto-crear GestionCobranza:** préstamos con cuotas atrasadas que no tienen gestión de cobranza ahora crean una automáticamente en estado `EnMora`, usando el gestor del préstamo. Si el préstamo no tiene gestor, la gestión se crea sin gestor y queda visible en `/cobranza` para asignación manual (no se agrega a ninguna ruta).
+- **Agregar a ruta existente:** al generar para una fecha donde el gestor ya tiene una ruta automática, las nuevas visitas pendientes se **agregan** a esa ruta en lugar de omitir al gestor por completo. Se evita cargar/modificar la entidad `RutaVisita` existente para prevenir `DbUpdateConcurrencyException`; las nuevas `AgendaGestion` se insertan directamente con `RutaVisitaId` y las agendas `PrimeraVisita` sueltas se reasignan por FK.
+- **Cierre diario de rutas abiertas:** `RutaCobroBackgroundService` invoca `CerrarRutasVencidasAsync` antes de generar. Rutas automáticas de días anteriores que quedaron `Programada` o `EnCurso` se cierran: pasan a `Completada` si tuvieron al menos una visita `Realizada` (visitas `EnCurso` se marcan `Realizada`); de lo contrario se marcan `Cancelada`. Los cobros no pagados se vuelven a incluir automáticamente al generar la ruta del día siguiente.
 
 ### Fase C — Registro de pago dentro de la visita ✅
 

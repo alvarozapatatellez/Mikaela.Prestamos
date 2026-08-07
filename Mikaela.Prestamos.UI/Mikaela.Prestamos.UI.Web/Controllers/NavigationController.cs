@@ -1,8 +1,10 @@
 using System.Net.Http.Json;
+using System.Security.Claims;
 using System.Text.Json;
 using Merakodesoft.Auth.Contracts.DTOs;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Mikaela.Prestamos.UI.Web.Services;
 
 namespace Mikaela.Prestamos.UI.Web.Controllers
 {
@@ -12,11 +14,13 @@ namespace Mikaela.Prestamos.UI.Web.Controllers
     public class NavigationController : ControllerBase
     {
         private readonly HttpClient _prestamosApi;
+        private readonly ServerAccessTokenStore _accessTokenStore;
         private static readonly JsonSerializerOptions _jsonOptions = new() { PropertyNameCaseInsensitive = true };
 
-        public NavigationController(IHttpClientFactory httpClientFactory)
+        public NavigationController(IHttpClientFactory httpClientFactory, ServerAccessTokenStore accessTokenStore)
         {
             _prestamosApi = httpClientFactory.CreateClient("PrestamosApi");
+            _accessTokenStore = accessTokenStore;
         }
 
         [HttpGet]
@@ -38,7 +42,8 @@ namespace Mikaela.Prestamos.UI.Web.Controllers
         {
             try
             {
-                var token = Request.Cookies["access_token"];
+                var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+                var token = string.IsNullOrEmpty(userId) ? null : _accessTokenStore.Get(userId);
                 var request = new HttpRequestMessage(HttpMethod.Get, path);
                 if (!string.IsNullOrEmpty(token))
                     request.Headers.Authorization = new("Bearer", token);

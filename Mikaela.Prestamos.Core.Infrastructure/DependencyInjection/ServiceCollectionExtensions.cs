@@ -36,6 +36,7 @@ namespace Mikaela.Prestamos.Core.Infrastructure.DependencyInjection
             services.AddScoped<IGestorCobranzaRepository, GestorCobranzaRepository>();
             services.AddScoped<IRutaVisitaRepository, RutaVisitaRepository>();
             services.AddScoped<IGestionCobranzaRepository, GestionCobranzaRepository>();
+            services.AddScoped<IGestionClienteRepository, GestionClienteRepository>();
             services.AddScoped<IRegistroGestionRepository, RegistroGestionRepository>();
             services.AddScoped<IUserSupervisionAssignmentRepository, UserSupervisionAssignmentRepository>();
             services.AddScoped<ISupervisorRepository, SupervisorRepository>();

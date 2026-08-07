@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Mikaela.Prestamos.Core.Domain.Catalogos;
+using Mikaela.Prestamos.Core.Domain.Common;
 using Mikaela.Prestamos.Core.Domain.Entities;
 
 namespace Mikaela.Prestamos.Core.Infrastructure.Persistence
@@ -57,7 +58,7 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence
                     existentes.Add(local);
             }
 
-            void Asegurar(string nombre, string descripcion, bool activaParaVisita)
+            void Asegurar(string nombre, string descripcion, bool activaParaVisita, TipoAccionGestion? tipoAccion = null)
             {
                 var item = existentes.FirstOrDefault(t => t.Nombre == nombre);
                 if (item is null)
@@ -68,19 +69,23 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence
                         Nombre = nombre,
                         Descripcion = descripcion,
                         ActivaParaVisita = activaParaVisita,
+                        TipoAccion = tipoAccion ?? TipoAccionGestion.Ninguna,
                     });
                 }
-                else if (item.ActivaParaVisita != activaParaVisita)
+                else
                 {
-                    item.ActivaParaVisita = activaParaVisita;
+                    if (item.ActivaParaVisita != activaParaVisita)
+                        item.ActivaParaVisita = activaParaVisita;
+                    if (tipoAccion.HasValue && item.TipoAccion != tipoAccion.Value)
+                        item.TipoAccion = tipoAccion.Value;
                     item.UpdatedAt = DateTime.UtcNow;
                 }
             }
 
             Asegurar("Visita", "Visita domiciliaria o laboral", true);
-            Asegurar("Desembolso", "Entrega del desembolso al cliente", true);
+            Asegurar("Desembolso", "Entrega del desembolso al cliente", true, TipoAccionGestion.Desembolso);
             Asegurar("Verificación de Garantía", "Verificación del bien en garantía", true);
-            Asegurar("Solicitud de Crédito", "Captación de nueva solicitud de crédito", true);
+            Asegurar("Solicitud de Crédito", "Captación de nueva solicitud de crédito", true, TipoAccionGestion.SolicitudCredito);
             Asegurar("Georreferencia", "Actualización de la ubicación del cliente", true);
 
             Asegurar("Llamada", "Gestión telefónica", false);
@@ -142,6 +147,13 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence
                 new() { Nombre = "Refinanciado", Descripcion = "Préstamo refinanciado, la deuda se trasladó a un nuevo préstamo" },
                 new() { Nombre = "Cancelado", Descripcion = "Gestión cancelada antes del desembolso" },
                 new() { Nombre = "Castigado", Descripcion = "Cartera castigada" },
+            ]);
+
+            SeedCatalog(db.EstadosGestionCliente, tenantId, [
+                new() { Nombre = "Pendiente", Descripcion = "Gestión programada, sin ejecutar" },
+                new() { Nombre = "EnCurso", Descripcion = "Gestión en ejecución" },
+                new() { Nombre = "Atendida", Descripcion = "Gestión ejecutada" },
+                new() { Nombre = "Cancelada", Descripcion = "Gestión cancelada" },
             ]);
 
             SeedCatalog(db.TiposGestion, tenantId, [

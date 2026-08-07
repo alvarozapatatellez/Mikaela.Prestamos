@@ -31,6 +31,9 @@ builder.Services.AddAuthorization();
 
 builder.Services.AddControllers();
 
+builder.Services.AddMemoryCache();
+builder.Services.AddSingleton<ServerAccessTokenStore>();
+
 builder.Services.AddHttpClient("PrestamosApi", client =>
 {
     client.BaseAddress = new Uri(prestamosApiUrl);

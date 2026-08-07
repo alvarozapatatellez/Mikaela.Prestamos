@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Mvc;
 using Mikaela.Prestamos.UI.Shared.Models;
+using Mikaela.Prestamos.UI.Web.Services;
 
 namespace Mikaela.Prestamos.UI.Web.Controllers
 {
@@ -15,11 +16,13 @@ namespace Mikaela.Prestamos.UI.Web.Controllers
     public class AuthController : ControllerBase
     {
         private readonly HttpClient _prestamosApi;
+        private readonly ServerAccessTokenStore _accessTokenStore;
         private static readonly JsonSerializerOptions _jsonOptions = new() { PropertyNameCaseInsensitive = true };
 
-        public AuthController(IHttpClientFactory httpClientFactory)
+        public AuthController(IHttpClientFactory httpClientFactory, ServerAccessTokenStore accessTokenStore)
         {
             _prestamosApi = httpClientFactory.CreateClient("PrestamosApi");
+            _accessTokenStore = accessTokenStore;
         }
 
         [HttpPost("login")]
@@ -73,13 +76,10 @@ namespace Mikaela.Prestamos.UI.Web.Controllers
                 await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme,
                     new ClaimsPrincipal(claimsIdentity), authProperties);
 
-                Response.Cookies.Append("access_token", accessToken, new CookieOptions
-                {
-                    HttpOnly = true,
-                    Secure = Request.IsHttps,
-                    SameSite = SameSiteMode.Lax,
-                    Expires = data.GetProperty("expiresAt").GetDateTime()
-                });
+                var userId = user.GetProperty("userId").GetGuid().ToString();
+                var expiresAt = data.GetProperty("expiresAt").GetDateTime();
+
+                _accessTokenStore.Set(userId, accessToken, expiresAt);
 
                 Response.Cookies.Append("refresh_token", refreshToken, new CookieOptions
                 {
@@ -111,6 +111,10 @@ namespace Mikaela.Prestamos.UI.Web.Controllers
         [HttpPost("logout")]
         public async Task<IActionResult> Logout()
         {
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (!string.IsNullOrEmpty(userId))
+                _accessTokenStore.Remove(userId);
+
             await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
             Response.Cookies.Delete("access_token");
             Response.Cookies.Delete("refresh_token");

@@ -65,9 +65,16 @@ namespace Mikaela.Prestamos.Api.Controllers
         public async Task<IActionResult> GetEstadosGestionCobranza() =>
             Ok(ApiResponse<object>.Ok(await _context.EstadosGestionCobranza.OrderBy(c => c.Nombre).ToListAsync()));
 
+        [HttpGet("estados-gestion-cliente")]
+        public async Task<IActionResult> GetEstadosGestionCliente() =>
+            Ok(ApiResponse<object>.Ok(await _context.EstadosGestionCliente.OrderBy(c => c.Nombre).ToListAsync()));
+
         [HttpGet("tipos-gestion")]
         public async Task<IActionResult> GetTiposGestion() =>
-            Ok(ApiResponse<object>.Ok(await _context.TiposGestion.OrderBy(c => c.Nombre).ToListAsync()));
+            Ok(ApiResponse<object>.Ok(await _context.TiposGestion
+                .Where(c => c.IsActive)
+                .OrderBy(c => c.Nombre)
+                .ToListAsync()));
 
         [HttpGet("estados-agenda")]
         public async Task<IActionResult> GetEstadosAgenda() =>

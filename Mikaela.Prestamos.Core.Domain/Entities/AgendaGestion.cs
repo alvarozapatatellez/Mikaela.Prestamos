@@ -6,8 +6,11 @@ namespace Mikaela.Prestamos.Core.Domain.Entities
 {
     public class AgendaGestion : TenantEntity
     {
-        public Guid GestionCobranzaId { get; set; }
-        public GestionCobranza GestionCobranza { get; set; } = null!;
+        public Guid? GestionCobranzaId { get; set; }
+        public GestionCobranza? GestionCobranza { get; set; }
+
+        public Guid? GestionClienteId { get; set; }
+        public GestionCliente? GestionCliente { get; set; }
 
         public Guid? RutaVisitaId { get; set; }
         public RutaVisita? RutaVisita { get; set; }
@@ -44,5 +47,10 @@ namespace Mikaela.Prestamos.Core.Domain.Entities
 
         public Guid? PagoId { get; set; }
         public Pago? Pago { get; set; }
+
+        /// <summary>
+        /// Registros de gestión (actividades) realizados durante esta visita.
+        /// </summary>
+        public ICollection<RegistroGestion> Registros { get; set; } = new List<RegistroGestion>();
     }
 }

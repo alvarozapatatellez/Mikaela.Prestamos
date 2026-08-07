@@ -155,30 +155,60 @@
 
     private async Task IniciarRuta(RutaVisitaDto item)
     {
-        var result = await RutaService.IniciarRutaAsync(item.Id);
-        if (result)
+        try
         {
-            Snackbar.Add("Ruta iniciada exitosamente", Severity.Success);
+            var result = await RutaService.IniciarRutaAsync(item.Id);
+            if (result)
+            {
+                Snackbar.Add("Ruta iniciada exitosamente", Severity.Success);
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        finally
+        {
             await LoadData();
         }
     }
 
     private async Task CompletarRuta(RutaVisitaDto item)
     {
-        var result = await RutaService.CompletarRutaAsync(item.Id);
-        if (result)
+        try
         {
-            Snackbar.Add("Ruta completada exitosamente", Severity.Success);
+            var result = await RutaService.CompletarRutaAsync(item.Id);
+            if (result)
+            {
+                Snackbar.Add("Ruta completada exitosamente", Severity.Success);
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        finally
+        {
             await LoadData();
         }
     }
 
     private async Task CancelarRuta(RutaVisitaDto item)
     {
-        var result = await RutaService.CancelarRutaAsync(item.Id);
-        if (result)
+        try
         {
-            Snackbar.Add("Ruta cancelada exitosamente", Severity.Success);
+            var result = await RutaService.CancelarRutaAsync(item.Id);
+            if (result)
+            {
+                Snackbar.Add("Ruta cancelada exitosamente", Severity.Success);
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        finally
+        {
             await LoadData();
         }
     }

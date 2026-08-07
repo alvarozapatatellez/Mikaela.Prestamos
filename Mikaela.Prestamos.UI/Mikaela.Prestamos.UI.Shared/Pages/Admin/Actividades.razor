@@ -1,5 +1,5 @@
 @page "/actividades"
-@attribute [Authorize(Policy = "Rutas.Manage")]
+@attribute [Authorize(Policy = "Actividades.Manage")]
 @using Mikaela.Prestamos.UI.Shared.Models.DTOs
 @inject IActividadesService ActividadesService
 @inject IDialogService DialogService
@@ -43,11 +43,37 @@
         <Columns>
             <PropertyColumn Property="x => x.Nombre" Title="Nombre" />
             <PropertyColumn Property="x => x.Descripcion" Title="Descripción" />
+            <TemplateColumn Title="Acción asociada">
+                <CellTemplate>
+                    <MudChip Size="Size.Small" Color="@(context.Item.TipoAccion == TipoAccionGestion.Ninguna ? Color.Default : Color.Warning)">
+                        @(context.Item.TipoAccion switch
+                        {
+                            TipoAccionGestion.Desembolso => "Desembolso",
+                            TipoAccionGestion.SolicitudCredito => "Solicitud de crédito",
+                            _ => "Ninguna"
+                        })
+                    </MudChip>
+                </CellTemplate>
+            </TemplateColumn>
             <TemplateColumn Title="Disponible en visita">
                 <CellTemplate>
                     <MudSwitch T="bool"
                                Value="context.Item.ActivaParaVisita"
                                ValueChanged="@((bool v) => ToggleActivaParaVisita(context.Item, v))" />
+                </CellTemplate>
+            </TemplateColumn>
+            <TemplateColumn Title="Temporada">
+                <CellTemplate>
+                    @if (context.Item.ActivaDesde.HasValue || context.Item.ActivaHasta.HasValue)
+                    {
+                        <MudChip Size="Size.Small" Variant="Variant.Outlined" Color="Color.Secondary">
+                            @(context.Item.ActivaDesde?.ToString("dd/MM/yyyy") ?? "∞") - @(context.Item.ActivaHasta?.ToString("dd/MM/yyyy") ?? "∞")
+                        </MudChip>
+                    }
+                    else
+                    {
+                        <MudChip Size="Size.Small" Variant="Variant.Outlined">Sin temporada</MudChip>
+                    }
                 </CellTemplate>
             </TemplateColumn>
             <TemplateColumn Title="Activo">
@@ -60,7 +86,14 @@
             <TemplateColumn Title="Acciones">
                 <CellTemplate>
                     <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" Color="Color.Primary" OnClick="() => OpenEditDialog(context.Item)" Title="Editar" />
-                    <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" OnClick="() => ConfirmDelete(context.Item)" Title="Eliminar" />
+                    @if (context.Item.IsActive)
+                    {
+                        <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" OnClick="() => ConfirmDeactivate(context.Item)" Title="Desactivar" />
+                    }
+                    else
+                    {
+                        <MudIconButton Icon="@Icons.Material.Filled.Check" Size="Size.Small" Color="Color.Success" OnClick="() => ConfirmActivate(context.Item)" Title="Reactivar" />
+                    }
                 </CellTemplate>
             </TemplateColumn>
         </Columns>
@@ -144,10 +177,17 @@
             : $"{item.Nombre} ya no se ofrece en visitas", Severity.Success);
     }
 
-    private async Task ConfirmDelete(TipoGestionDto item)
+    private async Task ConfirmDeactivate(TipoGestionDto item)
     {
         await ActividadesService.DeleteAsync(item.Id);
         Snackbar.Add("Actividad desactivada exitosamente", Severity.Success);
+        await LoadData();
+    }
+
+    private async Task ConfirmActivate(TipoGestionDto item)
+    {
+        await ActividadesService.UpdateAsync(item.Id, new UpdateTipoGestionRequest { IsActive = true });
+        Snackbar.Add("Actividad reactivada exitosamente", Severity.Success);
         await LoadData();
     }
 }

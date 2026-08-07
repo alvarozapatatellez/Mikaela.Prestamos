@@ -1,0 +1,235 @@
+@using Mikaela.Prestamos.UI.Shared.Models.DTOs
+@inject IClienteService ClienteService
+@inject IPrestamoService PrestamoService
+@inject IGestorCobranzaService GestorService
+@inject ICatalogoService CatalogoService
+
+<MudDialog>
+    <TitleContent>
+        <MudText Typo="Typo.h5">Nueva Gestión</MudText>
+    </TitleContent>
+    <DialogContent>
+        <MudForm @ref="_form" @bind-IsValid="_formValid">
+            <MudStack Spacing="3">
+                <MudText Typo="Typo.body2" Class="text-medium-emphasis mb-n2">Cliente que recibirá la gestión. Al seleccionarlo se cargan sus préstamos y dirección.</MudText>
+                <MudSelect T="Guid?"
+                           Value="@_selectedClienteId"
+                           ValueChanged="OnClienteChanged"
+                           Label="Cliente"
+                           Variant="Variant.Outlined"
+                           Required="true"
+                           RequiredError="Debe seleccionar un cliente"
+                           Placeholder="Seleccione el cliente"
+                           ToStringFunc="@(c => _clientes?.FirstOrDefault(x => x.Id == c)?.NombreCompleto ?? "")">
+                    @foreach (var c in _clientes ?? new())
+                    {
+                        <MudSelectItem T="Guid?" Value="@((Guid?)c.Id)">@c.NombreCompleto — @c.NumeroDocumento</MudSelectItem>
+                    }
+                </MudSelect>
+
+                <MudText Typo="Typo.body2" Class="text-medium-emphasis mb-n2">Préstamo asociado (opcional). Solo se muestran los préstamos del cliente seleccionado.</MudText>
+                <MudSelect T="Guid?"
+                           Value="@_selectedPrestamoId"
+                           ValueChanged="OnPrestamoChanged"
+                           Label="Préstamo"
+                           Variant="Variant.Outlined"
+                           Placeholder="Sin préstamo asociado"
+                           Clearable="true"
+                           ToStringFunc="@(c => _prestamosCliente?.FirstOrDefault(x => x.Id == c)?.Codigo ?? "")">
+                    @foreach (var p in _prestamosCliente ?? new())
+                    {
+                        <MudSelectItem T="Guid?" Value="@((Guid?)p.Id)">@p.Codigo — @p.MontoAprobado.ToString("N2")</MudSelectItem>
+                    }
+                </MudSelect>
+
+                <MudText Typo="Typo.body2" Class="text-medium-emphasis mb-n2">Tipo de actividad a realizar sobre el cliente (visita, llamada, desembolso, etc.).</MudText>
+                <MudSelect T="Guid?"
+                           @bind-Value="_selectedTipoGestionId"
+                           Label="Tipo de Gestión"
+                           Variant="Variant.Outlined"
+                           Required="true"
+                           RequiredError="Debe seleccionar un tipo de gestión"
+                           Placeholder="Seleccione el tipo de gestión"
+                           ToStringFunc="@(c => _tiposGestion?.FirstOrDefault(x => x.Id == c)?.Nombre ?? "")">
+                    @foreach (var t in _tiposGestion ?? new())
+                    {
+                        <MudSelectItem T="Guid?" Value="@((Guid?)t.Id)">@t.Nombre</MudSelectItem>
+                    }
+                </MudSelect>
+
+                <MudText Typo="Typo.body2" Class="text-medium-emphasis mb-n2">Estado inicial de la gestión. Por defecto queda <strong>Pendiente</strong>.</MudText>
+                <MudSelect T="Guid?"
+                           @bind-Value="_selectedEstadoId"
+                           Label="Estado"
+                           Variant="Variant.Outlined"
+                           Required="true"
+                           RequiredError="Debe seleccionar un estado"
+                           Placeholder="Seleccione el estado"
+                           ToStringFunc="@(c => _estadosGestion?.FirstOrDefault(x => x.Id == c)?.Nombre ?? "")">
+                    @foreach (var e in _estadosGestion ?? new())
+                    {
+                        <MudSelectItem T="Guid?" Value="@((Guid?)e.Id)">@e.Nombre</MudSelectItem>
+                    }
+                </MudSelect>
+
+                <MudText Typo="Typo.body2" Class="text-medium-emphasis mb-n2">Gestor responsable de esta gestión. Será quien realice la visita o seguimiento.</MudText>
+                <MudSelect T="string"
+                           @bind-Value="_selectedGestorId"
+                           Label="Gestor"
+                           Variant="Variant.Outlined"
+                           Required="true"
+                           RequiredError="Debe seleccionar un gestor"
+                           Placeholder="Seleccione el gestor"
+                           ToStringFunc="@(c => _gestores?.FirstOrDefault(x => x.AuthUserId == c)?.NombreCompleto ?? "")">
+                    @foreach (var g in _gestores ?? new())
+                    {
+                        <MudSelectItem T="string" Value="@g.AuthUserId">@g.NombreCompleto</MudSelectItem>
+                    }
+                </MudSelect>
+
+                <MudStack Row="true" Spacing="3">
+                    <MudDatePicker @bind-Value="_fechaProgramada"
+                                   Label="Fecha programada"
+                                   Variant="Variant.Outlined"
+                                   Required="true"
+                                   RequiredError="Debe indicar la fecha programada" />
+                    <MudNumericField @bind-Value="_prioridad"
+                                     Label="Prioridad"
+                                     Variant="Variant.Outlined"
+                                     T="int"
+                                     Min="1"
+                                     Max="5"
+                                     HelperText="1 = Alta, 5 = Baja"
+                                     Style="width: 160px;" />
+                </MudStack>
+
+                <MudTextField @bind-Value="_direccion"
+                              Label="Dirección"
+                              Variant="Variant.Outlined"
+                              Placeholder="Dirección de la gestión" />
+
+                <MudTextField @bind-Value="_notas"
+                              Label="Notas"
+                              Variant="Variant.Outlined"
+                              Lines="3"
+                              Placeholder="Comentarios adicionales sobre la gestión (opcional)" />
+            </MudStack>
+        </MudForm>
+    </DialogContent>
+    <DialogActions>
+        <MudButton Variant="Variant.Text" Color="Color.Default" OnClick="Cancel">Cancelar</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(!_formValid)" OnClick="Save">Crear Gestión</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    private MudForm? _form;
+    private bool _formValid;
+    private List<ClienteDto>? _clientes;
+    private List<PrestamoListDto>? _prestamosCliente;
+    private List<GestorCobranzaDto>? _gestores;
+    private List<CatalogoItemDto>? _estadosGestion;
+    private List<CatalogoItemDto>? _tiposGestion;
+    private Guid? _selectedClienteId;
+    private Guid? _selectedPrestamoId;
+    private Guid? _selectedTipoGestionId;
+    private Guid? _selectedEstadoId;
+    private string? _selectedGestorId;
+    private DateTime? _fechaProgramada = DateTime.Today;
+    private int _prioridad = 3;
+    private string? _direccion;
+    private string? _notas;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var clientesTask = ClienteService.GetAllAsync();
+        var gestoresTask = GestorService.GetAllAsync();
+        var estadosTask = CatalogoService.GetEstadosGestionClienteAsync();
+        var tiposTask = CatalogoService.GetTiposGestionAsync();
+
+        await Task.WhenAll(clientesTask, gestoresTask, estadosTask, tiposTask);
+
+        _clientes = clientesTask.Result
+            .Where(c => c.IsActive)
+            .OrderBy(c => c.NombreCompleto)
+            .ToList();
+        _gestores = gestoresTask.Result
+            .OrderBy(g => g.NombreCompleto)
+            .ToList();
+        _estadosGestion = estadosTask.Result
+            .OrderBy(e => e.Nombre)
+            .ToList();
+        _tiposGestion = tiposTask.Result
+            .OrderBy(t => t.Nombre)
+            .ToList();
+
+        _selectedEstadoId = _estadosGestion
+            .FirstOrDefault(e => e.Nombre == "Pendiente")
+            ?.Id;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            _ = _form?.ValidateAsync();
+        }
+    }
+
+    private async Task OnClienteChanged(Guid? clienteId)
+    {
+        _selectedClienteId = clienteId;
+        _selectedPrestamoId = null;
+        _prestamosCliente = null;
+
+        if (!clienteId.HasValue)
+        {
+            _direccion = null;
+            _selectedGestorId = null;
+            return;
+        }
+
+        var cliente = _clientes?.FirstOrDefault(x => x.Id == clienteId.Value);
+        _direccion = cliente?.Direccion;
+        _selectedGestorId = cliente?.GestorId;
+
+        var prestamos = await PrestamoService.GetByClienteAsync(clienteId.Value);
+        _prestamosCliente = prestamos
+            .OrderBy(p => p.Codigo)
+            .ToList();
+    }
+
+    private Task OnPrestamoChanged(Guid? prestamoId)
+    {
+        _selectedPrestamoId = prestamoId;
+
+        if (prestamoId.HasValue)
+        {
+            var prestamo = _prestamosCliente?.FirstOrDefault(p => p.Id == prestamoId.Value);
+            if (!string.IsNullOrWhiteSpace(prestamo?.GestorId))
+                _selectedGestorId = prestamo.GestorId;
+        }
+
+        return Task.CompletedTask;
+    }
+
+    private void Cancel() => MudDialog.Cancel();
+
+    private void Save()
+    {
+        MudDialog.Close(DialogResult.Ok(new CreateGestionClienteRequest
+        {
+            ClienteId = _selectedClienteId ?? Guid.Empty,
+            PrestamoId = _selectedPrestamoId,
+            TipoGestionId = _selectedTipoGestionId ?? Guid.Empty,
+            EstadoId = _selectedEstadoId,
+            GestorId = _selectedGestorId ?? "",
+            FechaProgramada = _fechaProgramada ?? DateTime.Today,
+            Direccion = _direccion,
+            Notas = _notas,
+            Prioridad = _prioridad
+        }));
+    }
+}

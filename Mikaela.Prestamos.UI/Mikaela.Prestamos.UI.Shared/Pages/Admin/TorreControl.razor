@@ -523,6 +523,14 @@
                     : punto.DentroGeocerca == false ? "#ed6c02" : "#2e7d32";
                 var titulo = $"<b>{index}. {punto.ClienteNombre}</b><br/>Préstamo: {punto.PrestamoCodigo}<br/>{punto.EstadoAgendaNombre}{(punto.Resultado is not null ? $" · {punto.Resultado}" : "")}";
                 await JS.InvokeVoidAsync("torreMap.setMarker", $"r-{punto.VisitaId}", punto.Latitud!.Value, punto.Longitud!.Value, color, titulo, index.ToString());
+
+                if (punto.LatitudFin.HasValue && punto.LongitudFin.HasValue)
+                {
+                    puntos.Add(new[] { punto.LatitudFin.Value, punto.LongitudFin.Value });
+                    var tituloFin = $"<b>{index}. {punto.ClienteNombre} — fin</b><br/>{punto.EstadoAgendaNombre}{(punto.Resultado is not null ? $" · {punto.Resultado}" : "")}";
+                    await JS.InvokeVoidAsync("torreMap.setMarker", $"r-fin-{punto.VisitaId}", punto.LatitudFin.Value, punto.LongitudFin.Value, "#455a64", tituloFin, $"{index} fin");
+                }
+
                 index++;
             }
 
