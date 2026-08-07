@@ -175,13 +175,15 @@ Automatizar el cobro físico: generar rutas de visita desde las cuotas vencidas/
 
 ---
 
-### FASE E — MAUI offline-first para ejecución de rutas  `(README 7.4)`
+### FASE E — MAUI offline-first para ejecución de rutas  `(README 7.4 → movido a Fase 9)`
 
 **Objetivo:** el gestor de campo ejecuta su ruta del día sin internet.
 
-> Solapada con [ROADMAP-MAUI-TORRE-CONTROL.md](./ROADMAP-MAUI-TORRE-CONTROL.md) Fase 1 (Visitas Offline + GPS + Geocerca) y Fase 2 (Sync). Los pasos marcados allí son la referencia de implementación.
+> **Movido a [FASE9-MAUI-OFFLINE.md](./FASE9-MAUI-OFFLINE.md)**. El diseño histórico de entidades y sync sigue en [ROADMAP-MAUI-TORRE-CONTROL.md](./ROADMAP-MAUI-TORRE-CONTROL.md) §3 y §7.
+>
+> Alcance ampliado en Fase 9: SQLite local, sync pull/push, visitas offline con GPS/geocerca, captura de nuevos clientes, recorrido optimizado, dashboard del gestor e impresión de recibos vía Bluetooth.
 
-- [ ] **E.1** `VisitaLocal` + `SyncQueueItem` en SQLite (ya diseñados en el roadmap MAUI §3).
+- [ ] **E.1** `VisitaLocal` + `SyncQueueItem` en SQLite (diseñados en roadmap MAUI §3).
 - [ ] **E.2** Sync matutina de "Mi ruta de hoy" (catálogo de visitas del gestor).
 - [ ] **E.3** Inicio/fin de visita offline con GPS, geocerca local (Haversine), firma y foto.
 - [ ] **E.4** Cola de pagos offline (idempotencia por referencia para evitar doble cobro).
@@ -236,14 +238,15 @@ Automatizar el cobro físico: generar rutas de visita desde las cuotas vencidas/
 ## 10. Orden de Ejecución Recomendado
 
 ```
-FASE A (7.1) → FASE B (7.2) → FASE C (7.3) → FASE C.2 (flujo guiado móvil-first en UI.Shared) → FASE D (base Torre) → FASE E (7.4 MAUI)
+FASE A (7.1) → FASE B (7.2) → FASE C (7.3) → FASE C.2 (flujo guiado móvil-first en UI.Shared) → FASE D (base Torre)
+(FASE E / 7.4 MAUI → movido a **Fase 9**)
 ```
 
 - A → B: el generador crea rutas que la Fase A ya sabe ejecutar con evidencia.
 - B → C: las visitas de cobro pueden terminar con pago.
 - C → C.2: el flujo guiado de ejecución (tarjetas móvil-first) unifica web y MAUI en `UI.Shared` antes de añadir offline.
 - D puede iniciarse en paralelo a C (solo necesita A para tener datos reales).
-- E se ejecuta al final, aprovechando la API de A/B/C ya estable.
+- E se ejecuta como **Fase 9**, aprovechando la API de A/B/C ya estable.
 
 ## 11. Criterios de Aceptación Globales (Fase 7)
 
@@ -257,7 +260,7 @@ FASE A (7.1) → FASE B (7.2) → FASE C (7.3) → FASE C.2 (flujo guiado móvil
 - [x] Flujo guiado móvil-first de ejecución de ruta (`/mis-rutas` + `/rutas/{id}/ejecutar`) en `UI.Shared`, con actividades dinámicas y pago inline. — Fase C.2
 - [x] Endpoints y hub SignalR listos para la Torre de Control (base `/torre-control` con mapa, KPIs y feed en vivo). — Fase D
 - [x] Torre de Control por pestañas (En vivo / Clientes / Histórico / Ruta por día) con mapa de clientes, geocercas, histórico filtrado, recorrido por ruta, labels permanentes + popup y panel lateral. — Fase D
-- [ ] MAUI: ruta del día descargada y ejecutable offline con sync posterior. — Fase E
+- [ ] MAUI: ruta del día descargada y ejecutable offline con sync posterior. — **Fase 9** ([FASE9-MAUI-OFFLINE.md](./FASE9-MAUI-OFFLINE.md))
 
 **Verificado E2E (cierre Fases A/B):** el ciclo crear ruta → iniciar ruta → iniciar visita → completar visita con `ActividadIds` multi-`RegistroGestion` quedó verificado contra la BD. Durante la verificación se corrigieron: el `500` en `RutaVisitaService.CreateAsync` (la agenda se agregaba con `ruta.Visitas.Add` quedando en estado `Modified`; ahora se agrega explícitamente con `AddRangeAsync`) y el NRE en `IniciarRutaAsync`/`CancelarRutaAsync` (usaban `GetByIdAsync`; ahora usan `GetWithVisitasAsync`). ✅ **Resuelta la duplicación de agendas en `GenerarAsync`**: el generador ahora vincula la agenda PrimeraVisita suelta (mismo ID, `RutaVisitaId` asignado) en vez de copiarla, y deduplica por gestión dentro de cada ruta (regla "una ruta no puede tener clientes duplicados"). Para BD existentes aplicar `docs/sql/rutas_cobro_dedupe_fix.sql` (elimina copias, conserva una agenda por gestión y borra rutas automáticas vacías).
 

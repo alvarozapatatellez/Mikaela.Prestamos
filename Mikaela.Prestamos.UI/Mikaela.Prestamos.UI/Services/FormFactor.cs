@@ -6,7 +6,8 @@ namespace Mikaela.Prestamos.UI.Services
     {
         public string GetFormFactor()
         {
-            return DeviceInfo.Idiom.ToString();
+            // Todos los targets de este proyecto son MAUI (Android, iOS, Windows, MacCatalyst).
+            return "Maui";
         }
 
         public string GetPlatform()

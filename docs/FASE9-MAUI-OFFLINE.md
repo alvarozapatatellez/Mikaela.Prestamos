@@ -1,0 +1,309 @@
+# Fase 9 — MAUI Offline-First
+
+| Campo | Valor |
+|-------|-------|
+| **Estado** | En planificación / inicio de implementación |
+| **Proyecto** | `Mikaela.Prestamos.UI` (MAUI Blazor Hybrid) |
+| **Repositorio relacionado** | `MerakodeSoft/Mikaela.Prestamos` |
+| **Documento histórico técnico** | [ROADMAP-MAUI-TORRE-CONTROL.md](./ROADMAP-MAUI-TORRE-CONTROL.md) |
+| **Origen** | Punto 7.4 de la Fase 7 (Rutas de Cobro) movido a fase propia por su alcance |
+
+## Estado de Implementación
+
+| # | Tema | Estado |
+|---|------|--------|
+| 9.1 | Arquitectura offline (SQLite, entidades, cola de sync, servicios base, background sync) | ✅ Base implementada |
+| 9.2 | Visitas offline (inicio/fin con GPS, geocerca local, firma/foto) | 🚧 Implementación inicial; las páginas `/mis-rutas` y `/rutas/{id}/ejecutar` ya usan el decorador offline. Pantalla `/rutas` ahora renderiza tarjetas en móvil y filtra solo las rutas del gestor cuando no tiene `Rutas.Manage`. |
+| 9.3 | Sync pull/push (rutas del día, visitas, pagos) | 🚧 Pull de rutas + push de visitas/pagos/rutas implementado |
+| 9.4 | Captura de clientes offline | 🔜 Pendiente |
+| 9.5 | Recorrido optimizado | 🔜 Pendiente |
+| 9.6 | Dashboard del gestor | 🔜 Pendiente |
+| 9.7 | Impresión Bluetooth | 🔜 Pendiente |
+| 9.8 | Validación móvil | 🔜 Pendiente |
+
+---
+
+## 1. Objetivo
+
+Permitir que el gestor de campo ejecute su jornada de cobro **sin conexión a internet** usando la app MAUI Blazor Hybrid:
+
+- Descargar al dispositivo las rutas, visitas, clientes y catálogos necesarios antes de salir.
+- Ejecutar visitas con GPS, geocerca, duración, resultado, firma y foto de forma local.
+- Registrar pagos y capturar nuevos clientes offline.
+- Sincronizar automáticamente (y manualmente) con la API cuando se recupere la conexión.
+- Ofrecer recorrido optimizado, dashboard del gestor e impresión de recibos vía Bluetooth.
+
+La meta es que el gestor no dependa de la red móvil para cobrar, visitar clientes o capturar prospectos.
+
+---
+
+## 2. Alcance Ampliado (Fase 9)
+
+| # | Tema | Descripción |
+|---|------|-------------|
+| 9.1 | **Arquitectura offline** | SQLite local, cola de sync, resolución de conflictos, versionado de registros. |
+| 9.2 | **Visitas offline** | Inicio/fin de visita con GPS, geocerca (Haversine), duración, resultado, firma/foto. |
+| 9.3 | **Sincronización pull/push** | Descargar rutas/visitas/clientes del día; subir visitas completadas, pagos y nuevos clientes. |
+| 9.4 | **Captura de clientes offline** | Formulario básico de solicitud/cliente + fotos de documento/local; sync posterior. |
+| 9.5 | **Recorrido optimizado** | Orden de visitas del día, mapa offline/cacheado, navegación a cliente. |
+| 9.6 | **Dashboard del gestor** | Tarjetas: visitas pendientes/realizadas, cobro del día, clientes nuevos, estado de sync. |
+| 9.7 | **Impresión de recibos Bluetooth** | Impresión térmica de recibos de pago en impresoras portátiles Bluetooth (esc-pos). |
+| 9.8 | **Rendering móvil** | Validar que Cobranza, Rutas y las nuevas pantallas se vean bien en tablet/teléfono. |
+
+> **Fuera de alcance de Fase 9 (ya entregado en Fases 7-8):** Torre de Control web, generación automática de rutas, hub SignalR, mapa Leaflet web, actividades dinámicas de visita y pago en línea.
+
+---
+
+## 3. Arquitectura General
+
+```
+MAUI Device
+├── SQLite (EF Core o sqlite-net)
+│   ├── Catálogos cacheados (Clientes, Gestores, Config, Permisos)
+│   ├── Operaciones locales (RutaLocal, VisitaLocal, PagoLocal, ClienteProspectoLocal)
+│   └── SyncQueueItem (cola de cambios pendientes)
+├── Servicios MAUI
+│   ├── ILocalDbContext / LocalDbContext
+│   ├── ICatalogoSyncService        → pull de catálogos
+│   ├── IOperacionSyncService       → push/pull de operaciones
+│   ├── IConnectivityMonitor        → red disponible / OfflineMode
+│   ├── IGeolocationService         → GPS + geocerca
+│   ├── IRecorridoService           → orden de visitas
+│   ├── IImpresionService           → Bluetooth ESC/POS
+│   └── IDataServices               → cache en memoria singleton
+├── Background
+│   ├── SyncBackgroundService       → intento de sync cada 15 min
+│   └── ConnectivityBackgroundService → detecta reconexión
+└── UI (Blazor Hybrid)
+    ├── /sync                       → stepper de sincronización
+    ├── /mis-rutas                  → rutas del día (offline)
+    ├── /rutas/{id}/ejecutar        → ejecución de visitas offline
+    ├── /clientes/nuevo             → captura offline de cliente
+    ├── /recorrido                  → mapa/orden del día
+    └── /dashboard-gestor           → KPIs del día
+```
+
+---
+
+## 4. Modelo de Datos Local (SQLite)
+
+### 4.1 Catálogos (cache readonly, descarga completa)
+
+```csharp
+ClienteLocal
+├── Id (Guid), Nombre, Direccion, Telefono
+├── Latitud, Longitud, RadioGeocercaMetros
+├── SaldoPendiente, CuotaVencida
+└── Activo, LastSyncAt
+
+GestorLocal
+├── Id (Guid), Nombre, Email, Telefono, Activo
+
+ConfigLocal
+├── Key (string), Value (string)
+
+PermisoLocal
+├── Recurso (string), Accion (string)
+```
+
+### 4.2 Operaciones (offline-first)
+
+```csharp
+RutaLocal
+├── Id (Guid), ServerRutaId (Guid?)
+├── Nombre, Fecha, GestorId
+├── Estado (Programada|EnCurso|Completada|Cancelada)
+└── IsSynced, SyncHash, UpdatedAt
+
+VisitaLocal
+├── Id (Guid), ServerVisitaId (Guid?)
+├── RutaLocalId, ClienteLocalId, PrestamoLocalId?
+├── Orden, Estado (Pendiente|EnCurso|Completada|Cancelada)
+├── Inicio (DateTimeOffset?), Fin (DateTimeOffset?)
+├── LatitudInicio, LongitudInicio, LatitudFin, LongitudFin
+├── DentroGeocerca (bool?), DistanciaGeocercaMts (double?)
+├── Resultado, PersonaContacto, Observaciones
+├── FirmaBase64, EvidenciaFotograficaBase64
+├── ActividadIdsJson, PagoLocalId?
+├── IsSynced, SyncHash, UpdatedAt
+
+PagoLocal
+├── Id (Guid), ServerPagoId (Guid?)
+├── VisitaLocalId, PrestamoLocalId
+├── Monto, FechaPago, MetodoPago
+├── ReciboNumero, Observaciones
+├── IsSynced, SyncHash, UpdatedAt
+
+ClienteProspectoLocal
+├── Id (Guid), ServerClienteId (Guid?)
+├── Nombre, Identificacion, Telefono, Direccion
+├── Latitud, Longitud
+├── FotoDocumentoBase64, FotoLocalBase64
+├── Estado (Pendiente|Syncronizado|Error)
+└── IsSynced, SyncHash, UpdatedAt
+
+SyncQueueItem
+├── Id (Guid)
+├── EntityType (string)        // "Visita", "Pago", "ClienteProspecto", "Ruta"
+├── EntityId (Guid)            // Id local
+├── Operation (Create|Update|Delete)
+├── PayloadJson
+├── ServerVersion (string?)    // hash/ETag
+├── RetryCount, ErrorMessage
+├── CreatedAt, LastAttemptAt
+└── Priority (int)             // pagos > visitas > clientes
+```
+
+---
+
+## 5. Sincronización
+
+### 5.1 Pull (descargar del servidor)
+
+| Fuente | Endpoint | Cuándo |
+|--------|----------|--------|
+| Clientes asignados / cartera | `GET /api/clientes/mi-cartera` o similar | Sync inicial y matutina |
+| Rutas del día por gestor | `GET /api/rutasvisita/gestor/{gestorId}?fecha=...` | Sync matutina / bajo demanda |
+| Visitas de la ruta | Incluidas en el endpoint anterior | Sync matutina |
+| Catálogos (actividades, parámetros) | `GET /api/actividades`, `GET /api/parametros` | Sync inicial y cada vez que cambien |
+
+- Se guarda `ServerUpdatedAt` o `SyncHash` por registro.
+- Si el servidor devuelve una versión más nueva, se sobreescribe la local.
+- Si el local tiene cambios no sincronizados (`IsSynced=false`), se resuelve por reglas (§5.3).
+
+### 5.2 Push (subir al servidor)
+
+1. `SyncQueueItem` ordenados por `Priority` y `CreatedAt`.
+2. Se intenta enviar cada operación a la API.
+3. Si es exitoso, se actualiza `ServerXxxId`, `IsSynced=true` y se elimina el item de la cola.
+4. Si falla, se incrementa `RetryCount`, se guarda `ErrorMessage` y se reintenta en el próximo ciclo.
+5. Pagos deben ser **idempotentes** por referencia única (`ReciboNumero` o `IdempotencyKey`) para evitar doble cobro.
+
+### 5.3 Resolución de Conflictos
+
+| Escenario | Regla |
+|-----------|-------|
+| Visita modificada offline y en servidor | Gana offline para campos de evidencia (GPS, firma, foto); servidor gana para estado administrativo. |
+| Pago creado offline y ya existe en servidor (misma referencia) | Se reconcilia IDs, no se crea duplicado. |
+| Cliente prospecto offline colisiona con cliente existente | Se vincula al existente y se marca como sincronizado. |
+| Ruta del día cerrada en servidor mientras el gestor aún trabaja offline | Se permite terminar visitas offline; al sync se notifica al gestor si hay discrepancia. |
+
+---
+
+## 6. Flujo de Uso del Día
+
+```
+1. Mañana (con wifi): gestor abre app → pantalla /sync
+   → Pull de rutas, visitas, clientes y catálogos.
+2. Sale a campo (offline):
+   → Abre /mis-rutas, inicia la ruta.
+   → Sigue /rutas/{id}/ejecutar: inicia visita → GPS/geocerca → cobra → firma/foto → completa.
+   → Si captura nuevo cliente: /clientes/nuevo guarda local.
+   → Si imprime recibo: /impresion bluetooth ESC/POS.
+3. Recupera conexión:
+   → SyncBackgroundService detecta red e intenta push.
+   → /sync muestra stepper con estado de cada cola.
+4. Supervisor en web:
+   → Ve visitas/pagos sincronizados en tiempo real (Torre de Control Fase 8).
+```
+
+---
+
+## 7. Plan de Implementación por Sub-fase
+
+### 9.1 Arquitectura offline
+- [ ] Elegir ORM SQLite (`sqlite-net` ligero vs EF Core SQLite). Recomendación inicial: **sqlite-net** para simplicidad en MAUI.
+- [ ] Crear `LocalDb` y entidades locales.
+- [ ] Crear `SyncQueueItem` y servicio `IOperacionSyncService`.
+- [ ] Implementar `IConnectivityMonitor` con `Connectivity.Current`.
+- [ ] Agregar indicador de sync en AppBar (`SyncStatus.razor`).
+
+### 9.2 Visitas offline
+- [ ] Implementar `IGeolocationService` con `Microsoft.Maui.Devices.Sensors.Geolocation`.
+- [ ] Validar geocerca local con Haversine (reutilizar lógica de `IGeoService`).
+- [ ] Permitir iniciar/completar visita offline guardando en `VisitaLocal`.
+- [ ] Capturar firma y foto en base64 localmente.
+- [ ] Reutilizar `/rutas/{id}/ejecutar` de `UI.Shared` adaptando servicios a local.
+
+### 9.3 Sincronización pull/push
+- [ ] Endpoints/API: asegurar que existan DTOs ligeros para descarga masiva de rutas/visitas/clientes.
+- [ ] `ICatalogoSyncService`: descarga clientes, gestores, actividades, parámetros.
+- [ ] `IOperacionSyncService`: push de `VisitaLocal`, `PagoLocal`, `ClienteProspectoLocal`.
+- [ ] `SyncBackgroundService`: intento cada 15 min y al detectar reconexión.
+- [ ] Pantalla `/sync` con stepper (similar a `CargarCatalogosComponent`).
+
+### 9.4 Captura de clientes offline
+- [ ] Formulario mínimo: nombre, identificación, teléfono, dirección, ubicación GPS.
+- [ ] Captura de fotos: documento y fachada del negocio/local.
+- [ ] Guardar en `ClienteProspectoLocal`; push como borrador de cliente/solicitud.
+
+### 9.5 Recorrido optimizado
+- [ ] Ordenar visitas por vecino más cercano (mismo algoritmo del generador de rutas).
+- [ ] Mapa cacheado: usar mapa nativo de MAUI o Leaflet offline con tiles cacheados.
+- [ ] Botón "Navegar a cliente" abre app de mapas externa con lat/long.
+
+### 9.6 Dashboard del gestor
+- [ ] Pantalla `/dashboard-gestor` con tarjetas:
+  - Visitas pendientes / realizadas / canceladas.
+  - Total cobrado hoy (offline + sync).
+  - Clientes nuevos capturados.
+  - Estado de sincronización.
+
+### 9.7 Impresión Bluetooth
+- [ ] Integrar plugin de Bluetooth (ej. `Plugin.BLE` o `InTheHand.BluetoothLE`).
+- [ ] Generar recibo ESC/POS simple (texto + separadores).
+- [ ] Asociar impresora desde configuración de la app.
+
+### 9.8 Validación móvil
+- [ ] Probar en Android (teléfono/tablet) y Windows.
+- [ ] Ajustar layouts de Cobranza, Rutas y nuevas páginas para pantallas pequeñas.
+- [ ] Validar scroll, botones táctiles y tamaño de fuente.
+
+---
+
+## 8. Permisos y Consideraciones de Seguridad
+
+- JWT se mantiene en `SecureStorage` (ya implementado).
+- Permisos offline se cachean en `PermisoLocal`; la app puede validar localmente acciones frecuentes.
+- Fotos/firmas en base64 pueden ocupar espacio; considerar compresión antes de sync.
+- Pagos offline deben generar referencia idempotente y, al sync, validarse en servidor.
+
+---
+
+## 9. Dependencias de Otras Fases
+
+| Fase | Qué se reutiliza |
+|------|------------------|
+| Fase 6 (Pagos UI) | `PagoService.RegistrarPagoAsync` para sync de pagos. |
+| Fase 7 (Rutas) | `RutaVisitaService`, `GeneradorRutasCobroService`, endpoints `/api/rutasvisita`. |
+| Fase 8 (Torre de Control) | Hub SignalR y mapa web reciben datos una vez sincronizados. |
+
+---
+
+## 10. Criterios de Aceptación
+
+- [ ] App MAUI funciona sin red después de una sync matutina.
+- [ ] Gestor puede iniciar/completar visita offline con GPS, geocerca, firma y foto.
+- [ ] Pagos offline se registran localmente y se sincronizan sin duplicados.
+- [ ] Nuevos clientes offline se guardan y sync como prospectos.
+- [ ] Sync automático ocurre al recuperar conexión y cada 15 min.
+- [ ] Dashboard muestra KPIs del día incluyendo datos aún no sincronizados.
+- [ ] Recibo de pago se imprime vía Bluetooth.
+- [ ] UI se renderiza correctamente en tablet y teléfono Android.
+
+---
+
+## 11. Próximos Pasos Inmediatos
+
+1. ✅ Explorar estructura actual de `Mikaela.Prestamos.UI` y dependencias SQLite disponibles.
+2. ✅ Agregar paquete SQLite y crear `LocalDb` con tablas iniciales (Ruta, Visita, Pago, ClienteProspecto, SyncQueue).
+3. ✅ Implementar `IConnectivityMonitor` y `SyncStatus.razor`.
+4. ✅ Extender `/sync` con stepper para catálogos + rutas del día + subir cambios.
+5. ✅ Implementar descarga de "Mi ruta de hoy" y guardado local.
+6. ✅ Adaptar `/mis-rutas` y `/rutas/{id}/ejecutar` para usar datos locales cuando no hay red (decoradores `OfflineRutaVisitaService` y `OfflineCatalogoService`).
+7. ✅ Implementar inicio/fin de visita offline con GPS nativo y geocerca local.
+8. ✅ Crear cola de sync para visitas completadas, pagos y cambios de ruta.
+9. 🚧 **Validar flujo E2E** en dispositivo Android: sync matutina, ejecutar ruta offline, recuperar conexión y subir cambios.
+10. 🚧 Implementar captura de clientes offline (Fase 9.4).
+11. 🚧 Implementar recorrido optimizado y dashboard del gestor (Fases 9.5-9.6).
+12. 🚧 Integrar impresión de recibos vía Bluetooth (Fase 9.7).

@@ -1,102 +1,37 @@
 @page "/rutas"
 @attribute [Authorize(Policy = "Rutas.Read")]
 @inject IRutaVisitaService RutaService
+@inject IAuthService AuthService
+@inject IFormFactor FormFactor
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 @inject NavigationManager Navigation
 
 <PageTitle>Rutas de Visita</PageTitle>
 
-<MudLink Href="/rutas" StartIcon="@Icons.Material.Filled.Route" EndIcon="@Icons.Material.Filled.OpenInNew" Typo="Typo.body2" Class="mb-4 d-block">/rutas</MudLink>
-
-<MudPaper Elevation="2" Class="mt-3 pt-2">
-    <MudDataGrid Items="@_filteredItems"
-                 Hover="true"
-                 Striped="true"
-                 Dense="true"
-                 Loading="@_isLoading"
-                 RowsPerPage="10"
-                 @ref="_grid">
-        <ToolBarContent>
-            <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Style="width:100%;">
-                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
-                    <MudTextField Value="_searchString"
-                                  ValueChanged="@((string? v) => OnSearchChanged(v))"
-                                  Placeholder="Buscar..."
-                                  Adornment="Adornment.Start"
-                                  AdornmentIcon="@Icons.Material.Filled.Search"
-                                  Immediate="true"
-                                  DebounceInterval="300"
-                                  Style="width: 300px;" />
-                    <MudTooltip Text="Refrescar">
-                        <MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="ReloadGrid" />
-                    </MudTooltip>
-                    <MudButton Variant="Variant.Outlined" Color="Color.Primary"
-                               StartIcon="@Icons.Material.Filled.Route"
-                               OnClick="@(() => Navigation.NavigateTo("/mis-rutas"))">
-                        Mis Rutas
-                    </MudButton>
-                    <AuthorizeView Policy="Rutas.Manage">
-                        <Authorized>
-                            <MudButton Variant="Variant.Outlined" Color="Color.Tertiary"
-                                       StartIcon="@Icons.Material.Filled.AutoAwesome"
-                                       OnClick="OpenGenerarCobroDialog">
-                                Generar Rutas de Cobro
-                            </MudButton>
-                        </Authorized>
-                    </AuthorizeView>
-                </MudStack>
-                <MudButton Variant="Variant.Filled" Color="Color.Primary"
-                           StartIcon="@Icons.Material.Filled.Add"
-                           OnClick="OpenCreateDialog">
-                    Nueva Ruta
-                </MudButton>
-            </MudStack>
-        </ToolBarContent>
-        <Columns>
-            <PropertyColumn Property="x => x.Nombre" Title="Nombre" />
-            <PropertyColumn Property="x => x.GestorNombre" Title="Gestor" />
-            <PropertyColumn Property="x => x.Fecha" Title="Fecha" />
-            <PropertyColumn Property="x => x.EstadoRutaNombre" Title="Estado" />
-            <TemplateColumn Title="Origen">
-                <CellTemplate>
-                    <MudChip Size="Size.Small" Variant="Variant.Outlined"
-                              Color="@(context.Item.EsRutaCobroAutomatica ? Color.Tertiary : Color.Default)">
-                        @(context.Item.EsRutaCobroAutomatica ? "Automática" : "Manual")
-                    </MudChip>
-                </CellTemplate>
-            </TemplateColumn>
-             <TemplateColumn Title="Acciones">
-                <CellTemplate>
-                    @if (context.Item.EstadoRutaNombre == "Programada")
-                    {
-                        <MudIconButton Icon="@Icons.Material.Filled.PlayArrow" Size="Size.Small" Color="Color.Success" OnClick="() => IniciarRuta(context.Item)" Title="Iniciar" />
-                        <MudIconButton Icon="@Icons.Material.Filled.Cancel" Size="Size.Small" Color="Color.Error" OnClick="() => CancelarRuta(context.Item)" Title="Cancelar" />
-                    }
-                    else if (context.Item.EstadoRutaNombre == "EnCurso")
-                    {
-                        <MudIconButton Icon="@Icons.Material.Filled.Check" Size="Size.Small" Color="Color.Primary" OnClick="() => CompletarRuta(context.Item)" Title="Completar" />
-                        <MudIconButton Icon="@Icons.Material.Filled.Cancel" Size="Size.Small" Color="Color.Error" OnClick="() => CancelarRuta(context.Item)" Title="Cancelar" />
-                    }
-                    <MudIconButton Icon="@Icons.Material.Filled.Visibility" Size="Size.Small" Color="Color.Info" OnClick="() => VerDetalle(context.Item)" Title="Ver detalle" />
-                    <MudIconButton Icon="@Icons.Material.Filled.Route" Size="Size.Small" Color="Color.Primary" OnClick="() => EjecutarRuta(context.Item)" Title="Ejecutar ruta" />
-                </CellTemplate>
-            </TemplateColumn>
-        </Columns>
-        <NoRecordsContent>
-            <MudText Class="pa-4" Align="Align.Center">No se encontraron registros</MudText>
-        </NoRecordsContent>
-        <PagerContent>
-            <MudDataGridPager T="RutaVisitaDto" />
-        </PagerContent>
-    </MudDataGrid>
-</MudPaper>
+@if (_isLoading)
+{
+    <div class="d-flex justify-center pa-8">
+        <MudProgressCircular Indeterminate="true" />
+    </div>
+}
+else if (_isMaui)
+{
+    @RenderMobileView()
+}
+else
+{
+    @RenderDesktopView()
+}
 
 @code {
     private MudDataGrid<RutaVisitaDto>? _grid;
     private List<RutaVisitaDto> _items = new();
+    private UserInfo? _currentUser;
     private string? _searchString;
     private bool _isLoading;
+    private bool _isMaui;
+    private bool _puedeGestionar;
 
     private IEnumerable<RutaVisitaDto> _filteredItems => string.IsNullOrEmpty(_searchString)
         ? _items
@@ -107,14 +42,42 @@
 
     protected override async Task OnInitializedAsync()
     {
+        _isMaui = FormFactor.GetFormFactor() == "Maui";
+        _currentUser = await AuthService.GetCurrentUserAsync();
+        _puedeGestionar = _currentUser?.Permissions.Contains("Rutas.Manage") ?? false;
         await LoadData();
     }
 
     private async Task LoadData()
     {
         _isLoading = true;
-        _items = (await RutaService.GetAllAsync()).ToList();
-        _isLoading = false;
+        try
+        {
+            if (_currentUser is null)
+            {
+                _items = new List<RutaVisitaDto>();
+                return;
+            }
+
+            // Gestor sin permiso de gestión solo ve sus rutas
+            if (!_puedeGestionar)
+            {
+                _items = await RutaService.GetByGestorAsync(_currentUser.UserId.ToString());
+            }
+            else
+            {
+                _items = await RutaService.GetAllAsync();
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error al cargar rutas: {ex.Message}", Severity.Error);
+            _items = new List<RutaVisitaDto>();
+        }
+        finally
+        {
+            _isLoading = false;
+        }
     }
 
     private async Task ReloadGrid()
@@ -231,4 +194,149 @@
     {
         Navigation.NavigateTo($"/rutas/{item.Id}/ejecutar");
     }
+
+    private RenderFragment RenderMobileView() => __builder =>
+    {
+        <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="mb-4" Wrap="Wrap.Wrap">
+            <MudText Typo="Typo.h5">@(_puedeGestionar ? "Rutas" : "Mis Rutas")</MudText>
+            <MudStack Row="true" Spacing="1" Wrap="Wrap.Wrap">
+                <MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="ReloadGrid" Title="Refrescar" />
+                <AuthorizeView Policy="Rutas.Manage">
+                    <Authorized>
+                        <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small"
+                                   StartIcon="@Icons.Material.Filled.Add" OnClick="OpenCreateDialog">Nueva</MudButton>
+                        <MudButton Variant="Variant.Filled" Color="Color.Tertiary" Size="Size.Small"
+                                   StartIcon="@Icons.Material.Filled.AutoAwesome" OnClick="OpenGenerarCobroDialog">Generar</MudButton>
+                    </Authorized>
+                </AuthorizeView>
+            </MudStack>
+        </MudStack>
+
+        <MudTextField Value="_searchString"
+                      ValueChanged="@((string? v) => OnSearchChanged(v))"
+                      Placeholder="Buscar ruta..."
+                      Adornment="Adornment.Start"
+                      AdornmentIcon="@Icons.Material.Filled.Search"
+                      Immediate="true"
+                      DebounceInterval="300"
+                      Class="mb-4" />
+
+        @if (_filteredItems.Any())
+        {
+            @foreach (var ruta in _filteredItems.OrderByDescending(r => r.Fecha))
+            {
+                <RutaCard Ruta="ruta" Accionable="EsAccionable(ruta)" OnEjecutar="EjecutarRuta" />
+            }
+        }
+        else
+        {
+            <MudPaper Elevation="1" Class="pa-6 text-center">
+                <MudIcon Icon="@Icons.Material.Filled.Route" Size="Size.Large" Class="mb-2" Style="opacity:.5" />
+                <MudText Typo="Typo.h6">No tienes rutas asignadas</MudText>
+                <MudText Typo="Typo.body2" Class="text-medium-emphasis mb-4">
+                    @(_puedeGestionar
+                        ? "No se encontraron rutas para los filtros actuales."
+                        : "Cuando un supervisor te asigne rutas de cobro aparecerán aquí. Si ya te las asignó, sincroniza la app.")
+                </MudText>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" Href="/sync">Sincronizar</MudButton>
+            </MudPaper>
+        }
+    };
+
+    private RenderFragment RenderDesktopView() => __builder =>
+    {
+        <MudLink Href="/rutas" StartIcon="@Icons.Material.Filled.Route" EndIcon="@Icons.Material.Filled.OpenInNew" Typo="Typo.body2" Class="mb-4 d-block">/rutas</MudLink>
+
+        <MudPaper Elevation="2" Class="mt-3 pt-2">
+            <MudDataGrid Items="@_filteredItems"
+                         Hover="true"
+                         Striped="true"
+                         Dense="true"
+                         Loading="@_isLoading"
+                         RowsPerPage="10"
+                         @ref="_grid">
+                <ToolBarContent>
+                    <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Style="width:100%;" Wrap="Wrap.Wrap">
+                        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Wrap="Wrap.Wrap">
+                            <MudTextField Value="_searchString"
+                                          ValueChanged="@((string? v) => OnSearchChanged(v))"
+                                          Placeholder="Buscar..."
+                                          Adornment="Adornment.Start"
+                                          AdornmentIcon="@Icons.Material.Filled.Search"
+                                          Immediate="true"
+                                          DebounceInterval="300"
+                                          Style="width: 300px;" />
+                            <MudTooltip Text="Refrescar">
+                                <MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="ReloadGrid" />
+                            </MudTooltip>
+                            <MudButton Variant="Variant.Outlined" Color="Color.Primary"
+                                       StartIcon="@Icons.Material.Filled.Route"
+                                       OnClick="@(() => Navigation.NavigateTo("/mis-rutas"))">
+                                Mis Rutas
+                            </MudButton>
+                            <AuthorizeView Policy="Rutas.Manage">
+                                <Authorized>
+                                    <MudButton Variant="Variant.Outlined" Color="Color.Tertiary"
+                                               StartIcon="@Icons.Material.Filled.AutoAwesome"
+                                               OnClick="OpenGenerarCobroDialog">
+                                        Generar Rutas de Cobro
+                                    </MudButton>
+                                </Authorized>
+                            </AuthorizeView>
+                        </MudStack>
+                        <AuthorizeView Policy="Rutas.Manage">
+                            <Authorized>
+                                <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                                           StartIcon="@Icons.Material.Filled.Add"
+                                           OnClick="OpenCreateDialog">
+                                    Nueva Ruta
+                                </MudButton>
+                            </Authorized>
+                        </AuthorizeView>
+                    </MudStack>
+                </ToolBarContent>
+                <Columns>
+                    <PropertyColumn Property="x => x.Nombre" Title="Nombre" />
+                    <PropertyColumn Property="x => x.GestorNombre" Title="Gestor" />
+                    <PropertyColumn Property="x => x.Fecha" Title="Fecha" />
+                    <PropertyColumn Property="x => x.EstadoRutaNombre" Title="Estado" />
+                    <TemplateColumn Title="Origen">
+                        <CellTemplate>
+                            <MudChip Size="Size.Small" Variant="Variant.Outlined"
+                                     Color="@(context.Item.EsRutaCobroAutomatica ? Color.Tertiary : Color.Default)">
+                                @(context.Item.EsRutaCobroAutomatica ? "Automática" : "Manual")
+                            </MudChip>
+                        </CellTemplate>
+                    </TemplateColumn>
+                    <TemplateColumn Title="Acciones">
+                        <CellTemplate>
+                            <MudMenu Icon="@Icons.Material.Filled.MoreVert" Dense="true">
+                                @if (context.Item.EstadoRutaNombre == "Programada")
+                                {
+                                    <MudMenuItem OnClick="() => IniciarRuta(context.Item)" Icon="@Icons.Material.Filled.PlayArrow" IconColor="Color.Success">Iniciar</MudMenuItem>
+                                    <MudMenuItem OnClick="() => CancelarRuta(context.Item)" Icon="@Icons.Material.Filled.Cancel" IconColor="Color.Error">Cancelar</MudMenuItem>
+                                }
+                                else if (context.Item.EstadoRutaNombre == "EnCurso")
+                                {
+                                    <MudMenuItem OnClick="() => CompletarRuta(context.Item)" Icon="@Icons.Material.Filled.Check" IconColor="Color.Primary">Completar</MudMenuItem>
+                                    <MudMenuItem OnClick="() => CancelarRuta(context.Item)" Icon="@Icons.Material.Filled.Cancel" IconColor="Color.Error">Cancelar</MudMenuItem>
+                                }
+                                <MudMenuItem OnClick="() => VerDetalle(context.Item)" Icon="@Icons.Material.Filled.Visibility" IconColor="Color.Info">Ver detalle</MudMenuItem>
+                                <MudMenuItem OnClick="() => EjecutarRuta(context.Item)" Icon="@Icons.Material.Filled.Route" IconColor="Color.Primary">Ejecutar ruta</MudMenuItem>
+                            </MudMenu>
+                        </CellTemplate>
+                    </TemplateColumn>
+                </Columns>
+                <NoRecordsContent>
+                    <MudText Class="pa-4" Align="Align.Center">No se encontraron registros</MudText>
+                </NoRecordsContent>
+                <PagerContent>
+                    <MudDataGridPager T="RutaVisitaDto" />
+                </PagerContent>
+            </MudDataGrid>
+        </MudPaper>
+    };
+
+    private static bool EsAccionable(RutaVisitaDto ruta) =>
+        ruta.EstadoRutaNombre is "Programada" or "EnCurso";
 }

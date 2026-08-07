@@ -10,16 +10,23 @@ namespace Mikaela.Prestamos.UI.Data
         public DbSet<ConfigLocal> Configs { get; set; }
         public DbSet<PermisoLocal> Permisos { get; set; }
 
+        // Offline-first Fase 9
+        public DbSet<RutaLocal> Rutas { get; set; }
+        public DbSet<VisitaLocal> Visitas { get; set; }
+        public DbSet<PagoLocal> Pagos { get; set; }
+        public DbSet<ClienteProspectoLocal> ClientesProspecto { get; set; }
+        public DbSet<SyncQueueItem> SyncQueue { get; set; }
+
         private readonly string _dbPath;
 
         public LocalDbContext()
         {
-            _dbPath = Path.Combine(FileSystem.AppDataDirectory, "prestamos_local.db");
+            _dbPath = Path.Combine(FileSystem.AppDataDirectory, "prestamos_local_fase9.db");
         }
 
         public LocalDbContext(DbContextOptions<LocalDbContext> options) : base(options)
         {
-            _dbPath = Path.Combine(FileSystem.AppDataDirectory, "prestamos_local.db");
+            _dbPath = Path.Combine(FileSystem.AppDataDirectory, "prestamos_local_fase9.db");
         }
 
         protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
@@ -54,6 +61,60 @@ namespace Mikaela.Prestamos.UI.Data
             {
                 entity.ToTable("Permisos");
                 entity.HasIndex(e => e.Recurso);
+            });
+
+            modelBuilder.Entity<RutaLocal>(entity =>
+            {
+                entity.ToTable("Rutas");
+                entity.HasIndex(e => e.ServerRutaId);
+                entity.HasIndex(e => e.GestorId);
+                entity.HasIndex(e => e.Fecha);
+                entity.HasIndex(e => e.EstadoRutaNombre);
+                entity.HasIndex(e => e.IsSynced);
+
+                entity.HasMany(r => r.Visitas)
+                      .WithOne(v => v.Ruta)
+                      .HasForeignKey(v => v.RutaLocalId)
+                      .OnDelete(DeleteBehavior.Cascade);
+            });
+
+            modelBuilder.Entity<VisitaLocal>(entity =>
+            {
+                entity.ToTable("Visitas");
+                entity.HasIndex(e => e.ServerVisitaId);
+                entity.HasIndex(e => e.RutaLocalId);
+                entity.HasIndex(e => e.EstadoAgendaNombre);
+                entity.HasIndex(e => e.IsSynced);
+
+                entity.HasOne(v => v.Pago)
+                      .WithOne(p => p.Visita)
+                      .HasForeignKey<PagoLocal>(p => p.VisitaLocalId)
+                      .OnDelete(DeleteBehavior.SetNull);
+            });
+
+            modelBuilder.Entity<PagoLocal>(entity =>
+            {
+                entity.ToTable("Pagos");
+                entity.HasIndex(e => e.ServerPagoId);
+                entity.HasIndex(e => e.IdempotencyKey);
+                entity.HasIndex(e => e.IsSynced);
+            });
+
+            modelBuilder.Entity<ClienteProspectoLocal>(entity =>
+            {
+                entity.ToTable("ClientesProspecto");
+                entity.HasIndex(e => e.ServerClienteId);
+                entity.HasIndex(e => e.IsSynced);
+                entity.HasIndex(e => e.Estado);
+            });
+
+            modelBuilder.Entity<SyncQueueItem>(entity =>
+            {
+                entity.ToTable("SyncQueue");
+                entity.HasIndex(e => e.EntityType);
+                entity.HasIndex(e => e.EntityId);
+                entity.HasIndex(e => e.Priority);
+                entity.HasIndex(e => e.CreatedAt);
             });
         }
     }

@@ -1,19 +1,70 @@
-@inject NavigationManager Navigation
+@inject IOfflineSyncService Sync
+@inject ISnackbar Snackbar
 @inject IFormFactor FormFactor
+@implements IDisposable
+
+<style>
+    @@keyframes spin {
+        from { transform: rotate(0deg); }
+        to { transform: rotate(360deg); }
+    }
+    .spin-animation {
+        animation: spin 1.5s linear infinite;
+    }
+</style>
 
 @if (IsMaui)
 {
-    <MudIconButton Icon="@Icons.Material.Filled.Sync"
-                   Color="Color.Inherit"
-                   Title="Sincronizar catálogos"
-                   OnClick="GoToSync" />
+    <MudBadge Content="Sync.PendingCount" Color="Color.Error" Overlap="true" Visible="Sync.PendingCount > 0">
+        <MudIconButton Icon="@Icono"
+                       Color="Color.Inherit"
+                       Title="@Titulo"
+                       OnClick="OnSyncClick"
+                       Class="@ClaseAnimacion" />
+    </MudBadge>
 }
 
 @code {
     private bool IsMaui => FormFactor.GetFormFactor() == "Maui";
 
-    private void GoToSync()
+    private string Icono => Sync.IsSyncing
+        ? Icons.Material.Filled.Sync
+        : Sync.IsOnline
+            ? (Sync.PendingCount > 0 ? Icons.Material.Filled.CloudUpload : Icons.Material.Filled.Cloud)
+            : Icons.Material.Filled.CloudOff;
+
+    private string Titulo => Sync.IsSyncing
+        ? "Sincronizando..."
+        : Sync.IsOnline
+            ? $"Conectado. Toque para sincronizar. Pendientes: {Sync.PendingCount}"
+            : "Sin conexión";
+
+    private string ClaseAnimacion => Sync.IsSyncing ? "spin-animation" : string.Empty;
+
+    protected override void OnInitialized()
     {
-        Navigation.NavigateTo("/sync");
+        Sync.StateChanged += OnSyncStateChanged;
+    }
+
+    private async void OnSyncStateChanged(object? sender, EventArgs e)
+    {
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task OnSyncClick()
+    {
+        if (!Sync.IsOnline)
+        {
+            Snackbar.Add("No hay conexión a internet", Severity.Warning);
+            return;
+        }
+
+        var progress = new Progress<string>(msg => Snackbar.Add(msg, Severity.Info));
+        await Sync.RunSyncAsync(progress);
+    }
+
+    public void Dispose()
+    {
+        Sync.StateChanged -= OnSyncStateChanged;
     }
 }

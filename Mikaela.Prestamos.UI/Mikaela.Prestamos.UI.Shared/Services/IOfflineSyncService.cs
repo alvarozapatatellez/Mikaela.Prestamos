@@ -1,0 +1,38 @@
+namespace Mikaela.Prestamos.UI.Shared.Services
+{
+    /// <summary>
+    /// Abstracción compartida para el estado y control de sincronización offline.
+    /// En web es un no-op; en MAUI implementa sync real sobre SQLite.
+    /// </summary>
+    public interface IOfflineSyncService
+    {
+        bool IsOnline { get; }
+        bool IsSyncing { get; }
+        int PendingCount { get; }
+
+        event EventHandler? StateChanged;
+
+        /// <summary>Indica si nunca se ha sincronizado y es necesario un setup inicial.</summary>
+        Task<bool> NeedsInitialSetupAsync(CancellationToken ct = default);
+
+        /// <summary>Ejecuta el setup inicial: crea SQLite, baja catálogos y rutas del día.</summary>
+        Task RunInitialSetupAsync(IProgress<string>? progress = null, CancellationToken ct = default);
+
+        /// <summary>Ejecuta una sincronización completa manual.</summary>
+        Task RunSyncAsync(IProgress<string>? progress = null, CancellationToken ct = default);
+    }
+
+    /// <summary>No-op para proyectos web.</summary>
+    public class NoOpOfflineSyncService : IOfflineSyncService
+    {
+        public bool IsOnline => true;
+        public bool IsSyncing => false;
+        public int PendingCount => 0;
+
+        public event EventHandler? StateChanged;
+
+        public Task<bool> NeedsInitialSetupAsync(CancellationToken ct = default) => Task.FromResult(false);
+        public Task RunInitialSetupAsync(IProgress<string>? progress = null, CancellationToken ct = default) => Task.CompletedTask;
+        public Task RunSyncAsync(IProgress<string>? progress = null, CancellationToken ct = default) => Task.CompletedTask;
+    }
+}

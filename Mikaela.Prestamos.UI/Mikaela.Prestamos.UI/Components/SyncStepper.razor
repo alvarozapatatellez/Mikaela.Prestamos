@@ -1,5 +1,7 @@
 @using Mikaela.Prestamos.UI.Services
 @inject ICatalogSyncService CatalogSync
+@inject IOperacionSyncService OperacionSync
+@inject IAuthService AuthService
 @inject ISnackbar Snackbar
 
 <MudContainer MaxWidth="MaxWidth.Large" Class="my-0">
@@ -10,7 +12,7 @@
         <MudStepper @ref="_stepper" Vertical="true" @bind-ActiveIndex="_currentStep" NonLinear>
             <LabelTemplate>
                 @{
-                    var def = GetStepDef(context.Title);
+                    var def = GetStepDef(context.Title ?? string.Empty);
                     if (def is not null)
                     {
                         var icon = context.Completed
@@ -85,6 +87,8 @@
     [Parameter] public bool CargarParametros { get; set; } = true;
     [Parameter] public bool CargarTiposCambio { get; set; } = true;
     [Parameter] public bool CargarPermisosUsuario { get; set; } = true;
+    [Parameter] public bool CargarRutasDelDia { get; set; } = true;
+    [Parameter] public bool SubirCambios { get; set; } = true;
     [Parameter] public bool AutoStart { get; set; }
     [Parameter] public EventCallback OnSyncCompleted { get; set; }
 
@@ -110,6 +114,8 @@
             new() { Id = "parametros", Name = "Parámetros Generales", Icon = Icons.Material.Filled.Settings },
             new() { Id = "tipos-cambio", Name = "Tipos de Cambio", Icon = Icons.Material.Filled.CurrencyExchange },
             new() { Id = "permisos", Name = "Permisos de Usuario", Icon = Icons.Material.Filled.Security },
+            new() { Id = "rutas-dia", Name = "Rutas del día", Icon = Icons.Material.Filled.Route },
+            new() { Id = "subir-cambios", Name = "Subir cambios", Icon = Icons.Material.Filled.CloudUpload },
         };
     }
 
@@ -120,6 +126,8 @@
         "parametros" => CargarParametros,
         "tipos-cambio" => CargarTiposCambio,
         "permisos" => CargarPermisosUsuario,
+        "rutas-dia" => CargarRutasDelDia,
+        "subir-cambios" => SubirCambios,
         _ => true
     };
 
@@ -233,26 +241,47 @@
         _currentStep = _steps.IndexOf(step);
         StateHasChanged();
 
-        CatalogSyncResult result = step.Id switch
+        var (success, count, error) = step.Id switch
         {
-            "clientes" => await CatalogSync.SyncClientesAsync(token),
-            "gestores-cobranza" => await CatalogSync.SyncGestoresAsync(token),
-            "parametros" => await CatalogSync.SyncParametrosAsync(token),
-            "tipos-cambio" => await CatalogSync.SyncTiposCambioAsync(token),
-            "permisos" => await CatalogSync.SyncPermisosAsync(token),
+            "clientes" => ToTuple(await CatalogSync.SyncClientesAsync(token)),
+            "gestores-cobranza" => ToTuple(await CatalogSync.SyncGestoresAsync(token)),
+            "parametros" => ToTuple(await CatalogSync.SyncParametrosAsync(token)),
+            "tipos-cambio" => ToTuple(await CatalogSync.SyncTiposCambioAsync(token)),
+            "permisos" => ToTuple(await CatalogSync.SyncPermisosAsync(token)),
+            "rutas-dia" => await ProcesarRutasDelDiaAsync(token),
+            "subir-cambios" => await ProcesarSubirCambiosAsync(token),
             _ => throw new InvalidOperationException($"Unknown step: {step.Id}")
         };
 
-        if (result.Success)
+        if (success)
         {
-            step.SetCompleted(result.RecordCount);
+            step.SetCompleted(count);
         }
         else
         {
-            step.SetError(result.ErrorMessage ?? "Error desconocido");
+            step.SetError(error ?? "Error desconocido");
         }
 
         StateHasChanged();
+    }
+
+    private static (bool Success, int Count, string? Error) ToTuple(CatalogSyncResult r)
+        => (r.Success, r.RecordCount, r.ErrorMessage);
+
+    private async Task<(bool Success, int Count, string? Error)> ProcesarRutasDelDiaAsync(CancellationToken token)
+    {
+        var user = await AuthService.GetCurrentUserAsync();
+        if (user is null)
+            return (false, 0, "No se pudo determinar el usuario actual");
+
+        var result = await OperacionSync.DescargarRutasDelDiaAsync(user.UserId.ToString(), token);
+        return (result.Success, result.Descargadas, result.ErrorMessage);
+    }
+
+    private async Task<(bool Success, int Count, string? Error)> ProcesarSubirCambiosAsync(CancellationToken token)
+    {
+        var result = await OperacionSync.SincronizarCambiosPendientesAsync(token);
+        return (result.Success, result.Subidas, result.ErrorMessage);
     }
 
     private enum StepStatus { Pending, Loading, Completed, Error }

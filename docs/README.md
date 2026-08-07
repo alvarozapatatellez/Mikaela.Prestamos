@@ -19,7 +19,7 @@ Este directorio contiene los casos de uso, roadmaps y decisiones técnicas del p
 | 11 | [PLANTILLAS-DOCUMENTOS.md](./PLANTILLAS-DOCUMENTOS.md) | **En progreso** | Generación de documentos: Solicitud de Crédito, Recibo de Desembolso y Contrato con Garantía Mobiliaria. Plantillas con datos dinámicos, editor RichText (Quill.js) y vista previa. |
 | 12 | [RUTAS-COBRO-DINAMICO.md](./RUTAS-COBRO-DINAMICO.md) | **En ejecución** | Rutas de cobro automáticas, ejecución de visitas con GPS/geocerca, registro de pagos en ruta, flujo guiado móvil-first y Torre de Control por pestañas. **Fases A, B, C, C.2 y D implementadas y verificadas E2E**. |
 | 13 | [TORRE-CONTROL.md](./TORRE-CONTROL.md) | **Base Fase D implementada** | Dashboard web de supervisión en tiempo real: mapa, actividades, alertas, recorridos y reportes. Página rediseñada por pestañas (En vivo, Clientes, Histórico, Ruta por día) con filtros por vista, leyenda, labels permanentes y panel lateral contextual. Fase 8 construye el dashboard completo sobre la base Fase D. |
-| 14 | [ROADMAP-MAUI-TORRE-CONTROL.md](./ROADMAP-MAUI-TORRE-CONTROL.md) | **En progreso** | Roadmap técnico MAUI offline-first + Torre de Control. Fase 0 completada, Fase 1 en cola. |
+| 14 | [ROADMAP-MAUI-TORRE-CONTROL.md](./ROADMAP-MAUI-TORRE-CONTROL.md) | **En progreso** | Roadmap técnico histórico MAUI offline-first + Torre de Control. Ver [FASE9-MAUI-OFFLINE.md](./FASE9-MAUI-OFFLINE.md) para el roadmap actual ampliado. |
 | 15 | [ROADMAP-FASE7-RUTAS-COBRO.md](./ROADMAP-FASE7-RUTAS-COBRO.md) | **En ejecución** | Roadmap operativo de Fase 7 (Rutas de Cobro Dinámicas): fases A–E, inventario del código, modelo de datos, endpoints y criterios. **Fases A, B, C, C.2 y D implementadas y verificadas E2E (Torre de Control por pestañas).** |
 
 ## Leyenda de Estados
@@ -120,7 +120,7 @@ Este directorio contiene los casos de uso, roadmaps y decisiones técnicas del p
 | 7.2 | Generador automático de rutas desde cuotas vencidas/próximas (background diario + generación manual con preview) | RUTAS-COBRO-DINAMICO.md · Fase B | ✅ |
 | 7.3 | Registro de pago dentro de la visita | RUTAS-COBRO-DINAMICO.md · Fase C | ✅ |
 | 7.3.1 | Flujo guiado de ejecución móvil-first en `UI.Shared` (Mis Rutas `/mis-rutas` + Ejecutar Ruta `/rutas/{id}/ejecutar` con actividades dinámicas y pago inline) | RUTAS-COBRO-DINAMICO.md · Fase C.2 | ✅ |
-| 7.4 | MAUI offline-first para ejecución de rutas | ROADMAP-MAUI-TORRE-CONTROL.md · Fases 1-2 | 🔜 |
+| 7.4 | ~~MAUI offline-first para ejecución de rutas~~ (movido a **Fase 9**) | [FASE9-MAUI-OFFLINE.md](./FASE9-MAUI-OFFLINE.md) | 🔜 |
 | 7.5 | Base Torre de Control para rutas (hub SignalR + activas/estadísticas/recorrido + página `/torre-control` con mapa, KPIs y feed; **rediseñada por pestañas**: En vivo, Clientes, Histórico, Ruta por día) | RUTAS-COBRO-DINAMICO.md · Fase D | ✅ |
 
 > **Avance Fase 7:** implementados el ciclo de vida de la visita (geocerca por Haversine, duración, resultado validado contra el parámetro `RutaCobro.ResultadosVisita`, firma/foto, y `RegistroGestion` automático por actividad seleccionada), el generador de rutas de cobro (agrupación por gestor/fecha, orden por vecino más cercano, `EsRutaCobroAutomatica`, background diario programado y generación manual con preview en `/rutas`), el **pago dentro de la visita** (endpoint `POST /api/rutasvisita/visitas/{agendaId}/registrar-pago`, `VisitaPagoService`, vínculos `Pago.AgendaGestionId`/`AgendaGestion.PagoId`/`RegistroGestion.PagoId` y botón "Registrar pago" en el detalle de ruta; script `docs/sql/rutas_cobro_fase_c_pago_visita.sql`) y el **flujo guiado de ejecución móvil-first en `UI.Shared`** (página `/mis-rutas` con tarjetas de ruta y auto-refresh 30 s, y página `/rutas/{id}/ejecutar` con progreso, chips dinámicos de actividades `TiposGestion.ActivaParaVisita`, acciones inline por visita incluyendo pago cuando `PrestamoId` tiene valor, footer sticky y scroll a la siguiente visita; `GetByGestorAsync` ahora devuelve visitas completas con `DireccionCliente`/`TelefonoCliente`). **Fase D (Torre de Control base) ✅**: hub `/hubs/visitas` (`VisitaIniciada`/`VisitaFinalizada`/`AlertaGeocerca`/`AlertaVisitaProlongada`, grupos por tenant, JWT `?access_token=` solo en `/hubs`, `SignalRVisitaEventoPublisher`), endpoints `GET /api/rutasvisita/activas|estadisticas|{rutaId}/recorrido` con política `Visitas.ControlTower`, `RutaEstadisticasService` (KPIs) y página `/torre-control` en `UI.Shared` (mapa Leaflet + `KpiCard` + feed/alertas en vivo) con auth del hub vía `accessTokenFactory` (`GET /api/torre-control/token`: cookie Web / fetch Web.Client / SecureStorage MAUI). Permisos `Visitas.*` + menú "Torre de Control" insertados para el tenant real. **Verificado E2E** (activas/estadísticas/recorrido → 200, sin token → 401; negotiate 200/401; token endpoint 200/401; cliente SignalR recibió en vivo `VisitaIniciada`/`AlertaGeocerca`/`VisitaFinalizada` y `AlertaVisitaProlongada`). Fix: `VisitaProlongadaBackgroundService` fija `ITenantContext` por scope. Siguiente: Fase E (MAUI offline-first).
@@ -140,9 +140,14 @@ Este directorio contiene los casos de uso, roadmaps y decisiones técnicas del p
 
 | # | Tarea | Documento | Estado |
 |---|-------|-----------|--------|
-| 9.1 | Fase 1 MAUI: Visitas Offline + GPS + Geocerca | ROADMAP-MAUI-TORRE-CONTROL.md | 🔜 |
-| 9.2 | Validar rendering de Cobranza y Rutas en MAUI | — | 🔜 |
-| 9.3 | Sincronización SQLite ↔ API | ROADMAP-MAUI-TORRE-CONTROL.md | 🔜 |
+| 9.1 | Arquitectura offline: SQLite local, cola de sync, reglas de resolución de conflictos | [FASE9-MAUI-OFFLINE.md](./FASE9-MAUI-OFFLINE.md) | ✅ base |
+| 9.2 | Visitas Offline + GPS + Geocerca + duración + resultado + firma/foto | [FASE9-MAUI-OFFLINE.md](./FASE9-MAUI-OFFLINE.md) | 🚧 |
+| 9.3 | Sincronización pull/push: rutas del día, visitas, clientes, pagos y nuevos clientes ↔ API | [FASE9-MAUI-OFFLINE.md](./FASE9-MAUI-OFFLINE.md) | 🚧 |
+| 9.4 | Captura de nuevos clientes offline (solicitud básica + fotos) | [FASE9-MAUI-OFFLINE.md](./FASE9-MAUI-OFFLINE.md) | 🔜 |
+| 9.5 | Recorrido optimizado del día (orden de visitas, mapa sin conexión, navegación a cliente) | [FASE9-MAUI-OFFLINE.md](./FASE9-MAUI-OFFLINE.md) | 🔜 |
+| 9.6 | Dashboard del gestor (visitas pendientes/realizadas, cobro del día, clientes nuevos) | [FASE9-MAUI-OFFLINE.md](./FASE9-MAUI-OFFLINE.md) | 🔜 |
+| 9.7 | Impresión de recibos vía Bluetooth (pequeñas impresoras térmicas) | [FASE9-MAUI-OFFLINE.md](./FASE9-MAUI-OFFLINE.md) | 🔜 |
+| 9.8 | Validar rendering móvil de Cobranza y Rutas en MAUI | [FASE9-MAUI-OFFLINE.md](./FASE9-MAUI-OFFLINE.md) | 🔜 |
 
 ### 🚀 FASE 10 — Plantillas (PDF, Recibo, Solicitud, imágenes)
 
@@ -169,7 +174,7 @@ FASE 3  ✅  Vencimiento + Notificaciones + Tasas por Clasificación
 FASE 4  ✅  Pruebas web (flujo parcial: solicitud→aprobación→desembolso OK)
 FASE 5  ✅  Gestión de Cartera (post-aprobación) + Refinanciación + Plantillas (sin PDF)
 FASE 6  ✅  Pagos UI (registro, recibo, anulación, historial y fixes de cierre) → siguiente: FASE 7
-FASE 7  🚀  Rutas de Cobro Dinámicas: Fases A ✅, B ✅, C ✅, C.2 ✅ y D ✅ (visitas con geocerca/duración/RegistroGestion + generador automático — ahora incluye todo lo atrasado, auto-crea GestionCobranza en EnMora, agrega a rutas existentes y cierra rutas viejas diariamente + pago en visita + flujo guiado móvil-first + Torre de Control por pestañas con hub SignalR y página /torre-control) → Fase E (MAUI offline)
+FASE 7  🚀  Rutas de Cobro Dinámicas: Fases A ✅, B ✅, C ✅, C.2 ✅ y D ✅ (visitas con geocerca/duración/RegistroGestion + generador automático — ahora incluye todo lo atrasado, auto-crea GestionCobranza en EnMora, agrega a rutas existentes y cierra rutas viejas diariamente + pago en visita + flujo guiado móvil-first + Torre de Control por pestañas con hub SignalR y página /torre-control). **Fase E (MAUI offline) se movió a Fase 9.**
 FASE 8  🚀  Torre de Control (dashboard completo; base Fase D ya en producción)
 FASE 9  🚀  MAUI Offline-First
 FASE 10 📋  Plantillas PDF / Recibo / Solicitud / imágenes

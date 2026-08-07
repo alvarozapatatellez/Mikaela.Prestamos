@@ -60,8 +60,11 @@ namespace Mikaela.Prestamos.UI
             builder.Services.AddScoped<IParametroGeneralService, ParametroGeneralService>();
             builder.Services.AddScoped<IGestorCobranzaService, GestorCobranzaService>();
             builder.Services.AddScoped<IGestionCobranzaService, GestionCobranzaService>();
-            builder.Services.AddScoped<IRutaVisitaService, RutaVisitaService>();
-            builder.Services.AddScoped<ICatalogoService, CatalogoService>();
+            builder.Services.AddScoped<IGestionClienteService, GestionClienteService>();
+            builder.Services.AddScoped<RutaVisitaService>();
+            builder.Services.AddScoped<IRutaVisitaService, OfflineRutaVisitaService>();
+            builder.Services.AddScoped<CatalogoService>();
+            builder.Services.AddScoped<ICatalogoService, OfflineCatalogoService>();
             builder.Services.AddScoped<ISimuladorService, SimuladorService>();
             builder.Services.AddScoped<IConsecutivoService, ConsecutivoService>();
             builder.Services.AddScoped<ISeedService, SeedService>();
@@ -75,8 +78,10 @@ namespace Mikaela.Prestamos.UI
             builder.Services.AddScoped<IAdminDashboardService, AdminDashboardService>();
             builder.Services.AddScoped<ISupervisorGestorService, SupervisorGestorService>();
             builder.Services.AddScoped<ISupervisorService, SupervisorService>();
+            builder.Services.AddScoped<IContratoTemplateService, ContratoTemplateService>();
             builder.Services.AddScoped<ITorreControlService, TorreControlService>();
             builder.Services.AddScoped<ITorreControlTokenProvider, MauiTorreControlTokenProvider>();
+            builder.Services.AddScoped<INotificacionService, NotificacionService>();
 
             // Authentication & authorization
             builder.Services.AddScoped<CookieAuthenticationStateProvider>();
@@ -87,13 +92,21 @@ namespace Mikaela.Prestamos.UI
             // SQLite local database
             builder.Services.AddDbContextFactory<LocalDbContext>(options =>
             {
-                var dbPath = Path.Combine(FileSystem.AppDataDirectory, "prestamos_local.db");
+                var dbPath = Path.Combine(FileSystem.AppDataDirectory, "prestamos_local_fase9.db");
                 options.UseSqlite($"Data Source={dbPath}");
             });
 
             // Local cache services
             builder.Services.AddSingleton<IDataServices, DataServices>();
             builder.Services.AddScoped<ICatalogSyncService, CatalogSyncService>();
+
+            // Fase 9 — Offline-first services
+            builder.Services.AddSingleton<IConnectivityMonitor, ConnectivityMonitor>();
+            builder.Services.AddSingleton<IGeolocationService, MauiGeolocationService>();
+            builder.Services.AddScoped<ILocalRutaVisitaService, LocalRutaVisitaService>();
+            builder.Services.AddScoped<IOperacionSyncService, OperacionSyncService>();
+            builder.Services.AddSingleton<IOfflineSyncService, MauiOfflineSyncService>();
+            builder.Services.AddHostedService<SyncBackgroundService>();
 
             builder.Services.AddMudServices();
             builder.Services.AddMauiBlazorWebView();

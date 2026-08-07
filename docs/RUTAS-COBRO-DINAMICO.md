@@ -21,7 +21,7 @@ Automatizar y dinamizar el proceso de cobro físico de cuotas: generar rutas de 
 - Registrar pagos dentro de la visita (cuando el cliente cancela en el momento).
 - Crear automáticamente un `RegistroGestion` vinculado a cada visita finalizada.
 - Mostrar visitas activas, alertas y estadísticas en la Torre de Control.
-- Soportar ejecución offline en MAUI con sincronización posterior.
+- Soportar ejecución offline en MAUI con sincronización posterior (ahora **Fase 9**).
 
 ## 3. Requisitos Funcionales
 
@@ -221,13 +221,10 @@ Automatizar y dinamizar el proceso de cobro físico de cuotas: generar rutas de 
 - ✅ Leaflet self-hosted en `UI.Shared/wwwroot/lib/leaflet` (se eliminó el CDN; `init` con diagnóstico y reintento en `TorreControl.razor`).
 - Panel de estadísticas ampliado, recorridos por gestor y reportes quedan para la Fase 8 (TORRE-CONTROL.md).
 
-### MAUI
+### MAUI (Fase 9)
 
-- Pantalla "Mi ruta de hoy".
-- Lista de visitas ordenadas por ruta optimizada.
-- Inicio/fin de visita con GPS, firma y foto.
-- Registro de pago offline con cola de sync.
-- Sync automático al recuperar conexión.
+> El alcance MAUI offline-first se movió de la Fase 7 a la **Fase 9** ([FASE9-MAUI-OFFLINE.md](./FASE9-MAUI-OFFLINE.md)).
+> Incluye: pantalla "Mi ruta de hoy", lista de visitas ordenadas, inicio/fin de visita con GPS/firma/foto, registro de pago offline, captura de clientes, recorrido optimizado, dashboard del gestor, impresión de recibos vía Bluetooth y sincronización automática.
 
 ## 11. Criterios de Aceptación
 
@@ -242,7 +239,7 @@ Automatizar y dinamizar el proceso de cobro físico de cuotas: generar rutas de 
 - [x] Flujo guiado de ejecución de ruta móvil-first desde web (`/mis-rutas` + `/rutas/{id}/ejecutar`), reutilizable en MAUI.
 - [x] Torre de Control muestra rutas/visitas activas, mapa, feed y alertas en tiempo real (SignalR).
 - [x] Estadísticas de rutas y visitas (`GET /api/rutasvisita/estadisticas`).
-- [ ] Funcionamiento offline en MAUI.
+- [ ] Funcionamiento offline en MAUI. (movido a **Fase 9**)
 
 **Verificado E2E (ciclo completo, Fases A/B):** crear ruta → `201`; iniciar ruta → `200`; iniciar visita → `200`; completar visita con `ActividadIds=[Visita, Georreferencia]` y `Resultado="Pago acordado"` → `200` y **2 filas** en `prestamos.registros_gestion` (una por actividad). `Resultado` se valida contra los valores permitidos (`Atendido`, `No atendido`, `Pago acordado`, `Dirección errónea`); cualquier otro devuelve `400`.
 
@@ -307,13 +304,12 @@ Automatizar y dinamizar el proceso de cobro físico de cuotas: generar rutas de 
 
 **Verificado E2E (Fase D):** JWT con claims `Visitas.*`; `activas` (1 visita EnCurso) / `estadisticas` / `recorrido` → 200, sin token → 401; negotiate del hub con token → 200, sin token → 401; Web Server `GET /api/torre-control/token` → 200 con sesión / 401 sin sesión; cliente SignalR recibió en vivo `VisitaIniciada`, `AlertaGeocerca`, `VisitaFinalizada` (ciclo iniciar ruta → iniciar visita → completar) y `AlertaVisitaProlongada` del background.
 
-### Fase E — MAUI offline-first
+### Fase E — MAUI offline-first (movido a Fase 9)
 
-1. Agregar entidades locales SQLite para rutas y visitas.
-2. Implementar sync matutina de rutas del día.
-3. Permitir inicio/fin de visita offline con GPS, firma, foto.
-4. Cola de pagos offline para sync.
-5. Sync al recuperar conexión.
+El desarrollo MAUI offline-first ahora es la **Fase 9** del roadmap. Ver:
+
+- [FASE9-MAUI-OFFLINE.md](./FASE9-MAUI-OFFLINE.md) — roadmap ampliado (SQLite, sync, visitas, clientes, recorrido, dashboard, impresión BT).
+- [ROADMAP-MAUI-TORRE-CONTROL.md](./ROADMAP-MAUI-TORRE-CONTROL.md) — diseño técnico histórico de entidades locales y arquitectura de sincronización.
 
 **Entregable:** gestor de campo puede trabajar toda la jornada sin internet.
 

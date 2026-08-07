@@ -90,6 +90,7 @@ builder.Services.AddScoped<IContratoTemplateService, Mikaela.Prestamos.UI.Shared
 builder.Services.AddScoped<INotificacionService, Mikaela.Prestamos.UI.Shared.Services.NotificacionService>();
 builder.Services.AddScoped<ITorreControlService, Mikaela.Prestamos.UI.Shared.Services.TorreControlService>();
 builder.Services.AddScoped<ITorreControlTokenProvider, CookieTorreControlTokenProvider>();
+builder.Services.AddSingleton<IOfflineSyncService, NoOpOfflineSyncService>();
 builder.Services.AddHttpContextAccessor();
 
 builder.Services.AddMudServices();

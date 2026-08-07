@@ -4,6 +4,9 @@
 @inject IConsecutivoService ConsecutivoService
 @inject IDialogService DialogService
 @inject NavigationManager Navigation
+@inject IFormFactor FormFactor
+@inject IOfflineSyncService Sync
+@implements IDisposable
 
 <MudThemeProvider @bind-IsDarkMode="_isDarkMode" Theme="_theme" />
 <MudPopoverProvider />
@@ -20,8 +23,8 @@
             <MudChip Icon="@Icons.Material.Filled.Person" Color="Color.Primary" Variant="Variant.Outlined" T="string" Class="user-chip">
                 @(_userName ?? "Usuario")
             </MudChip>
-            <SyncStatus />
         </MudHidden>
+        <SyncStatus />
         <MudMenu Icon="@Icons.Material.Filled.MoreVert" Color="Color.Inherit" AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight">
             <MudMenuItem Icon="@(_isDarkMode ? Icons.Material.Filled.LightMode : Icons.Material.Filled.DarkMode)"
                          OnClick="ToggleTheme">
@@ -52,11 +55,45 @@
     </MudDrawer>
 
     <MudMainContent>
-        <MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="py-6">
+        <MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="@MainContentClass">
             @Body
         </MudContainer>
     </MudMainContent>
 </MudLayout>
+
+@if (_isMaui && Sync.IsSyncing)
+{
+    <MudPaper Elevation="4" Class="sync-bar px-4 py-2 d-flex align-center gap-2">
+        <MudProgressCircular Indeterminate="true" Size="Size.Small" Color="Color.Primary" />
+        <MudText Typo="Typo.body2">@_syncMessage</MudText>
+    </MudPaper>
+}
+
+@if (_showInitialSetup)
+{
+    <div class="setup-overlay">
+        <MudPaper Elevation="4" Class="pa-6 text-center setup-card">
+            <MudIcon Icon="@Icons.Material.Filled.CloudSync" Size="Size.Large" Color="Color.Primary" Class="mb-4" />
+            <MudText Typo="Typo.h5" GutterBottom="true">Preparando modo fuera de línea</MudText>
+            <MudText Typo="Typo.body2" Class="text-medium-emphasis mb-4">
+                Estamos creando las estructuras locales y sincronizando tus rutas. Esto solo se hace una vez.
+            </MudText>
+
+            @if (_setupError is null)
+            {
+                <MudProgressLinear Indeterminate="true" Color="Color.Primary" Class="mb-4" />
+                <MudText Typo="Typo.body2">@_setupMessage</MudText>
+            }
+            else
+            {
+                <MudAlert Severity="Severity.Warning" Class="mb-4">@_setupError</MudAlert>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="RunInitialSetupAsync">
+                    Reintentar
+                </MudButton>
+            }
+        </MudPaper>
+    </div>
+}
 
 <style>
     :deep(body) {
@@ -87,6 +124,29 @@
     .mud-nav-link .mud-icon-root {
         margin-right: 8px;
     }
+    .sync-bar {
+        position: fixed;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        z-index: 1200;
+        background-color: var(--mud-palette-background);
+        border-top: 1px solid var(--mud-palette-lines-default);
+    }
+    .setup-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        background-color: var(--mud-palette-background);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 16px;
+    }
+    .setup-card {
+        width: 100%;
+        max-width: 400px;
+    }
 </style>
 
 @code {
@@ -96,6 +156,13 @@
     private bool _isDarkMode;
     private string? _userName;
     private NotificationBell? _notifBell;
+    private bool _isMaui;
+    private bool _showInitialSetup;
+    private string _setupMessage = "Inicializando...";
+    private string? _setupError;
+    private string _syncMessage = "Sincronizando...";
+
+    private string MainContentClass => $"py-6 {(_isMaui && Sync.IsSyncing ? "pb-12" : "")}".Trim();
 
     private MudTheme _theme = new()
     {
@@ -127,10 +194,18 @@
         var user = await AuthService.GetCurrentUserAsync();
         _tenantName = user?.TenantName ?? "";
         _userName = user?.FullName ?? user?.Email;
+        _isMaui = FormFactor.GetFormFactor() == "Maui";
+
+        Sync.StateChanged += OnSyncStateChanged;
 
         if (user is not null)
         {
             await CheckOnboardingAsync();
+
+            if (_isMaui)
+            {
+                await CheckInitialSetupAsync();
+            }
         }
     }
 
@@ -156,6 +231,59 @@
         {
             // Si falla la verificación, no bloquear la UI.
         }
+    }
+
+    private async Task CheckInitialSetupAsync()
+    {
+        try
+        {
+            var needsSetup = await Sync.NeedsInitialSetupAsync();
+            if (needsSetup)
+            {
+                _showInitialSetup = true;
+                await InvokeAsync(StateHasChanged);
+                await RunInitialSetupAsync();
+            }
+        }
+        catch (Exception ex)
+        {
+            _setupError = $"Error verificando el modo offline: {ex.Message}";
+            _showInitialSetup = true;
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    private async Task RunInitialSetupAsync()
+    {
+        _setupError = null;
+        _setupMessage = "Creando estructuras para modo fuera de línea...";
+        await InvokeAsync(StateHasChanged);
+
+        try
+        {
+            var progress = new Progress<string>(msg =>
+            {
+                _setupMessage = msg;
+                InvokeAsync(StateHasChanged);
+            });
+
+            await Sync.RunInitialSetupAsync(progress);
+            _showInitialSetup = false;
+        }
+        catch (Exception ex)
+        {
+            _setupError = $"No se pudo completar la sincronización inicial: {ex.Message}. Asegúrate de tener internet y reintenta.";
+        }
+        finally
+        {
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    private async void OnSyncStateChanged(object? sender, EventArgs e)
+    {
+        _syncMessage = Sync.IsSyncing ? "Sincronizando..." : string.Empty;
+        await InvokeAsync(StateHasChanged);
     }
 
     private void _drawerToggle()
@@ -192,5 +320,10 @@
     {
         await AuthService.LogoutAsync();
         Navigation.NavigateTo("/login", forceLoad: true);
+    }
+
+    public void Dispose()
+    {
+        Sync.StateChanged -= OnSyncStateChanged;
     }
 }

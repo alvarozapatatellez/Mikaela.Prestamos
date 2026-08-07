@@ -1,5 +1,7 @@
 # Roadmap: Prestamos MAUI Offline-First + Torre de Control Web
 
+> **Nota:** este documento es el **diseño técnico histórico** de MAUI offline-first y Torre de Control. El roadmap operativo ampliado (Fase 9) ahora vive en **[FASE9-MAUI-OFFLINE.md](./FASE9-MAUI-OFFLINE.md)**. Sigue sirviendo como referencia de arquitectura, entidades locales y flujo de sincronización.
+
 ## Objetivo
 
 Extender **Mikaela.Prestamos** (app MAUI Blazor Hybrid ya construida) con capacidades offline (SQLite), sincronización automática/manual, geolocalización/geocercas, y una Torre de Control web para supervisión en tiempo real con mapa, reportes de visitas y actividades.
