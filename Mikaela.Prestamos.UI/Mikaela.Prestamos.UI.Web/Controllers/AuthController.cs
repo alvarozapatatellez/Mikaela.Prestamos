@@ -32,7 +32,7 @@ namespace Mikaela.Prestamos.UI.Web.Controllers
             {
                 // Forzar producto préstamos para que el JWT tenga audience correcto y product_access
                 request.ProductCode = "prestamos";
-                var response = await _authApi.PostAsJsonAsync("api/auth/login", request);
+                var response = await _authApi.PostAsJsonAsync("api/Authentication/login", request);
 
                 if (!response.IsSuccessStatusCode)
                 {

@@ -117,7 +117,7 @@ namespace Mikaela.Prestamos.UI.Web.Controllers
             {
                 // Cambiar "PrestamosApi" por "AuthApi"
                 var client = _httpClientFactory.CreateClient("AuthApi");
-                var refreshResponse = await client.PostAsJsonAsync("api/auth/refresh", new RefreshTokenRequest { RefreshToken = refreshToken });
+                var refreshResponse = await client.PostAsJsonAsync("api/Authentication/refresh", new RefreshTokenRequest { RefreshToken = refreshToken });
                 if (!refreshResponse.IsSuccessStatusCode)
                     return false;
 
