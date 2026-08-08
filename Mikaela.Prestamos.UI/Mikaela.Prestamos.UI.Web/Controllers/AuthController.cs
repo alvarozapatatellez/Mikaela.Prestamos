@@ -1,13 +1,11 @@
-using System.Net.Http.Json;
-using System.Security.Claims;
-using System.Text.Json;
 using Merakodesoft.Auth.Contracts.DTOs;
-using Merakodesoft.Auth.Contracts.Responses;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Mvc;
 using Mikaela.Prestamos.UI.Shared.Models;
 using Mikaela.Prestamos.UI.Web.Services;
+using System.Security.Claims;
+using System.Text.Json;
 
 namespace Mikaela.Prestamos.UI.Web.Controllers
 {
@@ -15,13 +13,14 @@ namespace Mikaela.Prestamos.UI.Web.Controllers
     [Route("api/[controller]")]
     public class AuthController : ControllerBase
     {
-        private readonly HttpClient _prestamosApi;
+        private readonly HttpClient _authApi;
         private readonly ServerAccessTokenStore _accessTokenStore;
         private static readonly JsonSerializerOptions _jsonOptions = new() { PropertyNameCaseInsensitive = true };
 
         public AuthController(IHttpClientFactory httpClientFactory, ServerAccessTokenStore accessTokenStore)
         {
-            _prestamosApi = httpClientFactory.CreateClient("PrestamosApi");
+            // Apunta al cliente "AuthApi" (Auth Central)
+            _authApi = httpClientFactory.CreateClient("AuthApi");
             _accessTokenStore = accessTokenStore;
         }
 
@@ -30,9 +29,20 @@ namespace Mikaela.Prestamos.UI.Web.Controllers
         {
             try
             {
-                var response = await _prestamosApi.PostAsJsonAsync("api/auth/login", request);
+                var response = await _authApi.PostAsJsonAsync("api/auth/login", request);
+
+                if (!response.IsSuccessStatusCode)
+                {
+                    var errorRaw = await response.Content.ReadAsStringAsync();
+                    return StatusCode((int)response.StatusCode, new LoginResult
+                    {
+                        Success = false,
+                        Error = $"Error en Auth Central: {errorRaw}"
+                    });
+                }
+
                 var content = await response.Content.ReadFromJsonAsync<JsonElement>(_jsonOptions);
-                var success = content.GetProperty("success").GetBoolean();
+                var success = content.TryGetProperty("success", out var succProp) && succProp.GetBoolean();
 
                 if (!success)
                 {
@@ -64,7 +74,6 @@ namespace Mikaela.Prestamos.UI.Web.Controllers
                 foreach (var role in jwtRoles)
                     claims.Add(new Claim(ClaimTypes.Role, role));
 
-                // Parsear correctamente la fecha asegurando UTC en DateTimeOffset
                 DateTimeOffset expiresUtc = DateTimeOffset.UtcNow.AddHours(8);
                 if (data.TryGetProperty("expiresAt", out var expiresProp))
                 {
@@ -84,7 +93,6 @@ namespace Mikaela.Prestamos.UI.Web.Controllers
 
                 var refreshToken = data.GetProperty("refreshToken").GetString()!;
 
-                // Emitir cookie principal de autenticación
                 await HttpContext.SignInAsync(
                     CookieAuthenticationDefaults.AuthenticationScheme,
                     new ClaimsPrincipal(claimsIdentity),
@@ -93,7 +101,6 @@ namespace Mikaela.Prestamos.UI.Web.Controllers
                 var userId = user.GetProperty("userId").GetGuid().ToString();
                 _accessTokenStore.Set(userId, accessToken, expiresUtc.UtcDateTime);
 
-                // Forzar compatibilidad con HTTPS
                 var isHttps = Request.IsHttps || Request.Headers["X-Forwarded-Proto"] == "https";
 
                 Response.Cookies.Append("refresh_token", refreshToken, new CookieOptions
@@ -119,7 +126,11 @@ namespace Mikaela.Prestamos.UI.Web.Controllers
             }
             catch (HttpRequestException)
             {
-                return StatusCode(503, new LoginResult { Success = false, Error = "Servicio no disponible" });
+                return StatusCode(503, new LoginResult { Success = false, Error = "Servicio de Autenticación no disponible" });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new LoginResult { Success = false, Error = $"Error en BFF: {ex.Message}" });
             }
         }
 

@@ -8,7 +8,14 @@ using MudBlazor.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
-var prestamosApiUrl = builder.Configuration.GetValue<string>("PrestamosApi:Url") ?? "http://localhost:3031";
+// Lectura de URLs para ambos microservicios con fallback para compatibilidad
+var authApiUrl = builder.Configuration["AuthApi:BaseAddress"]
+                 ?? builder.Configuration["AuthApi:Url"]
+                 ?? "http://localhost:5000";
+
+var prestamosApiUrl = builder.Configuration["PrestamosApi:BaseAddress"]
+                     ?? builder.Configuration["PrestamosApi:Url"]
+                     ?? "http://localhost:3031";
 
 // 1. Configuración de Forwarded Headers para Traefik / Reverse Proxy HTTPS
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
@@ -24,7 +31,7 @@ builder.Services.AddRazorComponents()
 
 builder.Services.AddSingleton<IFormFactor, FormFactor>();
 
-// 2. Configuración de autenticación por Cookie ajustada para HTTPS/Staging
+// 2. Configuración de autenticación por Cookie
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>
     {
@@ -41,26 +48,34 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
     });
 
 builder.Services.AddAuthorization();
-
 builder.Services.AddControllers();
-
 builder.Services.AddMemoryCache();
 builder.Services.AddSingleton<ServerAccessTokenStore>();
 
+// 3. Registrar HttpClient para Microservicio Central de Autenticación
+builder.Services.AddHttpClient("AuthApi", client =>
+{
+    client.BaseAddress = new Uri(authApiUrl);
+    client.Timeout = TimeSpan.FromSeconds(30);
+});
+
+// 4. Registrar HttpClient para Microservicio de Préstamos (Negocio)
 builder.Services.AddHttpClient("PrestamosApi", client =>
 {
     client.BaseAddress = new Uri(prestamosApiUrl);
     client.Timeout = TimeSpan.FromSeconds(30);
 });
 
+// Services que usan Auth Central
 builder.Services.AddScoped<IAuthService>(sp =>
 {
     var factory = sp.GetRequiredService<IHttpClientFactory>();
-    var client = factory.CreateClient("PrestamosApi");
+    var client = factory.CreateClient("AuthApi"); // Usa AuthApi
     var jsRuntime = sp.GetService<IJSRuntime>();
     return new Mikaela.Prestamos.UI.Shared.Services.AuthService(client, jsRuntime);
 });
 
+// Services que usan la API de Negocio (PrestamosApi)
 builder.Services.AddScoped<IMenuService>(sp =>
 {
     var factory = sp.GetRequiredService<IHttpClientFactory>();
@@ -97,20 +112,18 @@ builder.Services.AddScoped<IAdminClasificacionService, Mikaela.Prestamos.UI.Shar
 builder.Services.AddScoped<IActividadesService, Mikaela.Prestamos.UI.Shared.Services.ActividadesService>();
 builder.Services.AddScoped<IAdminReglaNegocioService, Mikaela.Prestamos.UI.Shared.Services.AdminReglaNegocioService>();
 builder.Services.AddScoped<IAdminDashboardService, Mikaela.Prestamos.UI.Shared.Services.AdminDashboardService>();
-        builder.Services.AddScoped<ISupervisorGestorService, Mikaela.Prestamos.UI.Shared.Services.SupervisorGestorService>();
-        builder.Services.AddScoped<ISupervisorService, Mikaela.Prestamos.UI.Shared.Services.SupervisorService>();
+builder.Services.AddScoped<ISupervisorGestorService, Mikaela.Prestamos.UI.Shared.Services.SupervisorGestorService>();
+builder.Services.AddScoped<ISupervisorService, Mikaela.Prestamos.UI.Shared.Services.SupervisorService>();
 builder.Services.AddScoped<IContratoTemplateService, Mikaela.Prestamos.UI.Shared.Services.ContratoTemplateService>();
 builder.Services.AddScoped<INotificacionService, Mikaela.Prestamos.UI.Shared.Services.NotificacionService>();
 builder.Services.AddScoped<ITorreControlService, Mikaela.Prestamos.UI.Shared.Services.TorreControlService>();
 builder.Services.AddScoped<ITorreControlTokenProvider, CookieTorreControlTokenProvider>();
 builder.Services.AddSingleton<IOfflineSyncService, NoOpOfflineSyncService>();
 builder.Services.AddHttpContextAccessor();
-
 builder.Services.AddMudServices();
 
 var app = builder.Build();
 
-// 3. Activar Forwarded Headers ANTES del pipeline de seguridad
 app.UseForwardedHeaders();
 
 if (app.Environment.IsDevelopment())
@@ -125,16 +138,10 @@ else
 
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
 
-// Se deshabilita UseHttpsRedirection ya que Traefik/Proxy hace la terminación SSL y fuerza HTTPS
-// app.UseHttpsRedirection();
-
 app.UseAuthentication();
 app.UseAuthorization();
-
 app.UseAntiforgery();
-
 app.MapStaticAssets();
-
 app.MapRazorComponents<App>()
     .AddInteractiveWebAssemblyRenderMode()
     .AddAdditionalAssemblies(
@@ -142,5 +149,4 @@ app.MapRazorComponents<App>()
         typeof(Mikaela.Prestamos.UI.Web.Client._Imports).Assembly);
 
 app.MapControllers();
-
 app.Run();
