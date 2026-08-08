@@ -49,12 +49,6 @@ jobs:
                 - TZ=America/Managua
               env_file:
                 - .env
-              labels:
-                - "traefik.enable=true"
-                - "traefik.http.routers.${ROUTER_PREFIX}-api.rule=Host(`${DOMAIN_NAME}`)"
-                - "traefik.http.routers.${ROUTER_PREFIX}-api.entrypoints=websecure"
-                - "traefik.http.routers.${ROUTER_PREFIX}-api.tls.certresolver=myresolver"
-                - "traefik.http.services.${ROUTER_PREFIX}-api.loadbalancer.server.port=8080"
               networks:
                 - traefik-net
             
