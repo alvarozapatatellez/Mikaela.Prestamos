@@ -141,6 +141,10 @@ app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages:
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseAntiforgery();
+
+// Registrar controladores ANTES de componentes Blazor para evitar que el fallback de Razor intercepte rutas de API.
+app.MapControllers();
+
 app.MapStaticAssets();
 app.MapRazorComponents<App>()
     .AddInteractiveWebAssemblyRenderMode()
@@ -148,5 +152,4 @@ app.MapRazorComponents<App>()
         typeof(Mikaela.Prestamos.UI.Shared._Imports).Assembly,
         typeof(Mikaela.Prestamos.UI.Web.Client._Imports).Assembly);
 
-app.MapControllers();
 app.Run();
