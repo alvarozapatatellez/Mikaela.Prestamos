@@ -46,7 +46,7 @@ Base de datos: global-postgres-postgis (AuthDb / PrestamosDb)
 
 | Entorno | Auth (UI + API) | Prestamos (UI BFF) | Prestamos API (MAUI) |
 |---------|-----------------|--------------------|----------------------|
-| **Staging** | `https://test-merakodecompany.duckdns.org` | `https://test-merakodeprestamos.duckdns.org` | `https://api-test-merakodeprestamos.duckdns.org` |
+| **Staging** | `https://test-merakodecompany.duckdns.org` | `https://test-merakodeprestamos.duckdns.org` | `https://merakodepresta-api.duckdns.org` |
 | **Producción** | `https://merakodecompany.duckdns.org` | `https://merakodeprestamos.duckdns.org` | `https://api-merakodeprestamos.duckdns.org` |
 
 ### Contenedores Docker
@@ -131,18 +131,22 @@ Navegador  ──HTTPS──►  Prestamos UI (BFF)
 
 ### Aplicación MAUI
 
-La app MAUI consume directamente la **API de Prestamos** (subdominio `api-...`) usando JWT Bearer almacenado en `SecureStorage`.
+La app MAUI consume directamente la **API de Prestamos** usando JWT Bearer almacenado en `SecureStorage`. El login no va directamente a Auth Central: MAUI llama al endpoint `POST api/auth/login` de la **API de Prestamos**, y este endpoint se encarga de validar las credenciales contra Auth Central y devolver el JWT con el audience correcto para Prestamos.
 
 ```text
-MAUI (WebView)  ──HTTPS──►  api-test-merakodeprestamos.duckdns.org
+MAUI (WebView)  ──HTTPS──►  merakodepresta-api.duckdns.org
                                     │
-                                    └──► Prestamos API (login JWT + negocio + SignalR)
+                                    ├──► POST api/auth/login  ──► Auth Central
+                                    ├──► negocio (clientes, visitas, etc.)
+                                    └──► /hubs/visitas (SignalR)
 ```
+
+Por eso en la configuración de MAUI solo se necesita la URL de la **API de Prestamos**, no una URL de Auth Central.
 
 | Build | Configuración cargada | URL de API |
 |-------|----------------------|------------|
 | `Debug` (emulador) | `appsettings.json` | `http://10.0.2.2:3031` (localhost del host) |
-| `Staging` | `appsettings.Staging.json` | `https://api-test-merakodeprestamos.duckdns.org` |
+| `Staging` | `appsettings.Staging.json` | `https://merakodepresta-api.duckdns.org` |
 | `Release` / Producción | `appsettings.Production.json` | `https://api-merakodeprestamos.duckdns.org` |
 
 #### Generar APK por entorno
@@ -163,7 +167,7 @@ dotnet publish Mikaela.Prestamos.UI/Mikaela.Prestamos.UI/Mikaela.Prestamos.UI.cs
   -o ./artifacts/production
 ```
 
-> **Requisito previo:** los subdominios `api-test-merakodeprestamos.duckdns.org` y `api-merakodeprestamos.duckdns.org` deben existir en DuckDNS y apuntar a la IP pública del servidor, para que Traefik pueda solicitar certificados y enrutar el tráfico.
+> **Requisito previo:** los subdominios usados (`merakodepresta-api.duckdns.org` para staging y `api-merakodeprestamos.duckdns.org` para producción) deben existir en DuckDNS y apuntar a la IP pública del servidor, para que Traefik pueda solicitar certificados y enrutar el tráfico. Si preferís usar `merakodepresta-api.duckdns.org` para producción y crear otro para staging, solo cambiá los archivos `appsettings.{Staging|Production}.json` y los host rules de los workflows.
 
 ## Índice de Casos de Uso
 
