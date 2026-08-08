@@ -69,6 +69,8 @@ jobs:
                 - TZ=America/Managua
               env_file:
                 - .env
+              volumes:
+                - dataprotection-ui-keys:/home/app/.aspnet/DataProtection-Keys
               labels:
                 - "traefik.enable=true"
                 - "traefik.http.routers.${ROUTER_PREFIX}-ui.rule=Host(`${DOMAIN_NAME}`)"
