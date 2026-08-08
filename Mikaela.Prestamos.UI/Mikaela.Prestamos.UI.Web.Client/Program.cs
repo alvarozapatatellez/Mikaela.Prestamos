@@ -3,10 +3,26 @@ using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
 using Mikaela.Prestamos.UI.Shared.Authorization;
 using Mikaela.Prestamos.UI.Shared.Services;
+using Mikaela.Prestamos.UI.Web.Client.Handler;
 using Mikaela.Prestamos.UI.Web.Client.Services;
 using MudBlazor.Services;
 
 var builder = WebAssemblyHostBuilder.CreateDefault(args);
+
+// 1. Registrar el Handler como Transient
+builder.Services.AddTransient<CookieCredentialsHandler>();
+
+// 2. Configurar el HttpClient del cliente para que pase por el Handler
+builder.Services.AddScoped(sp =>
+{
+    var handler = sp.GetRequiredService<CookieCredentialsHandler>();
+    handler.InnerHandler = new HttpClientHandler();
+
+    return new HttpClient(handler)
+    {
+        BaseAddress = new Uri(builder.HostEnvironment.BaseAddress)
+    };
+});
 
 builder.Services.AddSingleton<IFormFactor, FormFactor>();
 builder.Services.AddScoped(sp => new HttpClient { BaseAddress = new Uri(builder.HostEnvironment.BaseAddress) });
