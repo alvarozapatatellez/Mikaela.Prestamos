@@ -41,3 +41,6 @@ backups/
 # ── Logs ─────────────────────────────────────────────────
 logs/
 *.log
+
+# Permitir la carpeta de paquetes locales NuGet
+!build/LocalPackages/*.nupkg
