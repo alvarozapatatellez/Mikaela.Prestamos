@@ -2,6 +2,133 @@
 
 Este directorio contiene los casos de uso, roadmaps y decisiones técnicas del proyecto.
 
+## Infraestructura y Despliegue
+
+### Repositorios
+
+| Repositorio | Propósito | Tecnología |
+|-------------|-----------|------------|
+| [`MerakodeSoft`](https://github.com/alvarozapatatellez/MerakodeSoft) | Microservicio central de autenticación, tenants, usuarios, roles y permisos. | ASP.NET Core + PostgreSQL |
+| [`Mikaela.Prestamos`](https://github.com/alvarozapatatellez/Mikaela.Prestamos) | Microservicio de negocio de préstamos + UI web + app MAUI. | ASP.NET Core + Blazor + MAUI + PostgreSQL |
+
+### Arquitectura de despliegue
+
+El entorno de staging y producción corre en un servidor Ubuntu con **Docker + Docker Compose + Traefik**.
+
+```text
+                         ┌─────────────────────────────────────┐
+                         │         global-traefik-proxy        │
+                         │   (reverse proxy / TLS con Let's    │
+                         │    Encrypt, entrypoints 80/443)     │
+                         └──────────────┬──────────────────────┘
+                                        │
+           ┌────────────────────────────┼────────────────────────────┐
+           │                            │                            │
+    test-merakodecompany.         test-merakodeprestamos.     merakodeprestamos.
+         duckdns.org                 duckdns.org                  duckdns.org
+           │                            │                            │
+   ┌───────┴────────┐          ┌────────┴────────┐          ┌────────┴────────┐
+   │  Auth UI       │          │  Prestamos UI   │          │  Prestamos API  │
+   │  (Blazor)      │          │  (Blazor + BFF) │          │  (SignalR /api) │
+   │  port 80       │          │  port 8080      │          │  port 8080      │
+   └───────┬────────┘          └────────┬────────┘          └─────────────────┘
+           │                            │
+   ┌───────┴────────┐          ┌────────┴────────┐
+   │  Auth API      │          │  Prestamos API  │
+   │  port 80       │          │  port 8080      │
+   └────────────────┘          └─────────────────┘
+
+Red Docker compartida: traefik-net
+Base de datos: global-postgres-postgis (AuthDb / PrestamosDb)
+```
+
+### Dominios
+
+| Entorno | Auth (UI + API) | Prestamos (UI + API) |
+|---------|-----------------|----------------------|
+| **Staging** | `https://test-merakodecompany.duckdns.org` | `https://test-merakodeprestamos.duckdns.org` |
+| **Producción** | `https://merakodecompany.duckdns.org` | `https://merakodeprestamos.duckdns.org` |
+
+### Contenedores Docker
+
+| Entorno | Auth | Prestamos |
+|---------|------|-----------|
+| **Staging** | `merakodesoft-auth-ui-staging`<br>`merakodesoft-auth-api-staging` | `merakodesoft-prestamos-ui-staging`<br>`merakodesoft-prestamos-api-staging` |
+| **Producción** | `merakodesoft-auth-ui-prod`<br>`merakodesoft-auth-api-prod` | `merakodesoft-prestamos-ui-prod`<br>`merakodesoft-prestamos-api-prod` |
+
+### Enrutamiento Traefik
+
+| Servicio | Regla Traefik | Destino |
+|----------|---------------|---------|
+| Auth UI | `Host(auth.duckdns.org)` | `merakodesoft-auth-ui-<env>:80` |
+| Auth API | `Host(auth.duckdns.org) && PathPrefix(/api)` | `merakodesoft-auth-api-<env>:80` |
+| Prestamos UI | `Host(prestamos.duckdns.org)` | `merakodesoft-prestamos-ui-<env>:8080` |
+| Prestamos API (hubs) | `Host(prestamos.duckdns.org) && PathPrefix(/hubs)` | `merakodesoft-prestamos-api-<env>:8080` |
+| Prestamos API (prod `/api`) | `Host(prestamos.duckdns.org) && PathPrefix(/api)` | `merakodesoft-prestamos-api-prod:8080` |
+
+> **Nota:** En staging la UI de Prestamos actúa como **BFF (Backend for Frontend)**: el WASM llama a `api/*` en el mismo dominio, y el servidor UI reenvía las peticiones de negocio al contenedor de la API internamente.
+>
+> En producción, además del BFF, la API de Prestamos también se expone públicamente bajo `/api`.
+
+### Archivos de entorno
+
+Los secrets se mantienen en archivos `.env` ubicados en `InfraDocker/` (fuera de los repos) y se copian a los secretos de GitHub (`STAGING_ENV_FILE`, `PROD_ENV_FILE`).
+
+```text
+D:\repos\MerakodeSoft\InfraDocker\
+├── MerakodeSoft_Auth\
+│   ├── STAGING_ENV_FILE
+│   └── PROD_ENV_FILE
+└── Mikaela_Prestamos\
+    ├── STAGING_ENV_FILE
+    └── PROD_ENV_FILE
+```
+
+Variables clave de Prestamos:
+
+| Variable | Ejemplo staging | Uso |
+|----------|-----------------|-----|
+| `ASPNETCORE_URLS` | `http://+:8080` | Puerto de escucha de UI y API |
+| `JWT_SECRET` | `Kc1h4QkZlR3h6...` | Clave compartida para validar JWT de Auth Central |
+| `JWT_ISSUER` | `MerakodeSoft.Company` | Issuer del JWT |
+| `JWT_AUDIENCE` | `merakodesoft.prestamos.api` | Audience esperado por la API de Prestamos |
+| `DB_CONNECTION` | `Host=global-postgres-postgis;...` | Cadena de conexión a PostgreSQL |
+| `AUTH_API_URL` | `http://merakodesoft-auth-api-staging:80` | URL interna para que la API de Prestamos llame a Auth |
+| `AuthApi__BaseAddress` | `http://merakodesoft-auth-api-staging:80` | URL interna para que el BFF de Prestamos llame a Auth |
+| `PrestamosApi__BaseAddress` | `http://merakodesoft-prestamos-api-staging:8080` | URL interna para que el BFF llame a la API de negocio |
+| `ApiUrl` | `https://test-merakodeprestamos.duckdns.org` | URL pública usada para construir la URL del hub SignalR |
+| `CORS_ORIGINS` | `https://test-merakodeprestamos.duckdns.org,...` | Orígenes permitidos por la API |
+
+### CI/CD
+
+| Rama | Workflow | Entorno desplegado |
+|------|----------|--------------------|
+| `staging` | `.github/workflows/deploy-staging.yml` | Staging (`/var/www/staging/...`) |
+| `main` | `.github/workflows/deploy-production.yml` | Producción (`/var/www/prod/...`) |
+
+Ambos workflows usan un **runner self-hosted**. En cada push se genera dinámicamente un `docker-compose.yml`, se inyecta el `.env` desde el secreto correspondiente y se levantan los contenedores.
+
+### Flujo para actualizar entorno
+
+1. Modificar el archivo `.env` correspondiente en `InfraDocker/`.
+2. Copiar el contenido al secreto de GitHub (`STAGING_ENV_FILE` o `PROD_ENV_FILE`).
+3. Hacer merge/push de los cambios de código a `staging` o `main`.
+4. El workflow reconstruye y despliega automáticamente.
+
+### Comunicación entre servicios
+
+```text
+Navegador  ──HTTPS──►  Prestamos UI (BFF)
+                            │
+                            ├──► Auth Central (login/refresh/JWT)
+                            │
+                            └──► Prestamos API (negocio + SignalR hub /hubs/visitas)
+```
+
+- El **JWT de acceso** se almacena en memoria server-side (`ServerAccessTokenStore`) y se adjunta como `Authorization: Bearer` a las peticiones a la API de negocio.
+- La **cookie de sesión** (`auth_cookie`) se establece en el dominio de Prestamos y mantiene la autenticación del WASM.
+- El **refresh token** viaja en cookie `HttpOnly` y se usa para renovar el access token contra Auth Central.
+
 ## Índice de Casos de Uso
 
 | # | Documento | Estado | Descripción |
