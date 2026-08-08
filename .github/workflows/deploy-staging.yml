@@ -37,8 +37,7 @@ jobs:
           cd $TARGET_DIR
 
           cat << 'DOCKERCOMPOSE' > docker-compose.yml
-          version: '3.8'
-
+          
           services:
             prestamos-api:
               build:
@@ -68,9 +67,7 @@ jobs:
               environment:
                 - TZ=America/Managua
               env_file:
-                - .env
-              volumes:
-                - dataprotection-ui-keys:/home/app/.aspnet/DataProtection-Keys
+                - .env              
               labels:
                 - "traefik.enable=true"
                 - "traefik.http.routers.${ROUTER_PREFIX}-ui.rule=Host(`${DOMAIN_NAME}`)"
