@@ -1,0 +1,88 @@
+name: Deploy Prestamos Microservice - Staging
+
+on:
+  push:
+    branches:
+      - staging
+
+jobs:
+  deploy:
+    name: Deploy to Staging
+    runs-on: self-hosted
+
+    steps:
+      - name: Checkout del código
+        uses: actions/checkout@v4
+
+      - name: Sincronizar archivos y preparar .env
+        run: |
+          TARGET_DIR="/var/www/staging/mikaela-prestamos"
+          mkdir -p $TARGET_DIR
+          
+          # Sincronizar repositorio al directorio destino
+          rsync -avz --delete --exclude='.git' ./ $TARGET_DIR/
+          
+          # Inyectar el secreto STAGING_ENV_FILE como archivo .env
+          echo "${{ secrets.STAGING_ENV_FILE }}" > $TARGET_DIR/.env
+          
+          # Agregar variables de enrutamiento y contenedores
+          echo "DOMAIN_NAME=test-merakodeprestamos.duckdns.org" >> $TARGET_DIR/.env
+          echo "ROUTER_PREFIX=prestamos-staging" >> $TARGET_DIR/.env
+          echo "API_CONTAINER_NAME=merakodesoft-prestamos-api-staging" >> $TARGET_DIR/.env
+          echo "UI_CONTAINER_NAME=merakodesoft-prestamos-ui-staging" >> $TARGET_DIR/.env
+
+      - name: Generar Docker Compose y Desplegar
+        run: |
+          TARGET_DIR="/var/www/staging/mikaela-prestamos"
+          cd $TARGET_DIR
+
+          cat << 'DOCKERCOMPOSE' > docker-compose.yml
+          version: '3.8'
+
+          services:
+            prestamos-api:
+              build:
+                context: .
+                dockerfile: Mikaela.Prestamos.Api/Dockerfile
+              container_name: ${API_CONTAINER_NAME}
+              restart: unless-stopped
+              environment:
+                - TZ=America/Managua
+              env_file:
+                - .env
+              labels:
+                - "traefik.enable=true"
+                - "traefik.http.routers.${ROUTER_PREFIX}-api.rule=Host(`${DOMAIN_NAME}`) && PathPrefix(`/api`)"
+                - "traefik.http.routers.${ROUTER_PREFIX}-api.entrypoints=websecure"
+                - "traefik.http.routers.${ROUTER_PREFIX}-api.tls.certresolver=myresolver"
+                - "traefik.http.services.${ROUTER_PREFIX}-api.loadbalancer.server.port=8080"
+              networks:
+                - traefik-net
+            
+            prestamos-ui:
+              build:
+                context: .
+                dockerfile: Mikaela.Prestamos.UI/Mikaela.Prestamos.UI.Web/Dockerfile
+              container_name: ${UI_CONTAINER_NAME}
+              restart: unless-stopped
+              environment:
+                - TZ=America/Managua
+              env_file:
+                - .env
+              labels:
+                - "traefik.enable=true"
+                - "traefik.http.routers.${ROUTER_PREFIX}-ui.rule=Host(`${DOMAIN_NAME}`)"
+                - "traefik.http.routers.${ROUTER_PREFIX}-ui.entrypoints=websecure"
+                - "traefik.http.routers.${ROUTER_PREFIX}-ui.tls.certresolver=myresolver"
+                - "traefik.http.services.${ROUTER_PREFIX}-ui.loadbalancer.server.port=8080"
+              networks:
+                - traefik-net
+
+          networks:
+            traefik-net:
+              external: true
+          DOCKERCOMPOSE
+
+          docker compose down --remove-orphans || true
+          docker compose up --build -d
+          docker image prune -f
