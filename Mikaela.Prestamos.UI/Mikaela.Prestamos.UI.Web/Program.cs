@@ -66,11 +66,24 @@ builder.Services.AddHttpClient("PrestamosApi", client =>
     client.Timeout = TimeSpan.FromSeconds(30);
 });
 
+// Cliente local para prerenderizado: apunta al mismo servidor UI para reutilizar AuthController/ProxyController.
+var localApiUrl = (Environment.GetEnvironmentVariable("ASPNETCORE_URLS") ?? "http://+:8080")
+    .Split(';', StringSplitOptions.RemoveEmptyEntries)
+    .First()
+    .Replace("http://+", "http://localhost")
+    .Replace("https://+", "https://localhost");
+
+builder.Services.AddHttpClient("LocalApi", client =>
+{
+    client.BaseAddress = new Uri(localApiUrl);
+    client.Timeout = TimeSpan.FromSeconds(30);
+});
+
 // Services que usan Auth Central
 builder.Services.AddScoped<IAuthService>(sp =>
 {
     var factory = sp.GetRequiredService<IHttpClientFactory>();
-    var client = factory.CreateClient("AuthApi"); // Usa AuthApi
+    var client = factory.CreateClient("LocalApi");
     var jsRuntime = sp.GetService<IJSRuntime>();
     return new Mikaela.Prestamos.UI.Shared.Services.AuthService(client, jsRuntime);
 });
@@ -79,14 +92,14 @@ builder.Services.AddScoped<IAuthService>(sp =>
 builder.Services.AddScoped<IMenuService>(sp =>
 {
     var factory = sp.GetRequiredService<IHttpClientFactory>();
-    var client = factory.CreateClient("PrestamosApi");
+    var client = factory.CreateClient("LocalApi");
     return new Mikaela.Prestamos.UI.Shared.Services.MenuService(client);
 });
 
 builder.Services.AddScoped<IApiService>(sp =>
 {
     var factory = sp.GetRequiredService<IHttpClientFactory>();
-    var client = factory.CreateClient("PrestamosApi");
+    var client = factory.CreateClient("LocalApi");
     return new Mikaela.Prestamos.UI.Shared.Services.ApiService(client);
 });
 
