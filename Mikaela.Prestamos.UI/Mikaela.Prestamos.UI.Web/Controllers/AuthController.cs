@@ -64,27 +64,42 @@ namespace Mikaela.Prestamos.UI.Web.Controllers
                 foreach (var role in jwtRoles)
                     claims.Add(new Claim(ClaimTypes.Role, role));
 
+                // Parsear correctamente la fecha asegurando UTC en DateTimeOffset
+                DateTimeOffset expiresUtc = DateTimeOffset.UtcNow.AddHours(8);
+                if (data.TryGetProperty("expiresAt", out var expiresProp))
+                {
+                    if (expiresProp.ValueKind == JsonValueKind.String && DateTimeOffset.TryParse(expiresProp.GetString(), out var parsedDate))
+                    {
+                        expiresUtc = parsedDate.ToUniversalTime();
+                    }
+                }
+
                 var claimsIdentity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
                 var authProperties = new AuthenticationProperties
                 {
                     IsPersistent = true,
-                    ExpiresUtc = data.GetProperty("expiresAt").GetDateTime(),
+                    ExpiresUtc = expiresUtc,
+                    AllowRefresh = true
                 };
 
                 var refreshToken = data.GetProperty("refreshToken").GetString()!;
 
-                await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme,
-                    new ClaimsPrincipal(claimsIdentity), authProperties);
+                // Emitir cookie principal de autenticación
+                await HttpContext.SignInAsync(
+                    CookieAuthenticationDefaults.AuthenticationScheme,
+                    new ClaimsPrincipal(claimsIdentity),
+                    authProperties);
 
                 var userId = user.GetProperty("userId").GetGuid().ToString();
-                var expiresAt = data.GetProperty("expiresAt").GetDateTime();
+                _accessTokenStore.Set(userId, accessToken, expiresUtc.UtcDateTime);
 
-                _accessTokenStore.Set(userId, accessToken, expiresAt);
+                // Forzar compatibilidad con HTTPS
+                var isHttps = Request.IsHttps || Request.Headers["X-Forwarded-Proto"] == "https";
 
                 Response.Cookies.Append("refresh_token", refreshToken, new CookieOptions
                 {
                     HttpOnly = true,
-                    Secure = Request.IsHttps,
+                    Secure = isHttps,
                     SameSite = SameSiteMode.Lax,
                     Expires = DateTimeOffset.UtcNow.AddDays(7)
                 });
