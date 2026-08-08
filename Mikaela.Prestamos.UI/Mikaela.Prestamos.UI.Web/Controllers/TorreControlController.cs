@@ -27,7 +27,10 @@ namespace Mikaela.Prestamos.UI.Web.Controllers
             if (string.IsNullOrEmpty(accessToken))
                 return Unauthorized(new { success = false, error = "No hay sesión activa." });
 
-            var apiUrl = _configuration.GetValue<string>("PrestamosApi:Url") ?? "http://localhost:3031";
+            var apiUrl = _configuration.GetValue<string>("ApiUrl")
+                        ?? _configuration.GetValue<string>("PrestamosApi:BaseAddress")
+                        ?? _configuration.GetValue<string>("PrestamosApi:Url")
+                        ?? "http://localhost:3031";
             var hubUrl = $"{apiUrl.TrimEnd('/')}/hubs/visitas";
 
             return Ok(new
