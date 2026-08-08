@@ -55,6 +55,10 @@ jobs:
                 - "traefik.http.routers.${ROUTER_PREFIX}-hubs.entrypoints=websecure"
                 - "traefik.http.routers.${ROUTER_PREFIX}-hubs.tls.certresolver=myresolver"
                 - "traefik.http.services.${ROUTER_PREFIX}-hubs.loadbalancer.server.port=8080"
+                - "traefik.http.routers.${ROUTER_PREFIX}-api.rule=Host(`test-merakodepresta-api.duckdns.org`)"
+                - "traefik.http.routers.${ROUTER_PREFIX}-api.entrypoints=websecure"
+                - "traefik.http.routers.${ROUTER_PREFIX}-api.tls.certresolver=myresolver"
+                - "traefik.http.services.${ROUTER_PREFIX}-api.loadbalancer.server.port=8080"
               networks:
                 - traefik-net
             
