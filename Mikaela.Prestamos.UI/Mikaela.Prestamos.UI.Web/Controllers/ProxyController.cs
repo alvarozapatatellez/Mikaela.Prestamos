@@ -3,6 +3,7 @@ using System.Security.Claims;
 using System.Text;
 using System.Text.Json;
 using Merakodesoft.Auth.Contracts.DTOs;
+using Merakodesoft.Auth.Contracts.Responses;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Mikaela.Prestamos.UI.Web.Services;
@@ -120,8 +121,8 @@ namespace Mikaela.Prestamos.UI.Web.Controllers
                 if (!refreshResponse.IsSuccessStatusCode)
                     return false;
 
-                var wrapper = await refreshResponse.Content.ReadFromJsonAsync<ApiResponse<RefreshTokenResponse>>(_jsonOptions);
-                if (wrapper?.Success != true || wrapper.Data == null)
+                var wrapper = await refreshResponse.Content.ReadFromJsonAsync<ApiSuccessResponse<RefreshTokenResponse>>(_jsonOptions);
+                if (wrapper?.Data is null)
                     return false;
 
                 var data = wrapper.Data;
@@ -161,13 +162,6 @@ namespace Mikaela.Prestamos.UI.Web.Controllers
             }
 
             return clone;
-        }
-
-        private class ApiResponse<T>
-        {
-            public bool Success { get; set; }
-            public T? Data { get; set; }
-            public string? Error { get; set; }
         }
     }
 }

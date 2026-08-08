@@ -25,7 +25,6 @@ builder.Services.AddScoped(sp =>
 });
 
 builder.Services.AddSingleton<IFormFactor, FormFactor>();
-builder.Services.AddScoped(sp => new HttpClient { BaseAddress = new Uri(builder.HostEnvironment.BaseAddress) });
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IMenuService, MenuService>();
 builder.Services.AddScoped<IApiService, ApiService>();

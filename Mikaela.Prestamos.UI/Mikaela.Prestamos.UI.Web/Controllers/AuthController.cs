@@ -1,4 +1,5 @@
 using Merakodesoft.Auth.Contracts.DTOs;
+using Merakodesoft.Auth.Contracts.Responses;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Mvc;
@@ -29,6 +30,8 @@ namespace Mikaela.Prestamos.UI.Web.Controllers
         {
             try
             {
+                // Forzar producto préstamos para que el JWT tenga audience correcto y product_access
+                request.ProductCode = "prestamos";
                 var response = await _authApi.PostAsJsonAsync("api/auth/login", request);
 
                 if (!response.IsSuccessStatusCode)
@@ -41,30 +44,29 @@ namespace Mikaela.Prestamos.UI.Web.Controllers
                     });
                 }
 
-                var content = await response.Content.ReadFromJsonAsync<JsonElement>(_jsonOptions);
-                var success = content.TryGetProperty("success", out var succProp) && succProp.GetBoolean();
-
-                if (!success)
+                var wrapper = await response.Content.ReadFromJsonAsync<ApiSuccessResponse<LoginResponse>>(_jsonOptions);
+                if (wrapper?.Data is null)
                 {
-                    var error = content.TryGetProperty("error", out var err) ? err.GetString() : "Credenciales inválidas";
-                    return Unauthorized(new LoginResult { Success = false, Error = error });
+                    return Unauthorized(new LoginResult
+                    {
+                        Success = false,
+                        Error = "Respuesta inválida de Auth Central"
+                    });
                 }
 
-                var data = content.GetProperty("data");
-                var accessToken = data.GetProperty("accessToken").GetString()!;
-                var user = data.GetProperty("user");
+                var data = wrapper.Data;
+                var accessToken = data.AccessToken;
+                var user = data.User;
 
                 var claims = new List<Claim>
                 {
-                    new(ClaimTypes.NameIdentifier, user.GetProperty("userId").GetGuid().ToString()),
-                    new(ClaimTypes.Email, user.GetProperty("email").GetString()!),
-                    new("tenantId", user.GetProperty("tenantId").GetGuid().ToString()),
+                    new(ClaimTypes.NameIdentifier, user.UserId.ToString()),
+                    new(ClaimTypes.Email, user.Email),
+                    new("tenantId", user.TenantId.ToString()),
                 };
 
-                if (user.TryGetProperty("fullName", out var fullName) && fullName.ValueKind == JsonValueKind.String)
-                    claims.Add(new Claim(ClaimTypes.Name, fullName.GetString()!));
-                if (user.TryGetProperty("tenantName", out var tenantName) && tenantName.ValueKind == JsonValueKind.String)
-                    claims.Add(new Claim("tenantName", tenantName.GetString()!));
+                if (!string.IsNullOrEmpty(user.FullName))
+                    claims.Add(new Claim(ClaimTypes.Name, user.FullName));
 
                 var jwtPermissions = ExtractJwtClaims(accessToken, "permission");
                 foreach (var perm in jwtPermissions)
@@ -74,31 +76,20 @@ namespace Mikaela.Prestamos.UI.Web.Controllers
                 foreach (var role in jwtRoles)
                     claims.Add(new Claim(ClaimTypes.Role, role));
 
-                DateTimeOffset expiresUtc = DateTimeOffset.UtcNow.AddHours(8);
-                if (data.TryGetProperty("expiresAt", out var expiresProp))
-                {
-                    if (expiresProp.ValueKind == JsonValueKind.String && DateTimeOffset.TryParse(expiresProp.GetString(), out var parsedDate))
-                    {
-                        expiresUtc = parsedDate.ToUniversalTime();
-                    }
-                }
-
-                var claimsIdentity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
-                var authProperties = new AuthenticationProperties
-                {
-                    IsPersistent = true,
-                    ExpiresUtc = expiresUtc,
-                    AllowRefresh = true
-                };
-
-                var refreshToken = data.GetProperty("refreshToken").GetString()!;
+                DateTimeOffset expiresUtc = data.ExpiresAt.ToUniversalTime();
+                var refreshToken = data.RefreshToken;
 
                 await HttpContext.SignInAsync(
                     CookieAuthenticationDefaults.AuthenticationScheme,
-                    new ClaimsPrincipal(claimsIdentity),
-                    authProperties);
+                    new ClaimsPrincipal(new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme)),
+                    new AuthenticationProperties
+                    {
+                        IsPersistent = true,
+                        ExpiresUtc = expiresUtc,
+                        AllowRefresh = true
+                    });
 
-                var userId = user.GetProperty("userId").GetGuid().ToString();
+                var userId = user.UserId.ToString();
                 _accessTokenStore.Set(userId, accessToken, expiresUtc.UtcDateTime);
 
                 var isHttps = Request.IsHttps || Request.Headers["X-Forwarded-Proto"] == "https";
@@ -113,11 +104,10 @@ namespace Mikaela.Prestamos.UI.Web.Controllers
 
                 var userInfo = new UserInfo
                 {
-                    UserId = user.GetProperty("userId").GetGuid(),
-                    TenantId = user.GetProperty("tenantId").GetGuid(),
-                    Email = user.GetProperty("email").GetString()!,
-                    FullName = user.TryGetProperty("fullName", out var fn) && fn.ValueKind == JsonValueKind.String ? fn.GetString() : null,
-                    TenantName = user.TryGetProperty("tenantName", out var tn) && tn.ValueKind == JsonValueKind.String ? tn.GetString() : null,
+                    UserId = user.UserId,
+                    TenantId = user.TenantId,
+                    Email = user.Email,
+                    FullName = user.FullName,
                     Roles = jwtRoles,
                     Permissions = jwtPermissions,
                 };
