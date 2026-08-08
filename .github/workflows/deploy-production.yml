@@ -78,7 +78,7 @@ jobs:
                 - .env
               labels:
                 - "traefik.enable=true"
-                - "traefik.http.routers.${ROUTER_PREFIX}-ui.rule=Host(`${DOMAIN_NAME}`)"
+                - "traefik.http.routers.${ROUTER_PREFIX}-ui.rule=Host(`${DOMAIN_NAME}`) && !PathPrefix(`/hubs`)"
                 - "traefik.http.routers.${ROUTER_PREFIX}-ui.priority=10"
                 - "traefik.http.routers.${ROUTER_PREFIX}-ui.entrypoints=websecure"
                 - "traefik.http.routers.${ROUTER_PREFIX}-ui.tls.certresolver=myresolver"
