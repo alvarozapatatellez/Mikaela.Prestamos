@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.JSInterop;
 using Mikaela.Prestamos.UI.Shared.Services;
 using Mikaela.Prestamos.UI.Web.Components;
@@ -9,11 +10,20 @@ var builder = WebApplication.CreateBuilder(args);
 
 var prestamosApiUrl = builder.Configuration.GetValue<string>("PrestamosApi:Url") ?? "http://localhost:3031";
 
+// 1. Configuración de Forwarded Headers para Traefik / Reverse Proxy HTTPS
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    options.KnownNetworks.Clear();
+    options.KnownProxies.Clear();
+});
+
 builder.Services.AddRazorComponents()
     .AddInteractiveWebAssemblyComponents();
 
 builder.Services.AddSingleton<IFormFactor, FormFactor>();
 
+// 2. Configuración de autenticación por Cookie ajustada para HTTPS/Staging
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>
     {
@@ -23,8 +33,10 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         options.ExpireTimeSpan = TimeSpan.FromHours(8);
         options.SlidingExpiration = true;
         options.Cookie.HttpOnly = true;
-        options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
         options.Cookie.SameSite = SameSiteMode.Lax;
+        options.Cookie.SecurePolicy = builder.Environment.IsDevelopment()
+            ? CookieSecurePolicy.SameAsRequest
+            : CookieSecurePolicy.Always;
     });
 
 builder.Services.AddAuthorization();
@@ -97,6 +109,9 @@ builder.Services.AddMudServices();
 
 var app = builder.Build();
 
+// 3. Activar Forwarded Headers ANTES del pipeline de seguridad
+app.UseForwardedHeaders();
+
 if (app.Environment.IsDevelopment())
 {
     app.UseWebAssemblyDebugging();
@@ -108,7 +123,9 @@ else
 }
 
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
-app.UseHttpsRedirection();
+
+// Se deshabilita UseHttpsRedirection ya que Traefik/Proxy hace la terminación SSL y fuerza HTTPS
+// app.UseHttpsRedirection();
 
 app.UseAuthentication();
 app.UseAuthorization();
