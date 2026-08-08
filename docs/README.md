@@ -44,10 +44,10 @@ Base de datos: global-postgres-postgis (AuthDb / PrestamosDb)
 
 ### Dominios
 
-| Entorno | Auth (UI + API) | Prestamos (UI + API) |
-|---------|-----------------|----------------------|
-| **Staging** | `https://test-merakodecompany.duckdns.org` | `https://test-merakodeprestamos.duckdns.org` |
-| **Producción** | `https://merakodecompany.duckdns.org` | `https://merakodeprestamos.duckdns.org` |
+| Entorno | Auth (UI + API) | Prestamos (UI BFF) | Prestamos API (MAUI) |
+|---------|-----------------|--------------------|----------------------|
+| **Staging** | `https://test-merakodecompany.duckdns.org` | `https://test-merakodeprestamos.duckdns.org` | `https://api-test-merakodeprestamos.duckdns.org` |
+| **Producción** | `https://merakodecompany.duckdns.org` | `https://merakodeprestamos.duckdns.org` | `https://api-merakodeprestamos.duckdns.org` |
 
 ### Contenedores Docker
 
@@ -62,13 +62,13 @@ Base de datos: global-postgres-postgis (AuthDb / PrestamosDb)
 |----------|---------------|---------|
 | Auth UI | `Host(auth.duckdns.org)` | `merakodesoft-auth-ui-<env>:80` |
 | Auth API | `Host(auth.duckdns.org) && PathPrefix(/api)` | `merakodesoft-auth-api-<env>:80` |
-| Prestamos UI | `Host(prestamos.duckdns.org)` | `merakodesoft-prestamos-ui-<env>:8080` |
-| Prestamos API (hubs) | `Host(prestamos.duckdns.org) && PathPrefix(/hubs)` | `merakodesoft-prestamos-api-<env>:8080` |
-| Prestamos API (prod `/api`) | `Host(prestamos.duckdns.org) && PathPrefix(/api)` | `merakodesoft-prestamos-api-prod:8080` |
+| Prestamos UI (BFF) | `Host(prestamos.duckdns.org)` | `merakodesoft-prestamos-ui-<env>:8080` |
+| Prestamos API (hubs web) | `Host(prestamos.duckdns.org) && PathPrefix(/hubs)` | `merakodesoft-prestamos-api-<env>:8080` |
+| Prestamos API (MAUI / API directa) | `Host(api-prestamos.duckdns.org)` | `merakodesoft-prestamos-api-<env>:8080` |
 
-> **Nota:** En staging la UI de Prestamos actúa como **BFF (Backend for Frontend)**: el WASM llama a `api/*` en el mismo dominio, y el servidor UI reenvía las peticiones de negocio al contenedor de la API internamente.
+> **Nota:** En la web, la UI de Prestamos actúa como **BFF (Backend for Frontend)**: el WASM llama a `api/*` en el mismo dominio, y el servidor UI reenvía las peticiones de negocio al contenedor de la API internamente.
 >
-> En producción, además del BFF, la API de Prestamos también se expone públicamente bajo `/api`.
+> La API de negocio también se expone en un **subdominio dedicado** (`api-test-...` / `api-...`) para que la aplicación MAUI pueda consumirla directamente con JWT Bearer sin depender del BFF ni de cookies.
 
 ### Archivos de entorno
 
@@ -128,6 +128,42 @@ Navegador  ──HTTPS──►  Prestamos UI (BFF)
 - El **JWT de acceso** se almacena en memoria server-side (`ServerAccessTokenStore`) y se adjunta como `Authorization: Bearer` a las peticiones a la API de negocio.
 - La **cookie de sesión** (`auth_cookie`) se establece en el dominio de Prestamos y mantiene la autenticación del WASM.
 - El **refresh token** viaja en cookie `HttpOnly` y se usa para renovar el access token contra Auth Central.
+
+### Aplicación MAUI
+
+La app MAUI consume directamente la **API de Prestamos** (subdominio `api-...`) usando JWT Bearer almacenado en `SecureStorage`.
+
+```text
+MAUI (WebView)  ──HTTPS──►  api-test-merakodeprestamos.duckdns.org
+                                    │
+                                    └──► Prestamos API (login JWT + negocio + SignalR)
+```
+
+| Build | Configuración cargada | URL de API |
+|-------|----------------------|------------|
+| `Debug` (emulador) | `appsettings.json` | `http://10.0.2.2:3031` (localhost del host) |
+| `Staging` | `appsettings.Staging.json` | `https://api-test-merakodeprestamos.duckdns.org` |
+| `Release` / Producción | `appsettings.Production.json` | `https://api-merakodeprestamos.duckdns.org` |
+
+#### Generar APK por entorno
+
+```bash
+# Staging
+dotnet publish Mikaela.Prestamos.UI/Mikaela.Prestamos.UI/Mikaela.Prestamos.UI.csproj \
+  -f net10.0-android \
+  -c Staging \
+  -p:AndroidPackageFormat=apk \
+  -o ./artifacts/staging
+
+# Producción
+dotnet publish Mikaela.Prestamos.UI/Mikaela.Prestamos.UI/Mikaela.Prestamos.UI.csproj \
+  -f net10.0-android \
+  -c Release \
+  -p:AndroidPackageFormat=apk \
+  -o ./artifacts/production
+```
+
+> **Requisito previo:** los subdominios `api-test-merakodeprestamos.duckdns.org` y `api-merakodeprestamos.duckdns.org` deben existir en DuckDNS y apuntar a la IP pública del servidor, para que Traefik pueda solicitar certificados y enrutar el tráfico.
 
 ## Índice de Casos de Uso
 

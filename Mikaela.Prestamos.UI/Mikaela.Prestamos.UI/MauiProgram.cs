@@ -122,12 +122,23 @@ namespace Mikaela.Prestamos.UI
         private static void LoadAppSettings(MauiAppBuilder builder)
         {
             var assembly = Assembly.GetExecutingAssembly();
-            var resourceName = "Mikaela.Prestamos.UI.appsettings.json";
+            var resourceName = GetAppSettingsResourceName();
             using var stream = assembly.GetManifestResourceStream(resourceName);
             if (stream != null)
             {
                 builder.Configuration.AddJsonStream(stream);
             }
+        }
+
+        private static string GetAppSettingsResourceName()
+        {
+#if STAGING
+            return "Mikaela.Prestamos.UI.appsettings.Staging.json";
+#elif PRODUCTION
+            return "Mikaela.Prestamos.UI.appsettings.Production.json";
+#else
+            return "Mikaela.Prestamos.UI.appsettings.json";
+#endif
         }
 
         private static string ResolveApiBaseAddress(string configuredUrl)
