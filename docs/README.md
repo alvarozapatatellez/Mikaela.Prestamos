@@ -96,7 +96,7 @@ Variables clave de Prestamos:
 | `AUTH_API_URL` | `http://merakodesoft-auth-api-staging:80` | URL interna para que la API de Prestamos llame a Auth |
 | `AuthApi__BaseAddress` | `http://merakodesoft-auth-api-staging:80` | URL interna para que el BFF de Prestamos llame a Auth |
 | `PrestamosApi__BaseAddress` | `http://merakodesoft-prestamos-api-staging:8080` | URL interna para que el BFF llame a la API de negocio |
-| `ApiUrl` | `https://test-merakodepresta-api.duckdns.org` | URL pública de la API de Prestamos, usada para construir la URL del hub SignalR |
+| `ApiUrl` | `https://test-merakodeprestamos.duckdns.org` | URL pública usada para construir la URL del hub SignalR |
 | `CORS_ORIGINS` | `https://test-merakodeprestamos.duckdns.org,...` | Orígenes permitidos por la API |
 
 ### CI/CD
