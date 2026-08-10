@@ -124,6 +124,16 @@
         }
     }
 
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && _form is not null)
+        {
+            // Validar el formulario al abrir el diálogo para habilitar Guardar si los datos son válidos.
+            await _form.ValidateAsync();
+        }
+        await base.OnAfterRenderAsync(firstRender);
+    }
+
     private void Cancel() => MudDialog.Cancel();
 
     private void Save()
