@@ -44,7 +44,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 .Include(a => a.RutaVisita)
                 .Include(a => a.EstadoAgenda)
                 .Include(a => a.GestionCobranza)
-                    .ThenInclude(g => g.Prestamo)
+                    .ThenInclude(g => g!.Prestamo)
                         .ThenInclude(p => p.Cliente)
                 .Where(a => a.EstadoAgendaId == estadoEnCurso.Id);
 
@@ -64,7 +64,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 RutaId = a.RutaVisitaId ?? Guid.Empty,
                 NombreRuta = a.RutaVisita?.Nombre ?? string.Empty,
                 GestorId = a.GestorId,
-                GestorNombre = gestorNombres.GetValueOrDefault(a.GestorId) ?? a.GestorId,
+                GestorNombre = gestorNombres.GetValueOrDefault(a.GestorId) ?? "Sin gestor asociado",
                 ClienteId = a.GestionCobranza?.Prestamo?.ClienteId,
                 ClienteNombre = a.GestionCobranza?.Prestamo?.Cliente?.NombreCompleto ?? string.Empty,
                 PrestamoCodigo = a.GestionCobranza?.Prestamo?.Codigo,
@@ -93,7 +93,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
                     .ThenInclude(v => v.EstadoAgenda)
                 .Include(r => r.Visitas)
                     .ThenInclude(v => v.GestionCobranza)
-                        .ThenInclude(g => g.Prestamo)
+                        .ThenInclude(g => g!.Prestamo)
                             .ThenInclude(p => p.Cliente)
                 .FirstOrDefaultAsync(r => r.Id == rutaId, cancellationToken);
 
@@ -236,7 +236,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 ? new HashSet<Guid>()
                 : (await _db.AgendasGestion
                     .Where(a => a.EstadoAgendaId == estadoEnCurso.Id)
-                    .Select(a => a.GestionCobranza.Prestamo.ClienteId)
+                    .Select(a => a.GestionCobranza!.Prestamo!.ClienteId)
                     .ToListAsync(cancellationToken)).ToHashSet();
 
             return clientes.Select(c => new ClienteMapaDto
@@ -250,8 +250,8 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 RadioGeocercaMts = c.RadioGeocercaMts,
                 GestorId = c.GestorId,
                 GestorNombre = c.GestorId is not null
-                    ? gestorNombres.GetValueOrDefault(c.GestorId) ?? c.GestorId
-                    : string.Empty,
+                    ? gestorNombres.GetValueOrDefault(c.GestorId) ?? "Sin gestor asociado"
+                    : "Sin gestor asociado",
                 TieneVisitaActiva = clienteIdsEnVisita.Contains(c.Id),
             }).ToList();
         }
@@ -272,7 +272,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 .Include(a => a.RutaVisita)
                 .Include(a => a.EstadoAgenda)
                 .Include(a => a.GestionCobranza)
-                    .ThenInclude(g => g.Prestamo)
+                    .ThenInclude(g => g!.Prestamo)
                         .ThenInclude(p => p.Cliente)
                 .AsQueryable();
 
@@ -298,7 +298,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 RutaId = a.RutaVisitaId ?? Guid.Empty,
                 NombreRuta = a.RutaVisita?.Nombre ?? string.Empty,
                 GestorId = a.GestorId,
-                GestorNombre = gestorNombres.GetValueOrDefault(a.GestorId) ?? a.GestorId,
+                GestorNombre = gestorNombres.GetValueOrDefault(a.GestorId) ?? "Sin gestor asociado",
                 ClienteId = a.GestionCobranza?.Prestamo?.ClienteId,
                 ClienteNombre = a.GestionCobranza?.Prestamo?.Cliente?.NombreCompleto ?? string.Empty,
                 PrestamoCodigo = a.GestionCobranza?.Prestamo?.Codigo,
@@ -345,7 +345,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 RutaId = r.Id,
                 Nombre = r.Nombre ?? string.Empty,
                 GestorId = r.GestorId,
-                GestorNombre = gestorNombres.GetValueOrDefault(r.GestorId) ?? r.GestorId,
+                GestorNombre = gestorNombres.GetValueOrDefault(r.GestorId) ?? "Sin gestor asociado",
                 Fecha = r.Fecha,
                 EstadoRutaNombre = r.EstadoRuta?.Nombre ?? string.Empty,
                 TotalVisitas = r.Visitas.Count,

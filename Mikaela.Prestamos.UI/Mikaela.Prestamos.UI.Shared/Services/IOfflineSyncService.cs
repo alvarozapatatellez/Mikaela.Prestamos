@@ -29,7 +29,9 @@ namespace Mikaela.Prestamos.UI.Shared.Services
         public bool IsSyncing => false;
         public int PendingCount => 0;
 
+#pragma warning disable CS0067 // El evento solo se usa en la implementación MAUI
         public event EventHandler? StateChanged;
+#pragma warning restore CS0067
 
         public Task<bool> NeedsInitialSetupAsync(CancellationToken ct = default) => Task.FromResult(false);
         public Task RunInitialSetupAsync(IProgress<string>? progress = null, CancellationToken ct = default) => Task.CompletedTask;
