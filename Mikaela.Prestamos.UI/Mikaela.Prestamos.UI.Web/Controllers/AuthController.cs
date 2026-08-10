@@ -37,10 +37,11 @@ namespace Mikaela.Prestamos.UI.Web.Controllers
                 if (!response.IsSuccessStatusCode)
                 {
                     var errorRaw = await response.Content.ReadAsStringAsync();
+                    var errorMessage = ExtractErrorMessage(errorRaw) ?? "Credenciales inválidas o usuario no encontrado";
                     return StatusCode((int)response.StatusCode, new LoginResult
                     {
                         Success = false,
-                        Error = $"Error en Auth Central: {errorRaw}"
+                        Error = errorMessage
                     });
                 }
 
@@ -156,6 +157,23 @@ namespace Mikaela.Prestamos.UI.Web.Controllers
             };
 
             return Ok(new { success = true, data = userInfo });
+        }
+
+        private static string? ExtractErrorMessage(string json)
+        {
+            try
+            {
+                using var doc = JsonDocument.Parse(json);
+                var root = doc.RootElement;
+                if (root.TryGetProperty("error", out var error) && error.ValueKind == JsonValueKind.String)
+                    return error.GetString();
+                if (root.TryGetProperty("message", out var message) && message.ValueKind == JsonValueKind.String)
+                    return message.GetString();
+                if (root.TryGetProperty("title", out var title) && title.ValueKind == JsonValueKind.String)
+                    return title.GetString();
+            }
+            catch { }
+            return null;
         }
 
         private static List<string> ExtractJwtClaims(string jwt, string claimType)
