@@ -28,6 +28,7 @@ jobs:
           
           # Agregar variables de enrutamiento y contenedores
           echo "DOMAIN_NAME=merakodeprestamos.duckdns.org" >> $TARGET_DIR/.env
+          echo "DOMAIN_API=merakodepresta-api.duckdns.org" >> $TARGET_DIR/.env
           echo "ROUTER_PREFIX=prestamos-prod" >> $TARGET_DIR/.env
           echo "API_CONTAINER_NAME=merakodesoft-prestamos-api-prod" >> $TARGET_DIR/.env
           echo "UI_CONTAINER_NAME=merakodesoft-prestamos-ui-prod" >> $TARGET_DIR/.env
@@ -57,6 +58,10 @@ jobs:
                 - "traefik.http.routers.${ROUTER_PREFIX}-hubs.entrypoints=websecure"
                 - "traefik.http.routers.${ROUTER_PREFIX}-hubs.tls.certresolver=myresolver"
                 - "traefik.http.services.${ROUTER_PREFIX}-hubs.loadbalancer.server.port=8080"
+                - "traefik.http.routers.${ROUTER_PREFIX}-api.rule=Host(`${DOMAIN_API}`)"
+                - "traefik.http.routers.${ROUTER_PREFIX}-api.entrypoints=websecure"
+                - "traefik.http.routers.${ROUTER_PREFIX}-api.tls.certresolver=myresolver"
+                - "traefik.http.services.${ROUTER_PREFIX}-api.loadbalancer.server.port=8080"
               networks:
                 - traefik-net
 
