@@ -228,8 +228,8 @@ namespace Mikaela.Prestamos.Core.Application.Services
             var gestorNombres = gestorLocalIds.Count == 0
                 ? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
                 : await _db.GestoresCobranza
-                    .Where(g => gestorLocalIds.Contains(g.Id.ToString()))
-                    .ToDictionaryAsync(g => g.Id.ToString(), g => g.NombreCompleto, StringComparer.OrdinalIgnoreCase, cancellationToken);
+                    .Where(g => gestorLocalIds.Contains(g.AuthUserId))
+                    .ToDictionaryAsync(g => g.AuthUserId, g => g.NombreCompleto, StringComparer.OrdinalIgnoreCase, cancellationToken);
 
             var estadoEnCurso = await _db.EstadosAgenda.FirstOrDefaultAsync(e => e.Nombre == "EnCurso", cancellationToken);
             var clienteIdsEnVisita = estadoEnCurso is null

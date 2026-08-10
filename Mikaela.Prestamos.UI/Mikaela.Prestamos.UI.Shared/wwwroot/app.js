@@ -223,6 +223,28 @@ window.torreMap = (function () {
     var clientInfo = {};
     var geofenceCircles = {};
     var geofencesVisible = false;
+    var dotNetRef = null;
+
+    function onDragStart(e) {
+        var marker = e.target;
+        var id = marker._torreClientId;
+        var info = clientInfo[id];
+        if (info) info.originalLatLng = marker.getLatLng();
+    }
+
+    function onDragEnd(e) {
+        var marker = e.target;
+        var id = marker._torreClientId;
+        var ll = marker.getLatLng();
+        if (dotNetRef) {
+            dotNetRef.invokeMethodAsync('OnClienteArrastrado', id, ll.lat, ll.lng)
+                .catch(function (err) { console.error('[torreMap] Error invocando Blazor:', err); });
+        }
+    }
+
+    document.addEventListener('fullscreenchange', function () {
+        if (map) setTimeout(function () { map.invalidateSize(); }, 100);
+    });
 
     function hasLeaflet() {
         return typeof L !== 'undefined' && typeof L.map === 'function';
@@ -415,15 +437,19 @@ window.torreMap = (function () {
 
         setClient: function (id, lat, lng, radio, color, title, label) {
             if (!map || typeof lat !== 'number' || typeof lng !== 'number') return false;
-            clientInfo[id] = { lat: lat, lng: lng, radio: radio, color: color || '#7b1fa2', title: title || '' };
+            clientInfo[id] = { lat: lat, lng: lng, radio: radio, color: color || '#7b1fa2', title: title || '', originalLatLng: L.latLng(lat, lng) };
             if (clientLayer[id]) {
                 clientLayer[id].setLatLng([lat, lng]);
                 if (title) clientLayer[id].setPopupContent(title);
+                clientInfo[id].originalLatLng = L.latLng(lat, lng);
             } else {
                 clientLayer[id] = L.marker([lat, lng], {
                     icon: pinIcon(color || '#7b1fa2', 28),
-                    riseOnHover: true
+                    riseOnHover: true,
+                    draggable: true
                 }).addTo(map);
+                clientLayer[id].dragging.disable();
+                clientLayer[id]._torreClientId = id;
                 if (title) clientLayer[id].bindPopup(title);
                 bindLabel(clientLayer[id], label);
             }
@@ -450,6 +476,43 @@ window.torreMap = (function () {
                 delete geofenceCircles[id];
             });
             clientInfo = {};
+        },
+
+        toggleFullscreen: function (elementId) {
+            var el = document.getElementById(elementId);
+            if (!el) return false;
+            if (!document.fullscreenElement) {
+                el.requestFullscreen().catch(function () { });
+            } else if (document.exitFullscreen) {
+                document.exitFullscreen();
+            }
+            return true;
+        },
+
+        setClientsDraggable: function (enabled, ref) {
+            dotNetRef = ref || dotNetRef;
+            Object.keys(clientLayer).forEach(function (id) {
+                var marker = clientLayer[id];
+                if (!marker) return;
+                if (enabled) {
+                    marker._torreClientId = id;
+                    marker.on('dragstart', onDragStart);
+                    marker.on('dragend', onDragEnd);
+                    marker.dragging.enable();
+                } else {
+                    marker.off('dragstart', onDragStart);
+                    marker.off('dragend', onDragEnd);
+                    marker.dragging.disable();
+                }
+            });
+        },
+
+        resetClientPosition: function (id) {
+            var info = clientInfo[id];
+            var marker = clientLayer[id];
+            if (info && marker && info.originalLatLng) {
+                marker.setLatLng(info.originalLatLng);
+            }
         },
 
         setGeofencesVisible: function (show) {
