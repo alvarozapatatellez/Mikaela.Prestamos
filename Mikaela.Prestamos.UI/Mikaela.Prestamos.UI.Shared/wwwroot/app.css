@@ -105,16 +105,7 @@ h1:focus {
     min-height: calc(100vh - 120px);
 }
 
-/* Responsive admin list pages: wrap toolbar content and action buttons on mobile */
-.mud-table-toolbar .mud-stack {
-    flex-wrap: wrap !important;
-}
-
-.mud-table-toolbar .mud-button,
-.mud-table-toolbar .mud-icon-button {
-    flex-shrink: 0;
-}
-
+/* Responsive admin list pages: allow action buttons and cell text to wrap on mobile */
 .mud-table-cell {
     white-space: normal !important;
 }
