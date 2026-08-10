@@ -94,3 +94,14 @@ h1:focus {
     white-space: nowrap;
 }
 
+#torre-map-container:fullscreen {
+    height: 100vh !important;
+    width: 100vw !important;
+    max-width: none !important;
+    border-radius: 0 !important;
+}
+
+#torre-map-container:fullscreen #torre-map {
+    min-height: calc(100vh - 120px);
+}
+
