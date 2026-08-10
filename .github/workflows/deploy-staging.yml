@@ -55,10 +55,12 @@ jobs:
                 - "traefik.http.routers.${ROUTER_PREFIX}-hubs.rule=Host(`${DOMAIN_NAME}`) && PathPrefix(`/hubs`)"
                 - "traefik.http.routers.${ROUTER_PREFIX}-hubs.entrypoints=websecure"
                 - "traefik.http.routers.${ROUTER_PREFIX}-hubs.tls.certresolver=myresolver"
+                - "traefik.http.routers.${ROUTER_PREFIX}-hubs.service=${ROUTER_PREFIX}-hubs"
                 - "traefik.http.services.${ROUTER_PREFIX}-hubs.loadbalancer.server.port=8080"
                 - "traefik.http.routers.${ROUTER_PREFIX}-api.rule=Host(`${DOMAIN_API}`)"
                 - "traefik.http.routers.${ROUTER_PREFIX}-api.entrypoints=websecure"
                 - "traefik.http.routers.${ROUTER_PREFIX}-api.tls.certresolver=myresolver"
+                - "traefik.http.routers.${ROUTER_PREFIX}-api.service=${ROUTER_PREFIX}-api"
                 - "traefik.http.services.${ROUTER_PREFIX}-api.loadbalancer.server.port=8080"
               networks:
                 - traefik-net
@@ -78,6 +80,7 @@ jobs:
                 - "traefik.http.routers.${ROUTER_PREFIX}-ui.rule=Host(`${DOMAIN_NAME}`)"
                 - "traefik.http.routers.${ROUTER_PREFIX}-ui.entrypoints=websecure"
                 - "traefik.http.routers.${ROUTER_PREFIX}-ui.tls.certresolver=myresolver"
+                - "traefik.http.routers.${ROUTER_PREFIX}-ui.service=${ROUTER_PREFIX}-ui"
                 - "traefik.http.services.${ROUTER_PREFIX}-ui.loadbalancer.server.port=8080"
               networks:
                 - traefik-net
