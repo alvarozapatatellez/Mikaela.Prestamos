@@ -165,9 +165,12 @@ builder.Services.AddSwaggerGen(options =>
 });
 
 var corsOriginsEnv = Environment.GetEnvironmentVariable("CORS_ORIGINS") ?? string.Empty;
+var mauiOrigins = new[] { "https://0.0.0.0/", "https://localhost/", "app://localhost" };
 var corsOrigins = corsOriginsEnv
     .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
     .Where(s => !string.IsNullOrWhiteSpace(s))
+    .Concat(mauiOrigins)
+    .Distinct(StringComparer.OrdinalIgnoreCase)
     .ToArray();
 
 var allowCredentials = (Environment.GetEnvironmentVariable("CORS_ALLOW_CREDENTIALS") ?? "false").ToLowerInvariant() == "true";
