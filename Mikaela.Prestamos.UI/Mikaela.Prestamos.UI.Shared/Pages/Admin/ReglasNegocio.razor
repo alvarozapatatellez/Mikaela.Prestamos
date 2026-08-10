@@ -11,13 +11,13 @@
 <MudLink Href="/clasificaciones" StartIcon="@Icons.Material.Filled.Label" Typo="Typo.body2" Class="mb-2">/clasificaciones</MudLink>
 
 <MudPaper Elevation="2" Class="mt-3 pt-2">
-    <MudStack Row="true" AlignItems="AlignItems.Center" Class="px-4 pt-2" Spacing="3">
+    <MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center" Class="px-4 pt-2" Spacing="3">
         <MudSelect T="Guid?" @bind-Value="_clasificacionFiltroId"
                    Label="Clasificacion"
                    Variant="Variant.Outlined"
                    Placeholder="Todas las clasificaciones"
                    Clearable="true"
-                   Style="width: 250px;"
+                   Style="width:100%; max-width: 250px;"
                    ToStringFunc="@(c => _clasificaciones?.FirstOrDefault(x => x.Id == c)?.Nombre ?? "Todas")">
             <MudSelectItem T="Guid?" Value="@((Guid?)null)">Todas las clasificaciones</MudSelectItem>
             @foreach (var clas in _clasificaciones ?? new())
@@ -31,7 +31,7 @@
                    Variant="Variant.Outlined"
                    Placeholder="Todas"
                    Clearable="true"
-                   Style="width: 200px;">
+                   Style="width:100%; max-width: 200px;">
             <MudSelectItem T="string" Value="@("")">Todas</MudSelectItem>
             <MudSelectItem T="string" Value="@("Solicitud")">Solicitud</MudSelectItem>
             <MudSelectItem T="string" Value="@("Renovacion")">Renovacion</MudSelectItem>
@@ -44,10 +44,12 @@
 
         <MudSpacer />
 
-        <MudButton Variant="Variant.Filled" Color="Color.Primary"
-                   StartIcon="@Icons.Material.Filled.Add" OnClick="OpenCreateDialog">
-            Nueva Regla
-        </MudButton>
+        <AuthorizeView Policy="ClasificacionesCliente.Manage">
+            <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                       StartIcon="@Icons.Material.Filled.Add" OnClick="OpenCreateDialog">
+                Nueva Regla
+            </MudButton>
+        </AuthorizeView>
     </MudStack>
 
     <MudDataGrid Items="@_filteredItems"
@@ -61,10 +63,14 @@
             <PropertyColumn Property="x => x.Descripcion" Title="Descripcion" />
             <TemplateColumn Title="Acciones">
                 <CellTemplate>
-                    <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" Color="Color.Primary"
-                                   OnClick="() => OpenEditDialog(context.Item)" Title="Editar" />
-                    <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error"
-                                   OnClick="() => ConfirmDelete(context.Item)" Title="Eliminar" />
+                    <MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center">
+                        <AuthorizeView Policy="ClasificacionesCliente.Manage" Context="auth">
+                            <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" Color="Color.Primary"
+                                           OnClick="() => OpenEditDialog(context.Item)" Title="Editar" />
+                            <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error"
+                                           OnClick="() => ConfirmDelete(context.Item)" Title="Eliminar" />
+                        </AuthorizeView>
+                    </MudStack>
                 </CellTemplate>
             </TemplateColumn>
         </Columns>
@@ -108,7 +114,7 @@
 
     private async Task OpenCreateDialog()
     {
-        var options = new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true };
+        var options = new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true, CloseButton = true, CloseOnEscapeKey = true };
         var parameters = new DialogParameters
         {
             ["PreselectedClasificacionId"] = _clasificacionFiltroId
@@ -128,7 +134,7 @@
 
     private async Task OpenEditDialog(ReglaNegocioClasificacionDto item)
     {
-        var options = new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true };
+        var options = new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true, CloseButton = true, CloseOnEscapeKey = true };
         var parameters = new DialogParameters { ["Item"] = item };
         var dialog = await DialogService.ShowAsync<ReglaNegocioFormDialog>("Editar Regla de Negocio", parameters, options);
         var result = await dialog.Result;

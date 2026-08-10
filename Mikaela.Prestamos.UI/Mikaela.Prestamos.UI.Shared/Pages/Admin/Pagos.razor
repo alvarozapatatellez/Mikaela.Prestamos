@@ -51,12 +51,14 @@
             <PropertyColumn Property="x => x.EstadoNombre" Title="Estado" />
             <TemplateColumn Title="Acciones">
                 <CellTemplate>
-                    <MudButton Variant="Variant.Filled"
-                               Size="Size.Small"
-                               Color="Color.Primary"
-                               OnClick="@(() => ShowPagoDialog(context.Item.Id))">
-                        Gestionar Pago
-                    </MudButton>
+                    <AuthorizeView Policy="Pagos.Register" Context="auth">
+                        <MudButton Variant="Variant.Filled"
+                                   Size="Size.Small"
+                                   Color="Color.Primary"
+                                   OnClick="@(() => ShowPagoDialog(context.Item.Id))">
+                            Gestionar Pago
+                        </MudButton>
+                    </AuthorizeView>
                 </CellTemplate>
             </TemplateColumn>
         </Columns>
@@ -124,7 +126,7 @@
 
     private async Task ShowPagoDialog(Guid prestamoId)
     {
-        var options = new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true };
+        var options = new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true, CloseButton = true, CloseOnEscapeKey = true };
         var dialog = await DialogService.ShowAsync<PagoFormDialog>(
             "Gestionar Pago",
             new DialogParameters { ["PrestamoId"] = prestamoId },
@@ -150,7 +152,7 @@
 
                         if (pagoResult.Pago is not null)
                         {
-                            var reciboOptions = new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true };
+                            var reciboOptions = new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true, CloseButton = true, CloseOnEscapeKey = true };
                             await DialogService.ShowAsync<ReciboPagoDialog>(
                                 "Recibo de Pago",
                                 new DialogParameters { ["PagoId"] = pagoResult.Pago.Id },

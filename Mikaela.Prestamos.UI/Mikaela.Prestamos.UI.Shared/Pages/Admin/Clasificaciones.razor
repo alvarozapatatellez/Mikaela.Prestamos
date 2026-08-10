@@ -35,11 +35,13 @@
                         <MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="ReloadGrid" />
                     </MudTooltip>
                 </MudStack>
-                <MudButton Variant="Variant.Filled" Color="Color.Primary"
-                           StartIcon="@Icons.Material.Filled.Add"
-                           OnClick="OpenCreateDialog">
-                    Nueva Clasificación
-                </MudButton>
+                <AuthorizeView Policy="ClasificacionesCliente.Manage">
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                               StartIcon="@Icons.Material.Filled.Add"
+                               OnClick="OpenCreateDialog">
+                        Nueva Clasificación
+                    </MudButton>
+                </AuthorizeView>
             </MudStack>
         </ToolBarContent>
         <Columns>
@@ -54,10 +56,14 @@
             </TemplateColumn>
             <TemplateColumn Title="Acciones">
                 <CellTemplate>
-                    <MudIconButton Icon="@Icons.Material.Filled.Rule" Size="Size.Small" Color="Color.Secondary"
-                                   OnClick="() => OpenReglasDialog(context.Item)" Title="Reglas de negocio" />
-                    <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" Color="Color.Primary" OnClick="() => OpenEditDialog(context.Item)" Title="Editar" />
-                    <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" OnClick="() => ConfirmDelete(context.Item)" Title="Eliminar" />
+                    <MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center">
+                        <MudIconButton Icon="@Icons.Material.Filled.Rule" Size="Size.Small" Color="Color.Secondary"
+                                       OnClick="() => OpenReglasDialog(context.Item)" Title="Reglas de negocio" />
+                        <AuthorizeView Policy="ClasificacionesCliente.Manage" Context="auth">
+                            <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" Color="Color.Primary" OnClick="() => OpenEditDialog(context.Item)" Title="Editar" />
+                            <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" OnClick="() => ConfirmDelete(context.Item)" Title="Eliminar" />
+                        </AuthorizeView>
+                    </MudStack>
                 </CellTemplate>
             </TemplateColumn>
         </Columns>
@@ -107,7 +113,7 @@
 
     private async Task OpenCreateDialog()
     {
-        var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true };
+        var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseButton = true, CloseOnEscapeKey = true };
         var dialog = await DialogService.ShowAsync<ClasificacionFormDialog>("Nueva Clasificación", options);
         var result = await dialog.Result;
         if (!result.Canceled && result.Data is CreateClasificacionRequest request)
@@ -160,7 +166,7 @@
     private async Task OpenEditDialog(ClasificacionDto item)
     {
         var parameters = new DialogParameters { ["Item"] = item };
-        var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true };
+        var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseButton = true, CloseOnEscapeKey = true };
         var dialog = await DialogService.ShowAsync<ClasificacionFormDialog>("Editar Clasificación", parameters, options);
         var result = await dialog.Result;
         if (!result.Canceled && result.Data is UpdateClasificacionRequest request)

@@ -32,11 +32,13 @@
                         <MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="ReloadGrid" />
                     </MudTooltip>
                 </MudStack>
-                <MudButton Variant="Variant.Filled" Color="Color.Primary"
-                           StartIcon="@Icons.Material.Filled.Add"
-                           OnClick="OpenCreateDialog">
-                    Nuevo Cliente
-                </MudButton>
+                <AuthorizeView Policy="Clientes.Create">
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                               StartIcon="@Icons.Material.Filled.Add"
+                               OnClick="OpenCreateDialog">
+                        Nuevo Cliente
+                    </MudButton>
+                </AuthorizeView>
             </MudStack>
         </ToolBarContent>
         <Columns>
@@ -60,11 +62,17 @@
             </TemplateColumn>
             <TemplateColumn Title="Acciones">
                 <CellTemplate Context="row">
-                    <AuthorizeView Policy="Clientes.Assign">
-                        <MudIconButton Icon="@Icons.Material.Filled.Person" Size="Size.Small" Color="Color.Tertiary" OnClick="() => OpenAssignGestorDialog(row.Item)" Title="Asignar Gestor" />
-                    </AuthorizeView>
-                    <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" Color="Color.Primary" OnClick="() => OpenEditDialog(row.Item)" Title="Editar" />
-                    <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" OnClick="() => ConfirmDelete(row.Item)" Title="Eliminar" />
+                    <MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center">
+                        <AuthorizeView Policy="Clientes.Assign">
+                            <MudIconButton Icon="@Icons.Material.Filled.Person" Size="Size.Small" Color="Color.Tertiary" OnClick="() => OpenAssignGestorDialog(row.Item)" Title="Asignar Gestor" />
+                        </AuthorizeView>
+                        <AuthorizeView Policy="Clientes.Update">
+                            <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" Color="Color.Primary" OnClick="() => OpenEditDialog(row.Item)" Title="Editar" />
+                        </AuthorizeView>
+                        <AuthorizeView Policy="Clientes.Delete">
+                            <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" OnClick="() => ConfirmDelete(row.Item)" Title="Eliminar" />
+                        </AuthorizeView>
+                    </MudStack>
                 </CellTemplate>
             </TemplateColumn>
         </Columns>
@@ -117,7 +125,7 @@
 
     private async Task OpenCreateDialog()
     {
-        var options = new DialogOptions { MaxWidth = MaxWidth.Large, FullWidth = true };
+        var options = new DialogOptions { MaxWidth = MaxWidth.Large, FullWidth = true, CloseButton = true, CloseOnEscapeKey = true };
         var dialog = await DialogService.ShowAsync<ClienteFormDialog>("Nuevo Cliente", options);
         var result = await dialog.Result;
         if (!result.Canceled && result.Data is CreateClienteRequest request)
@@ -131,7 +139,7 @@
     private async Task OpenEditDialog(ClienteDto item)
     {
         var parameters = new DialogParameters { ["Item"] = item };
-        var options = new DialogOptions { MaxWidth = MaxWidth.Large, FullWidth = true };
+        var options = new DialogOptions { MaxWidth = MaxWidth.Large, FullWidth = true, CloseButton = true, CloseOnEscapeKey = true };
         var dialog = await DialogService.ShowAsync<ClienteFormDialog>("Editar Cliente", parameters, options);
         var result = await dialog.Result;
         if (!result.Canceled && result.Data is UpdateClienteRequest request)

@@ -78,7 +78,7 @@
             <PropertyColumn Property="x => x.SubordinateCount" Title="Subordinados" />
             <TemplateColumn Title="Acciones">
                 <CellTemplate Context="row">
-                    <MudStack Row="true" Spacing="1">
+                    <MudStack Row="true" Wrap="Wrap.Wrap" Spacing="1" AlignItems="AlignItems.Center">
                         <AuthorizeView Policy="Supervisores.Manage">
                             <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" Color="Color.Primary" OnClick="() => OpenEditDialog(row.Item)" Title="Editar" />
                             <MudIconButton Icon="@Icons.Material.Filled.GroupAdd" Size="Size.Small" Color="Color.Info" OnClick="() => OpenAssignDialog(row.Item)" Title="Asignar subordinado" />
@@ -182,7 +182,7 @@
         {
             ["TenantEmailDomain"] = !string.IsNullOrEmpty(_emailDomain) ? $"@{_emailDomain}" : ""
         };
-        var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true };
+        var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseButton = true, CloseOnEscapeKey = true };
         var dialog = await DialogService.ShowAsync<SupervisorFormDialog>("Nuevo Supervisor", parameters, options);
         var result = await dialog.Result;
         if (result.Canceled) return;
@@ -219,7 +219,7 @@
             ["Item"] = item.ToDto(),
             ["TenantEmailDomain"] = !string.IsNullOrEmpty(_emailDomain) ? $"@{_emailDomain}" : ""
         };
-        var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true };
+        var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseButton = true, CloseOnEscapeKey = true };
         var dialog = await DialogService.ShowAsync<SupervisorFormDialog>("Editar Supervisor", parameters, options);
         var result = await dialog.Result;
         if (result.Canceled || result.Data is not UpdateSupervisorRequest request) return;
