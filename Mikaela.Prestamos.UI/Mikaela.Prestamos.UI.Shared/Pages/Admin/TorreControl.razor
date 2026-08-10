@@ -135,14 +135,18 @@
                             }
                         </MudStack>
                     </MudStack>
-                    <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="px-4 pt-2">
-                        <MudText Typo="Typo.caption" Class="text-medium-emphasis">@DescripcionVista</MudText>
-                        <MudStack Row="true" Spacing="1">
+                    <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="px-4 pt-2" Style="min-height: 36px;">
+                        <MudText Typo="Typo.caption" Class="text-medium-emphasis" Style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 55%;">@DescripcionVista</MudText>
+                        <MudStack Row="true" Spacing="1" AlignItems="AlignItems.Center">
                             <MudTooltip Text="Pantalla completa">
                                 <MudIconButton Size="Size.Small" Icon="@Icons.Material.Filled.Fullscreen" OnClick="ToggleFullscreen" />
                             </MudTooltip>
-                            <MudButton Size="Size.Small" Variant="Variant.Text" StartIcon="@Icons.Material.Filled.ZoomOutMap" OnClick="AjustarMapa">Ajustar</MudButton>
-                            <MudButton Size="Size.Small" Variant="Variant.Text" StartIcon="@Icons.Material.Filled.ClearAll" OnClick="LimpiarRecorrido" Disabled="@(_recorrido is null)">Limpiar recorrido</MudButton>
+                            <MudTooltip Text="Ajustar">
+                                <MudIconButton Size="Size.Small" Icon="@Icons.Material.Filled.ZoomOutMap" OnClick="AjustarMapa" />
+                            </MudTooltip>
+                            <MudTooltip Text="Limpiar recorrido">
+                                <MudIconButton Size="Size.Small" Icon="@Icons.Material.Filled.ClearAll" OnClick="LimpiarRecorrido" Disabled="@(_recorrido is null)" />
+                            </MudTooltip>
                         </MudStack>
                     </MudStack>
                     <div id="torre-map" class="flex-grow-1 mt-2">
