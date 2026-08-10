@@ -66,7 +66,7 @@ namespace Mikaela.Prestamos.Api.Services
 
             var visitas = await db.AgendasGestion
                 .Include(a => a.GestionCobranza)
-                    .ThenInclude(g => g.Prestamo)
+                    .ThenInclude(g => g!.Prestamo)
                         .ThenInclude(p => p.Cliente)
                 .Where(a => a.EstadoAgendaId == estadoEnCurso.Id && a.FechaInicio != null)
                 .ToListAsync(stoppingToken);

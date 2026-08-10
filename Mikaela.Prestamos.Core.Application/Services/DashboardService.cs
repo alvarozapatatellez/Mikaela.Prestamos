@@ -184,7 +184,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
 
             dto.GestionesDelDia = await _db.RegistrosGestion
                 .Where(r => r.FechaGestion >= hoyInicioUtc && r.FechaGestion < mananaInicioUtc
-                    && (seeAllCobranza || r.GestionCobranza.GestorId == userId || (r.GestionCobranza.GestorId != null && subordinateIds.Contains(r.GestionCobranza.GestorId))))
+                    && (seeAllCobranza || r.GestionCobranza!.GestorId == userId || (r.GestionCobranza!.GestorId != null && subordinateIds.Contains(r.GestionCobranza!.GestorId))))
                 .CountAsync(cancellationToken);
 
             dto.DesembolsosPendientes = await _db.GestionesCobranza
@@ -193,14 +193,14 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 .CountAsync(cancellationToken);
 
             dto.GestionesRecientes = await _db.RegistrosGestion
-                .Where(r => seeAllCobranza || r.GestionCobranza.GestorId == userId || (r.GestionCobranza.GestorId != null && subordinateIds.Contains(r.GestionCobranza.GestorId)))
+                .Where(r => seeAllCobranza || r.GestionCobranza!.GestorId == userId || (r.GestionCobranza!.GestorId != null && subordinateIds.Contains(r.GestionCobranza!.GestorId)))
                 .OrderByDescending(r => r.FechaGestion)
                 .Take(5)
                 .Select(r => new GestionRecienteDto
                 {
                     Id = r.Id,
-                    PrestamoCodigo = r.GestionCobranza.Prestamo.Codigo,
-                    Cliente = r.GestionCobranza.Prestamo.Cliente.NombreCompleto,
+                    PrestamoCodigo = r.GestionCobranza!.Prestamo!.Codigo,
+                    Cliente = r.GestionCobranza!.Prestamo!.Cliente!.NombreCompleto,
                     TipoGestion = r.TipoGestion.Nombre,
                     Gestor = r.GestionCobranza.GestorNombre ?? "",
                     FechaGestion = r.FechaGestion,

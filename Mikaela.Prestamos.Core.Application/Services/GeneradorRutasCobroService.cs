@@ -90,8 +90,8 @@ namespace Mikaela.Prestamos.Core.Application.Services
                             .Include(a => a.TipoVisita)
                             .Include(a => a.EstadoAgenda)
                             .Include(a => a.GestionCobranza)
-                                .ThenInclude(g => g.Prestamo)
-                                    .ThenInclude(p => p.Cliente)
+                                .ThenInclude(g => g!.Prestamo)
+                                    .ThenInclude(p => p!.Cliente)
                             .FirstOrDefaultAsync(a => a.Id == visita.AgendaOrigenId.Value && a.TenantId == tenantId, cancellationToken)
                             ?? throw new InvalidOperationException($"Agenda de origen {visita.AgendaOrigenId} no encontrada");
 
@@ -140,19 +140,19 @@ namespace Mikaela.Prestamos.Core.Application.Services
                         .ThenInclude(v => v.EstadoAgenda)
                     .Include(r => r.Visitas)
                         .ThenInclude(v => v.GestionCobranza)
-                            .ThenInclude(g => g.Estado)
+                            .ThenInclude(g => g!.Estado)
                     .Include(r => r.Visitas)
                         .ThenInclude(v => v.GestionCobranza)
-                            .ThenInclude(g => g.Prestamo)
-                                .ThenInclude(p => p.Cliente)
+                            .ThenInclude(g => g!.Prestamo)
+                                .ThenInclude(p => p!.Cliente)
                     .Include(r => r.Visitas)
                         .ThenInclude(v => v.GestionCliente)
-                            .ThenInclude(g => g.Cliente)
+                            .ThenInclude(g => g!.Cliente)
                     .Include(r => r.Visitas)
                         .ThenInclude(v => v.GestionCliente)
-                            .ThenInclude(g => g.Prestamo)
-                                .ThenInclude(p => p.GestionCobranza)
-                                    .ThenInclude(gc => gc.Estado)
+                            .ThenInclude(g => g!.Prestamo)
+                                .ThenInclude(p => p!.GestionCobranza)
+                                    .ThenInclude(gc => gc!.Estado)
                     .FirstAsync(r => r.Id == id, cancellationToken);
                 resultado.Add(MapToRutaDto(ruta, gestores));
             }
@@ -269,8 +269,8 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 .Include(a => a.TipoVisita)
                 .Include(a => a.EstadoAgenda)
                 .Include(a => a.GestionCobranza)
-                    .ThenInclude(g => g.Prestamo)
-                        .ThenInclude(p => p.Cliente)
+                    .ThenInclude(g => g!.Prestamo)
+                        .ThenInclude(p => p!.Cliente)
                 .Where(a => a.TenantId == tenantId
                     && a.RutaVisitaId == null
                     && a.TipoVisita.Nombre == TipoVisitaPrimera
@@ -302,10 +302,10 @@ namespace Mikaela.Prestamos.Core.Application.Services
 
             var gestionesCliente = await _context.GestionesCliente
                 .IgnoreQueryFilters()
-                .Include(g => g.Cliente)
-                .Include(g => g.Prestamo)
+                .Include(g => g!.Cliente)
+                .Include(g => g!.Prestamo)
                 .Include(g => g.TipoGestion)
-                .Include(g => g.Estado)
+                .Include(g => g!.Estado)
                 .Where(g => g.TenantId == tenantId
                     && (g.Estado.Nombre == "Pendiente" || g.Estado.Nombre == "EnCurso")
                     && g.FechaProgramada <= finFecha
@@ -478,10 +478,10 @@ namespace Mikaela.Prestamos.Core.Application.Services
             return await _context.PlanesPago
                 .IgnoreQueryFilters()
                 .Include(c => c.Prestamo)
-                    .ThenInclude(p => p.Cliente)
+                    .ThenInclude(p => p!.Cliente)
                 .Include(c => c.Prestamo)
-                    .ThenInclude(p => p.GestionCobranza)
-                        .ThenInclude(gc => gc.Estado)
+                    .ThenInclude(p => p!.GestionCobranza)
+                        .ThenInclude(gc => gc!.Estado)
                 .Include(c => c.Prestamo)
                     .ThenInclude(p => p.Estado)
                 .Include(c => c.EstadoCuota)
@@ -504,7 +504,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
             var cuotas = await ObtenerCuotasAtrasadasAsync(tenantId, fecha, cancellationToken);
             var prestamosSinGestion = cuotas
                 .Select(c => c.Prestamo)
-                .Where(p => p.GestionCobranza == null)
+                .Where(p => p!.GestionCobranza == null)
                 .DistinctBy(p => p.Id)
                 .ToList();
 
@@ -559,7 +559,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
             {
                 Id = r.Id,
                 GestorId = r.GestorId,
-                GestorNombre = gestores.TryGetValue(r.GestorId, out var nombre) ? nombre : r.GestorId,
+                GestorNombre = gestores.TryGetValue(r.GestorId, out var nombre) ? nombre : "Sin gestor asociado",
                 Nombre = r.Nombre,
                 Fecha = r.Fecha,
                 EstadoRutaId = r.EstadoRutaId,
