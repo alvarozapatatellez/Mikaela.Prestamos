@@ -9,7 +9,8 @@
         <MudText Typo="Typo.h5">Nueva Gestión</MudText>
     </TitleContent>
     <DialogContent>
-        <MudForm @ref="_form" @bind-IsValid="_formValid">
+        <div style="max-height: 60vh; overflow-y: auto;">
+            <MudForm @ref="_form" @bind-IsValid="_formValid">
             <MudStack Spacing="3">
                 <MudText Typo="Typo.body2" Class="text-medium-emphasis mb-n2">Cliente que recibirá la gestión. Al seleccionarlo se cargan sus préstamos y dirección.</MudText>
                 <MudSelect T="Guid?"
@@ -87,21 +88,24 @@
                     }
                 </MudSelect>
 
-                <MudStack Row="true" Spacing="3">
-                    <MudDatePicker @bind-Value="_fechaProgramada"
-                                   Label="Fecha programada"
-                                   Variant="Variant.Outlined"
-                                   Required="true"
-                                   RequiredError="Debe indicar la fecha programada" />
-                    <MudNumericField @bind-Value="_prioridad"
-                                     Label="Prioridad"
-                                     Variant="Variant.Outlined"
-                                     T="int"
-                                     Min="1"
-                                     Max="5"
-                                     HelperText="1 = Alta, 5 = Baja"
-                                     Style="width: 160px;" />
-                </MudStack>
+                <MudGrid Spacing="3">
+                    <MudItem xs="12" sm="6">
+                        <MudDatePicker @bind-Value="_fechaProgramada"
+                                       Label="Fecha programada"
+                                       Variant="Variant.Outlined"
+                                       Required="true"
+                                       RequiredError="Debe indicar la fecha programada" />
+                    </MudItem>
+                    <MudItem xs="12" sm="6">
+                        <MudNumericField @bind-Value="_prioridad"
+                                         Label="Prioridad"
+                                         Variant="Variant.Outlined"
+                                         T="int"
+                                         Min="1"
+                                         Max="5"
+                                         HelperText="1 = Alta, 5 = Baja" />
+                    </MudItem>
+                </MudGrid>
 
                 <MudTextField @bind-Value="_direccion"
                               Label="Dirección"
@@ -115,6 +119,7 @@
                               Placeholder="Comentarios adicionales sobre la gestión (opcional)" />
             </MudStack>
         </MudForm>
+        </div>
     </DialogContent>
     <DialogActions>
         <MudButton Variant="Variant.Text" Color="Color.Default" OnClick="Cancel">Cancelar</MudButton>

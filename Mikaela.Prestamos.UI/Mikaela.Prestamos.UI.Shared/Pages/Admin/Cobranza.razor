@@ -44,8 +44,8 @@
                  RowsPerPage="10"
                  @ref="_grid">
         <ToolBarContent>
-            <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Style="width:100%;">
-                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+            <MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Style="width:100%;">
+                <MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center" Spacing="2">
                     <MudTextField Value="_searchString"
                                   ValueChanged="@((string? v) => OnSearchChanged(v))"
                                   Placeholder="Buscar..."
@@ -53,16 +53,19 @@
                                   AdornmentIcon="@Icons.Material.Filled.Search"
                                   Immediate="true"
                                   DebounceInterval="300"
-                                  Style="width: 300px;" />
+                                  Style="width: 100%; max-width: 300px;" />
                     <MudTooltip Text="Refrescar">
                         <MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="ReloadGrid" />
                     </MudTooltip>
                 </MudStack>
-                <MudButton Variant="Variant.Filled" Color="Color.Primary"
-                           StartIcon="@Icons.Material.Filled.Add"
-                           OnClick="OpenCreateDialog">
-                    Nueva Gestión
-                </MudButton>
+                <AuthorizeView Policy="Cobranza.Manage">
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                               StartIcon="@Icons.Material.Filled.Add"
+                               OnClick="OpenCreateDialog"
+                               Class="flex-shrink-0">
+                        Nueva Gestión
+                    </MudButton>
+                </AuthorizeView>
             </MudStack>
         </ToolBarContent>
         <Columns>
@@ -86,24 +89,30 @@
             </PropertyColumn>
             <TemplateColumn Title="Acciones">
                 <CellTemplate Context="row">
-                    <AuthorizeView Policy="Cobranza.Assign">
-                        <MudIconButton Icon="@Icons.Material.Filled.Person" Size="Size.Small" Color="Color.Tertiary" OnClick="() => OpenAssignGestorDialog(row.Item)" Title="Asignar Gestor" />
-                    </AuthorizeView>
-                    @if (row.Item.EstadoNombre == "PendienteDesembolso")
-                    {
-                        <AuthorizeView Policy="Prestamos.Update">
-                            <MudIconButton Icon="@Icons.Material.Filled.Cancel" Size="Size.Small" Color="Color.Error" OnClick="() => ConfirmCancel(row.Item)" Title="Cancelar préstamo" />
+                    <MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center">
+                        <AuthorizeView Policy="Cobranza.Assign">
+                            <MudIconButton Icon="@Icons.Material.Filled.Person" Size="Size.Small" Color="Color.Tertiary" OnClick="() => OpenAssignGestorDialog(row.Item)" Title="Asignar Gestor" />
                         </AuthorizeView>
-                    }
-                    @if (row.Item.EstadoNombre == "PendienteDesembolso")
-                    {
-                        <MudIconButton Icon="@Icons.Material.Filled.AccountBalance" Size="Size.Small" Color="Color.Warning" OnClick="() => OpenRegistroDesembolso(row.Item)" Title="Desembolsar" />
-                    }
-                    else if (row.Item.EstadoNombre != "Cancelado" && row.Item.EstadoNombre != "Castigado")
-                    {
-                        <MudIconButton Icon="@Icons.Material.Filled.AddComment" Size="Size.Small" Color="Color.Success" OnClick="() => OpenCreateRegistroDialog(row.Item)" Title="Nuevo Registro" />
-                    }
-                    <MudIconButton Icon="@Icons.Material.Filled.Visibility" Size="Size.Small" Color="Color.Info" OnClick="() => OpenRegistrosDialog(row.Item)" Title="Ver Gestiones" />
+                        @if (row.Item.EstadoNombre == "PendienteDesembolso")
+                        {
+                            <AuthorizeView Policy="Prestamos.Update">
+                                <MudIconButton Icon="@Icons.Material.Filled.Cancel" Size="Size.Small" Color="Color.Error" OnClick="() => ConfirmCancel(row.Item)" Title="Cancelar préstamo" />
+                            </AuthorizeView>
+                        }
+                        @if (row.Item.EstadoNombre == "PendienteDesembolso")
+                        {
+                            <AuthorizeView Policy="Cobranza.Manage">
+                                <MudIconButton Icon="@Icons.Material.Filled.AccountBalance" Size="Size.Small" Color="Color.Warning" OnClick="() => OpenRegistroDesembolso(row.Item)" Title="Desembolsar" />
+                            </AuthorizeView>
+                        }
+                        else if (row.Item.EstadoNombre != "Cancelado" && row.Item.EstadoNombre != "Castigado")
+                        {
+                            <AuthorizeView Policy="Cobranza.Manage">
+                                <MudIconButton Icon="@Icons.Material.Filled.AddComment" Size="Size.Small" Color="Color.Success" OnClick="() => OpenCreateRegistroDialog(row.Item)" Title="Nuevo Registro" />
+                            </AuthorizeView>
+                        }
+                        <MudIconButton Icon="@Icons.Material.Filled.Visibility" Size="Size.Small" Color="Color.Info" OnClick="() => OpenRegistrosDialog(row.Item)" Title="Ver Gestiones" />
+                    </MudStack>
                 </CellTemplate>
             </TemplateColumn>
         </Columns>
@@ -173,7 +182,13 @@
 
     private async Task OpenCreateDialog()
     {
-        var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true };
+        var options = new DialogOptions
+        {
+            MaxWidth = MaxWidth.Small,
+            FullWidth = true,
+            CloseButton = true,
+            CloseOnEscapeKey = true
+        };
         var dialog = await DialogService.ShowAsync<GestionClienteFormDialog>("Nueva Gestión", options);
         var result = await dialog.Result;
         if (!result.Canceled && result.Data is CreateGestionClienteRequest request)
