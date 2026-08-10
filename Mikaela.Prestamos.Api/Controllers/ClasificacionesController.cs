@@ -69,7 +69,15 @@ namespace Mikaela.Prestamos.Api.Controllers
                 return NotFound(ApiResponse.Failure("Clasificación no encontrada"));
 
             if (request.Nombre is not null)
+            {
+                var duplicate = await _context.ClasificacionesCliente
+                    .AnyAsync(c => c.Id != id && c.Nombre == request.Nombre, cancellationToken);
+                if (duplicate)
+                    return Conflict(ApiResponse.Failure("Ya existe otra clasificación con ese nombre"));
+
                 entity.Nombre = request.Nombre;
+            }
+
             if (request.Descripcion is not null)
                 entity.Descripcion = request.Descripcion;
 

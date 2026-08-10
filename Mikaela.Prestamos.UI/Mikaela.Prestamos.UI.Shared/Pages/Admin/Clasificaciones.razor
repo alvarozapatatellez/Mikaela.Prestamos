@@ -112,13 +112,20 @@
         var result = await dialog.Result;
         if (!result.Canceled && result.Data is CreateClasificacionRequest request)
         {
-            var nueva = await ClasificacionService.CreateAsync(request);
-            if (nueva is not null)
+            try
             {
-                await CrearReglasPorDefecto(nueva.Id);
+                var nueva = await ClasificacionService.CreateAsync(request);
+                if (nueva is not null)
+                {
+                    await CrearReglasPorDefecto(nueva.Id);
+                }
+                Snackbar.Add("Clasificación creada exitosamente", Severity.Success);
+                await LoadData();
             }
-            Snackbar.Add("Clasificación creada exitosamente", Severity.Success);
-            await LoadData();
+            catch (Exception ex)
+            {
+                Snackbar.Add(ex.Message, Severity.Error);
+            }
         }
     }
 
@@ -158,17 +165,31 @@
         var result = await dialog.Result;
         if (!result.Canceled && result.Data is UpdateClasificacionRequest request)
         {
-            await ClasificacionService.UpdateAsync(item.Id, request);
-            Snackbar.Add("Clasificación actualizada exitosamente", Severity.Success);
-            await LoadData();
+            try
+            {
+                await ClasificacionService.UpdateAsync(item.Id, request);
+                Snackbar.Add("Clasificación actualizada exitosamente", Severity.Success);
+                await LoadData();
+            }
+            catch (Exception ex)
+            {
+                Snackbar.Add(ex.Message, Severity.Error);
+            }
         }
     }
 
     private async Task ConfirmDelete(ClasificacionDto item)
     {
-        await ClasificacionService.DeleteAsync(item.Id);
-        Snackbar.Add("Clasificación desactivada exitosamente", Severity.Success);
-        await LoadData();
+        try
+        {
+            await ClasificacionService.DeleteAsync(item.Id);
+            Snackbar.Add("Clasificación desactivada exitosamente", Severity.Success);
+            await LoadData();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
     }
 
     private async Task OpenReglasDialog(ClasificacionDto item)
