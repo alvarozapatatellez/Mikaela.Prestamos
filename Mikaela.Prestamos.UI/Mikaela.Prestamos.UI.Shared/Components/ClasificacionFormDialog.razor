@@ -48,6 +48,14 @@
         }
     }
 
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && _form is not null && _isEdit)
+        {
+            await _form.ValidateAsync();
+        }
+    }
+
     private void Cancel() => MudDialog.Cancel();
 
     private void Save()
