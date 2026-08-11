@@ -7,6 +7,12 @@ namespace Mikaela.Prestamos.UI.Data.Entities
         [Key]
         public Guid Id { get; set; }
         public string NombreCompleto { get; set; } = string.Empty;
+        public Guid TipoDocumentoId { get; set; }
+        public string TipoDocumentoNombre { get; set; } = string.Empty;
+        public string NumeroDocumento { get; set; } = string.Empty;
+        public Guid TipoPersonaId { get; set; }
+        public string TipoPersonaNombre { get; set; } = string.Empty;
+        public bool EsNacional { get; set; } = true;
         public string? Email { get; set; }
         public string? Telefono { get; set; }
         public string? Direccion { get; set; }

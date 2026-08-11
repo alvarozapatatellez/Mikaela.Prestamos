@@ -132,6 +132,15 @@ builder.Services.AddScoped<INotificacionService, Mikaela.Prestamos.UI.Shared.Ser
 builder.Services.AddScoped<ITorreControlService, Mikaela.Prestamos.UI.Shared.Services.TorreControlService>();
 builder.Services.AddScoped<ITorreControlTokenProvider, CookieTorreControlTokenProvider>();
 builder.Services.AddSingleton<IOfflineSyncService, NoOpOfflineSyncService>();
+builder.Services.AddScoped<IGestorModeService, GestorModeService>();
+builder.Services.AddScoped<IGestorDashboardService, NoOpGestorDashboardService>();
+builder.Services.AddScoped<IGestorActividadService, NoOpGestorActividadService>();
+builder.Services.AddScoped<IProspectoService, NoOpProspectoService>();
+builder.Services.AddScoped<ILocalizacionService, NoOpLocalizacionService>();
+builder.Services.AddScoped<ICapturaFotoService, NoOpCapturaFotoService>();
+builder.Services.AddScoped<IRegistroGestionService, RegistroGestionService>();
+builder.Services.AddScoped<ICierreDiarioService, CierreDiarioService>();
+builder.Services.AddScoped<ISolicitudGestorService, WebSolicitudGestorService>();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddMudServices();
 

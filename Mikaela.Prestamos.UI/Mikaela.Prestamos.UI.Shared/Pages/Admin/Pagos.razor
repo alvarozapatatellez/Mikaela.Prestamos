@@ -19,15 +19,15 @@
                  RowsPerPage="15"
                  @ref="_grid">
         <ToolBarContent>
-            <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Style="width:100%;">
-                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+            <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Wrap="Wrap.Wrap" Style="width:100%;">
+                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Wrap="Wrap.Wrap">
                     <MudTextField @bind-Value="_search"
                                   Placeholder="Buscar por cliente, cédula o No. préstamo..."
                                   Variant="Variant.Outlined"
                                   Adornment="Adornment.Start"
                                   AdornmentIcon="@Icons.Material.Filled.Search"
                                   Immediate="true"
-                                  Style="width: 400px;" />
+                                  Style="width: 100%; max-width: 400px;" />
                     <MudTooltip Text="Refrescar">
                         <MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="ReloadGrid" />
                     </MudTooltip>
@@ -51,12 +51,14 @@
             <PropertyColumn Property="x => x.EstadoNombre" Title="Estado" />
             <TemplateColumn Title="Acciones">
                 <CellTemplate>
-                    <MudButton Variant="Variant.Filled"
-                               Size="Size.Small"
-                               Color="Color.Primary"
-                               OnClick="@(() => ShowPagoDialog(context.Item.Id))">
-                        Gestionar Pago
-                    </MudButton>
+                    <AuthorizeView Policy="Pagos.Register" Context="auth">
+                        <MudButton Variant="Variant.Filled"
+                                   Size="Size.Small"
+                                   Color="Color.Primary"
+                                   OnClick="@(() => ShowPagoDialog(context.Item.Id))">
+                            Gestionar Pago
+                        </MudButton>
+                    </AuthorizeView>
                 </CellTemplate>
             </TemplateColumn>
         </Columns>
@@ -124,7 +126,7 @@
 
     private async Task ShowPagoDialog(Guid prestamoId)
     {
-        var options = new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true };
+        var options = new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true, CloseButton = true, CloseOnEscapeKey = true };
         var dialog = await DialogService.ShowAsync<PagoFormDialog>(
             "Gestionar Pago",
             new DialogParameters { ["PrestamoId"] = prestamoId },
@@ -150,7 +152,7 @@
 
                         if (pagoResult.Pago is not null)
                         {
-                            var reciboOptions = new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true };
+                            var reciboOptions = new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true, CloseButton = true, CloseOnEscapeKey = true };
                             await DialogService.ShowAsync<ReciboPagoDialog>(
                                 "Recibo de Pago",
                                 new DialogParameters { ["PagoId"] = pagoResult.Pago.Id },

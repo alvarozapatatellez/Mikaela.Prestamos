@@ -11,6 +11,7 @@ namespace Mikaela.Prestamos.UI.Services
     public class OperacionSyncService : IOperacionSyncService
     {
         private readonly IRutaVisitaService _rutaApi;
+        private readonly IApiService _api;
         private readonly ILocalRutaVisitaService _localRuta;
         private readonly IDbContextFactory<LocalDbContext> _dbFactory;
         private readonly IConnectivityMonitor _connectivity;
@@ -18,12 +19,14 @@ namespace Mikaela.Prestamos.UI.Services
 
         public OperacionSyncService(
             IRutaVisitaService rutaApi,
+            IApiService api,
             ILocalRutaVisitaService localRuta,
             IDbContextFactory<LocalDbContext> dbFactory,
             IConnectivityMonitor connectivity,
             ILogger<OperacionSyncService> logger)
         {
             _rutaApi = rutaApi;
+            _api = api;
             _localRuta = localRuta;
             _dbFactory = dbFactory;
             _connectivity = connectivity;
@@ -91,7 +94,13 @@ namespace Mikaela.Prestamos.UI.Services
                             await SubirPagoAsync(db, item, ct);
                             break;
                         case "ClienteProspecto":
-                            // TODO Fase 9.4
+                            await SubirClienteProspectoAsync(db, item, ct);
+                            break;
+                        case "RegistroGestion":
+                            await SubirRegistroGestionAsync(db, item, ct);
+                            break;
+                        case "SolicitudCredito":
+                            await SubirSolicitudCreditoAsync(db, item, ct);
                             break;
                     }
 
@@ -255,6 +264,121 @@ namespace Mikaela.Prestamos.UI.Services
 
             pago.IsSynced = true;
             pago.UpdatedAt = DateTime.UtcNow;
+        }
+
+        private async Task SubirRegistroGestionAsync(LocalDbContext db, SyncQueueItem item, CancellationToken ct)
+        {
+            var actividad = await db.ActividadesGestor.FindAsync(new object[] { item.EntityId }, ct);
+            if (actividad is null) return;
+
+            var creado = await _api.PostAsync<RegistroGestionDto>("registrosgestion", new CreateRegistroGestionRequest
+            {
+                GestionCobranzaId = actividad.GestionCobranzaId,
+                GestionClienteId = actividad.GestionClienteId,
+                AgendaGestionId = actividad.AgendaGestionId,
+                TipoGestionId = actividad.TipoGestionId,
+                TipoGestionNombre = string.IsNullOrWhiteSpace(actividad.TipoGestionNombre) ? null : actividad.TipoGestionNombre,
+                FechaGestion = actividad.FechaGestion,
+                FechaInicio = actividad.FechaInicio,
+                Resultado = actividad.Resultado,
+                Notas = actividad.Notas,
+                PersonaContacto = actividad.PersonaContacto,
+                FirmaBase64 = actividad.FirmaBase64,
+                EvidenciaFotografica = actividad.EvidenciaFotografica,
+                Latitud = actividad.Latitud,
+                Longitud = actividad.Longitud,
+            });
+
+            if (creado is null)
+                throw new InvalidOperationException("El servidor no confirmó el registro de la actividad");
+
+            actividad.IsSynced = true;
+            actividad.ErrorSync = null;
+            actividad.UpdatedAt = DateTime.UtcNow;
+        }
+
+        private async Task SubirClienteProspectoAsync(LocalDbContext db, SyncQueueItem item, CancellationToken ct)
+        {
+            var prospecto = await db.ClientesProspecto.FindAsync(new object[] { item.EntityId }, ct);
+            if (prospecto is null) return;
+
+            var creado = await _api.PostAsync<ClienteDto>("clientes", new CreateClienteRequest
+            {
+                NombreCompleto = prospecto.NombreCompleto,
+                TipoDocumentoId = prospecto.TipoDocumentoId ?? Guid.Empty,
+                NumeroDocumento = prospecto.NumeroDocumento,
+                TipoPersonaId = prospecto.TipoPersonaId ?? Guid.Empty,
+                Email = prospecto.Email,
+                Telefono = prospecto.Telefono,
+                Direccion = prospecto.Direccion,
+                Latitud = prospecto.Latitud,
+                Longitud = prospecto.Longitud,
+                EsNacional = prospecto.EsNacional,
+            });
+
+            if (creado is null)
+                throw new InvalidOperationException("El servidor no confirmó la creación del cliente");
+
+            prospecto.ServerClienteId = creado.Id;
+            prospecto.Estado = "Sincronizado";
+            prospecto.IsSynced = true;
+            prospecto.ErrorSync = null;
+            prospecto.UpdatedAt = DateTime.UtcNow;
+        }
+
+        private async Task SubirSolicitudCreditoAsync(LocalDbContext db, SyncQueueItem item, CancellationToken ct)
+        {
+            var solicitud = await db.SolicitudesCreditoLocal.FindAsync(new object[] { item.EntityId }, ct);
+            if (solicitud is null) return;
+
+            var creado = await _api.PostAsync<SolicitudCreditoDto>("solicitudescredito", new CreateSolicitudCreditoRequest
+            {
+                TipoOperacion = solicitud.TipoOperacion,
+                ClienteId = solicitud.ClienteId,
+                PrestamoId = solicitud.PrestamoId,
+                NombreSolicitante = solicitud.NombreSolicitante,
+                TipoDocumentoId = solicitud.TipoDocumentoId,
+                NumeroDocumento = solicitud.NumeroDocumento,
+                Direccion = solicitud.Direccion,
+                Telefono = solicitud.Telefono,
+                Email = solicitud.Email,
+                EstadoCivil = solicitud.EstadoCivil,
+                TiempoResidencia = solicitud.TiempoResidencia,
+                Latitud = solicitud.Latitud,
+                Longitud = solicitud.Longitud,
+                NombreConyugue = solicitud.NombreConyugue,
+                TelefonoConyugue = solicitud.TelefonoConyugue,
+                TieneNegocio = solicitud.TieneNegocio,
+                NombreNegocio = solicitud.NombreNegocio,
+                AntiguedadNegocioMeses = solicitud.AntiguedadNegocioMeses,
+                DireccionNegocio = solicitud.DireccionNegocio,
+                TelefonoNegocio = solicitud.TelefonoNegocio,
+                LatitudNegocio = solicitud.LatitudNegocio,
+                LongitudNegocio = solicitud.LongitudNegocio,
+                MontoSolicitado = solicitud.MontoSolicitado,
+                TipoCuotaId = solicitud.TipoCuotaId,
+                Plazo = solicitud.Plazo,
+                TasaInteres = solicitud.TasaInteres,
+                TipoTasa = solicitud.TipoTasa,
+                MetodoInteres = solicitud.MetodoInteres,
+                FrecuenciaPago = solicitud.FrecuenciaPago,
+                DiasExcluidosJson = solicitud.DiasExcluidosJson,
+                DiasEspecificosJson = solicitud.DiasEspecificosJson,
+                MonedaId = solicitud.MonedaId,
+                TipoPrestamoId = solicitud.TipoPrestamoId,
+                GestorId = solicitud.GestorId,
+                FirmaBase64 = solicitud.FirmaBase64,
+            });
+
+            if (creado is null)
+                throw new InvalidOperationException("El servidor no confirmó la creación de la solicitud");
+
+            solicitud.ServerSolicitudId = creado.Id;
+            solicitud.CodigoSolicitud = creado.CodigoSolicitud;
+            solicitud.Estado = "Sincronizado";
+            solicitud.IsSynced = true;
+            solicitud.ErrorSync = null;
+            solicitud.UpdatedAt = DateTime.UtcNow;
         }
     }
 }

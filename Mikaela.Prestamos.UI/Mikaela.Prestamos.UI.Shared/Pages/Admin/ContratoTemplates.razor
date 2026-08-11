@@ -15,8 +15,8 @@
                  RowsPerPage="10"
                  @ref="_grid">
         <ToolBarContent>
-            <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Style="width:100%;">
-                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+            <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Wrap="Wrap.Wrap" Style="width:100%;">
+                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Wrap="Wrap.Wrap">
                     <MudTextField Value="_searchString"
                                   ValueChanged="@((string? v) => OnSearchChanged(v))"
                                   Placeholder="Buscar..."
@@ -24,7 +24,7 @@
                                   AdornmentIcon="@Icons.Material.Filled.Search"
                                   Immediate="true"
                                   DebounceInterval="300"
-                                  Style="width: 300px;" />
+                                  Style="width: 100%; max-width: 300px;" />
                     <MudTooltip Text="Refrescar">
                         <MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="ReloadGrid" />
                     </MudTooltip>
@@ -71,22 +71,24 @@
                     @{
                         var item = row.Item;
                     }
-                    <MudTooltip Text="Vista previa">
-                        <MudIconButton Icon="@Icons.Material.Filled.Preview" Size="Size.Small" Color="Color.Info"
-                                       OnClick="() => OpenPreview(item)" Title="Vista previa" />
-                    </MudTooltip>
-                    <AuthorizeView Policy="Contratos.Update" Context="authEdit">
-                        <MudTooltip Text="Editar">
-                            <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" Color="Color.Primary"
-                                           OnClick="() => OpenEditDialog(item)" Title="Editar" />
+                    <MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center">
+                        <MudTooltip Text="Vista previa">
+                            <MudIconButton Icon="@Icons.Material.Filled.Preview" Size="Size.Small" Color="Color.Info"
+                                           OnClick="() => OpenPreview(item)" Title="Vista previa" />
                         </MudTooltip>
-                    </AuthorizeView>
-                    <AuthorizeView Policy="Contratos.Delete" Context="authDelete">
-                        <MudTooltip Text="Eliminar">
-                            <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error"
-                                           OnClick="() => ConfirmDelete(item)" Title="Eliminar" />
-                        </MudTooltip>
-                    </AuthorizeView>
+                        <AuthorizeView Policy="Contratos.Update" Context="authEdit">
+                            <MudTooltip Text="Editar">
+                                <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" Color="Color.Primary"
+                                               OnClick="() => OpenEditDialog(item)" Title="Editar" />
+                            </MudTooltip>
+                        </AuthorizeView>
+                        <AuthorizeView Policy="Contratos.Delete" Context="authDelete">
+                            <MudTooltip Text="Eliminar">
+                                <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error"
+                                               OnClick="() => ConfirmDelete(item)" Title="Eliminar" />
+                            </MudTooltip>
+                        </AuthorizeView>
+                    </MudStack>
                 </CellTemplate>
             </TemplateColumn>
         </Columns>
@@ -136,7 +138,7 @@
 
     private async Task OpenCreateDialog()
     {
-        var options = new DialogOptions { MaxWidth = MaxWidth.Large, FullWidth = true };
+        var options = new DialogOptions { MaxWidth = MaxWidth.Large, FullWidth = true, CloseButton = true, CloseOnEscapeKey = true };
         var dialog = await DialogService.ShowAsync<ContratoTemplateFormDialog>("Nueva Plantilla", options);
         var result = await dialog.Result;
         if (!result.Canceled && result.Data is CreateContratoTemplateRequest request)
@@ -153,7 +155,7 @@
     private async Task OpenEditDialog(ContratoTemplateDto item)
     {
         var parameters = new DialogParameters { ["Item"] = item };
-        var options = new DialogOptions { MaxWidth = MaxWidth.Large, FullWidth = true };
+        var options = new DialogOptions { MaxWidth = MaxWidth.Large, FullWidth = true, CloseButton = true, CloseOnEscapeKey = true };
         var dialog = await DialogService.ShowAsync<ContratoTemplateFormDialog>("Editar Plantilla", parameters, options);
         var result = await dialog.Result;
         if (!result.Canceled && result.Data is UpdateContratoTemplateRequest request)

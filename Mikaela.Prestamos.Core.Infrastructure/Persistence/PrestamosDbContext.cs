@@ -62,6 +62,7 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence
         public DbSet<UserSupervisionAssignment> UserSupervisionAssignments => Set<UserSupervisionAssignment>();
         public DbSet<ContratoTemplate> ContratoTemplates => Set<ContratoTemplate>();
         public DbSet<Notificacion> Notificaciones => Set<Notificacion>();
+        public DbSet<CierreDiario> CierresDiarios => Set<CierreDiario>();
 
         public PrestamosDbContext(DbContextOptions<PrestamosDbContext> options, ITenantContext tenantContext) : base(options)
         {
@@ -547,6 +548,22 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence
 
                 entity.HasIndex(e => e.TenantId);
                 entity.HasIndex(e => new { e.TenantId, e.TipoContrato, e.Nombre }).IsUnique();
+                entity.HasQueryFilter(e => e.TenantId == CurrentTenantId);
+            });
+
+            modelBuilder.Entity<CierreDiario>(entity =>
+            {
+                entity.HasKey(e => e.Id);
+                entity.Property(e => e.GestorId).HasMaxLength(100).IsRequired();
+                entity.Property(e => e.FechaCierre).HasColumnType("date").IsRequired();
+                entity.Property(e => e.MontoRecaudado).HasPrecision(18, 2);
+                entity.Property(e => e.MontoPrestado).HasPrecision(18, 2);
+                entity.Property(e => e.Diferencia).HasPrecision(18, 2);
+                entity.Property(e => e.Observaciones).HasMaxLength(500);
+                entity.Property(e => e.Estado).HasMaxLength(20).IsRequired();
+
+                entity.HasIndex(e => new { e.TenantId, e.GestorId, e.FechaCierre }).IsUnique();
+                entity.HasIndex(e => e.TenantId);
                 entity.HasQueryFilter(e => e.TenantId == CurrentTenantId);
             });
         }

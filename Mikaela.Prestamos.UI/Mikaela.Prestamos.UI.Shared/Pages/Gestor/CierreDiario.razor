@@ -1,0 +1,171 @@
+@page "/gestor/cierre-diario"
+@attribute [Authorize]
+@layout GestorLayout
+@inject IGestorDashboardService DashboardService
+@inject IGestorActividadService ActividadService
+@inject ISnackbar Snackbar
+@inject NavigationManager Navigation
+
+<PageTitle>Cierre Diario · Gestor</PageTitle>
+
+<MudText Typo="Typo.h5" Class="mb-1">Cierre Diario</MudText>
+<MudText Typo="Typo.body2" Class="text-medium-emphasis mb-4">
+    Cuadra lo recolectado hoy con el efectivo contado. El cierre queda registrado en tu trazabilidad de actividades.
+</MudText>
+
+@if (_loading)
+{
+    <div class="d-flex justify-center align-center pa-8">
+        <MudProgressCircular Indeterminate="true" />
+    </div>
+}
+else
+{
+    <MudPaper Elevation="1" Class="pa-4 mb-4">
+        <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
+            <MudStack Spacing="0">
+                <MudText Typo="Typo.body2" Class="text-medium-emphasis">Recaudado según el dispositivo</MudText>
+                <MudText Typo="Typo.h5" Color="Color.Primary">@_recaudado.ToString("N2")</MudText>
+            </MudStack>
+            <MudIcon Icon="@Icons.Material.Filled.LocalAtm" Size="Size.Large" Color="Color.Warning" />
+        </MudStack>
+        <MudText Typo="Typo.caption" Class="text-medium-emphasis">
+            @_visitasRealizadas visita(s) realizada(s) hoy
+        </MudText>
+    </MudPaper>
+
+    <MudPaper Elevation="1" Class="pa-4 mb-4">
+        <MudForm @ref="_form" @bind-IsValid="_formValid">
+            <MudTextField @bind-Value="_contado"
+                          Label="Efectivo contado *"
+                          Variant="Variant.Outlined"
+                          Required="true"
+                          RequiredError="Ingresa el efectivo contado"
+                          ValueFormat="N2"
+                          HideSpinButtons="true" />
+        </MudForm>
+
+        @if (_contadoEsValido)
+        {
+            <MudStack Spacing="1" Class="mt-3">
+                <MudStack Row="true" Justify="Justify.SpaceBetween">
+                    <MudText Typo="Typo.body2" Class="text-medium-emphasis">Diferencia</MudText>
+                    <MudText Typo="Typo.h6" Color="@DiferenciaColor">@_diferencia.ToString("N2")</MudText>
+                </MudStack>
+                <MudText Typo="Typo.caption" Color="@DiferenciaColor">
+                    @DiferenciaMensaje
+                </MudText>
+            </MudStack>
+        }
+    </MudPaper>
+
+    <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Class="mb-4">
+        El cierre quedará como actividad "Cierre Diario" en tu trazabilidad y se sincronizará
+        automáticamente cuando haya conexión.
+    </MudAlert>
+
+    <div class="d-flex align-center gap-2">
+        <MudButton Variant="Variant.Text" Color="Color.Default" StartIcon="@Icons.Material.Filled.ArrowBack" OnClick="Volver">
+            Volver
+        </MudButton>
+        <MudSpacer />
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Done"
+                   Disabled="@(!_formValid || _guardando)" OnClick="RegistrarCierre">
+            @(_guardando ? "Registrando..." : "Registrar cierre")
+        </MudButton>
+    </div>
+}
+
+<style>
+    .gestor-caja {
+        border-radius: 12px;
+    }
+</style>
+
+@code {
+    private MudForm? _form;
+    private bool _formValid;
+    private bool _loading = true;
+    private bool _guardando;
+
+    private decimal _recaudado;
+    private int _visitasRealizadas;
+    private decimal? _contado;
+
+    private bool _contadoEsValido => _contado.HasValue;
+    private decimal _diferencia => _contado.GetValueOrDefault() - _recaudado;
+
+    private Color DiferenciaColor =>
+        _diferencia == 0 ? Color.Success :
+        _diferencia > 0 ? Color.Warning : Color.Error;
+
+    private string DiferenciaMensaje =>
+        _diferencia == 0 ? "El cierre cuadra perfectamente."
+        : _diferencia > 0 ? $"Sobrante de {_diferencia:N2}. Revisa si hay pagos sin registrar en el dispositivo."
+        : $"Faltante de {Math.Abs(_diferencia):N2}. Verifica el efectivo contado.";
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var dash = await DashboardService.GetDashboardAsync();
+            _recaudado = dash.RecaudadoHoy;
+            _visitasRealizadas = dash.VisitasRealizadas;
+        }
+        catch
+        {
+            _recaudado = 0;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            _ = _form?.ValidateAsync();
+            StateHasChanged();
+        }
+    }
+
+    private async Task RegistrarCierre()
+    {
+        if (!_formValid)
+        {
+            await _form!.ValidateAsync();
+            return;
+        }
+
+        if (_diferencia != 0)
+            Snackbar.Add($"La diferencia es de {_diferencia:N2}. Se registrará con estado {(_diferencia > 0 ? "Sobrante" : "Faltante")}.", Severity.Warning);
+
+        _guardando = true;
+        try
+        {
+            await ActividadService.RegistrarAsync(new RegistrarActividadGestorRequest
+            {
+                TipoGestionNombre = "Cierre Diario",
+                FechaGestion = DateTime.Now,
+                Resultado = _diferencia == 0 ? "Cuadrado" : (_diferencia > 0 ? "Sobrante" : "Faltante"),
+                Notas = $"Recaudado: {_recaudado:N2} | Contado: {_contado:N2} | Diferencia: {_diferencia:N2}",
+                Monto = _recaudado,
+            });
+
+            Snackbar.Add("Cierre diario registrado en tu trazabilidad", Severity.Success);
+            Navigation.NavigateTo("/gestor");
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"No se pudo registrar: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _guardando = false;
+        }
+    }
+
+    private void Volver() => Navigation.NavigateTo("/gestor");
+}

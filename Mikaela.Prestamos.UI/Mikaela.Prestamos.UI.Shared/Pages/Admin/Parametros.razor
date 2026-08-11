@@ -18,8 +18,8 @@
                  RowsPerPage="10"
                  @ref="_grid">
         <ToolBarContent>
-            <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Style="width:100%;">
-                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+            <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Wrap="Wrap.Wrap" Style="width:100%;">
+                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Wrap="Wrap.Wrap">
                     <MudTextField Value="_searchString"
                                   ValueChanged="@((string? v) => OnSearchChanged(v))"
                                   Placeholder="Buscar..."
@@ -27,16 +27,18 @@
                                   AdornmentIcon="@Icons.Material.Filled.Search"
                                   Immediate="true"
                                   DebounceInterval="300"
-                                  Style="width: 300px;" />
+                                  Style="width: 100%; max-width: 300px;" />
                     <MudTooltip Text="Refrescar">
                         <MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="ReloadGrid" />
                     </MudTooltip>
                 </MudStack>
-                <MudButton Variant="Variant.Filled" Color="Color.Primary"
-                           StartIcon="@Icons.Material.Filled.Add"
-                           OnClick="OpenCreateDialog">
-                    Nuevo Parámetro
-                </MudButton>
+                <AuthorizeView Policy="Parametros.Manage">
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                               StartIcon="@Icons.Material.Filled.Add"
+                               OnClick="OpenCreateDialog">
+                        Nuevo Parámetro
+                    </MudButton>
+                </AuthorizeView>
             </MudStack>
         </ToolBarContent>
         <Columns>
@@ -74,16 +76,20 @@
             </TemplateColumn>
             <TemplateColumn Title="Acciones">
                 <CellTemplate>
-                    @if (!context.Item.EsSistema)
-                    {
-                        <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" Color="Color.Primary" OnClick="() => OpenEditDialog(context.Item)" Title="Editar" />
-                    }
-                    else
-                    {
-                        <MudTooltip Text="Parámetro del sistema">
-                            <MudIconButton Icon="@Icons.Material.Filled.Lock" Size="Size.Small" Color="Color.Default" Disabled="true" />
-                        </MudTooltip>
-                    }
+                    <MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center">
+                        @if (!context.Item.EsSistema)
+                        {
+                            <AuthorizeView Policy="Parametros.Manage" Context="auth">
+                                <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" Color="Color.Primary" OnClick="() => OpenEditDialog(context.Item)" Title="Editar" />
+                            </AuthorizeView>
+                        }
+                        else
+                        {
+                            <MudTooltip Text="Parámetro del sistema">
+                                <MudIconButton Icon="@Icons.Material.Filled.Lock" Size="Size.Small" Color="Color.Default" Disabled="true" />
+                            </MudTooltip>
+                        }
+                    </MudStack>
                 </CellTemplate>
             </TemplateColumn>
         </Columns>
@@ -151,7 +157,7 @@
 
     private async Task OpenCreateDialog()
     {
-        var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true };
+        var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseButton = true, CloseOnEscapeKey = true };
         var dialog = await DialogService.ShowAsync<ParametroFormDialog>("Nuevo Parámetro", options);
         var result = await dialog.Result;
         if (!result.Canceled && result.Data is CreateParametroRequest request)
@@ -165,7 +171,7 @@
     private async Task OpenEditDialog(ParametroGeneralDto item)
     {
         var parameters = new DialogParameters { ["Item"] = item };
-        var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true };
+        var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseButton = true, CloseOnEscapeKey = true };
         var dialog = await DialogService.ShowAsync<ParametroFormDialog>("Editar Parámetro", parameters, options);
         var result = await dialog.Result;
         if (!result.Canceled && result.Data is UpdateParametroRequest request)

@@ -8,13 +8,20 @@ namespace Mikaela.Prestamos.UI.Shared.Services
     public class CookieAuthenticationStateProvider : AuthenticationStateProvider
     {
         private readonly IAuthService _authService;
+        private Task<AuthenticationState>? _currentAuthStateTask;
 
         public CookieAuthenticationStateProvider(IAuthService authService)
         {
             _authService = authService;
         }
 
-        public override async Task<AuthenticationState> GetAuthenticationStateAsync()
+        public override Task<AuthenticationState> GetAuthenticationStateAsync()
+        {
+            _currentAuthStateTask ??= GetAuthenticationStateCoreAsync();
+            return _currentAuthStateTask;
+        }
+
+        private async Task<AuthenticationState> GetAuthenticationStateCoreAsync()
         {
             var user = await _authService.GetCurrentUserAsync();
             if (user is null)
@@ -43,6 +50,7 @@ namespace Mikaela.Prestamos.UI.Shared.Services
 
         public void NotifyStateChanged()
         {
+            _currentAuthStateTask = null;
             NotifyAuthenticationStateChanged(GetAuthenticationStateAsync());
         }
     }

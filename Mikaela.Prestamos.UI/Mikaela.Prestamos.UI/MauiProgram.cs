@@ -52,9 +52,11 @@ namespace Mikaela.Prestamos.UI
             builder.Services.AddScoped<IAuthService, MauiAuthService>();
             builder.Services.AddScoped<IMenuService, MenuService>();
             builder.Services.AddScoped<IApiService, MauiApiService>();
-            builder.Services.AddScoped<IClienteService, ClienteService>();
+            builder.Services.AddScoped<ClienteService>();
+            builder.Services.AddScoped<IClienteService, OfflineClienteService>();
             builder.Services.AddScoped<ISolicitudPrestamoService, SolicitudPrestamoService>();
             builder.Services.AddScoped<ISolicitudCreditoService, SolicitudCreditoService>();
+            builder.Services.AddScoped<ISolicitudGestorService, MauiSolicitudGestorService>();
             builder.Services.AddScoped<IPrestamoService, PrestamoService>();
             builder.Services.AddScoped<IPagoService, PagoService>();
             builder.Services.AddScoped<ITipoCambioService, TipoCambioService>();
@@ -93,7 +95,7 @@ namespace Mikaela.Prestamos.UI
             // SQLite local database
             builder.Services.AddDbContextFactory<LocalDbContext>(options =>
             {
-                var dbPath = Path.Combine(FileSystem.AppDataDirectory, "prestamos_local_fase9.db");
+                var dbPath = Path.Combine(FileSystem.AppDataDirectory, "prestamos_local_fase10.db");
                 options.UseSqlite($"Data Source={dbPath}");
             });
 
@@ -104,10 +106,22 @@ namespace Mikaela.Prestamos.UI
             // Fase 9 — Offline-first services
             builder.Services.AddSingleton<IConnectivityMonitor, ConnectivityMonitor>();
             builder.Services.AddSingleton<IGeolocationService, MauiGeolocationService>();
+            builder.Services.AddSingleton<ILocalizacionService, MauiLocalizacionService>();
+            builder.Services.AddSingleton<ICapturaFotoService, MauiCapturaFotoService>();
             builder.Services.AddScoped<ILocalRutaVisitaService, LocalRutaVisitaService>();
             builder.Services.AddScoped<IOperacionSyncService, OperacionSyncService>();
             builder.Services.AddSingleton<IOfflineSyncService, MauiOfflineSyncService>();
             builder.Services.AddHostedService<SyncBackgroundService>();
+
+            // Modo Gestor (dashboard y detección de rol)
+            builder.Services.AddScoped<IGestorModeService, MauiGestorModeService>();
+            builder.Services.AddScoped<IGestorDashboardService, MauiGestorDashboardService>();
+
+            // Trazabilidad de actividades del gestor (offline-first)
+            builder.Services.AddScoped<IGestorActividadService, MauiGestorActividadService>();
+            builder.Services.AddScoped<IProspectoService, MauiProspectoService>();
+            builder.Services.AddScoped<IRegistroGestionService, RegistroGestionService>();
+            builder.Services.AddScoped<ICierreDiarioService, CierreDiarioService>();
 
             builder.Services.AddMudServices();
             builder.Services.AddMauiBlazorWebView();

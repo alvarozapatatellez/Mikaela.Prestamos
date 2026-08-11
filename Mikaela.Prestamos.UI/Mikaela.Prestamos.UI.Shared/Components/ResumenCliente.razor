@@ -1,0 +1,27 @@
+@using Mikaela.Prestamos.UI.Shared.Models.DTOs
+
+<MudPaper Elevation="1" Class="@($"pa-3 {Class}")">
+    <div class="d-flex align-center mb-2">
+        <MudIcon Icon="@Icons.Material.Filled.Person" Color="Color.Primary" Class="mr-2" />
+        <MudText Typo="Typo.subtitle2">@Cliente.NombreCompleto</MudText>
+    </div>
+    <MudText Typo="Typo.body2" Class="text-medium-emphasis">
+        @Cliente.TipoDocumentoNombre: <strong>@Cliente.NumeroDocumento</strong>
+    </MudText>
+    <MudText Typo="Typo.body2" Class="text-medium-emphasis">
+        Tipo: @Cliente.TipoPersonaNombre · @(Cliente.EsNacional ? "Nacional" : "Extranjero")
+    </MudText>
+    @if (!string.IsNullOrWhiteSpace(Cliente.Telefono))
+    {
+        <MudText Typo="Typo.body2" Class="text-medium-emphasis">Tel: @Cliente.Telefono</MudText>
+    }
+    @if (!string.IsNullOrWhiteSpace(Cliente.Direccion))
+    {
+        <MudText Typo="Typo.body2" Class="text-medium-emphasis">Dirección: @Cliente.Direccion</MudText>
+    }
+</MudPaper>
+
+@code {
+    [Parameter] public ClienteDto Cliente { get; set; } = null!;
+    [Parameter] public string? Class { get; set; }
+}

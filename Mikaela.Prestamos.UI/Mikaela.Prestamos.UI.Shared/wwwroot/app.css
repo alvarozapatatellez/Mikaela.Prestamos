@@ -105,3 +105,18 @@ h1:focus {
     min-height: calc(100vh - 120px);
 }
 
+/* Responsive admin list pages: allow action buttons and cell text to wrap on mobile */
+.mud-table-cell {
+    white-space: normal !important;
+}
+
+.mud-table-cell .mud-icon-button {
+    margin: 2px;
+}
+
+/* Keep dialog content scrollable on small screens so actions remain reachable */
+.mud-dialog-content {
+    max-height: 60vh;
+    overflow-y: auto;
+}
+

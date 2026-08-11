@@ -20,6 +20,15 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Repository
                 .ToListAsync(cancellationToken);
         }
 
+        public async Task<List<RegistroGestion>> GetByGestorAsync(string gestorId, DateTime desde, DateTime hasta, CancellationToken cancellationToken = default)
+        {
+            return await _dbSet
+                .Include(r => r.TipoGestion)
+                .Where(r => r.CreatedBy == gestorId && r.FechaGestion >= desde && r.FechaGestion <= hasta)
+                .OrderByDescending(r => r.FechaGestion)
+                .ToListAsync(cancellationToken);
+        }
+
         public async Task<HashSet<Guid>> GetPrestamoIdsConDesembolsoAsync(CancellationToken cancellationToken = default)
         {
             var ids = await _dbSet

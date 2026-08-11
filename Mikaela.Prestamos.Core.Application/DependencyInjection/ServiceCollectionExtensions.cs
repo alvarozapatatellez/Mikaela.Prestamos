@@ -23,6 +23,7 @@ namespace Mikaela.Prestamos.Core.Application.DependencyInjection
             services.AddScoped<IGestionCobranzaService, GestionCobranzaService>();
             services.AddScoped<IGestionClienteService, GestionClienteService>();
             services.AddScoped<IRegistroGestionService, RegistroGestionService>();
+            services.AddScoped<ICierreDiarioService, CierreDiarioService>();
             services.AddScoped<IDashboardService, DashboardService>();
             services.AddScoped<IGeoService, GeoService>();
             services.AddScoped<ManualTipoCambioProvider>();

@@ -4,6 +4,7 @@
 @inject AuthenticationStateProvider AuthenticationStateProvider
 @inject NavigationManager Navigation
 @inject IFormFactor FormFactor
+@inject IGestorModeService GestorMode
 
 <MudForm @ref="_form" @bind-IsValid="_formValid">
     <MudStack Spacing="3">
@@ -74,7 +75,13 @@
     protected override async Task OnInitializedAsync()
     {
         if (await AuthService.IsAuthenticatedAsync())
-            Navigation.NavigateTo("/dashboard");
+        {
+            var isMaui = FormFactor.GetFormFactor() == "Maui";
+            if (isMaui && await GestorMode.IsGestorAsync())
+                Navigation.NavigateTo("/gestor");
+            else
+                Navigation.NavigateTo("/dashboard");
+        }
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -120,7 +127,10 @@
                     cookieAuth.NotifyStateChanged();
 
                 var isMaui = FormFactor.GetFormFactor() == "Maui";
-                Navigation.NavigateTo(isMaui ? "/sync" : "/dashboard");
+                if (isMaui && await GestorMode.IsGestorAsync())
+                    Navigation.NavigateTo("/gestor");
+                else
+                    Navigation.NavigateTo(isMaui ? "/sync" : "/dashboard");
             }
             else
                 _error = result.Error ?? "Error al iniciar sesión";

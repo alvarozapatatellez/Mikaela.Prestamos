@@ -17,16 +17,18 @@
                       AdornmentIcon="@Icons.Material.Filled.Search"
                       Immediate="true"
                       DebounceInterval="300"
-                      Style="min-width: 200px; max-width: 300px;" />
+                      Style="width:100%; max-width: 300px;" />
         <MudTooltip Text="Refrescar">
             <MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="ReloadGrid" />
         </MudTooltip>
     </MudStack>
-    <MudButton Variant="Variant.Filled" Color="Color.Primary"
-               StartIcon="@Icons.Material.Filled.Add"
-               OnClick="OpenCreateDialog">
-        Nueva Solicitud
-    </MudButton>
+    <AuthorizeView Policy="Solicitudes.Create">
+        <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                   StartIcon="@Icons.Material.Filled.Add"
+                   OnClick="OpenCreateDialog">
+            Nueva Solicitud
+        </MudButton>
+    </AuthorizeView>
 </MudStack>
 
 <MudPaper Elevation="2">
@@ -103,37 +105,41 @@
             </TemplateColumn>
             <TemplateColumn Title="Acciones">
                 <CellTemplate Context="row">
-                    @if (row.Item.EstadoNombre == "Borrador")
-                    {
-                        <MudIconButton Icon="@Icons.Material.Filled.Send" Size="Size.Small" Color="Color.Secondary" OnClick="() => SubmitSolicitud(row.Item)" Title="Enviar a Revisión" />
-                    }
-                    <AuthorizeView Policy="Solicitudes.Update">
-                        <Authorized>
-                            @if (row.Item.EstadoNombre == "Borrador" || row.Item.EstadoNombre == "EnRevisión")
-                            {
-                                <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" Color="Color.Primary" OnClick="() => OpenEditDialog(row.Item)" Title="Editar" />
-                            }
-                            else
-                            {
-                                <MudIconButton Icon="@Icons.Material.Filled.Visibility" Size="Size.Small" Color="Color.Info" OnClick="() => OpenViewDialog(row.Item)" Title="Ver" />
-                            }
-                        </Authorized>
-                        <NotAuthorized>
+                    <MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center">
+                        @if (row.Item.EstadoNombre == "Borrador")
+                        {
+                            <AuthorizeView Policy="Solicitudes.Update">
+                                <MudIconButton Icon="@Icons.Material.Filled.Send" Size="Size.Small" Color="Color.Secondary" OnClick="() => SubmitSolicitud(row.Item)" Title="Enviar a Revisión" />
+                            </AuthorizeView>
+                        }
+                        @if (row.Item.EstadoNombre == "Borrador" || row.Item.EstadoNombre == "EnRevisión")
+                        {
+                            <AuthorizeView Policy="Solicitudes.Update">
+                                <Authorized>
+                                    <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" Color="Color.Primary" OnClick="() => OpenEditDialog(row.Item)" Title="Editar" />
+                                </Authorized>
+                                <NotAuthorized>
+                                    <MudIconButton Icon="@Icons.Material.Filled.Visibility" Size="Size.Small" Color="Color.Info" OnClick="() => OpenViewDialog(row.Item)" Title="Ver" />
+                                </NotAuthorized>
+                            </AuthorizeView>
+                        }
+                        else
+                        {
                             <MudIconButton Icon="@Icons.Material.Filled.Visibility" Size="Size.Small" Color="Color.Info" OnClick="() => OpenViewDialog(row.Item)" Title="Ver" />
-                        </NotAuthorized>
-                    </AuthorizeView>
-                    <AuthorizeView Policy="Solicitudes.Assign">
-                        <MudIconButton Icon="@Icons.Material.Filled.Person" Size="Size.Small" Color="Color.Tertiary" OnClick="() => OpenAssignGestorDialog(row.Item)" Title="Asignar Gestor" />
-                    </AuthorizeView>
-                    @if (row.Item.EstadoNombre == "EnRevisión")
-                    {
-                        <AuthorizeView Policy="Solicitudes.Approve">
-                            <MudIconButton Icon="@Icons.Material.Filled.CheckCircle" Size="Size.Small" Color="Color.Success" OnClick="() => OpenApproveDialog(row.Item)" Title="Aprobar" />
+                        }
+                        <AuthorizeView Policy="Solicitudes.Assign">
+                            <MudIconButton Icon="@Icons.Material.Filled.Person" Size="Size.Small" Color="Color.Tertiary" OnClick="() => OpenAssignGestorDialog(row.Item)" Title="Asignar Gestor" />
                         </AuthorizeView>
-                        <AuthorizeView Policy="Solicitudes.Reject">
-                            <MudIconButton Icon="@Icons.Material.Filled.Cancel" Size="Size.Small" Color="Color.Error" OnClick="() => ConfirmReject(row.Item)" Title="Rechazar" />
-                        </AuthorizeView>
-                    }
+                        @if (row.Item.EstadoNombre == "EnRevisión")
+                        {
+                            <AuthorizeView Policy="Solicitudes.Approve">
+                                <MudIconButton Icon="@Icons.Material.Filled.CheckCircle" Size="Size.Small" Color="Color.Success" OnClick="() => OpenApproveDialog(row.Item)" Title="Aprobar" />
+                            </AuthorizeView>
+                            <AuthorizeView Policy="Solicitudes.Reject">
+                                <MudIconButton Icon="@Icons.Material.Filled.Cancel" Size="Size.Small" Color="Color.Error" OnClick="() => ConfirmReject(row.Item)" Title="Rechazar" />
+                            </AuthorizeView>
+                        }
+                    </MudStack>
                 </CellTemplate>
             </TemplateColumn>
         </Columns>
@@ -186,7 +192,7 @@
 
     private async Task OpenCreateDialog()
     {
-        var options = new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true };
+        var options = new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true, CloseButton = true, CloseOnEscapeKey = true };
         var dialog = await DialogService.ShowAsync<SolicitudCreditoFormDialog>("Nueva Solicitud de Crédito", options);
         var result = await dialog.Result;
         if (result is not null && !result.Canceled && result.Data is CreateSolicitudCreditoRequest request)
@@ -204,7 +210,7 @@
             ["SoloLectura"] = false,
             ["SolicitudExistente"] = item
         };
-        var options = new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true };
+        var options = new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true, CloseButton = true, CloseOnEscapeKey = true };
         var dialog = await DialogService.ShowAsync<SolicitudCreditoFormDialog>("Editar Solicitud de Crédito", parameters, options);
         var result = await dialog.Result;
         if (result is not null && !result.Canceled)

@@ -1,5 +1,6 @@
 @page "/mis-rutas"
 @attribute [Authorize(Policy = "Rutas.Read")]
+@layout GestorLayout
 @implements IDisposable
 @inject IAuthService AuthService
 @inject IRutaVisitaService RutaService

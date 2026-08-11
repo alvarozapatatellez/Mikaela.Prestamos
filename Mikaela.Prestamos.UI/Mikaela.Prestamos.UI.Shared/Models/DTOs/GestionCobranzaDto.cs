@@ -55,9 +55,17 @@ namespace Mikaela.Prestamos.UI.Shared.Models.DTOs
 
     public class CreateRegistroGestionRequest
     {
-        public Guid GestionCobranzaId { get; set; }
+        /// <summary>Obligatorio cuando la actividad corresponde a una gestión de cobranza; opcional para actividades standalone (captación, cierre diario, etc.).</summary>
+        public Guid? GestionCobranzaId { get; set; }
+        public Guid? GestionClienteId { get; set; }
+        public Guid? AgendaGestionId { get; set; }
         public Guid TipoGestionId { get; set; }
+
+        /// <summary>Respaldo para resolver el TipoGestion por nombre si TipoGestionId viene vacío (útil para push offline).</summary>
+        public string? TipoGestionNombre { get; set; }
+
         public DateTime FechaGestion { get; set; }
+        public DateTime? FechaInicio { get; set; }
         public string? Resultado { get; set; }
         public string? Notas { get; set; }
         public string? PersonaContacto { get; set; }

@@ -1,0 +1,305 @@
+@inherits LayoutComponentBase
+@using System.Globalization
+@inject IAuthService AuthService
+@inject NavigationManager Navigation
+@inject IFormFactor FormFactor
+@inject IOfflineSyncService Sync
+@implements IDisposable
+
+<MudThemeProvider @bind-IsDarkMode="_isDarkMode" Theme="_theme" />
+<MudPopoverProvider />
+<MudDialogProvider />
+<MudSnackbarProvider />
+
+<MudLayout>
+    <MudAppBar Elevation="1" Color="Color.Primary" Class="gestor-appbar">
+        <MudIcon Icon="@Icons.Material.Filled.AccountBalanceWallet" Color="Color.Inherit" Class="mr-2" />
+        <MudText Typo="Typo.h6">Mikaela</MudText>
+        <MudSpacer />
+        <SyncStatus />
+        <MudMenu Icon="@Icons.Material.Filled.MoreVert" Color="Color.Inherit" AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight">
+            <MudMenuItem Icon="@(_isDarkMode ? Icons.Material.Filled.LightMode : Icons.Material.Filled.DarkMode)"
+                         OnClick="ToggleTheme">
+                @(_isDarkMode ? "Modo claro" : "Modo oscuro")
+            </MudMenuItem>
+            <MudMenuItem Icon="@Icons.Material.Filled.Person" Disabled="true">
+                @(_userName ?? "Usuario")
+            </MudMenuItem>
+            <MudDivider />
+            <MudMenuItem Icon="@Icons.Material.Filled.Logout" OnClick="Logout">
+                Cerrar Sesión
+            </MudMenuItem>
+        </MudMenu>
+    </MudAppBar>
+
+    <MudMainContent>
+        <div class="gestor-content">
+            @Body
+        </div>
+    </MudMainContent>
+</MudLayout>
+
+<div class="gestor-bottomnav">
+    @foreach (var tab in _tabs)
+    {
+        <button type="button" class="gestor-nav-item @(tab.Path == _currentPath ? "active" : "")" @onclick="() => NavigateTo(tab.Path)">
+            <MudIcon Icon="@tab.Icon" Color="@(tab.Path == _currentPath ? Color.Primary : Color.Inherit)" Size="Size.Large" Class="gestor-nav-icon" />
+            <span class="gestor-nav-label">@tab.Label</span>
+        </button>
+    }
+</div>
+
+@if (_isMaui && Sync.IsSyncing)
+{
+    <MudPaper Elevation="4" Class="gestor-syncbar px-4 py-2 d-flex align-center gap-2">
+        <MudProgressCircular Indeterminate="true" Size="Size.Small" Color="Color.Primary" />
+        <MudText Typo="Typo.body2">Sincronizando...</MudText>
+    </MudPaper>
+}
+
+@if (_showInitialSetup)
+{
+    <div class="setup-overlay">
+        <MudPaper Elevation="4" Class="pa-6 text-center setup-card">
+            <MudIcon Icon="@Icons.Material.Filled.CloudSync" Size="Size.Large" Color="Color.Primary" Class="mb-4" />
+            <MudText Typo="Typo.h5" GutterBottom="true">Preparando modo fuera de línea</MudText>
+            <MudText Typo="Typo.body2" Class="text-medium-emphasis mb-4">
+                Estamos creando las estructuras locales y sincronizando tus rutas. Esto solo se hace una vez.
+            </MudText>
+
+            @if (_setupError is null)
+            {
+                <MudProgressLinear Indeterminate="true" Color="Color.Primary" Class="mb-4" />
+                <MudText Typo="Typo.body2">@_setupMessage</MudText>
+            }
+            else
+            {
+                <MudAlert Severity="Severity.Warning" Class="mb-4">@_setupError</MudAlert>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="RunInitialSetupAsync">
+                    Reintentar
+                </MudButton>
+            }
+        </MudPaper>
+    </div>
+}
+
+<style>
+    :deep(body) {
+        background-color: var(--mud-palette-background) !important;
+    }
+    :deep(.mud-main-content) {
+        background-color: var(--mud-palette-background) !important;
+    }
+    .gestor-content {
+        padding: 16px 16px calc(72px + env(safe-area-inset-bottom));
+        max-width: 640px;
+        margin: 0 auto;
+    }
+    .gestor-bottomnav {
+        position: fixed;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        z-index: 1100;
+        display: flex;
+        background-color: var(--mud-palette-surface);
+        border-top: 1px solid var(--mud-palette-lines-default);
+        padding-bottom: env(safe-area-inset-bottom);
+    }
+    .gestor-nav-item {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 2px;
+        padding: 8px 4px;
+        background: transparent;
+        border: none;
+        cursor: pointer;
+        min-height: 56px;
+    }
+    .gestor-nav-item.active {
+        background: rgba(26, 35, 126, 0.08);
+    }
+    .gestor-nav-icon {
+        font-size: 1.6rem;
+    }
+    .gestor-nav-label {
+        font-size: 0.7rem;
+        line-height: 1;
+        color: var(--mud-palette-text-primary);
+    }
+    .gestor-syncbar {
+        position: fixed;
+        bottom: calc(56px + env(safe-area-inset-bottom));
+        left: 0;
+        right: 0;
+        z-index: 1150;
+        background-color: var(--mud-palette-background);
+        border-top: 1px solid var(--mud-palette-lines-default);
+    }
+    .setup-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        background-color: var(--mud-palette-background);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 16px;
+    }
+    .setup-card {
+        width: 100%;
+        max-width: 400px;
+    }
+</style>
+
+@code {
+    private sealed record GestorTab(string Label, string Icon, string Path);
+
+    private readonly List<GestorTab> _tabs = new()
+    {
+        new("Inicio", Icons.Material.Filled.Home, "/gestor"),
+        new("Mi Ruta", Icons.Material.Filled.Route, "/mis-rutas"),
+        new("Captar", Icons.Material.Filled.PersonAdd, "/gestor/captar-cliente"),
+        new("Actividad", Icons.Material.Filled.History, "/gestor/trazabilidad"),
+        new("Sincronizar", Icons.Material.Filled.CloudSync, "/sync"),
+    };
+
+    private string? _userName;
+    private bool _isDarkMode;
+    private bool _isMaui;
+    private string _currentPath = "/gestor";
+
+    private bool _showInitialSetup;
+    private string _setupMessage = "Inicializando...";
+    private string? _setupError;
+
+    private MudTheme _theme = new()
+    {
+        PaletteLight = new PaletteLight
+        {
+            Primary = "#1a237e",
+            PrimaryLighten = "#534bae",
+            PrimaryDarken = "#000051",
+            Secondary = "#0288d1",
+        },
+        PaletteDark = new PaletteDark
+        {
+            Primary = "#7986cb",
+            PrimaryLighten = "#abafd8",
+            PrimaryDarken = "#303f9f",
+            Secondary = "#4fc3f7",
+        },
+        Typography = new Typography
+        {
+            Default = new DefaultTypography
+            {
+                FontFamily = new[] { "Roboto", "Segoe UI", "sans-serif" }
+            }
+        }
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        var user = await AuthService.GetCurrentUserAsync();
+        _userName = user?.FullName ?? user?.Email;
+        _isMaui = FormFactor.GetFormFactor() == "Maui";
+        _currentPath = NormalizePath(Navigation.Uri);
+        Navigation.LocationChanged += OnLocationChanged;
+
+        Sync.StateChanged += OnSyncStateChanged;
+
+        if (_isMaui)
+        {
+            await CheckInitialSetupAsync();
+        }
+    }
+
+    private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
+    {
+        _currentPath = NormalizePath(e.Location);
+        InvokeAsync(StateHasChanged);
+    }
+
+    private static string NormalizePath(string uri)
+    {
+        var path = uri.Length > 0 && uri[0] == '/' ? uri : new Uri(uri).AbsolutePath;
+        var queryIndex = path.IndexOfAny(new[] { '?', '#' });
+        if (queryIndex >= 0)
+            path = path[..queryIndex];
+        return path;
+    }
+
+    private void NavigateTo(string path) => Navigation.NavigateTo(path);
+
+    private async Task CheckInitialSetupAsync()
+    {
+        try
+        {
+            var needsSetup = await Sync.NeedsInitialSetupAsync();
+            if (needsSetup)
+            {
+                _showInitialSetup = true;
+                await InvokeAsync(StateHasChanged);
+                await RunInitialSetupAsync();
+            }
+        }
+        catch (Exception ex)
+        {
+            _setupError = $"Error verificando el modo offline: {ex.Message}";
+            _showInitialSetup = true;
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    private async Task RunInitialSetupAsync()
+    {
+        _setupError = null;
+        _setupMessage = "Creando estructuras para modo fuera de línea...";
+        await InvokeAsync(StateHasChanged);
+
+        try
+        {
+            var progress = new Progress<string>(msg =>
+            {
+                _setupMessage = msg;
+                InvokeAsync(StateHasChanged);
+            });
+
+            await Sync.RunInitialSetupAsync(progress);
+            _showInitialSetup = false;
+        }
+        catch (Exception ex)
+        {
+            _setupError = $"No se pudo completar la sincronización inicial: {ex.Message}. Asegúrate de tener internet y reintenta.";
+        }
+        finally
+        {
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    private async void OnSyncStateChanged(object? sender, EventArgs e)
+    {
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task ToggleTheme()
+    {
+        _isDarkMode = !_isDarkMode;
+    }
+
+    private async Task Logout()
+    {
+        await AuthService.LogoutAsync();
+        Navigation.NavigateTo("/login", forceLoad: true);
+    }
+
+    public void Dispose()
+    {
+        Navigation.LocationChanged -= OnLocationChanged;
+        Sync.StateChanged -= OnSyncStateChanged;
+    }
+}

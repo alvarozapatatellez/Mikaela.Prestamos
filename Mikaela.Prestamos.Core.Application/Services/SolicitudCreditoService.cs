@@ -103,6 +103,8 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 Email = request.Email,
                 EstadoCivil = request.EstadoCivil,
                 TiempoResidencia = request.TiempoResidencia,
+                Latitud = request.Latitud,
+                Longitud = request.Longitud,
                 NombreConyugue = request.NombreConyugue,
                 TelefonoConyugue = request.TelefonoConyugue,
                 TieneNegocio = request.TieneNegocio,
@@ -186,6 +188,11 @@ namespace Mikaela.Prestamos.Core.Application.Services
             if (request.Email is not null) solicitud.Email = request.Email;
             if (request.EstadoCivil is not null) solicitud.EstadoCivil = request.EstadoCivil;
             if (request.TiempoResidencia is not null) solicitud.TiempoResidencia = request.TiempoResidencia;
+            if (request.Latitud.HasValue || request.Longitud.HasValue)
+            {
+                solicitud.Latitud = request.Latitud;
+                solicitud.Longitud = request.Longitud;
+            }
             if (request.NombreConyugue is not null) solicitud.NombreConyugue = request.NombreConyugue;
             if (request.TelefonoConyugue is not null) solicitud.TelefonoConyugue = request.TelefonoConyugue;
             if (request.TieneNegocio.HasValue) solicitud.TieneNegocio = request.TieneNegocio.Value;
@@ -836,6 +843,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 TipoPersonaId = tipoNatural.Id,
                 EsNacional = true,
                 GestorId = solicitud.GestorId,
+                Ubicacion = GeoExtensions.ToPoint(solicitud.Latitud, solicitud.Longitud),
                 CreatedBy = userId,
             };
 
@@ -986,6 +994,8 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 Email = s.Email,
                 EstadoCivil = s.EstadoCivil,
                 TiempoResidencia = s.TiempoResidencia,
+                Latitud = s.Latitud,
+                Longitud = s.Longitud,
                 NombreConyugue = s.NombreConyugue,
                 TelefonoConyugue = s.TelefonoConyugue,
                 TieneNegocio = s.TieneNegocio,

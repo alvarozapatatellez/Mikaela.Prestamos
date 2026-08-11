@@ -14,5 +14,16 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Repository
         {
             return await _dbSet.FirstOrDefaultAsync(g => g.AuthUserId == authUserId, cancellationToken);
         }
+
+        public async Task<Dictionary<string, string>> GetNombresByAuthUserIdsAsync(List<string> authUserIds, CancellationToken cancellationToken = default)
+        {
+            if (authUserIds is null || authUserIds.Count == 0)
+                return new Dictionary<string, string>();
+
+            var distinctIds = authUserIds.Distinct().ToList();
+            return await _dbSet
+                .Where(g => distinctIds.Contains(g.AuthUserId))
+                .ToDictionaryAsync(g => g.AuthUserId, g => g.NombreCompleto, cancellationToken);
+        }
     }
 }

@@ -15,18 +15,20 @@ namespace Mikaela.Prestamos.UI.Data
         public DbSet<VisitaLocal> Visitas { get; set; }
         public DbSet<PagoLocal> Pagos { get; set; }
         public DbSet<ClienteProspectoLocal> ClientesProspecto { get; set; }
+        public DbSet<ActividadGestorLocal> ActividadesGestor { get; set; }
+        public DbSet<SolicitudCreditoLocal> SolicitudesCreditoLocal { get; set; }
         public DbSet<SyncQueueItem> SyncQueue { get; set; }
 
         private readonly string _dbPath;
 
         public LocalDbContext()
         {
-            _dbPath = Path.Combine(FileSystem.AppDataDirectory, "prestamos_local_fase9.db");
+            _dbPath = Path.Combine(FileSystem.AppDataDirectory, "prestamos_local_fase10.db");
         }
 
         public LocalDbContext(DbContextOptions<LocalDbContext> options) : base(options)
         {
-            _dbPath = Path.Combine(FileSystem.AppDataDirectory, "prestamos_local_fase9.db");
+            _dbPath = Path.Combine(FileSystem.AppDataDirectory, "prestamos_local_fase10.db");
         }
 
         protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
@@ -106,6 +108,24 @@ namespace Mikaela.Prestamos.UI.Data
                 entity.HasIndex(e => e.ServerClienteId);
                 entity.HasIndex(e => e.IsSynced);
                 entity.HasIndex(e => e.Estado);
+            });
+
+            modelBuilder.Entity<ActividadGestorLocal>(entity =>
+            {
+                entity.ToTable("ActividadesGestor");
+                entity.HasIndex(e => e.GestorId);
+                entity.HasIndex(e => e.FechaGestion);
+                entity.HasIndex(e => e.TipoGestionNombre);
+                entity.HasIndex(e => e.IsSynced);
+            });
+
+            modelBuilder.Entity<SolicitudCreditoLocal>(entity =>
+            {
+                entity.ToTable("SolicitudesCreditoLocal");
+                entity.HasIndex(e => e.ServerSolicitudId);
+                entity.HasIndex(e => e.GestorId);
+                entity.HasIndex(e => e.Estado);
+                entity.HasIndex(e => e.IsSynced);
             });
 
             modelBuilder.Entity<SyncQueueItem>(entity =>
