@@ -1,0 +1,143 @@
+@page "/gestor/trazabilidad"
+@attribute [Authorize]
+@layout GestorLayout
+@inject IGestorActividadService ActividadService
+@inject ISnackbar Snackbar
+@inject NavigationManager Navigation
+@inject IOfflineSyncService Sync
+
+<PageTitle>Trazabilidad · Gestor</PageTitle>
+
+<MudText Typo="Typo.h5" Class="mb-1">Trazabilidad de actividades</MudText>
+<MudText Typo="Typo.body2" Class="text-medium-emphasis mb-4">
+    Todas tus actividades de hoy quedan registradas aquí y se sincronizan automáticamente.
+</MudText>
+
+@if (_loading)
+{
+    <div class="d-flex justify-center align-center pa-8">
+        <MudProgressCircular Indeterminate="true" />
+    </div>
+}
+else if (_actividades.Count == 0)
+{
+    <MudPaper Elevation="1" Class="pa-6 text-center">
+        <MudIcon Icon="@Icons.Material.Filled.History" Size="Size.Large" Color="Color.Primary" Class="mb-4" />
+        <MudText Typo="Typo.body2" Class="text-medium-emphasis">
+            Aún no hay actividades registradas hoy. Cuando realices visitas, pagos, captaciones o cierres,
+            aparecerán aquí.
+        </MudText>
+    </MudPaper>
+}
+else
+{
+    @foreach (var a in _actividades)
+    {
+        <MudPaper Elevation="1" Class="pa-3 mb-3 traza-item">
+            <MudStack Row="true" AlignItems="AlignItems.Start" Justify="Justify.SpaceBetween">
+                <MudStack Spacing="0" Class="traza-body">
+                    <MudStack Row="true" AlignItems="AlignItems.Center" Class="mb-1">
+                        <MudIcon Icon="@IconoTipo(a.TipoGestionNombre)" Size="Size.Small" Color="Color.Primary" Class="mr-1" />
+                        <MudText Typo="Typo.subtitle1">@a.TipoGestionNombre</MudText>
+                    </MudStack>
+                    <MudText Typo="Typo.caption" Class="text-medium-emphasis">
+                        @a.FechaGestion.ToString("HH:mm")
+                    </MudText>
+                    @if (!string.IsNullOrWhiteSpace(a.Notas))
+                    {
+                        <MudText Typo="Typo.body2" Class="mt-1">@a.Notas</MudText>
+                    }
+                    @if (a.Monto.HasValue)
+                    {
+                        <MudText Typo="Typo.body2" Color="Color.Primary" Class="mt-1">@a.Monto.Value.ToString("N2")</MudText>
+                    }
+                </MudStack>
+
+                @if (a.IsSynced)
+                {
+                    <MudIcon Icon="@Icons.Material.Filled.CloudDone" Size="Size.Small" Color="Color.Success" Title="Sincronizado" />
+                }
+                else if (!string.IsNullOrWhiteSpace(a.ErrorSync))
+                {
+                    <MudIcon Icon="@Icons.Material.Filled.CloudOff" Size="Size.Small" Color="Color.Error" Title="@a.ErrorSync" />
+                }
+                else
+                {
+                    <MudIcon Icon="@Icons.Material.Filled.CloudUpload" Size="Size.Small" Color="Color.Warning" Title="Pendiente de sincronizar" />
+                }
+            </MudStack>
+        </MudPaper>
+    }
+}
+
+<div class="d-flex align-center gap-2 mt-2">
+    <MudButton Variant="Variant.Text" Color="Color.Default" StartIcon="@Icons.Material.Filled.ArrowBack" OnClick="Volver">
+        Volver
+    </MudButton>
+    <MudSpacer />
+    <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Refresh" OnClick="Recargar" Disabled="_loading">
+        Recargar
+    </MudButton>
+</div>
+
+<style>
+    .traza-item {
+        border-radius: 12px;
+        border-left: 4px solid var(--mud-palette-primary);
+    }
+    .traza-body {
+        min-width: 0;
+    }
+</style>
+
+@code {
+    private bool _loading = true;
+    private List<ActividadGestorDto> _actividades = new();
+
+    private static string IconoTipo(string tipo) => tipo switch
+    {
+        "Visita" => Icons.Material.Filled.FactCheck,
+        "Desembolso" => Icons.Material.Filled.AccountBalance,
+        "Registro de Pago" => Icons.Material.Filled.Payments,
+        "Captación de Cliente" => Icons.Material.Filled.PersonAdd,
+        "Cierre Diario" => Icons.Material.Filled.LocalAtm,
+        "Solicitud de Crédito" => Icons.Material.Filled.ReceiptLong,
+        "Verificación de Garantía" => Icons.Material.Filled.Verified,
+        "Georreferencia" => Icons.Material.Filled.LocationOn,
+        "Llamada" => Icons.Material.Filled.Call,
+        _ => Icons.Material.Filled.CheckCircle,
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Cargar();
+    }
+
+    private async Task Cargar()
+    {
+        _loading = true;
+        try
+        {
+            _actividades = await ActividadService.GetDelDiaAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"No se pudieron cargar las actividades: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task Recargar()
+    {
+        await Cargar();
+        if (Sync.IsOnline)
+            await Sync.RunSyncAsync(new Progress<string>(_ => { }));
+        await Cargar();
+        Snackbar.Add("Actividades actualizadas", Severity.Success);
+    }
+
+    private void Volver() => Navigation.NavigateTo("/gestor");
+}

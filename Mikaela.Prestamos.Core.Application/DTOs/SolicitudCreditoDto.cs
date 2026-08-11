@@ -23,6 +23,9 @@ namespace Mikaela.Prestamos.Core.Application.DTOs
         public string? EstadoCivil { get; set; }
         public string? TiempoResidencia { get; set; }
 
+        public double? Latitud { get; set; }
+        public double? Longitud { get; set; }
+
         public string? NombreConyugue { get; set; }
         public string? TelefonoConyugue { get; set; }
 
@@ -89,6 +92,9 @@ public class CreateSolicitudCreditoRequest
         public string? EstadoCivil { get; set; }
         public string? TiempoResidencia { get; set; }
 
+        public double? Latitud { get; set; }
+        public double? Longitud { get; set; }
+
         public string? NombreConyugue { get; set; }
         public string? TelefonoConyugue { get; set; }
 
@@ -133,6 +139,9 @@ public class CreateSolicitudCreditoRequest
         public string? Email { get; set; }
         public string? EstadoCivil { get; set; }
         public string? TiempoResidencia { get; set; }
+
+        public double? Latitud { get; set; }
+        public double? Longitud { get; set; }
 
         public string? NombreConyugue { get; set; }
         public string? TelefonoConyugue { get; set; }

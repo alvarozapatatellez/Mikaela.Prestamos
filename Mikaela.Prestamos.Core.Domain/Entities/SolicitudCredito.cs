@@ -26,6 +26,13 @@ namespace Mikaela.Prestamos.Core.Domain.Entities
         public string? EstadoCivil { get; set; }
         public string? TiempoResidencia { get; set; }
 
+        /// <summary>
+        /// Georeferencia del solicitante/cliente. Se captura en el dispositivo del gestor al crear
+        /// la solicitud y se copia al Cliente cuando la solicitud se aprueba.
+        /// </summary>
+        public double? Latitud { get; set; }
+        public double? Longitud { get; set; }
+
         public string? NombreConyugue { get; set; }
         public string? TelefonoConyugue { get; set; }
 

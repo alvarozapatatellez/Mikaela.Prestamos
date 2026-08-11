@@ -35,29 +35,39 @@ namespace Mikaela.Prestamos.Core.Application.Services
 
         public async Task<RegistroGestionDto> CreateAsync(CreateRegistroGestionRequest request, CancellationToken cancellationToken = default)
         {
-            var gestion = await _gestionRepo.GetWithDetailsAsync(request.GestionCobranzaId, cancellationToken)
-                ?? throw new InvalidOperationException("Gestión de cobranza no encontrada");
+            GestionCobranza? gestion = null;
+            if (request.GestionCobranzaId.HasValue)
+            {
+                gestion = await _gestionRepo.GetWithDetailsAsync(request.GestionCobranzaId.Value, cancellationToken)
+                    ?? throw new InvalidOperationException("Gestión de cobranza no encontrada");
+            }
 
-            var tipoGestion = await _catalogoLookup.GetByIdAsync<TipoGestion>(request.TipoGestionId, cancellationToken)
-                ?? throw new InvalidOperationException("Tipo de gestión no encontrado");
+            var tipoGestion = await ResolverTipoGestionAsync(request, cancellationToken);
 
             var registro = new RegistroGestion
             {
                 TenantId = _tenantContext.TenantId ?? throw new InvalidOperationException("TenantId no disponible"),
                 GestionCobranzaId = request.GestionCobranzaId,
-                TipoGestionId = request.TipoGestionId,
+                GestionClienteId = request.GestionClienteId,
+                AgendaGestionId = request.AgendaGestionId,
+                TipoGestionId = tipoGestion.Id,
                 FechaGestion = request.FechaGestion.Kind == DateTimeKind.Local ? request.FechaGestion.ToUniversalTime() : request.FechaGestion,
+                FechaInicio = request.FechaInicio,
                 Resultado = request.Resultado,
                 Notas = request.Notas,
                 PersonaContacto = request.PersonaContacto,
                 FirmaBase64 = request.FirmaBase64,
                 EvidenciaFotografica = request.EvidenciaFotografica,
                 Ubicacion = request.Latitud.ToPoint(request.Longitud),
+                CreatedBy = _currentUser.UserId,
             };
 
             await _registroRepo.AddAsync(registro, cancellationToken);
 
-            if (tipoGestion.Nombre == "Desembolso" && gestion.Estado?.Nombre == "PendienteDesembolso" && request.Resultado != "Pendiente")
+            if (gestion is not null
+                && tipoGestion.Nombre == "Desembolso"
+                && gestion.Estado?.Nombre == "PendienteDesembolso"
+                && request.Resultado != "Pendiente")
             {
                 var estadoAlDia = await _catalogoLookup.GetByNameAsync<EstadoGestionCobranza>("AlDía", cancellationToken);
                 gestion.EstadoId = estadoAlDia.Id;
@@ -68,6 +78,28 @@ namespace Mikaela.Prestamos.Core.Application.Services
             await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             return MapToDto(registro);
+        }
+
+        private async Task<TipoGestion> ResolverTipoGestionAsync(CreateRegistroGestionRequest request, CancellationToken cancellationToken)
+        {
+            if (request.TipoGestionId != Guid.Empty)
+            {
+                return await _catalogoLookup.GetByIdAsync<TipoGestion>(request.TipoGestionId, cancellationToken)
+                    ?? throw new InvalidOperationException("Tipo de gestión no encontrado");
+            }
+
+            if (!string.IsNullOrWhiteSpace(request.TipoGestionNombre))
+            {
+                return await _catalogoLookup.GetByNameAsync<TipoGestion>(request.TipoGestionNombre, cancellationToken);
+            }
+
+            throw new InvalidOperationException("Debe indicarse el tipo de gestión de la actividad");
+        }
+
+        public async Task<List<RegistroGestionDto>> GetByGestorAsync(string gestorId, DateTime desde, DateTime hasta, CancellationToken cancellationToken = default)
+        {
+            var registros = await _registroRepo.GetByGestorAsync(gestorId, desde, hasta, cancellationToken);
+            return registros.Select(MapToDto).ToList();
         }
 
         public async Task<List<RegistroGestionDto>> GetByGestionCobranzaAsync(Guid gestionCobranzaId, CancellationToken cancellationToken = default)
@@ -82,6 +114,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
             {
                 Id = r.Id,
                 GestionCobranzaId = r.GestionCobranzaId,
+                GestionClienteId = r.GestionClienteId,
                 TipoGestionId = r.TipoGestionId,
                 TipoGestionNombre = r.TipoGestion?.Nombre ?? string.Empty,
                 FechaGestion = r.FechaGestion,

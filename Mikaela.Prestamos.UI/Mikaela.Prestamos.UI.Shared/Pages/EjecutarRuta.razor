@@ -1,5 +1,6 @@
 @page "/rutas/{Id:guid}/ejecutar"
 @attribute [Authorize(Policy = "Rutas.Read")]
+@layout GestorLayout
 @inject IRutaVisitaService RutaService
 @inject ICatalogoService CatalogoService
 @inject IDialogService DialogService

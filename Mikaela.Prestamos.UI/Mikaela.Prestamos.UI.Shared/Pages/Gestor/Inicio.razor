@@ -1,0 +1,210 @@
+@page "/gestor"
+@attribute [Authorize]
+@layout GestorLayout
+@inject IGestorModeService GestorMode
+@inject IGestorDashboardService DashboardService
+@inject IOfflineSyncService Sync
+@inject ISnackbar Snackbar
+@inject NavigationManager Navigation
+@inject IFormFactor FormFactor
+
+<PageTitle>Inicio · Gestor</PageTitle>
+
+@if (_loading)
+{
+    <div class="d-flex justify-center align-center pa-8">
+        <MudProgressCircular Indeterminate="true" />
+    </div>
+}
+else if (!_esGestor)
+{
+    <MudPaper Elevation="1" Class="pa-6 text-center">
+        <MudText Typo="Typo.h6">No tienes perfil de gestor</MudText>
+        <MudText Typo="Typo.body2" Class="text-medium-emphasis mb-4">
+            Esta sección es para gestores de cobranza. Continúa a la gestión administrativa.
+        </MudText>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Href="/dashboard">Ir al dashboard</MudButton>
+    </MudPaper>
+}
+else if (_data is null)
+{
+    <MudPaper Elevation="1" Class="pa-6 text-center">
+        <MudText Typo="Typo.body2">No se pudo cargar la información del día.</MudText>
+    </MudPaper>
+}
+else
+{
+    <div class="gestor-dash">
+        <div class="mb-4">
+            <MudText Typo="Typo.h4">Hola, @(_data.NombreGestor ?? "Gestor")</MudText>
+            <MudText Typo="Typo.body2" Class="text-medium-emphasis">
+                @DateTime.Now.ToString("dddd, dd MMMM yyyy", new System.Globalization.CultureInfo("es"))
+            </MudText>
+        </div>
+
+        @if (_data.TieneRutaActiva)
+        {
+            <MudPaper Elevation="3" Class="pa-4 mb-4 ruta-activa">
+                <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
+                    <MudStack Spacing="1">
+                        <MudText Typo="Typo.body2" Class="text-medium-emphasis">Ruta en curso</MudText>
+                        <MudText Typo="Typo.h6">@(_data.RutaActivaNombre ?? "Mi ruta")</MudText>
+                    </MudStack>
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.PlayArrow"
+                               OnClick="ContinuarRuta">
+                        Continuar
+                    </MudButton>
+                </MudStack>
+            </MudPaper>
+        }
+        else
+        {
+            <MudPaper Elevation="1" Class="pa-4 mb-4">
+                <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
+                    <MudStack Spacing="1">
+                        <MudText Typo="Typo.body2" Class="text-medium-emphasis">Ruta de hoy</MudText>
+                        <MudText Typo="Typo.h6">@(_data.TotalVisitasHoy > 0 ? "Por iniciar" : "Sin ruta asignada")</MudText>
+                    </MudStack>
+                    <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Route"
+                               OnClick="IrMisRutas">
+                        Mis rutas
+                    </MudButton>
+                </MudStack>
+            </MudPaper>
+        }
+
+        <MudGrid Spacing="2" Class="mb-4">
+            <MudItem xs="6">
+                <MudPaper Class="pa-3 text-center stat-card" Elevation="1">
+                    <MudText Typo="Typo.h4" Color="Color.Warning">@_data.VisitasPendientes</MudText>
+                    <MudText Typo="Typo.caption" Class="text-medium-emphasis">Pendientes</MudText>
+                </MudPaper>
+            </MudItem>
+            <MudItem xs="6">
+                <MudPaper Class="pa-3 text-center stat-card" Elevation="1">
+                    <MudText Typo="Typo.h4" Color="Color.Info">@_data.VisitasEnCurso</MudText>
+                    <MudText Typo="Typo.caption" Class="text-medium-emphasis">En curso</MudText>
+                </MudPaper>
+            </MudItem>
+            <MudItem xs="6">
+                <MudPaper Class="pa-3 text-center stat-card" Elevation="1">
+                    <MudText Typo="Typo.h4" Color="Color.Success">@_data.VisitasRealizadas</MudText>
+                    <MudText Typo="Typo.caption" Class="text-medium-emphasis">Realizadas</MudText>
+                </MudPaper>
+            </MudItem>
+            <MudItem xs="6">
+                <MudPaper Class="pa-3 text-center stat-card" Elevation="1">
+                    <MudText Typo="Typo.h4" Color="Color.Tertiary">@_data.RecaudadoHoy.ToString("N2")</MudText>
+                    <MudText Typo="Typo.caption" Class="text-medium-emphasis">Recaudado hoy</MudText>
+                </MudPaper>
+            </MudItem>
+        </MudGrid>
+
+        @if (_data.PendientesSync > 0)
+        {
+            <MudAlert Severity="@(_data.IsOnline ? Severity.Info : Severity.Warning)" Variant="Variant.Outlined" Class="mb-4">
+                @_data.PendientesSync cambio(s) pendiente(s) de sincronizar.
+            </MudAlert>
+        }
+
+        <MudText Typo="Typo.subtitle1" Class="mb-2">Acciones</MudText>
+        <MudGrid Spacing="2">
+            @foreach (var a in _acciones)
+            {
+                <MudItem xs="6">
+                    <MudButton Variant="Variant.Filled" Color="@a.Color" FullWidth="true" Class="gestor-accion" StartIcon="@a.Icon" OnClick="a.OnClick">
+                        @a.Texto
+                    </MudButton>
+                </MudItem>
+            }
+        </MudGrid>
+
+        @if (!_isMaui)
+        {
+            <MudText Typo="Typo.caption" Class="text-medium-emphasis mt-4 d-block text-center">
+                La experiencia completa del gestor está diseñada para la app móvil (Android).
+            </MudText>
+        }
+    </div>
+}
+
+<style>
+    .gestor-dash .mud-icon-root {
+        font-size: 1.5rem;
+    }
+    .ruta-activa {
+        border-left: 4px solid var(--mud-palette-primary);
+    }
+    .stat-card {
+        border-radius: 12px;
+    }
+</style>
+
+@code {
+    private sealed record Accion(string Texto, string Icon, Color Color, Action OnClick);
+
+    private List<Accion> _acciones = new();
+
+    private bool _loading = true;
+    private bool _esGestor;
+    private GestorDashboardDto? _data;
+    private bool _isMaui;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _isMaui = FormFactor.GetFormFactor() == "Maui";
+        _acciones = new List<Accion>
+        {
+            new("Mi Ruta", Icons.Material.Filled.Route, Color.Primary, IrMisRutas),
+            new("Registrar Pago", Icons.Material.Filled.Payments, Color.Tertiary, IrMisRutas),
+            new("Captar Cliente", Icons.Material.Filled.PersonAdd, Color.Secondary, IrCaptarCliente),
+            new("Nueva Solicitud", Icons.Material.Filled.ReceiptLong, Color.Info, IrNuevaSolicitud),
+            new("Cierre Diario", Icons.Material.Filled.LocalAtm, Color.Warning, IrCierreDiario),
+            new("Sincronizar", Icons.Material.Filled.CloudSync, Color.Success, OnSincronizar),
+        };
+
+        try
+        {
+            _esGestor = await GestorMode.IsGestorAsync();
+            if (!_esGestor)
+            {
+                Navigation.NavigateTo("/dashboard");
+                return;
+            }
+
+            _data = await DashboardService.GetDashboardAsync();
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private void ContinuarRuta()
+    {
+        if (_data?.RutaActivaId is Guid rutaId)
+            Navigation.NavigateTo($"/rutas/{rutaId}/ejecutar");
+    }
+
+    private void IrMisRutas() => Navigation.NavigateTo("/mis-rutas");
+    private void IrCaptarCliente() => Navigation.NavigateTo("/gestor/captar-cliente");
+    private void IrNuevaSolicitud() => Navigation.NavigateTo("/gestor/nueva-solicitud");
+    private void IrCierreDiario() => Navigation.NavigateTo("/gestor/cierre-diario");
+
+    private void OnSincronizar() => _ = Sincronizar();
+
+    private async Task Sincronizar()
+    {
+        if (!Sync.IsOnline)
+        {
+            Snackbar.Add("No hay conexión a internet", Severity.Warning);
+            return;
+        }
+
+        var progress = new Progress<string>(msg => Snackbar.Add(msg, Severity.Info));
+        await Sync.RunSyncAsync(progress);
+        _data = await DashboardService.GetDashboardAsync();
+        await InvokeAsync(StateHasChanged);
+        Snackbar.Add("Sincronización finalizada", Severity.Success);
+    }
+}

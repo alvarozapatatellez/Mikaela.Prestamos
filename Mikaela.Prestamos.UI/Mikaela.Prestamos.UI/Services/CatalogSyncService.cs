@@ -37,6 +37,12 @@ namespace Mikaela.Prestamos.UI.Services
                     {
                         Id = d.Id,
                         NombreCompleto = d.NombreCompleto,
+                        TipoDocumentoId = d.TipoDocumentoId,
+                        TipoDocumentoNombre = d.TipoDocumentoNombre,
+                        NumeroDocumento = d.NumeroDocumento,
+                        TipoPersonaId = d.TipoPersonaId,
+                        TipoPersonaNombre = d.TipoPersonaNombre,
+                        EsNacional = d.EsNacional,
                         Email = d.Email,
                         Telefono = d.Telefono,
                         Direccion = d.Direccion,

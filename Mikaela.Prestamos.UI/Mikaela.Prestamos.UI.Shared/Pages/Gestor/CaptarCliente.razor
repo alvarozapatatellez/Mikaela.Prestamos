@@ -1,0 +1,302 @@
+@page "/gestor/captar-cliente"
+@attribute [Authorize]
+@layout GestorLayout
+@inject ICatalogoService CatalogoService
+@inject ILocalizacionService Localizacion
+@inject ICapturaFotoService CapturaFoto
+@inject IProspectoService ProspectoService
+@inject ISnackbar Snackbar
+@inject NavigationManager Navigation
+@inject IFormFactor FormFactor
+
+<PageTitle>Captar Cliente · Gestor</PageTitle>
+
+<MudText Typo="Typo.h5" Class="mb-1">Captar Cliente</MudText>
+<MudText Typo="Typo.body2" Class="text-medium-emphasis mb-4">
+    Registra un nuevo cliente prospecto. Se guarda en el dispositivo y se sincroniza cuando haya conexión.
+</MudText>
+
+<MudForm @ref="_form" @bind-IsValid="_formValid">
+    <MudGrid Spacing="2">
+        <MudItem xs="12">
+            <MudTextField @bind-Value="_nombre"
+                          Label="Nombre Completo *"
+                          Variant="Variant.Outlined"
+                          Required="true"
+                          RequiredError="El nombre completo es requerido" />
+        </MudItem>
+
+        <MudItem xs="12" sm="6">
+            <MudSelect T="Guid?" @bind-Value="_tipoPersonaId"
+                       Label="Tipo de Persona *"
+                       Variant="Variant.Outlined"
+                       Required="true"
+                       RequiredError="Seleccione el tipo de persona"
+                       Placeholder="Seleccione el tipo de persona"
+                       FullWidth="true">
+                @if (_tiposPersona is not null)
+                {
+                    @foreach (var tp in _tiposPersona)
+                    {
+                        <MudSelectItem T="Guid?" Value="(Guid?)tp.Id">@tp.Nombre</MudSelectItem>
+                    }
+                }
+            </MudSelect>
+        </MudItem>
+
+        <MudItem xs="12" sm="6">
+            <MudRadioGroup @bind-Value="_esNacional"
+                           T="bool"
+                           Color="Color.Primary">
+                <MudText Typo="Typo.body2" Class="mb-1">Nacionalidad</MudText>
+                <MudStack Row="true" Spacing="3">
+                    <MudRadio Color="Color.Primary" Value="true">Nacional</MudRadio>
+                    <MudRadio Color="Color.Primary" Value="false">Extranjero</MudRadio>
+                </MudStack>
+            </MudRadioGroup>
+        </MudItem>
+
+        <MudItem xs="12" sm="6">
+            <MudSelect T="Guid?" @bind-Value="_tipoDocumentoId"
+                       Label="Tipo de Documento *"
+                       Variant="Variant.Outlined"
+                       Required="true"
+                       RequiredError="Seleccione un tipo de documento"
+                       Placeholder="Seleccione el tipo de documento"
+                       FullWidth="true">
+                @if (_tiposDocumento is not null)
+                {
+                    @foreach (var td in _tiposDocumento)
+                    {
+                        <MudSelectItem T="Guid?" Value="(Guid?)td.Id">@td.Nombre</MudSelectItem>
+                    }
+                }
+            </MudSelect>
+        </MudItem>
+
+        <MudItem xs="12" sm="6">
+            <MudTextField @bind-Value="_documento"
+                          Label="Documento de Identidad *"
+                          Variant="Variant.Outlined"
+                          Required="true"
+                          RequiredError="El documento es requerido" />
+        </MudItem>
+
+        <MudItem xs="12" sm="6">
+            <MudTextField @bind-Value="_telefono"
+                          Label="Teléfono"
+                          Variant="Variant.Outlined" />
+        </MudItem>
+
+        <MudItem xs="12" sm="6">
+            <MudTextField @bind-Value="_email"
+                          Label="Correo Electrónico"
+                          Variant="Variant.Outlined"
+                          Validation="@(new Func<string?, string?>(ValidateEmail))" />
+        </MudItem>
+
+        <MudItem xs="12">
+            <MudTextField @bind-Value="_direccion"
+                          Label="Dirección"
+                          Variant="Variant.Outlined"
+                          Lines="2" />
+        </MudItem>
+
+        <MudItem xs="12">
+            <MudText Typo="Typo.subtitle2">Ubicación</MudText>
+        </MudItem>
+
+        <MudItem xs="12" sm="6">
+            <MudTextField @bind-Value="_latitud"
+                          Label="Latitud"
+                          Variant="Variant.Outlined"
+                          HelperText="Ej: 12.114993" />
+        </MudItem>
+
+        <MudItem xs="12" sm="6">
+            <MudTextField @bind-Value="_longitud"
+                          Label="Longitud"
+                          Variant="Variant.Outlined"
+                          HelperText="Ej: -86.236174" />
+        </MudItem>
+
+        <MudItem xs="12">
+            <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small"
+                       OnClick="ObtenerUbicacion" StartIcon="@Icons.Material.Filled.MyLocation" Disabled="_buscandoUbicacion">
+                @(_buscandoUbicacion ? "Buscando..." : "Obtener ubicación actual")
+            </MudButton>
+        </MudItem>
+
+        <MudItem xs="12">
+            <MudButton Variant="Variant.Outlined" Color="Color.Secondary" Size="Size.Small"
+                       OnClick="TomarFoto" StartIcon="@Icons.Material.Filled.CameraAlt">
+                @(_fotoEsValida ? "Reemplazar foto" : "Tomar foto del documento")
+            </MudButton>
+            @if (_fotoEsValida)
+            {
+                <img src="@_foto" alt="Foto del documento" class="gestor-foto mt-2 d-block" />
+            }
+        </MudItem>
+    </MudGrid>
+</MudForm>
+
+<div class="d-flex align-center gap-2 mt-4">
+    <MudButton Variant="Variant.Text" Color="Color.Default" StartIcon="@Icons.Material.Filled.ArrowBack" OnClick="Volver">
+        Volver
+    </MudButton>
+    <MudSpacer />
+    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save"
+               Disabled="@(!_formValid || _guardando)" OnClick="Guardar">
+        @(_guardando ? "Guardando..." : "Guardar prospecto")
+    </MudButton>
+</div>
+
+<style>
+    .gestor-foto {
+        max-width: 240px;
+        border-radius: 8px;
+        border: 1px solid var(--mud-palette-lines-default);
+    }
+</style>
+
+@code {
+    private MudForm? _form;
+    private bool _formValid;
+    private bool _guardando;
+    private bool _buscandoUbicacion;
+
+    private string _nombre = "";
+    private Guid? _tipoPersonaId;
+    private Guid? _tipoDocumentoId;
+    private string _documento = "";
+    private string _telefono = "";
+    private string _email = "";
+    private string _direccion = "";
+    private string? _latitud;
+    private string? _longitud;
+    private string? _foto;
+    private bool _esNacional = true;
+
+    private bool _isMaui;
+    private List<CatalogoItemDto>? _tiposDocumento;
+    private List<CatalogoItemDto>? _tiposPersona;
+
+    private bool _fotoEsValida => !string.IsNullOrWhiteSpace(_foto);
+
+    protected override async Task OnInitializedAsync()
+    {
+        _isMaui = FormFactor.GetFormFactor() == "Maui";
+        _tiposDocumento = await CatalogoService.GetTiposDocumentoAsync();
+        _tiposPersona = await CatalogoService.GetTiposPersonaAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            _ = _form?.ValidateAsync();
+            StateHasChanged();
+        }
+    }
+
+    private string? ValidateEmail(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            return null;
+        if (!value.Contains('@') || !value.Contains('.'))
+            return "Formato de correo inválido";
+        return null;
+    }
+
+    private async Task ObtenerUbicacion()
+    {
+        _buscandoUbicacion = true;
+        try
+        {
+            var pos = await Localizacion.GetCurrentAsync();
+            if (pos is null)
+            {
+                Snackbar.Add("No se pudo obtener la ubicación. Verifica los permisos de GPS.", Severity.Warning);
+                return;
+            }
+
+            _latitud = pos.Latitude.ToString("F6");
+            _longitud = pos.Longitude.ToString("F6");
+        }
+        catch
+        {
+            Snackbar.Add("Error obteniendo la ubicación", Severity.Error);
+        }
+        finally
+        {
+            _buscandoUbicacion = false;
+        }
+    }
+
+    private async Task TomarFoto()
+    {
+        var foto = await CapturaFoto.CapturarBase64Async();
+        if (foto is null)
+        {
+            Snackbar.Add("No se tomó la foto", Severity.Info);
+            return;
+        }
+
+        _foto = foto;
+        Snackbar.Add("Foto capturada", Severity.Success);
+    }
+
+    private async Task Guardar()
+    {
+        if (!_formValid)
+        {
+            await _form!.ValidateAsync();
+            return;
+        }
+
+        _guardando = true;
+        try
+        {
+            var tipoDoc = _tiposDocumento?.FirstOrDefault(t => t.Id == _tipoDocumentoId);
+            var tipoPersona = _tiposPersona?.FirstOrDefault(t => t.Id == _tipoPersonaId);
+
+            var id = await ProspectoService.GuardarAsync(new RegistrarProspectoRequest
+            {
+                NombreCompleto = _nombre,
+                TipoDocumentoId = _tipoDocumentoId ?? Guid.Empty,
+                TipoDocumentoNombre = tipoDoc?.Nombre,
+                NumeroDocumento = _documento,
+                TipoPersonaId = _tipoPersonaId ?? Guid.Empty,
+                TipoPersonaNombre = tipoPersona?.Nombre,
+                Telefono = string.IsNullOrWhiteSpace(_telefono) ? null : _telefono,
+                Email = string.IsNullOrWhiteSpace(_email) ? null : _email,
+                Direccion = string.IsNullOrWhiteSpace(_direccion) ? null : _direccion,
+                Latitud = double.TryParse(_latitud, out var lat) ? lat : null,
+                Longitud = double.TryParse(_longitud, out var lng) ? lng : null,
+                EsNacional = _esNacional,
+                FotoDocumentoBase64 = _foto,
+                FotoLocalBase64 = _foto,
+            });
+
+            if (id != Guid.Empty)
+            {
+                Snackbar.Add("Prospecto guardado y pendiente de sincronizar", Severity.Success);
+                Navigation.NavigateTo("/gestor");
+            }
+            else if (!_isMaui)
+            {
+                Snackbar.Add("La captación de clientes está disponible solo en la app móvil", Severity.Warning);
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"No se pudo guardar: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _guardando = false;
+        }
+    }
+
+    private void Volver() => Navigation.NavigateTo("/gestor");
+}

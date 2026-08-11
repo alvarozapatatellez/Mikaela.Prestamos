@@ -88,6 +88,11 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence
             Asegurar("Solicitud de Crédito", "Captación de nueva solicitud de crédito", true, TipoAccionGestion.SolicitudCredito);
             Asegurar("Georreferencia", "Actualización de la ubicación del cliente", true);
 
+            // Tipos usados por la trazabilidad del gestor en la app móvil (fuera de visitas).
+            Asegurar("Captación de Cliente", "Captación de un nuevo cliente prospecto", false);
+            Asegurar("Registro de Pago", "Registro de un pago del cliente", false);
+            Asegurar("Cierre Diario", "Cuadre y cierre de la jornada del gestor", false);
+
             Asegurar("Llamada", "Gestión telefónica", false);
             Asegurar("Correo", "Correo electrónico", false);
             Asegurar("SMS", "Mensaje de texto", false);

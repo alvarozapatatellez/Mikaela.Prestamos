@@ -1,0 +1,30 @@
+using Mikaela.Prestamos.UI.Shared.Models.DTOs;
+using Mikaela.Prestamos.UI.Shared.Services;
+
+namespace Mikaela.Prestamos.UI.Shared.Services
+{
+    /// <summary>Creación online de solicitudes desde la web (admin/supervisor).</summary>
+    public class WebSolicitudGestorService : ISolicitudGestorService
+    {
+        private readonly ISolicitudCreditoService _solicitudApi;
+
+        public WebSolicitudGestorService(ISolicitudCreditoService solicitudApi)
+        {
+            _solicitudApi = solicitudApi;
+        }
+
+        public async Task<SolicitudGestorResult> CrearAsync(CreateSolicitudCreditoRequest request)
+        {
+            var creada = await _solicitudApi.CreateAsync(request);
+            if (creada is null)
+                throw new InvalidOperationException("No se pudo crear la solicitud");
+
+            return new SolicitudGestorResult
+            {
+                Id = creada.Id,
+                CodigoSolicitud = creada.CodigoSolicitud,
+                EsOffline = false,
+            };
+        }
+    }
+}
