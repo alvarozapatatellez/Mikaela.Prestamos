@@ -1,0 +1,30 @@
+<MudDialog>
+    <TitleContent>
+        <MudText Typo="Typo.h6">¿Con cuál abrir?</MudText>
+    </TitleContent>
+    <DialogContent>
+        <MudText Typo="Typo.body2" Class="mb-3">Elige la app para llegar a @NombreDestino</MudText>
+        <MudStack Spacing="2">
+            @foreach (var opcion in Opciones)
+            {
+                <MudButton Variant="Variant.Outlined" Color="Color.Primary" FullWidth="true"
+                           StartIcon="@(opcion == OpcionNavegacion.Waze ? Icons.Material.Filled.Navigation : Icons.Material.Filled.Map)"
+                           Class="justify-start"
+                           OnClick="() => MudDialog.Close(DialogResult.Ok(opcion))">
+                    @(opcion == OpcionNavegacion.Waze ? "Waze" : "Google Maps")
+                </MudButton>
+            }
+        </MudStack>
+    </DialogContent>
+    <DialogActions>
+        <MudButton Variant="Variant.Text" Color="Color.Default" OnClick="Cancelar">Cancelar</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+    [Parameter] public IReadOnlyList<OpcionNavegacion> Opciones { get; set; } = Array.Empty<OpcionNavegacion>();
+    [Parameter] public string NombreDestino { get; set; } = "el destino";
+
+    private void Cancelar() => MudDialog.Cancel();
+}

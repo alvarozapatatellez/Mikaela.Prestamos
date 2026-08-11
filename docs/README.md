@@ -312,10 +312,19 @@ dotnet publish Mikaela.Prestamos.UI/Mikaela.Prestamos.UI/Mikaela.Prestamos.UI.cs
 | 9.2 | Visitas Offline + GPS + Geocerca + duración + resultado + firma/foto | [FASE9-MAUI-OFFLINE.md](./FASE9-MAUI-OFFLINE.md) | 🚧 |
 | 9.3 | Sincronización pull/push: rutas del día, visitas, clientes, pagos y nuevos clientes ↔ API | [FASE9-MAUI-OFFLINE.md](./FASE9-MAUI-OFFLINE.md) | 🚧 |
 | 9.4 | Captura de nuevos clientes offline (solicitud básica + fotos) | [FASE9-MAUI-OFFLINE.md](./FASE9-MAUI-OFFLINE.md) | 🔜 |
-| 9.5 | Recorrido optimizado del día (orden de visitas, mapa sin conexión, navegación a cliente) | [FASE9-MAUI-OFFLINE.md](./FASE9-MAUI-OFFLINE.md) | 🔜 |
+| 9.5 | Recorrido optimizado del día (orden de visitas, mapa sin conexión, navegación a cliente) | [FASE9-MAUI-OFFLINE.md](./FASE9-MAUI-OFFLINE.md) | 🚧 Modo "recorrido tipo Waze" implementado en `EjecutarRuta.razor` (lista-primero + mapa a pantalla completa, tarjeta del pin con "Navegar" al punto exacto, chooser Waze/Google Maps); falta el mapa offline |
 | 9.6 | Dashboard del gestor (visitas pendientes/realizadas, cobro del día, clientes nuevos) | [FASE9-MAUI-OFFLINE.md](./FASE9-MAUI-OFFLINE.md) | 🔜 |
 | 9.7 | Impresión de recibos vía Bluetooth (pequeñas impresoras térmicas) | [FASE9-MAUI-OFFLINE.md](./FASE9-MAUI-OFFLINE.md) | 🔜 |
 | 9.8 | Validar rendering móvil de Cobranza y Rutas en MAUI | [FASE9-MAUI-OFFLINE.md](./FASE9-MAUI-OFFLINE.md) | 🔜 |
+
+> **Avance Fase 9:** además del cierre diario offline-first por gestor (guardado local con cola de sync, chips de resumen de la jornada y trazabilidad), ya está implementado el **modo "recorrido tipo Waze"** en `EjecutarRuta.razor` (`/rutas/{id}/ejecutar`):
+> - **GPS nativo validado**: al presionar "Iniciar ruta" se solicita el permiso de ubicación y se verifica que el GPS esté activo (`IGpsService`/`MauiGpsService`); si falta permiso o está apagado avisa y permite abrir ajustes.
+> - **Lista-primero**: la vista principal es la lista de visitas con botón **"Ver mapa"**; el mapa Leaflet se abre a **pantalla completa** (overlay con botón para volver a la lista). Pines numerados por el orden de la ruta, polyline, posición GPS y leyenda de estados.
+> - **Tarjeta del pin seleccionado**: al tocar un marcador aparece una tarjeta sobre el mapa con el nombre, dirección, distancia desde tu posición y el botón **"Navegar a este cliente"** (garantiza la navegación a ese punto exacto) junto con "Llegué — Iniciar visita"; con visita en curso muestra "Completar visita". Sin selección sugiere el cliente más cercano.
+> - **Barra inferior según el momento**: elige a quién visitar (con **sugerido** = el pendiente más cercano a tu posición) → "Llegué — Iniciar visita" → visita en curso con "Completar visita" → "Finalizar ruta".
+> - **Navegación externa con chooser**: detecta **Waze** y **Google Maps**; si hay varias apps pregunta cuál abrir (`SeleccionarNavegacionDialog`) y navega turn-by-turn solo con conexión; **sin internet** se usa el mapa interno (línea de guía hacia el objetivo) y la visita se gestiona igual (offline-first).
+> - **Orden libre**: el gestor elige a cada cliente; al completar, sugiere el siguiente más cercano. Pendiente: mapa sin conexión (tiles offline) y bluetooth/impresión térmica.
+> - **"Gestionar Pago" sin 403 para gestores**: en Android, el gestor solo tiene `Rutas.Read` (no `Prestamos.Read`), por lo que `GET /api/prestamos/{id}` devolvía 403. Se agregó el endpoint con alcance `GET /api/rutasvisita/visitas/{agendaId}/prestamo` (política `Rutas.Read`) que valida que la visita pertenezca al gestor autenticado (o subordinado de su supervisor / `Rutas.ReadAll`) y devuelve el `PrestamoDetalleDto`. `PagoFormDialog` ahora recibe `AgendaId` y carga el préstamo por ese canal; el path por `PrestamoId` queda solo para administradores.
 
 ### 🚀 FASE 10 — Plantillas (PDF, Recibo, Solicitud, imágenes)
 

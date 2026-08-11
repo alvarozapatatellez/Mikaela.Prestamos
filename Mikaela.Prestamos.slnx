@@ -6,5 +6,7 @@
   <Project Path="Mikaela.Prestamos.UI/Mikaela.Prestamos.UI.Shared/Mikaela.Prestamos.UI.Shared.csproj" />
   <Project Path="Mikaela.Prestamos.UI/Mikaela.Prestamos.UI.Web.Client/Mikaela.Prestamos.UI.Web.Client.csproj" />
   <Project Path="Mikaela.Prestamos.UI/Mikaela.Prestamos.UI.Web/Mikaela.Prestamos.UI.Web.csproj" />
-  <Project Path="Mikaela.Prestamos.UI/Mikaela.Prestamos.UI/Mikaela.Prestamos.UI.csproj" />
+  <Project Path="Mikaela.Prestamos.UI/Mikaela.Prestamos.UI/Mikaela.Prestamos.UI.csproj">
+    <Deploy Solution="Debug|*" />
+  </Project>
 </Solution>

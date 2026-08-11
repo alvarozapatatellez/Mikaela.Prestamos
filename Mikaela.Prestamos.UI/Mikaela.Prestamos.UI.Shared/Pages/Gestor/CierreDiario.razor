@@ -3,6 +3,7 @@
 @layout GestorLayout
 @inject IGestorDashboardService DashboardService
 @inject IGestorActividadService ActividadService
+@inject ICierreDiarioService CierreService
 @inject ISnackbar Snackbar
 @inject NavigationManager Navigation
 
@@ -10,7 +11,7 @@
 
 <MudText Typo="Typo.h5" Class="mb-1">Cierre Diario</MudText>
 <MudText Typo="Typo.body2" Class="text-medium-emphasis mb-4">
-    Cuadra lo recolectado hoy con el efectivo contado. El cierre queda registrado en tu trazabilidad de actividades.
+    Cuadra lo recolectado hoy con el efectivo contado. El cierre queda registrado y se sincroniza automáticamente cuando haya conexión.
 </MudText>
 
 @if (_loading)
@@ -32,6 +33,16 @@ else
         <MudText Typo="Typo.caption" Class="text-medium-emphasis">
             @_visitasRealizadas visita(s) realizada(s) hoy
         </MudText>
+    </MudPaper>
+
+    <MudPaper Elevation="1" Class="pa-4 mb-4">
+        <MudText Typo="Typo.subtitle2" Class="mb-2">Resumen de la jornada</MudText>
+        <MudStack Row="true" Wrap="Wrap.Wrap" Spacing="2">
+            <MudChip T="string" Size="Size.Small">@_cobrosHoy cobro(s)</MudChip>
+            <MudChip T="string" Size="Size.Small">@_gestionesHoy gestión(es)</MudChip>
+            <MudChip T="string" Size="Size.Small">@_captacionesHoy captación(es)</MudChip>
+            <MudChip T="string" Size="Size.Small">@_desembolsosHoy desembolso(s)</MudChip>
+        </MudStack>
     </MudPaper>
 
     <MudPaper Elevation="1" Class="pa-4 mb-4">
@@ -60,8 +71,8 @@ else
     </MudPaper>
 
     <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Class="mb-4">
-        El cierre quedará como actividad "Cierre Diario" en tu trazabilidad y se sincronizará
-        automáticamente cuando haya conexión.
+        El cierre se guarda en el dispositivo y se sincroniza con el servidor automáticamente
+        cuando haya conexión, junto con tu trazabilidad de actividades.
     </MudAlert>
 
     <div class="d-flex align-center gap-2">
@@ -91,6 +102,10 @@ else
     private decimal _recaudado;
     private int _visitasRealizadas;
     private decimal? _contado;
+    private int _cobrosHoy;
+    private int _gestionesHoy;
+    private int _captacionesHoy;
+    private int _desembolsosHoy;
 
     private bool _contadoEsValido => _contado.HasValue;
     private decimal _diferencia => _contado.GetValueOrDefault() - _recaudado;
@@ -116,10 +131,21 @@ else
         {
             _recaudado = 0;
         }
-        finally
+
+        try
         {
-            _loading = false;
+            var actividades = await ActividadService.GetDelDiaAsync();
+            _gestionesHoy = actividades.Count;
+            _cobrosHoy = actividades.Count(a => a.TipoGestionNombre == "Registro de Pago");
+            _captacionesHoy = actividades.Count(a => a.TipoGestionNombre == "Captación de Cliente");
+            _desembolsosHoy = actividades.Count(a => a.TipoGestionNombre == "Desembolso");
         }
+        catch
+        {
+            _gestionesHoy = 0;
+        }
+
+        _loading = false;
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -145,6 +171,15 @@ else
         _guardando = true;
         try
         {
+            await CierreService.UpsertAsync(new UpsertCierreDiarioRequest
+            {
+                FechaCierre = DateTime.Now.Date,
+                MontoRecaudado = _recaudado,
+                Diferencia = _diferencia,
+                Observaciones = $"Contado: {_contado:N2}",
+                Estado = "Cerrado",
+            });
+
             await ActividadService.RegistrarAsync(new RegistrarActividadGestorRequest
             {
                 TipoGestionNombre = "Cierre Diario",
@@ -154,7 +189,7 @@ else
                 Monto = _recaudado,
             });
 
-            Snackbar.Add("Cierre diario registrado en tu trazabilidad", Severity.Success);
+            Snackbar.Add("Cierre diario guardado y en cola de sincronización", Severity.Success);
             Navigation.NavigateTo("/gestor");
         }
         catch (Exception ex)

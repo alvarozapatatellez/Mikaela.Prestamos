@@ -120,3 +120,59 @@ h1:focus {
     overflow-y: auto;
 }
 
+/* Mapa de recorrido del gestor (tipo Waze) */
+.gestor-mapa {
+    height: 320px;
+    border-radius: 12px 12px 0 0;
+    z-index: 0;
+}
+
+.gestor-mapa-grande {
+    height: 62vh;
+}
+
+.gestor-map-numero {
+    color: #fff;
+    border-radius: 50%;
+    width: 26px;
+    height: 26px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 13px;
+    border: 2px solid #fff;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+}
+
+.gestor-map-pin-objetivo {
+    animation: gestor-map-pulso 1.4s ease-out infinite;
+}
+
+.gestor-map-pin-objetivo .gestor-map-numero {
+    width: 34px;
+    height: 34px;
+    font-size: 16px;
+    border: 3px solid #fff;
+    box-shadow: 0 0 0 6px rgba(21, 101, 192, 0.25), 0 2px 6px rgba(0, 0, 0, 0.45);
+}
+
+@keyframes gestor-map-pulso {
+    0% { transform: scale(1); }
+    50% { transform: scale(1.12); }
+    100% { transform: scale(1); }
+}
+
+.gestor-map-user-dot {
+    background-color: #1565c0;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    border: 3px solid #fff;
+    box-shadow: 0 0 0 3px rgba(21, 101, 192, 0.35);
+}
+
+.leaflet-container {
+    font-family: inherit;
+}
+

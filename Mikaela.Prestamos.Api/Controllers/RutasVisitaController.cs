@@ -93,6 +93,23 @@ namespace Mikaela.Prestamos.Api.Controllers
             return Ok(ApiResponse<RutaVisitaDto>.Ok(ruta));
         }
 
+        [Authorize(Policy = Permissions.Rutas_Read)]
+        [HttpGet("visitas/{agendaId:guid}/prestamo")]
+        public async Task<IActionResult> GetPrestamoDeVisita(Guid agendaId, CancellationToken cancellationToken)
+        {
+            try
+            {
+                var prestamo = await _rutaService.GetPrestamoDeVisitaAsync(agendaId, cancellationToken);
+                if (prestamo is null)
+                    return NotFound(ApiResponse.Failure("Préstamo no encontrado", HttpContext.TraceIdentifier));
+                return Ok(ApiResponse<PrestamoDetalleDto>.Ok(prestamo));
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(ApiResponse.Failure(ex.Message, HttpContext.TraceIdentifier));
+            }
+        }
+
         [Authorize(Policy = Permissions.Visitas_ControlTower)]
         [HttpGet("activas")]
         public async Task<IActionResult> GetVisitasActivas(CancellationToken cancellationToken)

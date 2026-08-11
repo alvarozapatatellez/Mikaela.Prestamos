@@ -30,5 +30,6 @@ namespace Mikaela.Prestamos.UI.Shared.Services
         public Task<PagoResultDto?> RegistrarPagoVisitaAsync(Guid agendaId, CreatePagoRequest request) => _api.PostAsync<PagoResultDto>($"rutasvisita/visitas/{agendaId}/registrar-pago", request);
         public Task<List<RutaCobroSugeridaDto>> ObtenerPendientesCobroAsync(DateOnly fecha) => _api.GetListAsync<RutaCobroSugeridaDto>($"rutasvisita/pendientes-cobro?fecha={fecha:yyyy-MM-dd}");
         public Task<List<RutaVisitaDto>?> GenerarRutasCobroAsync(DateOnly fecha) => _api.PostAsync<List<RutaVisitaDto>>("rutasvisita/generar-cobro", new GenerarRutasCobroRequest { Fecha = fecha });
+        public Task<PrestamoDetalleDto?> GetPrestamoDeVisitaAsync(Guid agendaId) => _api.GetAsync<PrestamoDetalleDto>($"rutasvisita/visitas/{agendaId}/prestamo");
     }
 }

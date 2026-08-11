@@ -281,7 +281,6 @@ namespace Mikaela.Prestamos.UI.Services
         {
             var localVisita = await _local.GetVisitaByIdAsync(agendaId)
                 ?? (await _local.GetVisitasPendientesSyncAsync()).FirstOrDefault(v => v.ServerVisitaId == agendaId);
-
             var serverId = localVisita?.ServerVisitaId ?? agendaId;
 
             if (_connectivity.IsOnline)
@@ -355,6 +354,13 @@ namespace Mikaela.Prestamos.UI.Services
             if (!_connectivity.IsOnline)
                 throw new InvalidOperationException("La consulta de pendientes requiere conexión.");
             return await _api.ObtenerPendientesCobroAsync(fecha);
+        }
+
+        public async Task<PrestamoDetalleDto?> GetPrestamoDeVisitaAsync(Guid agendaId)
+        {
+            if (!_connectivity.IsOnline)
+                throw new InvalidOperationException("La consulta del préstamo requiere conexión a internet.");
+            return await _api.GetPrestamoDeVisitaAsync(agendaId);
         }
 
         public async Task<List<RutaVisitaDto>?> GenerarRutasCobroAsync(DateOnly fecha)

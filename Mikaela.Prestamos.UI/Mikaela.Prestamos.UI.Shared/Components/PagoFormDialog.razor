@@ -1,5 +1,6 @@
 @using Mikaela.Prestamos.UI.Shared.Models.DTOs
 @inject IPrestamoService PrestamoService
+@inject IRutaVisitaService RutaService
 @inject IPagoService PagoService
 @inject ICatalogoService CatalogoService
 @inject IDialogService DialogService
@@ -238,6 +239,7 @@
 @code {
     [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
     [Parameter] public Guid PrestamoId { get; set; }
+    [Parameter] public Guid? AgendaId { get; set; }
 
     private MudForm? _form;
     private bool _formValid;
@@ -272,7 +274,7 @@
         {
             _metodosPago = await CatalogoService.GetMetodosPagoAsync();
             _monedas = await CatalogoService.GetMonedasAsync();
-            _prestamo = await PrestamoService.GetByIdAsync(PrestamoId);
+            _prestamo = await CargarPrestamoAsync();
             if (_prestamo is null)
             {
                 _errorMessage = "No se encontró el préstamo.";
@@ -317,6 +319,24 @@
 
     private PlanPagoDto? PrimeraCuotaPendiente =>
         _planPagosOrdenado.FirstOrDefault(c => c.EstadoCuotaNombre != "Pagada");
+
+    private async Task<PrestamoDetalleDto?> CargarPrestamoAsync()
+    {
+        if (AgendaId.HasValue)
+        {
+            try
+            {
+                return await RutaService.GetPrestamoDeVisitaAsync(AgendaId.Value);
+            }
+            catch (Exception) when (PrestamoId != Guid.Empty)
+            {
+                // Fallback al path por PrestamoId (administradores/supervisores con
+                // Prestamos.Read viendo visitas ajenas sin Rutas.ReadAll).
+            }
+        }
+
+        return await PrestamoService.GetByIdAsync(PrestamoId);
+    }
 
     private decimal MontoSugeridoCuota(PlanPagoDto cuota) =>
         cuota.EstadoCuotaNombre == "Parcial" ? cuota.SaldoRestante : cuota.MontoCuota;
@@ -381,7 +401,7 @@
             };
             Snackbar.Add($"Pago {pago.NumeroRecibo} anulado. Saldo pendiente: {anulacion.NuevoSaldoPendiente:N2}.{detalle}", Severity.Success);
 
-            _prestamo = await PrestamoService.GetByIdAsync(PrestamoId);
+            _prestamo = await CargarPrestamoAsync();
             _dataChanged = true;
             StateHasChanged();
         }

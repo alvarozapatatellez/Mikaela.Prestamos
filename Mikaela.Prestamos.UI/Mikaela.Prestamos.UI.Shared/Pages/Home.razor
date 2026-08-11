@@ -1,10 +1,23 @@
 ﻿@page "/"
 @attribute [Authorize]
 @inject NavigationManager Navigation
+@inject IAuthService AuthService
+@inject IFormFactor FormFactor
+@inject IGestorModeService GestorMode
 
 @code {
-    protected override void OnInitialized()
+    protected override async Task OnInitializedAsync()
     {
-        Navigation.NavigateTo("/dashboard", replace: true);
+        if (!await AuthService.IsAuthenticatedAsync())
+        {
+            Navigation.NavigateTo("/login", replace: true);
+            return;
+        }
+
+        var isMaui = FormFactor.GetFormFactor() == "Maui";
+        if (isMaui && await GestorMode.IsGestorAsync())
+            Navigation.NavigateTo("/gestor", replace: true);
+        else
+            Navigation.NavigateTo("/dashboard", replace: true);
     }
 }

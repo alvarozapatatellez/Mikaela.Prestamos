@@ -121,7 +121,10 @@ namespace Mikaela.Prestamos.UI
             builder.Services.AddScoped<IGestorActividadService, MauiGestorActividadService>();
             builder.Services.AddScoped<IProspectoService, MauiProspectoService>();
             builder.Services.AddScoped<IRegistroGestionService, RegistroGestionService>();
-            builder.Services.AddScoped<ICierreDiarioService, CierreDiarioService>();
+            builder.Services.AddScoped<ICierreDiarioService, MauiCierreDiarioService>();
+            builder.Services.AddScoped<INavegacionService, MauiNavegacionService>();
+            builder.Services.AddScoped<IGpsService, MauiGpsService>();
+            builder.Services.AddScoped<IConexionService, MauiConexionService>();
 
             builder.Services.AddMudServices();
             builder.Services.AddMauiBlazorWebView();
