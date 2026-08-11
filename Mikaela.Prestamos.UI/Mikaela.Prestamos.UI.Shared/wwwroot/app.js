@@ -136,6 +136,23 @@ window.appInterop = {
         el.scrollIntoView({ behavior: 'smooth', block: 'start' });
     },
 
+    openExternalLink: function (url) {
+        var win = window.open(url, '_blank');
+        if (!win) {
+            var a = document.createElement('a');
+            a.href = url;
+            a.target = '_blank';
+            a.rel = 'noopener';
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+        }
+    },
+
+    isOnline: function () {
+        return typeof navigator !== 'undefined' && typeof navigator.onLine === 'boolean' ? navigator.onLine : true;
+    },
+
     compressImageToSize: function (base64Image, maxBytes, options) {
         options = options || {};
         var maxWidth = options.maxWidth || 1920;
@@ -545,5 +562,194 @@ window.torreMap = (function () {
             if (!map || typeof lat !== 'number' || typeof lng !== 'number') return;
             map.setView([lat, lng], zoom || 12);
         }
+    };
+})();
+
+window.gestorMap = (function () {
+    var maps = {};
+
+    function hasLeaflet() {
+        return typeof L !== 'undefined' && typeof L.map === 'function';
+    }
+
+    function estadoColor(estado) {
+        switch ((estado || '').toLowerCase()) {
+            case 'encurso': return '#ed6c02';
+            case 'realizada': return '#2e7d32';
+            case 'cancelada': return '#b3261e';
+            default: return '#1a237e';
+        }
+    }
+
+    function pinIcono(numero, color, objetivo) {
+        if (objetivo) {
+            return L.divIcon({
+                className: 'gestor-map-pin gestor-map-pin-objetivo',
+                html: '<div class="gestor-map-numero" style="background-color:' + color + ';">' + numero + '</div>',
+                iconSize: [34, 34],
+                iconAnchor: [17, 17],
+                popupAnchor: [0, -18]
+            });
+        }
+        return L.divIcon({
+            className: 'gestor-map-pin',
+            html: '<div class="gestor-map-numero" style="background-color:' + color + ';">' + numero + '</div>',
+            iconSize: [26, 26],
+            iconAnchor: [13, 13],
+            popupAnchor: [0, -14]
+        });
+    }
+
+    function userIcon() {
+        return L.divIcon({
+            className: 'gestor-map-user',
+            html: '<div class="gestor-map-user-dot"></div>',
+            iconSize: [22, 22],
+            iconAnchor: [11, 11]
+        });
+    }
+
+    function init(elementId, visits, userLat, userLng, dotNetRef, objetivoId) {
+        if (!hasLeaflet()) return false;
+        if (maps[elementId]) dispose(elementId);
+
+        var el = document.getElementById(elementId);
+        if (!el) return false;
+
+        var map = L.map(elementId, { attributionControl: false });
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+            attribution: '&copy; OpenStreetMap &copy; CARTO',
+            subdomains: 'abcd',
+            maxZoom: 19
+        }).addTo(map);
+
+        var routePoints = [];
+        var bounds = L.latLngBounds([]);
+        var markers = {};
+
+        visits.forEach(function (v, i) {
+            if (typeof v.lat !== 'number' || typeof v.lng !== 'number') return;
+            var ll = [v.lat, v.lng];
+            routePoints.push(ll);
+            bounds.extend(ll);
+            var nombre = v.nombre || 'Visita ' + (i + 1);
+            var dir = v.direccion || '';
+            var esObjetivo = objetivoId && v.id === objetivoId;
+            var marker = L.marker(ll, {
+                icon: pinIcono(i + 1, estadoColor(v.estado), esObjetivo),
+                title: nombre
+            }).addTo(map)
+              .bindPopup('<strong>' + (i + 1) + '. ' + nombre + '</strong>' + (dir ? '<br/>' + dir : ''));
+
+            marker.visitaId = v.id;
+            marker.visitaIndice = i + 1;
+            marker._estadoActual = v.estado;
+            marker.on('click', function () {
+                if (dotNetRef && marker.visitaId) {
+                    dotNetRef.invokeMethodAsync('OnMapaVisitaSeleccionada', marker.visitaId)
+                        .catch(function () { });
+                }
+            });
+            markers[v.id] = marker;
+        });
+
+        if (routePoints.length >= 2) {
+            L.polyline(routePoints, { color: '#1a237e', weight: 3, opacity: 0.7, dashArray: '1 6' }).addTo(map);
+        }
+
+        if (typeof userLat === 'number' && typeof userLng === 'number') {
+            L.marker([userLat, userLng], { icon: userIcon(), title: 'Mi ubicación' }).addTo(map);
+            bounds.extend([userLat, userLng]);
+        }
+
+        if (bounds.isValid()) {
+            map.fitBounds(bounds, { padding: [40, 40] });
+        } else {
+            map.setView([12.11499, -86.23617], 12);
+        }
+        setTimeout(function () { map.invalidateSize(); }, 120);
+
+        maps[elementId] = {
+            map: map,
+            markers: markers,
+            dotNetRef: dotNetRef,
+            objetivoId: objetivoId || null,
+            userLat: userLat,
+            userLng: userLng,
+            polyObjetivo: null
+        };
+        trazarRutaObjetivo(maps[elementId]);
+        return true;
+    }
+
+    function trazarRutaObjetivo(entry) {
+        if (!entry || !entry.map) return;
+        if (entry.polyObjetivo) {
+            entry.map.removeLayer(entry.polyObjetivo);
+            entry.polyObjetivo = null;
+        }
+        if (!entry.objetivoId) return;
+        var marker = entry.markers[entry.objetivoId];
+        if (!marker) return;
+        var dest = marker.getLatLng();
+        if (typeof entry.userLat !== 'number' || typeof entry.userLng !== 'number') return;
+        entry.polyObjetivo = L.polyline([[entry.userLat, entry.userLng], [dest.lat, dest.lng]], {
+            color: '#ed6c02',
+            weight: 4,
+            opacity: 0.85,
+            dashArray: '6 10'
+        }).addTo(entry.map);
+    }
+
+    function centrar(elementId, lat, lng) {
+        var entry = maps[elementId];
+        if (!entry || !entry.map) return;
+        if (typeof lat === 'number' && typeof lng === 'number') {
+            entry.map.setView([lat, lng], 16);
+        }
+    }
+
+    function marcarObjetivo(elementId, objetivoId, userLat, userLng) {
+        var entry = maps[elementId];
+        if (!entry || !entry.map) return;
+        objetivoId = objetivoId || null;
+        if (entry.objetivoId === objetivoId
+            && entry.userLat === userLat && entry.userLng === userLng) {
+            return;
+        }
+        entry.objetivoId = objetivoId;
+        if (typeof userLat === 'number' && typeof userLng === 'number') {
+            entry.userLat = userLat;
+            entry.userLng = userLng;
+        }
+
+        for (var id in entry.markers) {
+            var marker = entry.markers[id];
+            if (!marker) continue;
+            var esObjetivo = objetivoId && id === objetivoId;
+            marker.setIcon(pinIcono(marker.visitaIndice, estadoColor(marker._estadoActual), esObjetivo));
+        }
+        trazarRutaObjetivo(entry);
+    }
+
+    function redimensionar(elementId) {
+        var entry = maps[elementId];
+        if (!entry || !entry.map) return;
+        setTimeout(function () { entry.map.invalidateSize(); }, 80);
+    }
+
+    function dispose(elementId) {
+        var entry = maps[elementId];
+        if (!entry) return;
+        if (entry.map) entry.map.remove();
+        delete maps[elementId];
+    }
+
+    return {
+        init: init,
+        centrar: centrar,
+        marcarObjetivo: marcarObjetivo,
+        redimensionar: redimensionar,
+        dispose: dispose
     };
 })();

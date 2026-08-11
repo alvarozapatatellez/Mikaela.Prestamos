@@ -102,6 +102,9 @@ namespace Mikaela.Prestamos.UI.Services
                         case "SolicitudCredito":
                             await SubirSolicitudCreditoAsync(db, item, ct);
                             break;
+                        case "CierreDiario":
+                            await SubirCierreDiarioAsync(db, item, ct);
+                            break;
                     }
 
                     db.SyncQueue.Remove(item);
@@ -379,6 +382,36 @@ namespace Mikaela.Prestamos.UI.Services
             solicitud.IsSynced = true;
             solicitud.ErrorSync = null;
             solicitud.UpdatedAt = DateTime.UtcNow;
+        }
+
+        private async Task SubirCierreDiarioAsync(LocalDbContext db, SyncQueueItem item, CancellationToken ct)
+        {
+            var cierre = await db.CierresDiarios.FindAsync(new object[] { item.EntityId }, ct);
+            if (cierre is null) return;
+
+            var creado = await _api.PostAsync<CierreDiarioDto>("cierresdiarios", new UpsertCierreDiarioRequest
+            {
+                GestorId = cierre.GestorId,
+                FechaCierre = cierre.FechaCierre,
+                MontoRecaudado = cierre.MontoRecaudado,
+                MontoPrestado = cierre.MontoPrestado,
+                Diferencia = cierre.Diferencia,
+                CantidadCobros = cierre.CantidadCobros,
+                CantidadGestiones = cierre.CantidadGestiones,
+                CantidadSolicitudes = cierre.CantidadSolicitudes,
+                CantidadCaptaciones = cierre.CantidadCaptaciones,
+                CantidadDesembolsos = cierre.CantidadDesembolsos,
+                Observaciones = cierre.Observaciones,
+                Estado = cierre.Estado,
+            });
+
+            if (creado is null)
+                throw new InvalidOperationException("El servidor no confirmó el cierre diario");
+
+            cierre.ServerCierreId = creado.Id;
+            cierre.IsSynced = true;
+            cierre.ErrorSync = null;
+            cierre.UpdatedAt = DateTime.UtcNow;
         }
     }
 }

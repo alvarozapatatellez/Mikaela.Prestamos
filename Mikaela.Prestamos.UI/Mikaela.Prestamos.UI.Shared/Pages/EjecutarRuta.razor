@@ -1,12 +1,16 @@
 @page "/rutas/{Id:guid}/ejecutar"
 @attribute [Authorize(Policy = "Rutas.Read")]
 @layout GestorLayout
+@implements IDisposable
 @inject IRutaVisitaService RutaService
 @inject ICatalogoService CatalogoService
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 @inject IJSRuntime JSRuntime
 @inject NavigationManager Navigation
+@inject INavegacionService Navegacion
+@inject IGpsService Gps
+@inject IConexionService Conexion
 
 <PageTitle>Ejecutar Ruta</PageTitle>
 
@@ -27,22 +31,196 @@ else
 {
     <div class="ejecutar-ruta">
         <MudPaper Elevation="1" Class="pa-4 mb-4">
+            <MudText Typo="Typo.subtitle1" Class="mb-1" Style="word-break: break-word;">@_ruta.Nombre</MudText>
+            <MudText Typo="Typo.caption" Class="text-medium-emphasis mb-2" Style="word-break: break-word;">
+                @_ruta.Fecha.ToString("dd/MM/yyyy") · @_ruta.GestorNombre
+            </MudText>
             <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
-                <MudIconButton Icon="@Icons.Material.Filled.ArrowBack" OnClick="@(() => Navigation.NavigateTo("/mis-rutas"))" Title="Volver a Mis Rutas" />
-                <MudStack Spacing="0" Class="flex-grow-1 px-2">
-                    <MudText Typo="Typo.h6">@_ruta.Nombre</MudText>
-                    <MudText Typo="Typo.body2" Class="text-medium-emphasis">
-                        @_ruta.Fecha.ToString("dd/MM/yyyy") · @_ruta.GestorNombre
-                    </MudText>
-                </MudStack>
-                <MudChip T="string" Color="@EstadoRutaColor(_ruta.EstadoRutaNombre)">@_ruta.EstadoRutaNombre</MudChip>
+                <MudIconButton Icon="@Icons.Material.Filled.ArrowBack" Size="Size.Small" OnClick="@(() => Navigation.NavigateTo("/mis-rutas"))" Title="Volver a Mis Rutas" />
+                <MudChip T="string" Size="Size.Small" Color="@EstadoRutaColor(_ruta.EstadoRutaNombre)">@_ruta.EstadoRutaNombre</MudChip>
             </MudStack>
 
             <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mt-3">
                 <MudProgressLinear Value="@_progreso" Rounded="true" Color="Color.Primary" Class="flex-grow-1" />
-                <MudText Typo="Typo.body2"><strong>@_visitasRealizadas</strong>/@_visitasOrdenadas.Count visitas</MudText>
+                <MudText Typo="Typo.caption"><strong>@_visitasRealizadas</strong>/@_visitasOrdenadas.Count visitas</MudText>
             </MudStack>
         </MudPaper>
+
+        @if (_gpsVerificado && _gpsEstado is { Problema: true })
+        {
+            <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Class="mb-4">
+                <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
+                    <MudText Typo="Typo.body2">
+                        @if (_gpsEstado.Permiso is GpsPermisoEstado.Denegado or GpsPermisoEstado.Restringido)
+                        {
+                            <text>Permiso de ubicación denegado. Concede el permiso para registrar tu posición en las visitas.</text>
+                        }
+                        else
+                        {
+                            <text>El GPS del dispositivo está apagado. Actívalo para el recorrido.</text>
+                        }
+                    </MudText>
+                    <MudButton Variant="Variant.Text" Color="Color.Primary" OnClick="AbrirAjustesGps">Ajustes</MudButton>
+                </MudStack>
+            </MudAlert>
+        }
+
+        @if (_ruta.EstadoRutaNombre == "EnCurso" && _visitasConUbicacion > 0 && _mostrarLista)
+        {
+            <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="mb-3">
+                <MudText Typo="Typo.body2" Class="text-medium-emphasis">
+                    <MudIcon Icon="@Icons.Material.Filled.List" Size="Size.Small" Class="mr-1" />
+                    Lista de visitas
+                </MudText>
+                <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small"
+                           StartIcon="@Icons.Material.Filled.Map"
+                           OnClick="AlternarLista">
+                    Ver mapa
+                </MudButton>
+            </MudStack>
+        }
+
+        @if (_visitasConUbicacion > 0)
+        {
+            var enCursoMapa = _ruta.EstadoRutaNombre == "EnCurso";
+            var mapaPantallaCompleta = enCursoMapa && !_mostrarLista;
+            var objetivoMapa = _visitaEnCurso ?? _objetivo;
+
+            <MudPaper Elevation="2" Class="@(mapaPantallaCompleta ? "gestor-mapa-pantalla-completa" : "mb-4")"
+                      Style="@("overflow: hidden;" + (enCursoMapa && _mostrarLista ? " display: none;" : ""))">
+                @if (mapaPantallaCompleta)
+                {
+                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1" Class="gestor-mapa-topbar pa-2">
+                        <MudIconButton Icon="@Icons.Material.Filled.ArrowBack" Size="Size.Small"
+                                       OnClick="AlternarLista" Title="Volver a la lista" />
+                        <MudText Typo="Typo.body2" Class="text-medium-emphasis flex-grow-1"
+                                 Style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+                            <MudIcon Icon="@Icons.Material.Filled.Route" Size="Size.Small" Class="mr-1" />
+                            Recorrido: @_visitasConUbicacion visitas
+                        </MudText>
+                        <MudChip T="string" Size="Size.Small" Color="Color.Primary">@_visitasPendientes pendientes</MudChip>
+                    </MudStack>
+                }
+                else
+                {
+                    <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="pa-2">
+                        <MudText Typo="Typo.body2" Class="text-medium-emphasis">
+                            <MudIcon Icon="@Icons.Material.Filled.Route" Size="Size.Small" Class="mr-1" />
+                            Recorrido: @_visitasConUbicacion visitas en ruta
+                        </MudText>
+                    </MudStack>
+                    <MudDivider />
+                }
+
+                <div id="mapa-recorrido" class="gestor-mapa @(enCursoMapa ? "gestor-mapa-grande" : "")"></div>
+
+                @if (mapaPantallaCompleta)
+                {
+                    @if (objetivoMapa is not null)
+                    {
+                        var esCurso = objetivoMapa.EstadoAgendaNombre == "EnCurso";
+                        var distancia = _ultimaLat.HasValue && _ultimaLng.HasValue
+                                       && objetivoMapa.Latitud.HasValue && objetivoMapa.Longitud.HasValue
+                            ? DistanciaKm(_ultimaLat.Value, _ultimaLng.Value, objetivoMapa.Latitud.Value, objetivoMapa.Longitud.Value)
+                            : (double?)null;
+
+                        <MudPaper Elevation="4" Class="gestor-mapa-tarjeta">
+                            <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Spacing="1">
+                                <MudStack Spacing="0" Class="flex-grow-1" Style="min-width: 0;">
+                                    <MudText Typo="Typo.body2" Style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+                                        <MudChip T="string" Size="Size.Small" Color="@(esCurso ? Color.Warning : Color.Primary)" Class="mr-1">@objetivoMapa.EstadoAgendaNombre</MudChip>
+                                        <strong>@objetivoMapa.ClienteNombre</strong>
+                                    </MudText>
+                                    @if (!string.IsNullOrEmpty(DireccionVisita(objetivoMapa)))
+                                    {
+                                        <MudText Typo="Typo.caption" Class="text-medium-emphasis" Style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+                                            <MudIcon Icon="@Icons.Material.Filled.Place" Size="Size.Small" Class="mr-1" />
+                                            @DireccionVisita(objetivoMapa)
+                                        </MudText>
+                                    }
+                                </MudStack>
+                                @if (!esCurso)
+                                {
+                                    <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small"
+                                                   OnClick="CancelarObjetivo" Title="Cambiar de cliente" />
+                                }
+                            </MudStack>
+
+                            @if (distancia.HasValue)
+                            {
+                                <MudText Typo="Typo.caption" Class="text-medium-emphasis">
+                                    <MudIcon Icon="@Icons.Material.Filled.NearMe" Size="Size.Small" Class="mr-1" />
+                                    A @distancia.Value.ToString("0.#") km de ti
+                                </MudText>
+                            }
+
+                            @if (esCurso)
+                            {
+                                <MudButton Variant="Variant.Filled" Color="Color.Success" FullWidth="true" Class="mt-2"
+                                           StartIcon="@Icons.Material.Filled.Check"
+                                           Disabled="@_accionEnProceso"
+                                           OnClick="CompletarVisitaEnCurso">
+                                    Completar visita
+                                </MudButton>
+                            }
+                            else
+                            {
+                                @if (_conectado)
+                                {
+                                    <MudButton Variant="Variant.Outlined" Color="Color.Primary" FullWidth="true" Class="mt-2"
+                                               StartIcon="@Icons.Material.Filled.Navigation"
+                                               Disabled="@_accionEnProceso"
+                                               OnClick="() => NavegarAVisita(objetivoMapa)">
+                                        Navegar a este cliente
+                                    </MudButton>
+                                }
+                                else
+                                {
+                                    <MudText Typo="Typo.caption" Align="Align.Center" Class="mt-2">
+                                        <MudIcon Icon="@Icons.Material.Filled.WifiOff" Size="Size.Small" />
+                                        Sin conexión: guíate con la línea del mapa.
+                                    </MudText>
+                                }
+                                <MudButton Variant="Variant.Filled" Color="Color.Primary" FullWidth="true" Class="mt-2"
+                                           StartIcon="@Icons.Material.Filled.MyLocation"
+                                           Disabled="@_accionEnProceso"
+                                           OnClick="IniciarObjetivo">
+                                    Llegué — Iniciar visita
+                                </MudButton>
+                            }
+                        </MudPaper>
+                    }
+                    else
+                    {
+                        <MudPaper Elevation="4" Class="gestor-mapa-tarjeta">
+                            <MudText Typo="Typo.subtitle2">Elige a quién visitar</MudText>
+                            <MudText Typo="Typo.caption" Class="text-medium-emphasis">
+                                Toca el pin de un cliente para ver su tarjeta y navegar a ese punto.
+                            </MudText>
+                            @if (_sugerido is not null)
+                            {
+                                <MudButton Variant="Variant.Filled" Color="Color.Primary" FullWidth="true" Class="mt-2"
+                                           StartIcon="@Icons.Material.Filled.NearMe"
+                                           Disabled="@_accionEnProceso"
+                                           OnClick="() => SeleccionarObjetivoAsync(_sugerido)">
+                                    Sugerido: @_sugerido.ClienteNombre
+                                </MudButton>
+                            }
+                        </MudPaper>
+                    }
+                }
+                else
+                {
+                    <MudDivider />
+                    <div class="mapa-leyenda pa-2">
+                        <span class="mapa-leyenda-item"><span class="mapa-leyenda-dot" style="background: #1a237e;"></span> Pendiente</span>
+                        <span class="mapa-leyenda-item"><span class="mapa-leyenda-dot" style="background: #ed6c02;"></span> En curso</span>
+                        <span class="mapa-leyenda-item"><span class="mapa-leyenda-dot" style="background: #2e7d32;"></span> Realizada</span>
+                        <span class="mapa-leyenda-item"><span class="mapa-leyenda-dot" style="background: #b3261e;"></span> Cancelada</span>
+                    </div>
+                }
+            </MudPaper>
+        }
 
         @if (_ruta.EstadoRutaNombre == "Programada")
         {
@@ -50,10 +228,10 @@ else
                 La ruta está programada. Presiona <strong>Iniciar ruta</strong> para comenzar la jornada y habilitar las visitas.
             </MudAlert>
         }
-        else if (_ruta.EstadoRutaNombre == "EnCurso" && !_puedeFinalizar)
+        else if (_ruta.EstadoRutaNombre == "EnCurso")
         {
-            <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Class="mb-4">
-                Finaliza todas las visitas para poder cerrar la ruta.
+            <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Class="mb-4">
+                Elige un cliente de la lista o toca <strong>Ver mapa</strong> para navegar. Cuando llegues, el botón inferior inicia la visita.
             </MudAlert>
         }
         else if (_ruta.EstadoRutaNombre == "Completada")
@@ -63,6 +241,8 @@ else
             </MudAlert>
         }
 
+        @if (_mostrarLista || _ruta.EstadoRutaNombre != "EnCurso")
+        {
         @foreach (var visita in _visitasOrdenadas)
         {
             <MudPaper id="@($"visita-{visita.Id}")" Elevation="2" Class="pa-4 mb-3 visita-card" Style="@($"border-left: 4px solid {BorderEstadoColor(visita)};")">
@@ -100,14 +280,26 @@ else
 
                 @if (visita.EstadoAgendaNombre == "Pendiente" && _ruta.EstadoRutaNombre == "EnCurso")
                 {
-                    <div class="mt-3">
-                        <MudButton Variant="Variant.Filled" Color="Color.Primary" FullWidth="true"
+                    <MudStack Row="true" Spacing="1" Class="mt-3">
+                        <MudButton Variant="Variant.Filled" Color="Color.Primary" Class="flex-grow-1"
                                    StartIcon="@Icons.Material.Filled.MyLocation"
                                    Disabled="@_accionEnProceso"
                                    OnClick="() => IniciarVisita(visita)">
                             Iniciar visita
                         </MudButton>
-                    </div>
+                        <MudButton Variant="Variant.Outlined" Color="Color.Primary"
+                                   StartIcon="@Icons.Material.Filled.Route"
+                                   Disabled="@_accionEnProceso"
+                                   OnClick="() => SeleccionarObjetivoAsync(visita)">
+                            Elegir
+                        </MudButton>
+                        <MudButton Variant="Variant.Outlined" Color="Color.Primary"
+                                   StartIcon="@Icons.Material.Filled.Navigation"
+                                   Disabled="@_accionEnProceso"
+                                   OnClick="() => NavegarAVisita(visita)">
+                            Navegar
+                        </MudButton>
+                    </MudStack>
                 }
                 else if (visita.EstadoAgendaNombre == "EnCurso")
                 {
@@ -248,6 +440,7 @@ else
                 }
             </MudPaper>
         }
+        }
     </div>
 
     <div class="ejecutar-footer">
@@ -262,17 +455,140 @@ else
         }
         else if (_ruta.EstadoRutaNombre == "EnCurso")
         {
-            <MudButton Variant="Variant.Filled" Color="Color.Success" FullWidth="true"
-                       StartIcon="@Icons.Material.Filled.DoneAll"
-                       Disabled="@(!_puedeFinalizar || _accionEnProceso)"
-                       OnClick="FinalizarRuta">
-                Finalizar ruta
-            </MudButton>
-            @if (!_puedeFinalizar)
+            if (_visitaEnCurso is not null)
             {
-                <MudText Typo="Typo.caption" Align="Align.Center" Class="mt-1">
-                    Faltan @(_visitasOrdenadas.Count - _visitasRealizadas) visita(s) por realizar
-                </MudText>
+                var objetivo = _visitaEnCurso;
+                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
+                    <MudStack Spacing="0" Class="flex-grow-1" Style="min-width: 0;">
+                        <MudText Typo="Typo.body2">
+                            <MudChip T="string" Size="Size.Small" Color="Color.Warning" Class="mr-1">En curso</MudChip>
+                            <strong>@objetivo.ClienteNombre</strong>
+                        </MudText>
+                        @if (!string.IsNullOrEmpty(DireccionVisita(objetivo)))
+                        {
+                            <MudText Typo="Typo.caption" Class="text-medium-emphasis"
+                                     Style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+                                <MudIcon Icon="@Icons.Material.Filled.Place" Size="Size.Small" />
+                                @DireccionVisita(objetivo)
+                            </MudText>
+                        }
+                    </MudStack>
+                </MudStack>
+
+                <div class="mt-2">
+                    @if (_conectado)
+                    {
+                        <MudButton Variant="Variant.Outlined" Color="Color.Primary" FullWidth="true"
+                                   StartIcon="@Icons.Material.Filled.Navigation"
+                                   Disabled="@_accionEnProceso"
+                                   OnClick="NavegarAlObjetivo" Class="mb-2">
+                            Navegar
+                        </MudButton>
+                    }
+                    else
+                    {
+                        <MudText Typo="Typo.caption" Align="Align.Center" Class="mb-2">
+                            <MudIcon Icon="@Icons.Material.Filled.WifiOff" Size="Size.Small" />
+                            Sin conexión: guíate con el mapa para llegar.
+                        </MudText>
+                    }
+                    <MudButton Variant="Variant.Filled" Color="Color.Success" FullWidth="true"
+                               StartIcon="@Icons.Material.Filled.Check"
+                               Disabled="@_accionEnProceso"
+                               OnClick="CompletarVisitaEnCurso">
+                        Completar visita
+                    </MudButton>
+                </div>
+            }
+            else if (_objetivo is not null)
+            {
+                var objetivo = _objetivo;
+                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
+                    <MudStack Spacing="0" Class="flex-grow-1" Style="min-width: 0;">
+                        <MudText Typo="Typo.body2">
+                            <MudIcon Icon="@Icons.Material.Filled.Place" Size="Size.Small" Class="mr-1" Style="color: var(--mud-palette-primary);" />
+                            <strong>@objetivo.ClienteNombre</strong>
+                        </MudText>
+                        @if (!string.IsNullOrEmpty(DireccionVisita(objetivo)))
+                        {
+                            <MudText Typo="Typo.caption" Class="text-medium-emphasis"
+                                     Style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+                                @DireccionVisita(objetivo)
+                            </MudText>
+                        }
+                    </MudStack>
+                    <MudButton Variant="Variant.Text" Color="Color.Primary" Size="Size.Small"
+                               OnClick="CancelarObjetivo">
+                        Cambiar
+                    </MudButton>
+                </MudStack>
+
+                <div class="mt-2">
+                    @if (_conectado)
+                    {
+                        <MudButton Variant="Variant.Outlined" Color="Color.Primary" FullWidth="true"
+                                   StartIcon="@Icons.Material.Filled.Navigation"
+                                   Disabled="@_accionEnProceso"
+                                   OnClick="NavegarAlObjetivo" Class="mb-2">
+                            Navegar
+                        </MudButton>
+                    }
+                    else
+                    {
+                        <MudText Typo="Typo.caption" Align="Align.Center" Class="mb-2">
+                            <MudIcon Icon="@Icons.Material.Filled.WifiOff" Size="Size.Small" />
+                            Sin conexión: guíate con el mapa para llegar.
+                        </MudText>
+                    }
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" FullWidth="true"
+                               StartIcon="@Icons.Material.Filled.MyLocation"
+                               Disabled="@_accionEnProceso"
+                               OnClick="IniciarObjetivo">
+                        Llegué — Iniciar visita
+                    </MudButton>
+                </div>
+            }
+            else if (_puedeFinalizar)
+            {
+                <MudButton Variant="Variant.Filled" Color="Color.Success" FullWidth="true"
+                           StartIcon="@Icons.Material.Filled.DoneAll"
+                           Disabled="@_accionEnProceso"
+                           OnClick="FinalizarRuta">
+                    Finalizar ruta
+                </MudButton>
+            }
+            else
+            {
+                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
+                    <MudStack Spacing="0" Class="flex-grow-1" Style="min-width: 0;">
+                        <MudText Typo="Typo.body2"><strong>Elige a quién visitar</strong></MudText>
+                        <MudText Typo="Typo.caption" Class="text-medium-emphasis">
+                            Toca un cliente en el mapa o usa la lista.
+                        </MudText>
+                    </MudStack>
+                    <MudButton Variant="Variant.Outlined" Color="Color.Primary"
+                               StartIcon="@Icons.Material.Filled.Map"
+                               OnClick="AlternarLista">
+                        Ver mapa
+                    </MudButton>
+                </MudStack>
+
+                @if (_sugerido is not null)
+                {
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" FullWidth="true" Class="mt-2"
+                               StartIcon="@Icons.Material.Filled.NearMe"
+                               Disabled="@_accionEnProceso"
+                               OnClick="() => SeleccionarObjetivoAsync(_sugerido)">
+                        Sugerido: @_sugerido.ClienteNombre
+                    </MudButton>
+                }
+
+                @if (_visitasPendientes > 0)
+                {
+                    <MudText Typo="Typo.caption" Align="Align.Center" Class="mt-1">
+                        Faltan @_visitasPendientes visita(s) por realizar
+                    </MudText>
+                }
             }
         }
         else
@@ -296,6 +612,54 @@ else
             padding: 12px;
             margin: 0 -12px -12px;
         }
+        .gestor-mapa-pantalla-completa {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            z-index: 1300;
+            margin: 0;
+            border-radius: 0;
+            background: var(--mud-palette-background);
+            overflow: hidden;
+        }
+        .gestor-mapa-pantalla-completa .gestor-mapa,
+        .gestor-mapa-pantalla-completa .gestor-mapa-grande {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            height: 100% !important;
+            width: 100%;
+            border-radius: 0;
+            z-index: 0;
+        }
+        .gestor-mapa-pantalla-completa .gestor-mapa-topbar {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: 1200;
+            background: var(--mud-palette-surface);
+            border-bottom: 1px solid var(--mud-palette-lines-default);
+        }
+        .gestor-mapa-pantalla-completa .mapa-leyenda { flex-shrink: 0; }
+        .gestor-mapa-tarjeta {
+            position: absolute;
+            left: 12px;
+            right: 12px;
+            bottom: 12px;
+            z-index: 1200;
+            padding: 12px;
+            border-radius: 12px;
+            max-height: 48vh;
+            overflow-y: auto;
+        }
+        .mapa-leyenda { display: flex; flex-wrap: wrap; gap: 14px; }
+        .mapa-leyenda-item { display: inline-flex; align-items: center; gap: 6px; font-size: 0.75rem; color: var(--mud-palette-text-secondary); }
+        .mapa-leyenda-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
     </style>
 }
 
@@ -306,6 +670,15 @@ else
     private List<CatalogoItemDto> _actividades = new();
     private bool _cargando = true;
     private bool _accionEnProceso;
+    private bool _mapaListo;
+    private Guid? _objetivoId;
+    private bool _gpsVerificado;
+    private GpsEstado? _gpsEstado;
+    private bool _conectado = true;
+    private bool _mostrarLista = true;
+    private double? _ultimaLat;
+    private double? _ultimaLng;
+    private DotNetObjectReference<EjecutarRuta>? _dotNetRef;
 
     private List<AgendaGestionDto> _visitasOrdenadas =>
         _ruta?.Visitas.OrderBy(v => v.FechaProgramada).ToList() ?? new();
@@ -313,9 +686,43 @@ else
     private int _visitasRealizadas =>
         _visitasOrdenadas.Count(v => v.EstadoAgendaNombre is "Realizada" or "Cancelada");
 
+    private int _visitasPendientes =>
+        _visitasOrdenadas.Count(v => v.EstadoAgendaNombre == "Pendiente");
+
     private bool _puedeFinalizar =>
         _visitasOrdenadas.Count > 0 &&
         _visitasOrdenadas.All(v => v.EstadoAgendaNombre is "Realizada" or "Cancelada");
+
+    private AgendaGestionDto? _visitaEnCurso =>
+        _visitasOrdenadas.FirstOrDefault(v => v.EstadoAgendaNombre == "EnCurso");
+
+    private AgendaGestionDto? _objetivo =>
+        _objetivoId.HasValue ? _visitasOrdenadas.FirstOrDefault(v => v.Id == _objetivoId.Value) : null;
+
+    private AgendaGestionDto? _sugerido =>
+        _visitasOrdenadas
+            .Where(v => v.EstadoAgendaNombre == "Pendiente")
+            .OrderBy(v => _ultimaLat.HasValue && _ultimaLng.HasValue && v.Latitud.HasValue && v.Longitud.HasValue
+                ? DistanciaKm(_ultimaLat.Value, _ultimaLng.Value, v.Latitud.Value, v.Longitud.Value)
+                : double.MaxValue)
+            .FirstOrDefault();
+
+    private int _visitasConUbicacion =>
+        _visitasOrdenadas.Count(v => v.Latitud.HasValue && v.Longitud.HasValue);
+
+    private object[] _datosMapa =>
+        _visitasOrdenadas
+            .Where(v => v.Latitud.HasValue && v.Longitud.HasValue)
+            .Select(v => (object)new VisitaMapaDto
+            {
+                id = v.Id.ToString(),
+                lat = v.Latitud!.Value,
+                lng = v.Longitud!.Value,
+                nombre = v.ClienteNombre,
+                direccion = DireccionVisita(v),
+                estado = v.EstadoAgendaNombre,
+            })
+            .ToArray();
 
     private double _progreso
     {
@@ -329,6 +736,19 @@ else
     protected override async Task OnInitializedAsync()
     {
         await LoadAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_mapaListo || _cargando || _visitasConUbicacion == 0)
+            return;
+        await RefrescarMapaAsync();
+    }
+
+    public void Dispose()
+    {
+        _dotNetRef?.Dispose();
+        _dotNetRef = null;
     }
 
     private async Task LoadAsync()
@@ -349,11 +769,45 @@ else
         finally
         {
             _cargando = false;
+            await VerificarConexionAsync();
+            _ = ObtenerGpsAsync();
+            await RefrescarMapaAsync();
         }
     }
 
     private async Task IniciarRuta()
     {
+        var gps = await Gps.ObtenerEstadoAsync(pedirPermiso: true);
+        _gpsEstado = gps;
+        _gpsVerificado = true;
+
+        if (gps.Permiso is GpsPermisoEstado.Denegado or GpsPermisoEstado.Restringido)
+        {
+            var continuar = await MostrarDialogoGpsAsync(
+                "Permiso de ubicación",
+                "La app no tiene permiso para usar tu ubicación. Sin GPS no se registrará tu posición ni se validará la geocerca en las visitas.");
+            if (continuar is null)
+                return;
+            if (continuar == true)
+            {
+                await Gps.AbrirAjustesAsync();
+                return;
+            }
+        }
+        else if (!gps.ServiciosHabilitados)
+        {
+            var continuar = await MostrarDialogoGpsAsync(
+                "GPS apagado",
+                "El GPS del dispositivo está apagado. Actívalo para guiarte con el mapa y registrar tu posición en las visitas.");
+            if (continuar is null)
+                return;
+            if (continuar == true)
+            {
+                await Gps.AbrirAjustesAsync();
+                return;
+            }
+        }
+
         _accionEnProceso = true;
         try
         {
@@ -361,6 +815,8 @@ else
             if (ok)
             {
                 Snackbar.Add("Ruta iniciada. ¡Buen cobro!", Severity.Success);
+                _mostrarLista = true;
+                await VerificarConexionAsync();
                 await LoadAsync();
             }
             else
@@ -380,6 +836,23 @@ else
         {
             _accionEnProceso = false;
         }
+    }
+
+    private async Task<bool?> MostrarDialogoGpsAsync(string titulo, string mensaje)
+    {
+        var parameters = new DialogParameters
+        {
+            { "Title", titulo },
+            { "Message", mensaje },
+            { "YesText", "Abrir ajustes" },
+            { "NoText", "Continuar sin GPS" }
+        };
+        var options = new DialogOptions { MaxWidth = MaxWidth.Small };
+        var dialog = await DialogService.ShowAsync<MudMessageBox>("GPS", parameters, options);
+        var result = await dialog.Result;
+        if (result is null || result.Canceled || result.Data is not bool confirmado)
+            return null;
+        return confirmado;
     }
 
     private async Task FinalizarRuta()
@@ -430,17 +903,19 @@ else
         _accionEnProceso = true;
         try
         {
-            var coords = await ObtenerUbicacionActual();
-            var request = new IniciarVisitaRequest { Latitud = coords?.Lat, Longitud = coords?.Lng };
+            var gps = await ObtenerGpsAsync();
+            var request = new IniciarVisitaRequest { Latitud = gps.Latitud, Longitud = gps.Longitud };
             var result = await RutaService.IniciarVisitaAsync(visita.Id, request);
             if (result is not null)
             {
                 Snackbar.Add($"Visita iniciada: {result.ClienteNombre}", Severity.Success);
+                _objetivoId = result.Id;
                 ActualizarVisitaLocal(result);
+                await RefrescarMapaAsync();
 
                 if (result.DentroGeocerca == false)
                     Snackbar.Add($"Aviso: fuera de la geocerca ({result.DistanciaGeocercaMts?.ToString("0.#")} m)", Severity.Warning);
-                else if (coords is null)
+                else if (!gps.PosicionObtenida)
                     Snackbar.Add("No se pudo obtener el GPS; visita iniciada sin ubicación", Severity.Warning);
             }
         }
@@ -469,7 +944,7 @@ else
         var options = new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true };
         var dialog = await DialogService.ShowAsync<PagoFormDialog>(
             "Gestionar Pago",
-            new DialogParameters { ["PrestamoId"] = visita.PrestamoId.Value },
+            new DialogParameters { ["PrestamoId"] = visita.PrestamoId.Value, ["AgendaId"] = visita.Id },
             options);
         var result = await dialog.Result;
 
@@ -525,16 +1000,19 @@ else
                 {
                     Snackbar.Add($"Visita completada: {actualizada.ClienteNombre}", Severity.Success);
                     ActualizarVisitaLocal(actualizada);
+                    _objetivoId = null;
+                    _mostrarLista = true;
+                    await RefrescarMapaAsync();
 
-                    var siguiente = SiguientePendiente(visita);
-                    if (siguiente is not null)
-                    {
-                        Snackbar.Add($"Siguiente visita: {siguiente.ClienteNombre}", Severity.Info);
-                        await ScrollToVisitaAsync(siguiente.Id);
-                    }
-                    else
+                    if (_visitasPendientes == 0)
                     {
                         Snackbar.Add("Todas las visitas están realizadas. Puedes finalizar la ruta.", Severity.Info);
+                    }
+                    else if (_sugerido is not null)
+                    {
+                        Snackbar.Add($"Siguiente sugerido: {_sugerido.ClienteNombre}", Severity.Info);
+                        if (await MostrarIrSugeridoAsync(_sugerido))
+                            await SeleccionarObjetivoAsync(_sugerido);
                     }
                 }
             }
@@ -561,18 +1039,6 @@ else
             _ruta.Visitas[idx] = actualizada;
     }
 
-    private AgendaGestionDto? SiguientePendiente(AgendaGestionDto actual)
-    {
-        var ordenadas = _visitasOrdenadas;
-        var idx = ordenadas.FindIndex(v => v.Id == actual.Id);
-        for (var i = idx + 1; i < ordenadas.Count; i++)
-        {
-            if (ordenadas[i].EstadoAgendaNombre == "Pendiente")
-                return ordenadas[i];
-        }
-        return null;
-    }
-
     private async Task ScrollToVisitaAsync(Guid agendaId)
     {
         try
@@ -582,6 +1048,191 @@ else
         catch
         {
         }
+    }
+
+    private async Task RefrescarMapaAsync()
+    {
+        if (_cargando || _visitasConUbicacion == 0)
+            return;
+        if (_ruta is not null && _ruta.EstadoRutaNombre == "EnCurso" && _mostrarLista)
+            return;
+
+        try
+        {
+            var gps = await ObtenerGpsAsync();
+
+            _dotNetRef?.Dispose();
+            _dotNetRef = DotNetObjectReference.Create(this);
+
+            var ok = await JSRuntime.InvokeAsync<bool>(
+                "window.gestorMap.init",
+                "mapa-recorrido",
+                _datosMapa,
+                gps.Latitud,
+                gps.Longitud,
+                _dotNetRef,
+                _objetivoId?.ToString());
+
+            if (ok)
+                _mapaListo = true;
+        }
+        catch
+        {
+        }
+    }
+
+    [JSInvokable]
+    public async Task OnMapaVisitaSeleccionada(Guid visitaId)
+    {
+        var visita = _visitasOrdenadas.FirstOrDefault(v => v.Id == visitaId);
+        if (visita is null || visita.EstadoAgendaNombre is "Realizada" or "Cancelada")
+            return;
+        await SeleccionarObjetivoAsync(visita);
+    }
+
+    private async Task SeleccionarObjetivoAsync(AgendaGestionDto visita)
+    {
+        _objetivoId = visita.Id;
+        await MarcarObjetivoEnMapaAsync();
+        if (visita.Latitud.HasValue && visita.Longitud.HasValue)
+            await CentrarMapaAsync(visita.Latitud.Value, visita.Longitud.Value);
+        StateHasChanged();
+    }
+
+    private async Task CancelarObjetivo()
+    {
+        _objetivoId = null;
+        await MarcarObjetivoEnMapaAsync();
+        StateHasChanged();
+    }
+
+    private async Task AlternarLista()
+    {
+        _mostrarLista = !_mostrarLista;
+        if (_mostrarLista)
+        {
+            if (_objetivo is not null)
+                await ScrollToVisitaAsync(_objetivo.Id);
+        }
+        else
+        {
+            _mapaListo = false;
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    private async Task MarcarObjetivoEnMapaAsync()
+    {
+        try
+        {
+            await JSRuntime.InvokeVoidAsync("window.gestorMap.marcarObjetivo", "mapa-recorrido", _objetivoId?.ToString(), _ultimaLat, _ultimaLng);
+        }
+        catch
+        {
+        }
+    }
+
+    private async Task CentrarMapaAsync(double lat, double lng)
+    {
+        try
+        {
+            await JSRuntime.InvokeVoidAsync("window.gestorMap.centrar", "mapa-recorrido", lat, lng);
+        }
+        catch
+        {
+        }
+    }
+
+    private Task VerObjetivoEnMapa()
+    {
+        var objetivo = _visitaEnCurso ?? _objetivo;
+        if (objetivo is null)
+            return Task.CompletedTask;
+        if (objetivo.Latitud.HasValue && objetivo.Longitud.HasValue)
+            return CentrarMapaAsync(objetivo.Latitud.Value, objetivo.Longitud.Value);
+        return Task.CompletedTask;
+    }
+
+    private Task NavegarAlObjetivo()
+    {
+        var objetivo = _visitaEnCurso ?? _objetivo;
+        if (objetivo is null)
+            return Task.CompletedTask;
+
+        return NavegarAVisita(objetivo);
+    }
+
+    private Task IniciarObjetivo()
+    {
+        return _objetivo is null ? Task.CompletedTask : IniciarVisita(_objetivo);
+    }
+
+    private Task CompletarVisitaEnCurso()
+    {
+        return _visitaEnCurso is null ? Task.CompletedTask : CompletarVisita(_visitaEnCurso);
+    }
+
+    private async Task AbrirAjustesGps()
+    {
+        try
+        {
+            await Gps.AbrirAjustesAsync();
+        }
+        catch
+        {
+            Snackbar.Add("No se pudo abrir los ajustes", Severity.Error);
+        }
+    }
+
+    private async Task VerificarConexionAsync()
+    {
+        try
+        {
+            _conectado = await Conexion.EstaConectadoAsync();
+        }
+        catch
+        {
+            _conectado = true;
+        }
+    }
+
+    private async Task<GpsEstado> ObtenerGpsAsync()
+    {
+        var gps = await Gps.ObtenerPosicionAsync();
+        if (gps.PosicionObtenida)
+        {
+            _ultimaLat = gps.Latitud;
+            _ultimaLng = gps.Longitud;
+        }
+        _gpsEstado = gps;
+        await InvokeAsync(StateHasChanged);
+        return gps;
+    }
+
+    private async Task<bool> MostrarIrSugeridoAsync(AgendaGestionDto sugerido)
+    {
+        var parameters = new DialogParameters
+        {
+            { "Title", "Siguiente sugerido" },
+            { "Message", $"¿Ir con {sugerido.ClienteNombre}?" },
+            { "YesText", "Sí, ir aquí" },
+            { "NoText", "No, elegir yo" }
+        };
+        var options = new DialogOptions { MaxWidth = MaxWidth.Small };
+        var dialog = await DialogService.ShowAsync<MudMessageBox>("Sugerencia", parameters, options);
+        var result = await dialog.Result;
+        return result is { Canceled: false } && result.Data is bool confirmado && confirmado;
+    }
+
+    private static double DistanciaKm(double lat1, double lng1, double lat2, double lng2)
+    {
+        const double r = 6371;
+        var dLat = (lat2 - lat1) * Math.PI / 180;
+        var dLng = (lng2 - lng1) * Math.PI / 180;
+        var a = Math.Sin(dLat / 2) * Math.Sin(dLat / 2) +
+                Math.Cos(lat1 * Math.PI / 180) * Math.Cos(lat2 * Math.PI / 180) *
+                Math.Sin(dLng / 2) * Math.Sin(dLng / 2);
+        return r * 2 * Math.Atan2(Math.Sqrt(a), Math.Sqrt(1 - a));
     }
 
     private async Task VerRecibo(AgendaGestionDto visita)
@@ -599,14 +1250,58 @@ else
             options);
     }
 
-    private async Task<GeolocationCoordinates?> ObtenerUbicacionActual()
+    private async Task NavegarAVisita(AgendaGestionDto visita)
+    {
+        if (!_conectado)
+        {
+            Snackbar.Add("Sin conexión: guíate con el mapa para llegar al cliente.", Severity.Warning);
+            await VerObjetivoEnMapa();
+            return;
+        }
+
+        var opcion = await ElegirOpcionNavegacionAsync(visita.ClienteNombre);
+        if (opcion is null)
+            return;
+
+        try
+        {
+            await Navegacion.NavegarAsync(opcion.Value, visita.Latitud, visita.Longitud, DireccionVisita(visita), visita.ClienteNombre);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"No se pudo abrir el navegador: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private async Task<OpcionNavegacion?> ElegirOpcionNavegacionAsync(string nombreDestino)
     {
         try
         {
-            return await JSRuntime.InvokeAsync<GeolocationCoordinates>("window.appInterop.getCurrentPosition");
+            var opciones = await Navegacion.ObtenerOpcionesAsync();
+            if (opciones.Count == 1)
+                return opciones[0];
+
+            if (opciones.Count == 0)
+            {
+                Snackbar.Add("No hay aplicación de mapas instalada.", Severity.Warning);
+                return null;
+            }
+
+            var parameters = new DialogParameters
+            {
+                { "Opciones", opciones },
+                { "NombreDestino", nombreDestino }
+            };
+            var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true };
+            var dialog = await DialogService.ShowAsync<SeleccionarNavegacionDialog>("Navegar", parameters, options);
+            var result = await dialog.Result;
+            if (result is null || result.Canceled || result.Data is not OpcionNavegacion elegida)
+                return null;
+            return elegida;
         }
-        catch
+        catch (Exception ex)
         {
+            Snackbar.Add($"No se pudo consultar las apps de navegación: {ex.Message}", Severity.Error);
             return null;
         }
     }
@@ -773,9 +1468,13 @@ else
         _ => "var(--mud-palette-lines-default)",
     };
 
-    private class GeolocationCoordinates
+    private class VisitaMapaDto
     {
-        public double Lat { get; set; }
-        public double Lng { get; set; }
+        public string? id { get; set; }
+        public double lat { get; set; }
+        public double lng { get; set; }
+        public string? nombre { get; set; }
+        public string? direccion { get; set; }
+        public string? estado { get; set; }
     }
 }

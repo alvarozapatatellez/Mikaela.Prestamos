@@ -36,7 +36,7 @@ else
 {
     <div class="gestor-dash">
         <div class="mb-4">
-            <MudText Typo="Typo.h4">Hola, @(_data.NombreGestor ?? "Gestor")</MudText>
+            <MudText Typo="Typo.subtitle1" Style="word-break: break-word;">Hola, @(_data.NombreGestor ?? "Gestor")</MudText>
             <MudText Typo="Typo.body2" Class="text-medium-emphasis">
                 @DateTime.Now.ToString("dddd, dd MMMM yyyy", new System.Globalization.CultureInfo("es"))
             </MudText>
@@ -46,11 +46,11 @@ else
         {
             <MudPaper Elevation="3" Class="pa-4 mb-4 ruta-activa">
                 <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
-                    <MudStack Spacing="1">
-                        <MudText Typo="Typo.body2" Class="text-medium-emphasis">Ruta en curso</MudText>
-                        <MudText Typo="Typo.h6">@(_data.RutaActivaNombre ?? "Mi ruta")</MudText>
+                    <MudStack Spacing="0">
+                        <MudText Typo="Typo.caption" Class="text-medium-emphasis">Ruta en curso</MudText>
+                        <MudText Typo="Typo.subtitle2" Style="word-break: break-word;">@(_data.RutaActivaNombre ?? "Mi ruta")</MudText>
                     </MudStack>
-                    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.PlayArrow"
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" StartIcon="@Icons.Material.Filled.PlayArrow"
                                OnClick="ContinuarRuta">
                         Continuar
                     </MudButton>
@@ -61,11 +61,11 @@ else
         {
             <MudPaper Elevation="1" Class="pa-4 mb-4">
                 <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
-                    <MudStack Spacing="1">
-                        <MudText Typo="Typo.body2" Class="text-medium-emphasis">Ruta de hoy</MudText>
-                        <MudText Typo="Typo.h6">@(_data.TotalVisitasHoy > 0 ? "Por iniciar" : "Sin ruta asignada")</MudText>
+                    <MudStack Spacing="0">
+                        <MudText Typo="Typo.caption" Class="text-medium-emphasis">Ruta de hoy</MudText>
+                        <MudText Typo="Typo.subtitle2" Style="word-break: break-word;">@(_data.TotalVisitasHoy > 0 ? "Por iniciar" : "Sin ruta asignada")</MudText>
                     </MudStack>
-                    <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Route"
+                    <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small" StartIcon="@Icons.Material.Filled.Route"
                                OnClick="IrMisRutas">
                         Mis rutas
                     </MudButton>
@@ -131,6 +131,16 @@ else
 <style>
     .gestor-dash .mud-icon-root {
         font-size: 1.5rem;
+    }
+    .gestor-accion {
+        height: 60px;
+        white-space: normal;
+        line-height: 1.2;
+        padding: 4px 8px;
+    }
+    .gestor-accion .mud-button-label {
+        justify-content: center;
+        text-align: center;
     }
     .ruta-activa {
         border-left: 4px solid var(--mud-palette-primary);

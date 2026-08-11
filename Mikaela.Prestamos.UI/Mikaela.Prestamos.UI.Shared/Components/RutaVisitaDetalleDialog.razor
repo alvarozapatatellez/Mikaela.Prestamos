@@ -170,7 +170,7 @@
         var options = new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true };
         var dialog = await DialogService.ShowAsync<PagoFormDialog>(
             "Gestionar Pago",
-            new DialogParameters { ["PrestamoId"] = visita.PrestamoId.Value },
+            new DialogParameters { ["PrestamoId"] = visita.PrestamoId.Value, ["AgendaId"] = visita.Id },
             options);
         var result = await dialog.Result;
         if (result is { Canceled: false } && result.Data is CreatePagoRequest request)

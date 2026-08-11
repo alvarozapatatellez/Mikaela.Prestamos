@@ -16,7 +16,7 @@
 | 9.2 | Visitas offline (inicio/fin con GPS, geocerca local, firma/foto) | 🚧 Implementación inicial; las páginas `/mis-rutas` y `/rutas/{id}/ejecutar` ya usan el decorador offline. Pantalla `/rutas` ahora renderiza tarjetas en móvil y filtra solo las rutas del gestor cuando no tiene `Rutas.Manage`. |
 | 9.3 | Sync pull/push (rutas del día, visitas, pagos) | 🚧 Pull de rutas + push de visitas/pagos/rutas implementado |
 | 9.4 | Captura de clientes offline | 🔜 Pendiente |
-| 9.5 | Recorrido optimizado | 🔜 Pendiente |
+| 9.5 | Recorrido optimizado | 🚧 Modo "recorrido tipo Waze" implementado (lista-primero con "Ver mapa" a pantalla completa, tarjeta del pin seleccionado con botón "Navegar" al punto exacto, GPS nativo con permiso/validación, chooser Waze/Google Maps cuando hay conexión, línea de guía interna, sugerido por cercanía y fallback con el mapa interno sin internet); falta el mapa offline |
 | 9.6 | Dashboard del gestor | 🔜 Pendiente |
 | 9.7 | Impresión Bluetooth | 🔜 Pendiente |
 | 9.8 | Validación móvil | 🔜 Pendiente |
@@ -45,7 +45,7 @@ La meta es que el gestor no dependa de la red móvil para cobrar, visitar client
 | 9.2 | **Visitas offline** | Inicio/fin de visita con GPS, geocerca (Haversine), duración, resultado, firma/foto. |
 | 9.3 | **Sincronización pull/push** | Descargar rutas/visitas/clientes del día; subir visitas completadas, pagos y nuevos clientes. |
 | 9.4 | **Captura de clientes offline** | Formulario básico de solicitud/cliente + fotos de documento/local; sync posterior. |
-| 9.5 | **Recorrido optimizado** | Orden de visitas del día, mapa offline/cacheado, navegación a cliente. |
+| 9.5 | **Recorrido optimizado** | Mapa del recorrido con visitas ordenadas y numeradas, siguiente visita pendiente, navegación a Waze/Google Maps; mapa offline/cacheado pendiente. |
 | 9.6 | **Dashboard del gestor** | Tarjetas: visitas pendientes/realizadas, cobro del día, clientes nuevos, estado de sync. |
 | 9.7 | **Impresión de recibos Bluetooth** | Impresión térmica de recibos de pago en impresoras portátiles Bluetooth (esc-pos). |
 | 9.8 | **Rendering móvil** | Validar que Cobranza, Rutas y las nuevas pantallas se vean bien en tablet/teléfono. |
@@ -238,9 +238,15 @@ SyncQueueItem
 - [ ] Guardar en `ClienteProspectoLocal`; push como borrador de cliente/solicitud.
 
 ### 9.5 Recorrido optimizado
-- [ ] Ordenar visitas por vecino más cercano (mismo algoritmo del generador de rutas).
-- [ ] Mapa cacheado: usar mapa nativo de MAUI o Leaflet offline con tiles cacheados.
-- [ ] Botón "Navegar a cliente" abre app de mapas externa con lat/long.
+- [x] **Modo "recorrido tipo Waze"** en `EjecutarRuta.razor`: la vista principal es la **lista de visitas** con botón **"Ver mapa"**; al pulsarlo el mapa Leaflet se abre a **pantalla completa** (overlay con botón para volver a la lista, encima del app bar y la barra inferior del gestor). Pines numerados por el orden de la ruta, polyline, leyenda de estados y posición GPS del gestor (`wwwroot/app.js` → `window.gestorMap`).
+- [x] **Tarjeta del pin seleccionado**: al **tocar un marcador** aparece una tarjeta sobre el mapa con el nombre, dirección, distancia desde tu posición y el botón **"Navegar a este cliente"** (abre Waze/Google Maps a ese punto exacto), además de "Llegué — Iniciar visita". Con una visita en curso muestra "Completar visita". Sin selección muestra el **sugerido por cercanía**.
+- [x] **Línea de guía interna**: al seleccionar un objetivo se dibuja una línea punteada desde tu posición GPS hasta el pin (útil sin internet).
+- [x] **GPS nativo validado** (`IGpsService`/`MauiGpsService`): al iniciar ruta se solicita el permiso de ubicación y se verifica que el GPS esté activo; si falta permiso o está apagado, avisa y ofrece abrir ajustes.
+- [x] **Navegación externa** con chooser de app: `MauiNavegacionService` detecta **Waze** (`waze://?ll=..&navigate=yes`) y **Google Maps** (`google.navigation:q=..`); si hay más de una se pregunta en `SeleccionarNavegacionDialog`, con fallback a Google Maps web. `WebNavegacionService` abre Google Maps en otra pestaña.
+- [x] **Orden libre con sugerido**: el gestor elige qué cliente visitar; al completar, se sugiere el pendiente **más cercano a su posición** (Haversine) con opción de ir.
+- [x] **Offline**: sin conexión se oculta el botón externo y se guía con el mapa interno (marcadores + línea de guía hacia el objetivo); iniciar/completar la visita sigue funcionando offline-first.
+- [x] **Pago del gestor sin `Prestamos.Read`**: "Gestionar Pago" en la ruta ya no llama a `GET /api/prestamos/{id}` (403 para gestores). Nuevo endpoint con alcance `GET /api/rutasvisita/visitas/{agendaId}/prestamo` (política `Rutas.Read`) que valida que la visita pertenezca al gestor autenticado (o a un subordinado de su supervisor / `Rutas.ReadAll`) y devuelve el mismo `PrestamoDetalleDto`. `PagoFormDialog` recibe `AgendaId` (desde `EjecutarRuta` y `RutaVisitaDetalleDialog`) y carga el préstamo por ese canal; el path por `PrestamoId` se mantiene para administradores (p. ej. `Pagos.razor`). Sin conexión, la consulta del préstamo avisa que requiere conexión.
+- [ ] Mapa offline: tiles cacheados para usar sin conexión (pendiente).
 
 ### 9.6 Dashboard del gestor
 - [ ] Pantalla `/dashboard-gestor` con tarjetas:
@@ -305,5 +311,5 @@ SyncQueueItem
 8. ✅ Crear cola de sync para visitas completadas, pagos y cambios de ruta.
 9. 🚧 **Validar flujo E2E** en dispositivo Android: sync matutina, ejecutar ruta offline, recuperar conexión y subir cambios.
 10. 🚧 Implementar captura de clientes offline (Fase 9.4).
-11. 🚧 Implementar recorrido optimizado y dashboard del gestor (Fases 9.5-9.6).
+11. 🚧 Implementar recorrido optimizado y dashboard del gestor (Fases 9.5-9.6). **9.5 parcial ✅**: modo "recorrido tipo Waze" (mapa + siguiente visita + navegación Waze/Google Maps).
 12. 🚧 Integrar impresión de recibos vía Bluetooth (Fase 9.7).

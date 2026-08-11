@@ -17,6 +17,7 @@ namespace Mikaela.Prestamos.UI.Data
         public DbSet<ClienteProspectoLocal> ClientesProspecto { get; set; }
         public DbSet<ActividadGestorLocal> ActividadesGestor { get; set; }
         public DbSet<SolicitudCreditoLocal> SolicitudesCreditoLocal { get; set; }
+        public DbSet<CierreDiarioLocal> CierresDiarios { get; set; }
         public DbSet<SyncQueueItem> SyncQueue { get; set; }
 
         private readonly string _dbPath;
@@ -125,6 +126,14 @@ namespace Mikaela.Prestamos.UI.Data
                 entity.HasIndex(e => e.ServerSolicitudId);
                 entity.HasIndex(e => e.GestorId);
                 entity.HasIndex(e => e.Estado);
+                entity.HasIndex(e => e.IsSynced);
+            });
+
+            modelBuilder.Entity<CierreDiarioLocal>(entity =>
+            {
+                entity.ToTable("CierresDiarios");
+                entity.HasIndex(e => e.ServerCierreId);
+                entity.HasIndex(e => new { e.GestorId, e.FechaCierre });
                 entity.HasIndex(e => e.IsSynced);
             });
 
