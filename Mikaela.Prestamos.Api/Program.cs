@@ -239,7 +239,7 @@ using (var scope = app.Services.CreateScope())
     var environment = (Environment.GetEnvironmentVariable("ENVIRONMENT") ?? Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT"))?.ToLowerInvariant();
     var dbRecreation = Environment.GetEnvironmentVariable("DB_RECREATION")?.ToLowerInvariant();
 
-    if ((environment == "development" || environment == "qa") && dbRecreation == "true")
+    if ((environment == "development" || environment == "qa" || environment == "staging") && dbRecreation == "true")
     {
         db.Database.EnsureDeleted();
     }
@@ -247,13 +247,13 @@ using (var scope = app.Services.CreateScope())
     db.Database.EnsureCreated();
 
     var runSeed = Environment.GetEnvironmentVariable("RUN_SEED")?.ToLowerInvariant();
-    var shouldSeed = runSeed == "true" || (environment == "development" && runSeed != "false");
+    var shouldSeed = runSeed == "true" || ((environment == "development" || environment == "staging") && runSeed != "false");
     if (shouldSeed)
     {
         DbInitializer.Initialize(db);
 
         // Datos demo del tenant "Prestamos Mikaela" (solo desarrollo).
-        if (environment == "development")
+        if (environment == "development" || environment == "staging")
         {
             DemoDataSeeder.Seed(db);
         }
