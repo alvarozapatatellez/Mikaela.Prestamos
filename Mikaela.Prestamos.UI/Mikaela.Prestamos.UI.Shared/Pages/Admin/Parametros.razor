@@ -32,7 +32,7 @@
                         <MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="ReloadGrid" />
                     </MudTooltip>
                 </MudStack>
-                <AuthorizeView Policy="Parametros.Manage">
+                <AuthorizeView Policy="Parametros.Create">
                     <MudButton Variant="Variant.Filled" Color="Color.Primary"
                                StartIcon="@Icons.Material.Filled.Add"
                                OnClick="OpenCreateDialog">
@@ -79,7 +79,7 @@
                     <MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center">
                         @if (!context.Item.EsSistema)
                         {
-                            <AuthorizeView Policy="Parametros.Manage" Context="auth">
+                            <AuthorizeView Policy="Parametros.Update" Context="auth">
                                 <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" Color="Color.Primary" OnClick="() => OpenEditDialog(context.Item)" Title="Editar" />
                             </AuthorizeView>
                         }

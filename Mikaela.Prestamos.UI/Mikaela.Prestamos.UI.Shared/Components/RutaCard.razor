@@ -1,20 +1,23 @@
 @namespace Mikaela.Prestamos.UI.Shared.Components
 
 <MudPaper Elevation="2" Class="pa-4 mb-3">
-    <MudStack Row="true" AlignItems="AlignItems.Start" Justify="Justify.SpaceBetween">
-        <MudStack Spacing="0">
-            <MudText Typo="Typo.h6">@Ruta.Nombre</MudText>
-            <MudText Typo="Typo.body2" Class="text-medium-emphasis">
-                @Ruta.Fecha.ToString("dd/MM/yyyy") · @Ruta.GestorNombre
-            </MudText>
-        </MudStack>
-        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
-            @if (Ruta.EsRutaCobroAutomatica)
-            {
-                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Tertiary">Automática</MudChip>
-            }
-            <MudChip T="string" Size="Size.Small" Color="@EstadoColor(Ruta.EstadoRutaNombre)">@Ruta.EstadoRutaNombre</MudChip>
-        </MudStack>
+    <MudStack Spacing="1">
+        <MudText Typo="Typo.h6" Style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" Title="@Ruta.Nombre">
+            @Ruta.Nombre
+        </MudText>
+
+        <MudText Typo="Typo.body2" Class="text-medium-emphasis">
+            <MudIcon Icon="@Icons.Material.Filled.Event" Size="Size.Small" Class="mr-1" />
+            @Ruta.Fecha.ToString("dd/MM/yyyy") · @Ruta.GestorNombre
+        </MudText>
+    </MudStack>
+
+    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1" Class="mt-3">
+        @if (Ruta.EsRutaCobroAutomatica)
+        {
+            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Tertiary">Automática</MudChip>
+        }
+        <MudChip T="string" Size="Size.Small" Color="@EstadoColor(Ruta.EstadoRutaNombre)">@Ruta.EstadoRutaNombre</MudChip>
     </MudStack>
 
     <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mt-3">

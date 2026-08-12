@@ -115,6 +115,14 @@ namespace Mikaela.Prestamos.UI.Shared.Models.DTOs
         public double? Longitud { get; set; }
     }
 
+    public class GeorreferenciaVisitaRequest
+    {
+        public DateTime? FechaInicio { get; set; }
+        public string? Notas { get; set; }
+        public double? Latitud { get; set; }
+        public double? Longitud { get; set; }
+    }
+
     public class SolicitudCreditoVisitaRequest
     {
         public DateTime? FechaInicio { get; set; }

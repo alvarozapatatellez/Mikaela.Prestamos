@@ -126,7 +126,7 @@
 
     private async Task ShowPagoDialog(Guid prestamoId)
     {
-        var options = new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true, CloseButton = true, CloseOnEscapeKey = true };
+        var options = new DialogOptions { FullScreen = true, CloseButton = true, CloseOnEscapeKey = true };
         var dialog = await DialogService.ShowAsync<PagoFormDialog>(
             "Gestionar Pago",
             new DialogParameters { ["PrestamoId"] = prestamoId },

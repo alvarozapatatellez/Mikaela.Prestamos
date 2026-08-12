@@ -1,0 +1,218 @@
+@using Mikaela.Prestamos.UI.Shared.Models.DTOs
+@implements IDisposable
+@inject IGpsService Gps
+@inject IJSRuntime JSRuntime
+
+<MudDialog>
+    <TitleContent>
+        <MudText Typo="Typo.h5">Georreferencia de la visita</MudText>
+    </TitleContent>
+    <DialogContent>
+        <MudForm @ref="_form" @bind-IsValid="_formValid">
+            <MudStack Spacing="3">
+                <MudPaper Elevation="0" Class="pa-3 mud-theme-primary" Style="border-radius:8px;">
+                    <MudText Typo="Typo.body2">
+                        <strong>Cliente:</strong> @Visita.ClienteNombre
+                    </MudText>
+                    @if (Visita.DireccionCliente is not null)
+                    {
+                        <MudText Typo="Typo.body2" Class="text-medium-emphasis">
+                            <strong>Dirección:</strong> @Visita.DireccionCliente
+                        </MudText>
+                    }
+                    @if (FechaInicio.HasValue)
+                    {
+                        <MudText Typo="Typo.body2" Class="text-medium-emphasis">
+                            <strong>Inicio de la actividad:</strong> @FechaInicio.Value.ToLocalTime().ToString("HH:mm")
+                        </MudText>
+                    }
+                    <MudText Typo="Typo.body2" Class="text-medium-emphasis">
+                        Se registrará la actividad <strong>Georreferencia</strong> y se actualizará la ubicación del cliente con el punto que marques.
+                    </MudText>
+                </MudPaper>
+
+                <MudText Typo="Typo.body2" Class="text-medium-emphasis mb-n2">
+                    Ubicación GPS: @_gpsStatus
+                </MudText>
+
+                <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center">
+                    <MudNumericField @bind-Value="_latitud"
+                                     Label="Latitud"
+                                     Variant="Variant.Outlined"
+                                     Placeholder="-12.1234"
+                                     Style="flex:1;" />
+                    <MudNumericField @bind-Value="_longitud"
+                                     Label="Longitud"
+                                     Variant="Variant.Outlined"
+                                     Placeholder="-77.1234"
+                                     Style="flex:1;" />
+                    <MudTooltip Text="Usar la ubicación actual del dispositivo">
+                        <MudIconButton Icon="@Icons.Material.Filled.MyLocation" Color="Color.Primary" OnClick="ObtenerUbicacionActual" Title="Usar mi ubicación actual" />
+                    </MudTooltip>
+                </MudStack>
+
+                <MudStack Row="true" Spacing="1" AlignItems="AlignItems.Center">
+                    <MudText Typo="Typo.body2" Class="flex-grow-1">
+                        <MudIcon Icon="@Icons.Material.Filled.LocationOn" Size="Size.Small" />
+                        Marca el pin en el mapa para ajustar la ubicación exacta.
+                    </MudText>
+                    <MudButton Variant="Variant.Text" Color="Color.Primary" Size="Size.Small" StartIcon="@Icons.Material.Filled.Layers" OnClick="CentrarEnUbicacion">Centrar</MudButton>
+                </MudStack>
+
+                <div id="@_mapaId" class="geo-dialog-mapa" style="height: 260px; width: 100%; border-radius: 8px; overflow: hidden; border: 1px solid var(--mud-palette-lines-default);"></div>
+
+                <MudTextField @bind-Value="_notas"
+                              Label="Notas de la georreferencia"
+                              Variant="Variant.Outlined"
+                              Lines="2" />
+            </MudStack>
+        </MudForm>
+    </DialogContent>
+    <DialogActions>
+        <MudButton Variant="Variant.Text" Color="Color.Default" OnClick="Cancel">Cancelar</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(!_formValid)" OnClick="Save">Guardar georreferencia</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    private MudForm? _form;
+    private bool _formValid;
+    private readonly string _mapaId = $"georef-{Guid.NewGuid():N}";
+    private double? _latitud;
+    private double? _longitud;
+    private string? _notas;
+    private string _gpsStatus = "se captura automáticamente al abrir esta ventana. Puedes ajustarlo en el mapa.";
+
+    [Parameter] public AgendaGestionDto Visita { get; set; } = null!;
+    [Parameter] public DateTime? FechaInicio { get; set; }
+
+    private DotNetObjectReference<GeorreferenciaDialog>? _dotNetRef;
+
+    public void Dispose()
+    {
+        _dotNetRef?.Dispose();
+        _dotNetRef = null;
+        try
+        {
+            _ = JSRuntime.InvokeVoidAsync("window.geoMap.dispose", _mapaId);
+        }
+        catch
+        {
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await ObtenerUbicacionActual();
+            await InicializarMapaAsync();
+        }
+    }
+
+    private async Task InicializarMapaAsync()
+    {
+        try
+        {
+            _dotNetRef?.Dispose();
+            _dotNetRef = DotNetObjectReference.Create(this);
+            var ok = await JSRuntime.InvokeAsync<bool>(
+                "window.geoMap.init",
+                _mapaId,
+                _latitud,
+                _longitud,
+                _dotNetRef);
+            if (ok)
+                StateHasChanged();
+        }
+        catch
+        {
+        }
+    }
+
+    private async Task ObtenerUbicacionActual()
+    {
+        try
+        {
+            var estado = await Gps.ObtenerPosicionAsync();
+            if (estado.PosicionObtenida && estado.Latitud.HasValue && estado.Longitud.HasValue)
+            {
+                _latitud = estado.Latitud;
+                _longitud = estado.Longitud;
+                _gpsStatus = $"capturada automáticamente ({estado.Latitud.Value.ToString("0.00000")}, {estado.Longitud.Value.ToString("0.00000")}). Puedes ajustarla en el mapa.";
+                await MoverMarcadorAsync(estado.Latitud.Value, estado.Longitud.Value);
+            }
+            else
+            {
+                _gpsStatus = EstadoGpsMensaje(estado);
+            }
+        }
+        catch
+        {
+            _gpsStatus = "no se pudo obtener automáticamente. Usa el mapa para marcar el punto.";
+        }
+        finally
+        {
+            StateHasChanged();
+        }
+    }
+
+    private async Task MoverMarcadorAsync(double lat, double lng)
+    {
+        if (!_latitud.HasValue || !_longitud.HasValue) return;
+        try
+        {
+            await JSRuntime.InvokeVoidAsync("window.geoMap.setPosition", _mapaId, lat, lng);
+        }
+        catch
+        {
+        }
+    }
+
+    private async Task CentrarEnUbicacion()
+    {
+        if (_latitud.HasValue && _longitud.HasValue)
+            await MoverMarcadorAsync(_latitud.Value, _longitud.Value);
+    }
+
+    [JSInvokable]
+    public void OnPuntoCambiado(double lat, double lng)
+    {
+        _latitud = lat;
+        _longitud = lng;
+        _gpsStatus = $"punto ajustado en el mapa ({lat.ToString("0.00000")}, {lng.ToString("0.00000")}).";
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    private static string EstadoGpsMensaje(GpsEstado estado)
+    {
+        if (estado.Permiso is GpsPermisoEstado.Denegado or GpsPermisoEstado.Restringido)
+            return "permiso de ubicación denegado. Otorga el permiso o usa el mapa para marcar el punto.";
+        if (!estado.ServiciosHabilitados)
+            return "el GPS del dispositivo está apagado. Actívalo para capturar automáticamente o usa el mapa para marcar el punto.";
+        return "no se pudo obtener la posición. Usa el mapa para marcar el punto.";
+    }
+
+    private void Save()
+    {
+        if (!_latitud.HasValue || !_longitud.HasValue)
+        {
+            _gpsStatus = "marca un punto en el mapa o captúralos antes de guardar.";
+            StateHasChanged();
+            return;
+        }
+
+        var request = new GeorreferenciaVisitaRequest
+        {
+            FechaInicio = FechaInicio,
+            Latitud = _latitud,
+            Longitud = _longitud,
+            Notas = _notas,
+        };
+        MudDialog.Close(DialogResult.Ok(request));
+    }
+
+    private void Cancel() => MudDialog.Cancel();
+}

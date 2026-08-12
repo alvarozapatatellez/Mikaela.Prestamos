@@ -124,6 +124,17 @@ namespace Mikaela.Prestamos.Core.Application.DTOs
     }
 
     /// <summary>
+    /// Registra la georreferencia (actualización de la ubicación del cliente) desde una visita.
+    /// </summary>
+    public class GeorreferenciaVisitaRequest
+    {
+        public DateTime? FechaInicio { get; set; }
+        public string? Notas { get; set; }
+        public double? Latitud { get; set; }
+        public double? Longitud { get; set; }
+    }
+
+    /// <summary>
     /// Crea una solicitud de crédito (Borrador) desde una visita de ruta.
     /// </summary>
     public class SolicitudCreditoVisitaRequest

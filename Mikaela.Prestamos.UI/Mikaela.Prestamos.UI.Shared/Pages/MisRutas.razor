@@ -9,11 +9,11 @@
 
 <PageTitle>Mis Rutas</PageTitle>
 
-<MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="mb-4">
-    <MudText Typo="Typo.h5">Mis Rutas</MudText>
-    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+<MudStack Spacing="1" Class="mb-4">
+    <MudText Typo="Typo.h6">Mis Rutas</MudText>
+    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
         <MudTooltip Text="Actualizar">
-            <MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="LoadData" />
+            <MudIconButton Icon="@Icons.Material.Filled.Refresh" Size="Size.Small" OnClick="LoadData" />
         </MudTooltip>
         <MudLink Href="/rutas" Typo="Typo.body2">Ver todas las rutas</MudLink>
     </MudStack>

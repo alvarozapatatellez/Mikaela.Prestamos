@@ -2,7 +2,6 @@ using Mikaela.Prestamos.Core.Application.DTOs;
 using Mikaela.Prestamos.Core.Domain.Entities;
 using Mikaela.Prestamos.Core.Infrastructure.Interfaces;
 using Mikaela.Prestamos.Core.Infrastructure.Repository;
-
 namespace Mikaela.Prestamos.Core.Application.Services
 {
     public class VisitaPagoService : IVisitaPagoService
@@ -31,7 +30,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
             if (agenda.EstadoAgenda.Nombre != "EnCurso")
                 throw new InvalidOperationException("Solo se puede registrar pagos en visitas que estén en curso");
 
-            var prestamoId = agenda.GestionCobranza?.PrestamoId;
+            var prestamoId = agenda.GestionCobranza?.PrestamoId ?? agenda.GestionCliente?.PrestamoId;
             if (prestamoId is null)
                 throw new InvalidOperationException("La visita no tiene un préstamo asociado");
             if (prestamoId.Value != request.PrestamoId)
@@ -47,6 +46,26 @@ namespace Mikaela.Prestamos.Core.Application.Services
             await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             return resultado;
+        }
+
+        public async Task<ReciboPagoResultDto> GenerarReciboDeVisitaAsync(Guid agendaId, Guid pagoId, CancellationToken cancellationToken = default)
+        {
+            var ruta = await _rutaRepo.GetByAgendaIdAsync(agendaId, cancellationToken)
+                ?? throw new InvalidOperationException("Visita no encontrada en ninguna ruta");
+
+            var agenda = ruta.Visitas.First(v => v.Id == agendaId);
+
+            var prestamoId = agenda.GestionCobranza?.PrestamoId ?? agenda.GestionCliente?.PrestamoId;
+            if (prestamoId is null)
+                throw new InvalidOperationException("La visita no tiene un préstamo asociado");
+
+            var pago = await _pagoService.GetByIdAsync(pagoId, cancellationToken);
+            if (pago is null)
+                throw new InvalidOperationException("Pago no encontrado");
+            if (pago.PrestamoId != prestamoId.Value)
+                throw new InvalidOperationException("El pago no corresponde a esta visita");
+
+            return await _pagoService.GenerarReciboHtmlAsync(pagoId, cancellationToken);
         }
     }
 }

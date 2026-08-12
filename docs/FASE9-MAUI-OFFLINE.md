@@ -13,7 +13,7 @@
 | # | Tema | Estado |
 |---|------|--------|
 | 9.1 | Arquitectura offline (SQLite, entidades, cola de sync, servicios base, background sync) | ✅ Base implementada |
-| 9.2 | Visitas offline (inicio/fin con GPS, geocerca local, firma/foto) | 🚧 Implementación inicial; las páginas `/mis-rutas` y `/rutas/{id}/ejecutar` ya usan el decorador offline. Pantalla `/rutas` ahora renderiza tarjetas en móvil y filtra solo las rutas del gestor cuando no tiene `Rutas.Manage`. |
+| 9.2 | Visitas offline (inicio/fin con GPS, geocerca local, firma/foto) | 🚧 Implementación inicial; las páginas `/mis-rutas` y `/rutas/{id}/ejecutar` ya usan el decorador offline. Pantalla `/rutas` ahora renderiza tarjetas en móvil y filtra solo las rutas del gestor cuando no tiene `Rutas.Manage`. Actividades de visita congruentes con el propósito (Desembolso solo en `PendienteDesembolso`, sin "Registrar pago" para visitas de desembolso, Verificación de Garantía y Georreferencia siempre); diálogos dedicados `GeorreferenciaDialog` (GPS nativo + mapa Leaflet con pin ajustable, `POST .../georreferencia` actualiza la ubicación del cliente) y `VerificacionGarantiaDialog`; GPS nativo (`IGpsService`) en todos los diálogos de actividad. |
 | 9.3 | Sync pull/push (rutas del día, visitas, pagos) | 🚧 Pull de rutas + push de visitas/pagos/rutas implementado |
 | 9.4 | Captura de clientes offline | 🔜 Pendiente |
 | 9.5 | Recorrido optimizado | 🚧 Modo "recorrido tipo Waze" implementado (lista-primero con "Ver mapa" a pantalla completa, tarjeta del pin seleccionado con botón "Navegar" al punto exacto, GPS nativo con permiso/validación, chooser Waze/Google Maps cuando hay conexión, línea de guía interna, sugerido por cercanía y fallback con el mapa interno sin internet); falta el mapa offline |

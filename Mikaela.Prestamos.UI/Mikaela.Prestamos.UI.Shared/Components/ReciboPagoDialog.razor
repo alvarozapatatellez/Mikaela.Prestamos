@@ -1,6 +1,7 @@
 @using Mikaela.Prestamos.UI.Shared.Models.DTOs
 @using Mikaela.Prestamos.UI.Shared.Services
 @inject IPagoService PagoService
+@inject IRutaVisitaService RutaService
 @inject IJSRuntime JS
 
 <MudDialog>
@@ -47,6 +48,7 @@
 @code {
     [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
     [Parameter] public Guid PagoId { get; set; }
+    [Parameter] public Guid? AgendaId { get; set; }
 
     private readonly string _iframeId = $"recibo-iframe-{Guid.NewGuid():N}";
     private readonly DialogOptions _dialogOptions = new() { MaxWidth = MaxWidth.Medium, FullWidth = true };
@@ -58,7 +60,10 @@
     {
         try
         {
-            _recibo = await PagoService.GetReciboHtmlAsync(PagoId);
+            if (AgendaId.HasValue)
+                _recibo = await RutaService.GetReciboDeVisitaAsync(AgendaId.Value, PagoId);
+            else
+                _recibo = await PagoService.GetReciboHtmlAsync(PagoId);
         }
         catch (InvalidOperationException ex)
         {
