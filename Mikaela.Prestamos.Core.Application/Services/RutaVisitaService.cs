@@ -393,6 +393,46 @@ namespace Mikaela.Prestamos.Core.Application.Services
             return MapToAgendaDto(agenda);
         }
 
+        public async Task<AgendaGestionDto> RegistrarGeorreferenciaAsync(Guid agendaId, GeorreferenciaVisitaRequest request, string userId, CancellationToken cancellationToken = default)
+        {
+            var ruta = await FindRutaByAgendaIdAsync(agendaId, cancellationToken);
+            var agenda = ruta.Visitas.First(v => v.Id == agendaId);
+            ValidarVisitaEnCurso(agenda);
+
+            var tipoGeorreferencia = await _catalogoLookup.GetByNameAsync<TipoGestion>("Georreferencia", cancellationToken);
+
+            var cliente = agenda.GestionCobranza?.Prestamo?.Cliente ?? agenda.GestionCliente?.Cliente;
+            if (cliente is null)
+                throw new InvalidOperationException("La visita no tiene un cliente asociado para actualizar su ubicación");
+
+            if (request.Latitud.HasValue && request.Longitud.HasValue)
+                cliente.Ubicacion = request.Latitud.ToPoint(request.Longitud);
+
+            var tenantId = _tenantContext.TenantId ?? throw new InvalidOperationException("TenantId no disponible");
+            var fecha = DateTime.UtcNow;
+
+            var registro = new RegistroGestion
+            {
+                TenantId = tenantId,
+                GestionCobranzaId = agenda.GestionCobranzaId,
+                GestionClienteId = agenda.GestionClienteId,
+                AgendaGestionId = agenda.Id,
+                TipoGestionId = tipoGeorreferencia.Id,
+                FechaGestion = fecha,
+                FechaInicio = request.FechaInicio,
+                Resultado = "Actualizada",
+                Notas = request.Notas,
+                Ubicacion = request.Latitud.ToPoint(request.Longitud),
+                PagoId = agenda.PagoId,
+                CreatedBy = userId,
+            };
+
+            await _registroRepo.AddAsync(registro, cancellationToken);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+            return MapToAgendaDto(agenda);
+        }
+
         public async Task<AgendaGestionDto> MaterializarDesembolsoAsync(Guid agendaId, DesembolsoVisitaRequest request, string userId, CancellationToken cancellationToken = default)
         {
             var ruta = await FindRutaByAgendaIdAsync(agendaId, cancellationToken);

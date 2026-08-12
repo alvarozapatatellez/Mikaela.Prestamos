@@ -17,7 +17,7 @@ namespace Mikaela.Prestamos.UI.Services
         public async Task<T?> GetAsync<T>(string endpoint)
         {
             var response = await _http.GetAsync($"api/{endpoint}");
-            response.EnsureSuccessStatusCode();
+            await EnsureSuccessOrThrowAsync(response);
             var wrapper = await response.Content.ReadFromJsonAsync<ApiResponse<T>>(_json);
             return wrapper is not null ? wrapper.Data : default;
         }
@@ -25,7 +25,7 @@ namespace Mikaela.Prestamos.UI.Services
         public async Task<List<T>> GetListAsync<T>(string endpoint)
         {
             var response = await _http.GetAsync($"api/{endpoint}");
-            response.EnsureSuccessStatusCode();
+            await EnsureSuccessOrThrowAsync(response);
             var content = await response.Content.ReadAsStringAsync();
 
             // Try the expected ApiResponse<List<T>> wrapper first.
@@ -50,7 +50,7 @@ namespace Mikaela.Prestamos.UI.Services
         public async Task<T?> PostAsync<T>(string endpoint, object data)
         {
             var response = await _http.PostAsJsonAsync($"api/{endpoint}", data);
-            response.EnsureSuccessStatusCode();
+            await EnsureSuccessOrThrowAsync(response);
             var wrapper = await response.Content.ReadFromJsonAsync<ApiResponse<T>>(_json);
             return wrapper is not null ? wrapper.Data : default;
         }
@@ -58,7 +58,7 @@ namespace Mikaela.Prestamos.UI.Services
         public async Task<T?> PutAsync<T>(string endpoint, object data)
         {
             var response = await _http.PutAsJsonAsync($"api/{endpoint}", data);
-            response.EnsureSuccessStatusCode();
+            await EnsureSuccessOrThrowAsync(response);
             var wrapper = await response.Content.ReadFromJsonAsync<ApiResponse<T>>(_json);
             return wrapper is not null ? wrapper.Data : default;
         }
@@ -67,6 +67,34 @@ namespace Mikaela.Prestamos.UI.Services
         {
             var response = await _http.DeleteAsync($"api/{endpoint}");
             return response.IsSuccessStatusCode;
+        }
+
+        private static async Task EnsureSuccessOrThrowAsync(HttpResponseMessage response)
+        {
+            if (response.IsSuccessStatusCode)
+                return;
+
+            var content = await response.Content.ReadAsStringAsync();
+            var error = ExtractError(content) ?? $"Error HTTP {(int)response.StatusCode}";
+            throw new InvalidOperationException(error);
+        }
+
+        private static string? ExtractError(string content)
+        {
+            try
+            {
+                using var doc = JsonDocument.Parse(content);
+                if (doc.RootElement.TryGetProperty("error", out var error) && error.ValueKind == JsonValueKind.String)
+                    return error.GetString();
+                if (doc.RootElement.TryGetProperty("message", out var message) && message.ValueKind == JsonValueKind.String)
+                    return message.GetString();
+                if (doc.RootElement.TryGetProperty("title", out var title) && title.ValueKind == JsonValueKind.String)
+                    return title.GetString();
+            }
+            catch (JsonException)
+            {
+            }
+            return null;
         }
 
         private class ApiResponse<T>

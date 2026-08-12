@@ -17,6 +17,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
         Task<AgendaGestionDto> IniciarVisitaAsync(Guid agendaId, IniciarVisitaRequest request, CancellationToken cancellationToken = default);
         Task<AgendaGestionDto> CompletarVisitaAsync(Guid agendaId, CompletarVisitaRequest request, CancellationToken cancellationToken = default);
         Task<AgendaGestionDto> RegistrarActividadAsync(Guid agendaId, RegistrarActividadVisitaRequest request, string userId, CancellationToken cancellationToken = default);
+        Task<AgendaGestionDto> RegistrarGeorreferenciaAsync(Guid agendaId, GeorreferenciaVisitaRequest request, string userId, CancellationToken cancellationToken = default);
         Task<AgendaGestionDto> MaterializarDesembolsoAsync(Guid agendaId, DesembolsoVisitaRequest request, string userId, CancellationToken cancellationToken = default);
         Task<AgendaGestionDto> CrearSolicitudCreditoAsync(Guid agendaId, SolicitudCreditoVisitaRequest request, string userId, CancellationToken cancellationToken = default);
         Task<bool> ConfirmarVisitaAsync(Guid agendaId, CancellationToken cancellationToken = default);

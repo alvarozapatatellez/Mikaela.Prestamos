@@ -1,0 +1,186 @@
+@using Mikaela.Prestamos.UI.Shared.Models.DTOs
+@inject ICatalogoService CatalogoService
+@inject ISnackbar Snackbar
+
+<MudDialog>
+    <TitleContent>
+        <MudText Typo="Typo.h5">Registrar Pago</MudText>
+    </TitleContent>
+    <DialogContent>
+        @if (!string.IsNullOrEmpty(_errorMessage))
+        {
+            <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Class="mb-3">
+                @_errorMessage
+            </MudAlert>
+        }
+        else
+        {
+            <MudForm @ref="_form" @bind-IsValid="_formValid">
+                <MudStack Spacing="3">
+                    <MudPaper Elevation="0" Class="pa-3" Style="border-radius:8px; border:1px solid var(--mud-palette-lines-default);">
+                        <MudStack Spacing="0">
+                            <MudText Typo="Typo.body1" Style="word-break: break-word;">
+                                <strong>@Prestamo.ClienteNombre</strong>
+                            </MudText>
+                            <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                                Préstamo @Prestamo.Codigo
+                                @(Cuota is null ? " · Pago a saldo" : $" · Cuota #{Cuota.NumeroCuota}")
+                                · Saldo @Prestamo.MonedaSimbolo @Prestamo.SaldoPendiente.ToString("N2")
+                            </MudText>
+                        </MudStack>
+                    </MudPaper>
+
+                    <MudNumericField @bind-Value="_model.MontoPagado"
+                                     Label="Monto del Pago"
+                                     Variant="Variant.Outlined"
+                                     Required="true"
+                                     RequiredError="El monto es requerido"
+                                     Min="1"
+                                     HelperText="@(_cuotaPendiente is not null ? $"Cuota pendiente: {MontoSugeridoCuota(_cuotaPendiente):N2}" : "")" />
+
+                    <MudSelect @bind-Value="_model.MetodoPagoId"
+                               Label="Método de Pago"
+                               Variant="Variant.Outlined"
+                               Required="true"
+                               RequiredError="Seleccione un método"
+                               ToStringFunc="@(id => _metodosPago?.FirstOrDefault(m => m.Id == id)?.Nombre ?? "")">
+                        @foreach (var m in _metodosPago ?? new())
+                        {
+                            <MudSelectItem Value="m.Id">@m.Nombre</MudSelectItem>
+                        }
+                    </MudSelect>
+
+                    <MudDatePicker @bind-Value="_model.FechaPago"
+                                   Label="Fecha del Pago"
+                                   Variant="Variant.Outlined"
+                                   Required="true"
+                                   RequiredError="La fecha es requerida" />
+
+                    <MudSelect @bind-Value="_model.MonedaId"
+                               Label="Moneda"
+                               Variant="Variant.Outlined"
+                               Required="true"
+                               RequiredError="Seleccione una moneda"
+                               ToStringFunc="@(id => _monedas?.FirstOrDefault(m => m.Id == id)?.Nombre ?? "")">
+                        @foreach (var m in _monedas ?? new())
+                        {
+                            <MudSelectItem Value="m.Id">@m.Nombre (@m.Codigo)</MudSelectItem>
+                        }
+                    </MudSelect>
+
+                    @if (!_esEfectivo)
+                    {
+                        <MudTextField @bind-Value="_model.NumeroTransaccion"
+                                      Label="N° Transacción"
+                                      Variant="Variant.Outlined" />
+                        <MudTextField @bind-Value="_model.Banco"
+                                      Label="Banco"
+                                      Variant="Variant.Outlined" />
+                    }
+
+                    <MudTextField @bind-Value="_model.Notas"
+                                  Label="Notas"
+                                  Variant="Variant.Outlined"
+                                  Lines="3" />
+                </MudStack>
+            </MudForm>
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton Variant="Variant.Text" Color="Color.Default" OnClick="Cancel">Cancelar</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                   Disabled="@(!_formValid || _isSaving)"
+                   OnClick="Save">
+            @if (_isSaving)
+            {
+                <MudProgressCircular Class="mr-2" Size="Size.Small" Indeterminate="true" />
+            }
+            Registrar Pago
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    [Parameter] public PrestamoDetalleDto Prestamo { get; set; } = null!;
+    [Parameter] public PlanPagoDto? Cuota { get; set; }
+
+    private MudForm? _form;
+    private bool _formValid;
+    private bool _isSaving;
+    private bool _needsValidation;
+    private string? _errorMessage;
+    private List<CatalogoItemDto>? _metodosPago;
+    private List<CatalogoItemDto>? _monedas;
+    private CreatePagoRequest _model = new()
+    {
+        FechaPago = DateTime.Today,
+    };
+
+    private bool _esEfectivo
+    {
+        get
+        {
+            var metodo = _metodosPago?.FirstOrDefault(m => m.Id == _model.MetodoPagoId);
+            return metodo?.Nombre == "Efectivo";
+        }
+    }
+
+    private PlanPagoDto? _cuotaPendiente => Cuota ?? Prestamo.PlanPagos.FirstOrDefault(c => c.EstadoCuotaNombre != "Pagada");
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _metodosPago = await CatalogoService.GetMetodosPagoAsync();
+            _monedas = await CatalogoService.GetMonedasAsync();
+
+            _model.PrestamoId = Prestamo.Id;
+            _model.MonedaId = Prestamo.MonedaId;
+
+            if (_cuotaPendiente is not null)
+                _model.MontoPagado = MontoSugeridoCuota(_cuotaPendiente);
+            else if (Prestamo.SaldoPendiente > 0)
+                _model.MontoPagado = Prestamo.SaldoPendiente;
+
+            var efectivoId = _metodosPago?.FirstOrDefault(m => m.Nombre == "Efectivo")?.Id;
+            if (efectivoId.HasValue)
+                _model.MetodoPagoId = efectivoId.Value;
+
+            _needsValidation = true;
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = $"Error al cargar el préstamo: {ex.Message}";
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_needsValidation && _form is not null)
+        {
+            _needsValidation = false;
+            await _form.ValidateAsync();
+            StateHasChanged();
+        }
+    }
+
+    private decimal MontoSugeridoCuota(PlanPagoDto cuota) =>
+        cuota.EstadoCuotaNombre == "Parcial" ? cuota.SaldoRestante : cuota.MontoCuota;
+
+    private void Cancel() => MudDialog.Close(DialogResult.Cancel());
+
+    private void Save()
+    {
+        _isSaving = true;
+        try
+        {
+            MudDialog.Close(DialogResult.Ok(_model));
+        }
+        finally
+        {
+            _isSaving = false;
+        }
+    }
+}

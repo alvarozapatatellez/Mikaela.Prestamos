@@ -256,6 +256,13 @@ namespace Mikaela.Prestamos.UI.Services
             return _api.RegistrarActividadAsync(agendaId, request);
         }
 
+        public Task<AgendaGestionDto?> RegistrarGeorreferenciaAsync(Guid agendaId, GeorreferenciaVisitaRequest request)
+        {
+            if (!_connectivity.IsOnline)
+                throw new InvalidOperationException("La actualización de la ubicación del cliente requiere conexión en este momento.");
+            return _api.RegistrarGeorreferenciaAsync(agendaId, request);
+        }
+
         public Task<AgendaGestionDto?> MaterializarDesembolsoAsync(Guid agendaId, DesembolsoVisitaRequest request)
         {
             if (!_connectivity.IsOnline)
@@ -278,8 +285,7 @@ namespace Mikaela.Prestamos.UI.Services
         }
 
         public async Task<PagoResultDto?> RegistrarPagoVisitaAsync(Guid agendaId, CreatePagoRequest request)
-        {
-            var localVisita = await _local.GetVisitaByIdAsync(agendaId)
+        {            var localVisita = await _local.GetVisitaByIdAsync(agendaId)
                 ?? (await _local.GetVisitasPendientesSyncAsync()).FirstOrDefault(v => v.ServerVisitaId == agendaId);
             var serverId = localVisita?.ServerVisitaId ?? agendaId;
 
@@ -347,6 +353,13 @@ namespace Mikaela.Prestamos.UI.Services
                 NuevoSaldoPendiente = 0,
                 NuevoSaldoCapital = 0
             };
+        }
+
+        public Task<ReciboPagoResultDto?> GetReciboDeVisitaAsync(Guid agendaId, Guid pagoId)
+        {
+            if (!_connectivity.IsOnline)
+                throw new InvalidOperationException("Ver el recibo de pago requiere conexión en este momento.");
+            return _api.GetReciboDeVisitaAsync(agendaId, pagoId);
         }
 
         public async Task<List<RutaCobroSugeridaDto>> ObtenerPendientesCobroAsync(DateOnly fecha)

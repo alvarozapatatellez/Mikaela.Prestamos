@@ -230,8 +230,10 @@ else
         }
         else if (_ruta.EstadoRutaNombre == "EnCurso")
         {
-            <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Class="mb-4">
-                Elige un cliente de la lista o toca <strong>Ver mapa</strong> para navegar. Cuando llegues, el botón inferior inicia la visita.
+            <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Class="mb-4" Dense="true">
+                <MudText Typo="Typo.body2">
+                    Elige un cliente de la lista o toca <strong>Ver mapa</strong> para navegar. Cuando llegues, el botón inferior inicia la visita.
+                </MudText>
             </MudAlert>
         }
         else if (_ruta.EstadoRutaNombre == "Completada")
@@ -246,15 +248,15 @@ else
         @foreach (var visita in _visitasOrdenadas)
         {
             <MudPaper id="@($"visita-{visita.Id}")" Elevation="2" Class="pa-4 mb-3 visita-card" Style="@($"border-left: 4px solid {BorderEstadoColor(visita)};")">
-                <MudStack Row="true" AlignItems="AlignItems.Start" Justify="Justify.SpaceBetween">
-                    <MudStack Spacing="0">
-                        <MudText Typo="Typo.h6">@visita.ClienteNombre</MudText>
-                        <MudText Typo="Typo.body2" Class="text-medium-emphasis">
-                            <MudIcon Icon="@Icons.Material.Filled.Schedule" Size="Size.Small" />
-                            @visita.FechaProgramada.ToString("dd/MM/yyyy HH:mm")
-                        </MudText>
-                    </MudStack>
-                    <MudChip T="string" Size="Size.Small" Color="@EstadoVisitaColor(visita.EstadoAgendaNombre)">@visita.EstadoAgendaNombre</MudChip>
+                <MudStack Spacing="1">
+                    <MudText Typo="Typo.h6" Style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" Title="@visita.ClienteNombre">
+                        @visita.ClienteNombre
+                    </MudText>
+                    <MudText Typo="Typo.body2" Class="text-medium-emphasis">
+                        <MudIcon Icon="@Icons.Material.Filled.Schedule" Size="Size.Small" />
+                        @visita.FechaProgramada.ToString("dd/MM/yyyy HH:mm")
+                    </MudText>
+                    <MudChip T="string" Size="Size.Small" Color="@EstadoVisitaColor(visita.EstadoAgendaNombre)" Style="width: fit-content;">@visita.EstadoAgendaNombre</MudChip>
                 </MudStack>
 
                 <MudStack Spacing="0" Class="mt-2">
@@ -281,23 +283,29 @@ else
                 @if (visita.EstadoAgendaNombre == "Pendiente" && _ruta.EstadoRutaNombre == "EnCurso")
                 {
                     <MudStack Row="true" Spacing="1" Class="mt-3">
-                        <MudButton Variant="Variant.Filled" Color="Color.Primary" Class="flex-grow-1"
-                                   StartIcon="@Icons.Material.Filled.MyLocation"
+                        <MudButton Variant="Variant.Filled" Color="Color.Primary" Class="flex-grow-1 accion-pila"
                                    Disabled="@_accionEnProceso"
                                    OnClick="() => IniciarVisita(visita)">
-                            Iniciar visita
+                            <MudStack Spacing="0" AlignItems="AlignItems.Center">
+                                <MudIcon Icon="@Icons.Material.Filled.MyLocation" Size="Size.Medium" />
+                                <MudText Typo="Typo.caption">INICIAR</MudText>
+                            </MudStack>
                         </MudButton>
-                        <MudButton Variant="Variant.Outlined" Color="Color.Primary"
-                                   StartIcon="@Icons.Material.Filled.Route"
+                        <MudButton Variant="Variant.Outlined" Color="Color.Primary" Class="flex-grow-1 accion-pila"
                                    Disabled="@_accionEnProceso"
                                    OnClick="() => SeleccionarObjetivoAsync(visita)">
-                            Elegir
+                            <MudStack Spacing="0" AlignItems="AlignItems.Center">
+                                <MudIcon Icon="@Icons.Material.Filled.Route" Size="Size.Medium" />
+                                <MudText Typo="Typo.caption">ELEGIR</MudText>
+                            </MudStack>
                         </MudButton>
-                        <MudButton Variant="Variant.Outlined" Color="Color.Primary"
-                                   StartIcon="@Icons.Material.Filled.Navigation"
+                        <MudButton Variant="Variant.Outlined" Color="Color.Primary" Class="flex-grow-1 accion-pila"
                                    Disabled="@_accionEnProceso"
                                    OnClick="() => NavegarAVisita(visita)">
-                            Navegar
+                            <MudStack Spacing="0" AlignItems="AlignItems.Center">
+                                <MudIcon Icon="@Icons.Material.Filled.Navigation" Size="Size.Medium" />
+                                <MudText Typo="Typo.caption">NAVEGAR</MudText>
+                            </MudStack>
                         </MudButton>
                     </MudStack>
                 }
@@ -318,7 +326,7 @@ else
                             </MudChip>
                         }
 
-                        @if (visita.PrestamoId.HasValue)
+                        @if (visita.PrestamoId.HasValue && visita.GestionCobranzaId.HasValue && !EsVisitaDesembolso(visita))
                         {
                             <MudButton Variant="Variant.Filled" Color="Color.Tertiary" FullWidth="true"
                                        StartIcon="@Icons.Material.Filled.Payments" Class="mb-3"
@@ -603,6 +611,43 @@ else
 
     <style>
         .visita-card .mud-icon-root { font-size: 1rem; vertical-align: middle; }
+        .visita-card .mud-button {
+            min-width: 0;
+            max-width: 100%;
+        }
+        .visita-card .mud-button-label {
+            font-size: 0.75rem;
+            white-space: normal;
+            word-break: break-word;
+        }
+        .visita-card .mud-button .mud-icon-root { font-size: 1rem; }
+        .visita-card .accion-pila {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 0;
+            padding: 4px 8px;
+        }
+        .visita-card .accion-pila .mud-button-label {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            line-height: 1;
+        }
+        .visita-card .accion-pila .mud-icon-root { font-size: 1.25rem; margin: 0; }
+        .visita-card .accion-pila .mud-button-label .mud-typography { line-height: 1; }
+        .visita-card .mud-chip {
+            max-width: 100%;
+            white-space: normal;
+            height: auto;
+            min-height: 32px;
+        }
+        .visita-card .mud-chip-label {
+            white-space: normal;
+            word-break: break-word;
+        }
+        .visita-card .mud-stack { max-width: 100%; }
+        .visita-card { min-width: 0; }
         .ejecutar-footer {
             position: sticky;
             bottom: 0;
@@ -935,13 +980,13 @@ else
 
     private async Task RegistrarPago(AgendaGestionDto visita)
     {
-        if (!visita.PrestamoId.HasValue)
+        if (!visita.PrestamoId.HasValue || !visita.GestionCobranzaId.HasValue)
         {
             Snackbar.Add("La visita no tiene un préstamo asociado", Severity.Error);
             return;
         }
 
-        var options = new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true };
+        var options = new DialogOptions { FullScreen = true };
         var dialog = await DialogService.ShowAsync<PagoFormDialog>(
             "Gestionar Pago",
             new DialogParameters { ["PrestamoId"] = visita.PrestamoId.Value, ["AgendaId"] = visita.Id },
@@ -962,7 +1007,7 @@ else
                         Severity.Success);
 
                     if (pagoResult.Pago is not null)
-                        await VerReciboAsync(pagoResult.Pago.Id);
+                        await VerReciboAsync(pagoResult.Pago.Id, visita.Id);
                 }
             }
             catch (InvalidOperationException ex)
@@ -1238,15 +1283,15 @@ else
     private async Task VerRecibo(AgendaGestionDto visita)
     {
         if (visita.PagoId.HasValue)
-            await VerReciboAsync(visita.PagoId.Value);
+            await VerReciboAsync(visita.PagoId.Value, visita.Id);
     }
 
-    private async Task VerReciboAsync(Guid pagoId)
+    private async Task VerReciboAsync(Guid pagoId, Guid? agendaId = null)
     {
         var options = new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true };
         await DialogService.ShowAsync<ReciboPagoDialog>(
             "Recibo de Pago",
-            new DialogParameters { ["PagoId"] = pagoId },
+            new DialogParameters { ["PagoId"] = pagoId, ["AgendaId"] = agendaId },
             options);
     }
 
@@ -1309,6 +1354,16 @@ else
     private async Task RegistrarActividad(AgendaGestionDto visita, CatalogoItemDto actividad)
     {
         var fechaInicio = DateTime.UtcNow;
+        if (EsActividadGeorreferencia(actividad))
+        {
+            await RegistrarGeorreferencia(visita, fechaInicio);
+            return;
+        }
+        if (EsActividadVerificacionGarantia(actividad))
+        {
+            await RegistrarVerificacionGarantia(visita, actividad, fechaInicio);
+            return;
+        }
         switch (actividad.TipoAccion)
         {
             case TipoAccionGestion.Desembolso:
@@ -1320,6 +1375,57 @@ else
             default:
                 await RegistrarActividadGenerica(visita, actividad, fechaInicio);
                 break;
+        }
+    }
+
+    private async Task RegistrarGeorreferencia(AgendaGestionDto visita, DateTime fechaInicio)
+    {
+        var parameters = new DialogParameters
+        {
+            ["Visita"] = visita,
+            ["FechaInicio"] = fechaInicio,
+        };
+        var options = new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true };
+        var dialog = await DialogService.ShowAsync<GeorreferenciaDialog>("Georreferencia", parameters, options);
+        var result = await dialog.Result;
+
+        if (result is { Canceled: false } && result.Data is GeorreferenciaVisitaRequest request)
+        {
+            await EjecutarAccionVisitaAsync(async () =>
+            {
+                var actualizada = await RutaService.RegistrarGeorreferenciaAsync(visita.Id, request);
+                if (actualizada is not null)
+                {
+                    Snackbar.Add($"Ubicación actualizada para {actualizada.ClienteNombre}", Severity.Success);
+                    ActualizarVisitaLocal(actualizada);
+                }
+            });
+        }
+    }
+
+    private async Task RegistrarVerificacionGarantia(AgendaGestionDto visita, CatalogoItemDto actividad, DateTime fechaInicio)
+    {
+        var parameters = new DialogParameters
+        {
+            ["Actividad"] = actividad,
+            ["Visita"] = visita,
+            ["FechaInicio"] = fechaInicio,
+        };
+        var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true };
+        var dialog = await DialogService.ShowAsync<VerificacionGarantiaDialog>("Verificación de Garantía", parameters, options);
+        var result = await dialog.Result;
+
+        if (result is { Canceled: false } && result.Data is RegistrarActividadVisitaRequest request)
+        {
+            await EjecutarAccionVisitaAsync(async () =>
+            {
+                var actualizada = await RutaService.RegistrarActividadAsync(visita.Id, request);
+                if (actualizada is not null)
+                {
+                    Snackbar.Add($"Verificación registrada para {actualizada.ClienteNombre}", Severity.Success);
+                    ActualizarVisitaLocal(actualizada);
+                }
+            });
         }
     }
 
@@ -1427,9 +1533,33 @@ else
         _ => Color.Default,
     };
 
-    private static bool AccionDisponible(AgendaGestionDto visita, CatalogoItemDto actividad) =>
-        actividad.TipoAccion != TipoAccionGestion.Desembolso
-        || visita.GestionEstadoNombre == "PendienteDesembolso";
+    private static bool EsActividadGeorreferencia(CatalogoItemDto actividad) =>
+        string.Equals(actividad.Nombre?.Trim(), "Georreferencia", StringComparison.OrdinalIgnoreCase);
+
+    private static bool EsActividadVerificacionGarantia(CatalogoItemDto actividad) =>
+        string.Equals(actividad.Nombre?.Trim(), "Verificación de Garantía", StringComparison.OrdinalIgnoreCase);
+
+    private static bool EsVisitaDesembolso(AgendaGestionDto visita) =>
+        string.Equals(visita.GestionEstadoNombre?.Trim(), "PendienteDesembolso", StringComparison.OrdinalIgnoreCase);
+
+    private static bool AccionDisponible(AgendaGestionDto visita, CatalogoItemDto actividad)
+    {
+        if (EsActividadGeorreferencia(actividad))
+            return true;
+
+        var esVisitaDesembolso = EsVisitaDesembolso(visita);
+        var tienePrestamo = visita.PrestamoId.HasValue;
+
+        if (EsActividadVerificacionGarantia(actividad))
+            return tienePrestamo;
+
+        return actividad.TipoAccion switch
+        {
+            TipoAccionGestion.Desembolso => esVisitaDesembolso,
+            TipoAccionGestion.SolicitudCredito => !esVisitaDesembolso && !tienePrestamo,
+            _ => true,
+        };
+    }
 
     private static string AccionIcon(TipoAccionGestion accion) => accion switch
     {

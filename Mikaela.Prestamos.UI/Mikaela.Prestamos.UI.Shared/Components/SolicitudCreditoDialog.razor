@@ -1,5 +1,5 @@
 @using Mikaela.Prestamos.UI.Shared.Models.DTOs
-@inject IJSRuntime JSRuntime
+@inject IGpsService Gps
 
 <MudDialog>
     <TitleContent>
@@ -114,10 +114,17 @@
     {
         try
         {
-            var coords = await JSRuntime.InvokeAsync<GeolocationCoordinates>("window.appInterop.getCurrentPosition");
-            _model.Latitud = coords.Lat;
-            _model.Longitud = coords.Lng;
-            _gpsStatus = "capturada automáticamente. Puede editarla o usar el botón para recargarla.";
+            var estado = await Gps.ObtenerPosicionAsync();
+            if (estado.PosicionObtenida)
+            {
+                _model.Latitud = estado.Latitud;
+                _model.Longitud = estado.Longitud;
+                _gpsStatus = "capturada automáticamente. Puede editarla o usar el botón para recargarla.";
+            }
+            else
+            {
+                _gpsStatus = EstadoGpsMensaje(estado);
+            }
         }
         catch
         {
@@ -129,7 +136,14 @@
         }
     }
 
-    private void Cancel() => MudDialog.Cancel();
+    private static string EstadoGpsMensaje(GpsEstado estado)
+    {
+        if (estado.Permiso is GpsPermisoEstado.Denegado or GpsPermisoEstado.Restringido)
+            return "permiso de ubicación denegado. Otorga el permiso o ingresa las coordenadas manualmente.";
+        if (!estado.ServiciosHabilitados)
+            return "el GPS del dispositivo está apagado. Actívalo o ingresa las coordenadas manualmente.";
+        return "no se pudo obtener la posición. Use el botón para reintentar o ingrese las coordenadas manualmente.";
+    }
 
     private void Save()
     {
@@ -138,9 +152,5 @@
         MudDialog.Close(DialogResult.Ok(_model));
     }
 
-    private class GeolocationCoordinates
-    {
-        public double Lat { get; set; }
-        public double Lng { get; set; }
-    }
+    private void Cancel() => MudDialog.Cancel();
 }

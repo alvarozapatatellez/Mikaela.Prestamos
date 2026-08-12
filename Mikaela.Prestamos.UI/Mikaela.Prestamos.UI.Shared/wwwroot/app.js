@@ -230,6 +230,105 @@ window.appInterop = {
     }
 };
 
+window.geoMap = (function () {
+    var map = null;
+    var marker = null;
+    var dotNetRef = null;
+
+    function hasLeaflet() {
+        return typeof L !== 'undefined' && typeof L.map === 'function';
+    }
+
+    function pinIcon(color) {
+        var size = 34;
+        var fill = color || '#1976d2';
+        var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + size + '" height="' + size + '" viewBox="0 0 24 24" style="filter: drop-shadow(0 1px 2px rgba(0,0,0,.4));">' +
+            '<path d="M12 1.5C7.6 1.5 4 5.1 4 9.5c0 5.4 7.4 13 8 13s8-7.6 8-13c0-4.4-3.6-8-8-8z" fill="' + fill + '" stroke="#ffffff" stroke-width="1.4"/>' +
+            '<circle cx="12" cy="9.5" r="3" fill="#ffffff"/></svg>';
+        return L.divIcon({
+            html: svg,
+            className: 'torre-map-pin',
+            iconSize: [size, size],
+            iconAnchor: [size / 2, size],
+            popupAnchor: [0, -size + 4]
+        });
+    }
+
+    function dispose() {
+        if (map) {
+            map.remove();
+            map = null;
+            marker = null;
+            dotNetRef = null;
+        }
+    }
+
+    function notifyPosition() {
+        if (dotNetRef && marker) {
+            var ll = marker.getLatLng();
+            dotNetRef.invokeMethodAsync('OnPuntoCambiado', ll.lat, ll.lng)
+                .catch(function (err) { console.error('[geoMap] Error invocando Blazor:', err); });
+        }
+    }
+
+    return {
+        init: function (elementId, lat, lng, ref) {
+            var el = document.getElementById(elementId);
+            if (!el) return false;
+            if (!hasLeaflet()) return false;
+
+            dispose();
+            dotNetRef = ref || null;
+
+            map = L.map(elementId, { attributionControl: false });
+            L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+                attribution: '&copy; OpenStreetMap &copy; CARTO',
+                subdomains: 'abcd',
+                maxZoom: 19
+            }).addTo(map);
+
+            if (typeof lat === 'number' && typeof lng === 'number') {
+                marker = L.marker([lat, lng], { icon: pinIcon('#1976d2'), draggable: true }).addTo(map);
+                marker.on('dragend', notifyPosition);
+                map.setView([lat, lng], 16);
+            } else {
+                map.setView([12.11499, -86.23617], 12);
+            }
+
+            map.on('click', function (e) {
+                if (marker) marker.setLatLng([e.latlng.lat, e.latlng.lng]);
+                else {
+                    marker = L.marker([e.latlng.lat, e.latlng.lng], { icon: pinIcon('#1976d2'), draggable: true }).addTo(map);
+                    marker.on('dragend', notifyPosition);
+                }
+                notifyPosition();
+            });
+
+            setTimeout(function () { map.invalidateSize(); }, 150);
+            return true;
+        },
+
+        setPosition: function (lat, lng) {
+            if (!map || typeof lat !== 'number' || typeof lng !== 'number') return;
+            if (marker) {
+                marker.setLatLng([lat, lng]);
+            } else {
+                marker = L.marker([lat, lng], { icon: pinIcon('#1976d2'), draggable: true }).addTo(map);
+                marker.on('dragend', notifyPosition);
+            }
+            map.setView([lat, lng], Math.max(map.getZoom(), 16));
+        },
+
+        getPosition: function () {
+            if (!marker) return null;
+            var ll = marker.getLatLng();
+            return { lat: ll.lat, lng: ll.lng };
+        },
+
+        dispose: dispose
+    };
+})();
+
 window.torreMap = (function () {
     var map = null;
     var layerControl = null;

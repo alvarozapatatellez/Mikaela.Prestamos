@@ -280,6 +280,21 @@ namespace Mikaela.Prestamos.Api.Controllers
         }
 
         [Authorize(Policy = Permissions.Rutas_Manage)]
+        [HttpPost("visitas/{agendaId:guid}/georreferencia")]
+        public async Task<IActionResult> RegistrarGeorreferencia(Guid agendaId, [FromBody] GeorreferenciaVisitaRequest request, CancellationToken cancellationToken)
+        {
+            try
+            {
+                var agenda = await _rutaService.RegistrarGeorreferenciaAsync(agendaId, request, _currentUser.UserId, cancellationToken);
+                return Ok(ApiResponse<AgendaGestionDto>.Ok(agenda, "Ubicación del cliente actualizada exitosamente"));
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(ApiResponse.Failure(ex.Message, HttpContext.TraceIdentifier));
+            }
+        }
+
+        [Authorize(Policy = Permissions.Rutas_Manage)]
         [HttpPost("visitas/{agendaId:guid}/desembolso")]
         public async Task<IActionResult> MaterializarDesembolso(Guid agendaId, [FromBody] DesembolsoVisitaRequest request, CancellationToken cancellationToken)
         {
@@ -333,6 +348,21 @@ namespace Mikaela.Prestamos.Api.Controllers
             {
                 var resultado = await _visitaPagoService.RegistrarPagoVisitaAsync(agendaId, request, _currentUser.UserId, cancellationToken);
                 return Ok(ApiResponse<PagoResultDto>.Ok(resultado, "Pago registrado en la visita exitosamente"));
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(ApiResponse.Failure(ex.Message, HttpContext.TraceIdentifier));
+            }
+        }
+
+        [Authorize(Policy = Permissions.Rutas_Manage)]
+        [HttpGet("visitas/{agendaId:guid}/pagos/{pagoId:guid}/recibo")]
+        public async Task<IActionResult> GetReciboDeVisita(Guid agendaId, Guid pagoId, CancellationToken cancellationToken)
+        {
+            try
+            {
+                var recibo = await _visitaPagoService.GenerarReciboDeVisitaAsync(agendaId, pagoId, cancellationToken);
+                return Ok(ApiResponse<ReciboPagoResultDto>.Ok(recibo));
             }
             catch (InvalidOperationException ex)
             {

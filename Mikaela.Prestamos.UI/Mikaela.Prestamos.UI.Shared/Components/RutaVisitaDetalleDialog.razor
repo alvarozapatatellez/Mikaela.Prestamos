@@ -167,7 +167,7 @@
             return;
         }
 
-        var options = new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true };
+        var options = new DialogOptions { FullScreen = true };
         var dialog = await DialogService.ShowAsync<PagoFormDialog>(
             "Gestionar Pago",
             new DialogParameters { ["PrestamoId"] = visita.PrestamoId.Value, ["AgendaId"] = visita.Id },
@@ -188,7 +188,7 @@
                         var reciboOptions = new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true };
                         await DialogService.ShowAsync<ReciboPagoDialog>(
                             "Recibo de Pago",
-                            new DialogParameters { ["PagoId"] = pagoResult.Pago.Id },
+                            new DialogParameters { ["PagoId"] = pagoResult.Pago.Id, ["AgendaId"] = visita.Id },
                             reciboOptions);
                     }
                 }
