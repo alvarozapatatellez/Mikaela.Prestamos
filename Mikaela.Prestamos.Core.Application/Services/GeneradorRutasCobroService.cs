@@ -369,7 +369,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
             var rutasPorGestor = rutasExistentes
                 .Where(r => !string.IsNullOrEmpty(r.GestorId))
                 .GroupBy(r => r.GestorId, StringComparer.OrdinalIgnoreCase)
-                .ToDictionary(g => g.Key, g => g.First().Id);
+                .ToDictionary(g => g.Key, g => (Guid?)g.First().Id);
 
             return candidatas
                 .Where(c => !string.IsNullOrEmpty(c.GestorId))
