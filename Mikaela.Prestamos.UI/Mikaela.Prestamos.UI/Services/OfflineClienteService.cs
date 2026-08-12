@@ -15,51 +15,66 @@ namespace Mikaela.Prestamos.UI.Services
         private readonly ClienteService _api;
         private readonly IDbContextFactory<LocalDbContext> _dbFactory;
         private readonly IConnectivityMonitor _connectivity;
+        private readonly IAuthService _auth;
 
         public OfflineClienteService(
             ClienteService api,
             IDbContextFactory<LocalDbContext> dbFactory,
-            IConnectivityMonitor connectivity)
+            IConnectivityMonitor connectivity,
+            IAuthService auth)
         {
             _api = api;
             _dbFactory = dbFactory;
             _connectivity = connectivity;
+            _auth = auth;
         }
 
         public async Task<List<ClienteDto>> GetAllAsync()
         {
+            List<ClienteDto> dtos;
+
             if (_connectivity.IsOnline)
             {
-                var dtos = await _api.GetAllAsync();
+                dtos = await _api.GetAllAsync();
                 await GuardarCacheAsync(dtos);
-                return dtos;
+            }
+            else
+            {
+                await using var db = await _dbFactory.CreateDbContextAsync();
+                dtos = await db.Clientes
+                    .AsNoTracking()
+                    .Where(c => c.IsActive)
+                    .OrderBy(c => c.NombreCompleto)
+                    .Select(c => new ClienteDto
+                    {
+                        Id = c.Id,
+                        NombreCompleto = c.NombreCompleto,
+                        TipoDocumentoId = c.TipoDocumentoId,
+                        TipoDocumentoNombre = c.TipoDocumentoNombre,
+                        NumeroDocumento = c.NumeroDocumento,
+                        TipoPersonaId = c.TipoPersonaId,
+                        TipoPersonaNombre = c.TipoPersonaNombre,
+                        EsNacional = c.EsNacional,
+                        Email = c.Email,
+                        Telefono = c.Telefono,
+                        Direccion = c.Direccion,
+                        Latitud = c.Latitud,
+                        Longitud = c.Longitud,
+                        GestorId = c.GestorId,
+                        GestorNombre = c.GestorNombre,
+                        IsActive = c.IsActive,
+                    })
+                    .ToListAsync();
             }
 
-            await using var db = await _dbFactory.CreateDbContextAsync();
-            return await db.Clientes
-                .AsNoTracking()
-                .Where(c => c.IsActive)
-                .OrderBy(c => c.NombreCompleto)
-                .Select(c => new ClienteDto
-                {
-                    Id = c.Id,
-                    NombreCompleto = c.NombreCompleto,
-                    TipoDocumentoId = c.TipoDocumentoId,
-                    TipoDocumentoNombre = c.TipoDocumentoNombre,
-                    NumeroDocumento = c.NumeroDocumento,
-                    TipoPersonaId = c.TipoPersonaId,
-                    TipoPersonaNombre = c.TipoPersonaNombre,
-                    EsNacional = c.EsNacional,
-                    Email = c.Email,
-                    Telefono = c.Telefono,
-                    Direccion = c.Direccion,
-                    Latitud = c.Latitud,
-                    Longitud = c.Longitud,
-                    GestorId = c.GestorId,
-                    GestorNombre = c.GestorNombre,
-                    IsActive = c.IsActive,
-                })
-                .ToListAsync();
+            var user = await _auth.GetCurrentUserAsync();
+            if (user is not null)
+            {
+                var gestorId = user.UserId.ToString();
+                dtos = dtos.Where(c => c.GestorId == gestorId).ToList();
+            }
+
+            return dtos;
         }
 
         public async Task<ClienteDto?> GetByIdAsync(Guid id)

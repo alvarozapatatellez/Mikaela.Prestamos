@@ -256,26 +256,24 @@
                 </MudTable>
             </MudPaper>
         }
-        @if (_indicadores is { Filas.Count: > 0 })
-        {
-            <MudContainer MaxWidth="MaxWidth.Large" Class="pb-6">
-                <MudPaper Class="pa-4" Elevation="1">
-                    <div class="d-flex align-center justify-space-between mb-4">
-                        <div class="d-flex align-center gap-4">
-                            <MudText Typo="Typo.subtitle1">Indicadores por Gestor</MudText>
-                            <MudDateRangePicker @bind-DateRange="_cicloRange" Label="Ciclo" DateFormat="dd/MM/yyyy"
-                                Clearable="true" Class="flex-shrink-1" />
-                            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="CargarIndicadoresAsync"
-                                Loading="_loadingIndicadores" StartIcon="@Icons.Material.Filled.Refresh">
-                                Cargar
-                            </MudButton>
-                        </div>
-                        <MudButton Variant="Variant.Outlined" Color="Color.Secondary" OnClick="ExportarIndicadoresPdf"
-                            StartIcon="@Icons.Material.Filled.PictureAsPdf">Exportar PDF</MudButton>
+        <MudContainer MaxWidth="MaxWidth.Large" Class="pb-6">
+            <MudPaper Class="pa-4" Elevation="1">
+                <div class="d-flex align-center justify-space-between mb-4">
+                    <div class="d-flex align-center gap-4">
+                        <MudText Typo="Typo.subtitle1">Indicadores por Gestor</MudText>
+                        <MudDateRangePicker @bind-DateRange="_cicloRange" Label="Ciclo" DateFormat="dd/MM/yyyy"
+                            Clearable="true" Class="flex-shrink-1" />
+                        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="CargarIndicadoresAsync"
+                            Loading="_loadingIndicadores" StartIcon="@Icons.Material.Filled.Refresh">
+                            Cargar
+                        </MudButton>
                     </div>
+                    <MudButton Variant="Variant.Outlined" Color="Color.Secondary" OnClick="ExportarIndicadoresPdf"
+                        StartIcon="@Icons.Material.Filled.PictureAsPdf">Exportar PDF</MudButton>
+                </div>
 
-                    @if (_indicadores.Filas.Count > 0)
-                    {
+                @if (_indicadores is { Filas.Count: > 0 })
+                {
                         <div class="indicadores-table" style="overflow-x:auto;">
                             <table class="mud-table-root" style="min-width:100%;">
                                 <thead>
@@ -313,7 +311,6 @@
                     }
                 </MudPaper>
             </MudContainer>
-        }
         <MudOverlay Visible="_loadingPdf" Absolute="false">
             <MudProgressCircular Color="Color.Primary" Indeterminate="true" />
         </MudOverlay>
