@@ -36,7 +36,7 @@ else
 {
     <div class="gestor-dash">
         <div class="mb-4">
-            <MudText Typo="Typo.subtitle1" Style="word-break: break-word;">Hola, @(_data.NombreGestor ?? "Gestor")</MudText>
+            <MudText Typo="Typo.body2" Style="word-break: break-word; font-weight:bold;">Hola, @(_data.NombreGestor ?? "Gestor")</MudText>
             <MudText Typo="Typo.body2" Class="text-medium-emphasis">
                 @DateTime.Now.ToString("dddd, dd MMMM yyyy", new System.Globalization.CultureInfo("es"))
             </MudText>
@@ -45,7 +45,7 @@ else
         @if (_data.TieneRutaActiva)
         {
             <MudPaper Elevation="3" Class="pa-4 mb-4 ruta-activa">
-                <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
+                <MudStack Row="false" AlignItems="AlignItems.Center">
                     <MudStack Spacing="0">
                         <MudText Typo="Typo.caption" Class="text-medium-emphasis">Ruta en curso</MudText>
                         <MudText Typo="Typo.subtitle2" Style="word-break: break-word;">@(_data.RutaActivaNombre ?? "Mi ruta")</MudText>
