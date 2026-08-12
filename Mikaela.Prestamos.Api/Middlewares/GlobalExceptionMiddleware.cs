@@ -62,14 +62,19 @@ namespace Mikaela.Prestamos.Api.Middlewares
                 _logger.LogError(ex, "Unhandled exception");
                 context.Response.StatusCode = (int)HttpStatusCode.InternalServerError;
                 context.Response.ContentType = "application/json";
-                var errorMessage = _env.IsDevelopment()
+
+                var ambienteDiagnostico = _env.IsDevelopment()
+                    || string.Equals(_env.EnvironmentName, "qa", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(_env.EnvironmentName, "staging", StringComparison.OrdinalIgnoreCase);
+
+                var errorMessage = ambienteDiagnostico
                     ? ex.InnerException?.Message ?? ex.Message
                     : "Ocurrió un error interno";
                 var result = JsonSerializer.Serialize(new
                 {
                     success = false,
                     error = errorMessage,
-                    stackTrace = _env.IsDevelopment() ? ex.StackTrace : null
+                    stackTrace = ambienteDiagnostico ? ex.StackTrace : null
                 });
                 await context.Response.WriteAsync(result);
             }

@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using Mikaela.Prestamos.Api.Authorization;
 using Mikaela.Prestamos.Api.DTOs;
 using Mikaela.Prestamos.Api.Services;
@@ -22,6 +23,7 @@ namespace Mikaela.Prestamos.Api.Controllers
         private readonly IZonaHorariaService _zonaHoraria;
         private readonly IVisitaPagoService _visitaPagoService;
         private readonly IRutaEstadisticasService _estadisticasService;
+        private readonly ILogger<RutasVisitaController> _logger;
 
         public RutasVisitaController(
             IRutaVisitaService rutaService,
@@ -30,7 +32,8 @@ namespace Mikaela.Prestamos.Api.Controllers
             ITenantContext tenantContext,
             IZonaHorariaService zonaHoraria,
             IVisitaPagoService visitaPagoService,
-            IRutaEstadisticasService estadisticasService)
+            IRutaEstadisticasService estadisticasService,
+            ILogger<RutasVisitaController> logger)
         {
             _rutaService = rutaService;
             _currentUser = currentUser;
@@ -39,6 +42,7 @@ namespace Mikaela.Prestamos.Api.Controllers
             _zonaHoraria = zonaHoraria;
             _visitaPagoService = visitaPagoService;
             _estadisticasService = estadisticasService;
+            _logger = logger;
         }
 
         [Authorize(Policy = Permissions.Rutas_Read)]
@@ -80,6 +84,13 @@ namespace Mikaela.Prestamos.Api.Controllers
             catch (InvalidOperationException ex)
             {
                 return BadRequest(ApiResponse.Failure(ex.Message, HttpContext.TraceIdentifier));
+            }
+            catch (DbUpdateException ex)
+            {
+                var detalle = ex.InnerException?.Message ?? ex.Message;
+                _logger.LogError(ex, "Error de integridad al generar rutas de cobro");
+                return StatusCode(StatusCodes.Status500InternalServerError,
+                    ApiResponse.Failure($"Error de integridad al generar rutas de cobro: {detalle}", HttpContext.TraceIdentifier));
             }
         }
 
