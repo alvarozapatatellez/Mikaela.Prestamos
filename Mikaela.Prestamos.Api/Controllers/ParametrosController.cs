@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Mikaela.Prestamos.Api.DTOs;
 using Mikaela.Prestamos.Core.Domain.Entities;
+using Mikaela.Prestamos.Core.Infrastructure.Interfaces;
 using Mikaela.Prestamos.Core.Infrastructure.Persistence;
 
 namespace Mikaela.Prestamos.Api.Controllers
@@ -13,10 +14,12 @@ namespace Mikaela.Prestamos.Api.Controllers
     public class ParametrosController : ControllerBase
     {
         private readonly PrestamosDbContext _context;
+        private readonly ITenantContext _tenantContext;
 
-        public ParametrosController(PrestamosDbContext context)
+        public ParametrosController(PrestamosDbContext context, ITenantContext tenantContext)
         {
             _context = context;
+            _tenantContext = tenantContext;
         }
 
         [HttpGet]
@@ -43,6 +46,7 @@ namespace Mikaela.Prestamos.Api.Controllers
             if (request.EsSistema && !systemPrefixes.Any(p => request.Clave.StartsWith(p)))
                 return BadRequest(ApiResponse.Failure("Solo se pueden crear parámetros de sistema con prefijos: Consecutivo.*, ReglaNegocio.*"));
 
+            request.TenantId = _tenantContext.TenantId ?? Guid.Empty;
             _context.ParametrosGenerales.Add(request);
             await _context.SaveChangesAsync();
             return CreatedAtAction(nameof(GetByClave), new { clave = request.Clave },

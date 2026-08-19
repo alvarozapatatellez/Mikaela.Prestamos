@@ -360,6 +360,7 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence
             {
                 new ParametroGeneral { TenantId = tenantId, Clave = "Prestamo.TasaMoraDefault", Valor = "2.0", Descripcion = "Tasa moratoria mensual por defecto (%)", Modulo = "Prestamo", CreatedBy = "seed" },
                 new ParametroGeneral { TenantId = tenantId, Clave = "Prestamo.DiasGraciaMora", Valor = "3", Descripcion = "Días de gracia antes de marcar cuota vencida como mora", Modulo = "Prestamo", CreatedBy = "seed" },
+                new ParametroGeneral { TenantId = tenantId, Clave = "Mora.IntervaloMinutos", Valor = "5", Descripcion = "Intervalo en minutos para la verificación de mora y generación de notificaciones", Modulo = "Mora", CreatedBy = "seed" },
             };
 
             foreach (var r in reglasGlobales)
