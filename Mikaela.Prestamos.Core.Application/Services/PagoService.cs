@@ -19,6 +19,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
         private readonly IUserSupervisionAssignmentRepository _supervisorRepo;
         private readonly IContratoTemplateRepository _contratoTemplateRepo;
         private readonly IConsecutivoService _consecutivoService;
+        private readonly INotificacionService _notificacionService;
 
         public PagoService(
             IPagoRepository pagoRepo,
@@ -29,7 +30,8 @@ namespace Mikaela.Prestamos.Core.Application.Services
             ICurrentUserContext currentUser,
             IUserSupervisionAssignmentRepository supervisorRepo,
             IContratoTemplateRepository contratoTemplateRepo,
-            IConsecutivoService consecutivoService)
+            IConsecutivoService consecutivoService,
+            INotificacionService notificacionService)
         {
             _pagoRepo = pagoRepo;
             _prestamoRepo = prestamoRepo;
@@ -40,6 +42,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
             _supervisorRepo = supervisorRepo;
             _contratoTemplateRepo = contratoTemplateRepo;
             _consecutivoService = consecutivoService;
+            _notificacionService = notificacionService;
         }
 
         public async Task<PagoResultDto> RegistrarPagoAsync(CreatePagoRequest request, string usuario, CancellationToken cancellationToken = default)
@@ -214,6 +217,30 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 prestamo.UpdatedAt = DateTime.UtcNow;
                 await _unitOfWork.SaveChangesAsync(cancellationToken);
                 await _unitOfWork.CommitAsync(transaction, cancellationToken);
+
+                if (!string.IsNullOrEmpty(prestamo.GestorId))
+                {
+                    await _notificacionService.CrearAsync(
+                        tenantId,
+                        prestamo.GestorId,
+                        "PagoRegistrado",
+                        $"Pago recibido - {prestamo.Codigo}",
+                        $"Se registró un pago de {prestamo.Moneda?.Simbolo ?? "C$"} {request.MontoPagado:N2} para el préstamo {prestamo.Codigo}.",
+                        prestamo.Id.ToString(),
+                        cancellationToken);
+                }
+
+                if (todasPagadas && !string.IsNullOrEmpty(prestamo.GestorId))
+                {
+                    await _notificacionService.CrearAsync(
+                        tenantId,
+                        prestamo.GestorId,
+                        "PrestamoPagado",
+                        $"Préstamo saldado - {prestamo.Codigo}",
+                        $"El préstamo {prestamo.Codigo} del cliente {prestamo.Cliente?.NombreCompleto ?? "N/A"} ha sido pagado completamente.",
+                        prestamo.Id.ToString(),
+                        cancellationToken);
+                }
 
                 return new PagoResultDto
                 {

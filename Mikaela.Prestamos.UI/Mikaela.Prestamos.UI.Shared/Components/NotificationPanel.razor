@@ -206,6 +206,12 @@
     private static string GetIcono(string tipo) => tipo switch
     {
         "Mora" => Icons.Material.Filled.WarningAmber,
+        "CuotaVencida" => Icons.Material.Filled.EventBusy,
+        "PagoRegistrado" => Icons.Material.Filled.Payment,
+        "PrestamoPagado" => Icons.Material.Filled.CheckCircle,
+        "PrestamoAprobado" => Icons.Material.Filled.Approval,
+        "PrestamoDesembolsado" => Icons.Material.Filled.AccountBalance,
+        "GestorAsignado" => Icons.Material.Filled.PersonAdd,
         "RutaCobroGenerada" => Icons.Material.Filled.Route,
         _ => Icons.Material.Filled.Notifications
     };
@@ -213,6 +219,12 @@
     private static Color GetColor(string tipo) => tipo switch
     {
         "Mora" => Color.Error,
+        "CuotaVencida" => Color.Warning,
+        "PagoRegistrado" => Color.Success,
+        "PrestamoPagado" => Color.Success,
+        "PrestamoAprobado" => Color.Info,
+        "PrestamoDesembolsado" => Color.Primary,
+        "GestorAsignado" => Color.Info,
         "RutaCobroGenerada" => Color.Primary,
         _ => Color.Default
     };
