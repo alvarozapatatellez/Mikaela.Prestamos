@@ -12,18 +12,15 @@ namespace Mikaela.Prestamos.Core.Application.Services
         private readonly PrestamosDbContext _context;
         private readonly ICurrentUserContext _currentUser;
         private readonly IUserSupervisionAssignmentRepository _supervisorRepo;
-        private readonly IMoraService _moraService;
 
         public NotificacionService(
             PrestamosDbContext context,
             ICurrentUserContext currentUser,
-            IUserSupervisionAssignmentRepository supervisorRepo,
-            IMoraService moraService)
+            IUserSupervisionAssignmentRepository supervisorRepo)
         {
             _context = context;
             _currentUser = currentUser;
             _supervisorRepo = supervisorRepo;
-            _moraService = moraService;
         }
 
         public async Task<NotificacionesResumenDto> ObtenerResumenAsync(int limite, CancellationToken cancellationToken = default)
@@ -174,7 +171,103 @@ namespace Mikaela.Prestamos.Core.Application.Services
             var gestorScope = new List<string> { userId };
             gestorScope.AddRange(subordinateIds);
 
-            return await _moraService.ObtenerCuotasProximasMoraAsync(seeAll, gestorScope, cancellationToken);
+            var now = DateTime.UtcNow;
+            const int defaultGrace = 3;
+
+            var estadosCuota = await _context.EstadosCuota
+                .ToDictionaryAsync(e => e.Nombre, e => e.Id, cancellationToken);
+            var pagadaId = estadosCuota.GetValueOrDefault("Pagada");
+
+            var estadosTerminales = new[] { "Pagado", "Cancelado", "Castigado", "Refinanciado" };
+            var estadosPrestamo = await _context.EstadosPrestamo
+                .Where(e => estadosTerminales.Contains(e.Nombre))
+                .Select(e => e.Id)
+                .ToListAsync(cancellationToken);
+
+            var cuotasVencidas = await _context.PlanesPago
+                .Include(p => p.Prestamo).ThenInclude(p => p.Cliente)
+                .Where(p => p.EstadoCuotaId != pagadaId
+                    && p.FechaVencimiento < now
+                    && !estadosPrestamo.Contains(p.Prestamo.EstadoId)
+                    && (seeAll || (p.Prestamo.GestorId != null && gestorScope.Contains(p.Prestamo.GestorId))))
+                .ToListAsync(cancellationToken);
+
+            if (cuotasVencidas.Count == 0) return [];
+
+            var grupos = cuotasVencidas
+                .GroupBy(p => new { p.Prestamo.TenantId, ClasificacionId = p.Prestamo.Cliente.ClasificacionId })
+                .ToList();
+
+            var gestorNombres = await _context.GestoresCobranza
+                .Select(g => new { g.AuthUserId, g.NombreCompleto })
+                .ToDictionaryAsync(g => g.AuthUserId, g => g.NombreCompleto, cancellationToken);
+
+            var resultado = new List<CuotaProximaMoraDto>();
+
+            foreach (var grupo in grupos)
+            {
+                var tenantId = grupo.Key.TenantId;
+                var clasificacionId = grupo.Key.ClasificacionId;
+                var graceDays = await ObtenerDiasGraciaAsync(tenantId, clasificacionId, defaultGrace, cancellationToken);
+
+                foreach (var cuota in grupo)
+                {
+                    var fechaEntradaMora = cuota.FechaVencimiento.AddDays(graceDays);
+                    if (fechaEntradaMora < now) continue;
+
+                    var diasVencido = Math.Max(0, (int)(now - cuota.FechaVencimiento).TotalDays);
+
+                    resultado.Add(new CuotaProximaMoraDto
+                    {
+                        PrestamoId = cuota.PrestamoId,
+                        PrestamoCodigo = cuota.Prestamo.Codigo,
+                        Cliente = cuota.Prestamo.Cliente.NombreCompleto,
+                        Gestor = cuota.Prestamo.GestorId is not null && gestorNombres.TryGetValue(cuota.Prestamo.GestorId, out var gestor) ? gestor : cuota.Prestamo.GestorId ?? string.Empty,
+                        NumeroCuota = cuota.NumeroCuota,
+                        MontoCuota = cuota.MontoCuota,
+                        FechaVencimiento = cuota.FechaVencimiento,
+                        DiasVencido = diasVencido,
+                        DiasParaMora = Math.Max(0, (int)Math.Ceiling((fechaEntradaMora - now).TotalDays)),
+                        FechaEntradaMora = fechaEntradaMora
+                    });
+                }
+            }
+
+            return resultado
+                .OrderBy(c => c.FechaEntradaMora)
+                .ThenBy(c => c.PrestamoCodigo)
+                .ThenBy(c => c.NumeroCuota)
+                .ToList();
+        }
+
+        private async Task<int> ObtenerDiasGraciaAsync(Guid tenantId, Guid? clasificacionId, int defaultGrace, CancellationToken cancellationToken)
+        {
+            if (clasificacionId.HasValue)
+            {
+                var regla = await _context.ReglasNegocioClasificacion
+                    .IgnoreQueryFilters()
+                    .FirstOrDefaultAsync(r =>
+                        r.TenantId == tenantId
+                        && r.ClasificacionId == clasificacionId.Value
+                        && r.Categoria == "Prestamo"
+                        && r.Clave == "DiasGraciaMora",
+                        cancellationToken);
+
+                if (regla is not null && int.TryParse(regla.Valor, out var grace))
+                    return grace;
+            }
+
+            var param = await _context.ParametrosGenerales
+                .IgnoreQueryFilters()
+                .FirstOrDefaultAsync(p =>
+                    p.TenantId == tenantId
+                    && p.Clave == "Prestamo.DiasGraciaMora",
+                    cancellationToken);
+
+            if (param is not null && int.TryParse(param.Valor, out var graceFromParam))
+                return graceFromParam;
+
+            return defaultGrace;
         }
 
         private static NotificacionDto MapToDto(Notificacion n)
