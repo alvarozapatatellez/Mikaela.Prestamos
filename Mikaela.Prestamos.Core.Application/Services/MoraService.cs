@@ -2,7 +2,6 @@ using Microsoft.EntityFrameworkCore;
 using Mikaela.Prestamos.Core.Application.DTOs;
 using Mikaela.Prestamos.Core.Application.Interfaces;
 using Mikaela.Prestamos.Core.Domain.Entities;
-using Mikaela.Prestamos.Core.Infrastructure.Interfaces;
 using Mikaela.Prestamos.Core.Infrastructure.Persistence;
 
 namespace Mikaela.Prestamos.Core.Application.Services
@@ -11,13 +10,11 @@ namespace Mikaela.Prestamos.Core.Application.Services
     {
         private readonly PrestamosDbContext _context;
         private readonly INotificacionService _notificacionService;
-        private readonly ITenantContext _tenantContext;
 
-        public MoraService(PrestamosDbContext context, INotificacionService notificacionService, ITenantContext tenantContext)
+        public MoraService(PrestamosDbContext context, INotificacionService notificacionService)
         {
             _context = context;
             _notificacionService = notificacionService;
-            _tenantContext = tenantContext;
         }
 
         public async Task<int> VerificarMoraAsync(CancellationToken cancellationToken = default)
@@ -69,7 +66,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
             if (grupos.Count == 0) return 0;
 
             var prestamoIdsAActualizar = new HashSet<Guid>();
-            var cuotasANotificar = new List<(Guid PrestamoId, string Codigo, string GestorId, string ClienteNombre, int NumeroCuota, DateTime FechaVencimiento)>();
+            var cuotasANotificar = new List<(Guid PrestamoId, Guid TenantId, string Codigo, string ClienteNombre, int NumeroCuota, DateTime FechaVencimiento)>();
 
             foreach (var grupo in grupos)
             {
@@ -85,17 +82,14 @@ namespace Mikaela.Prestamos.Core.Application.Services
                     cuota.EstadoCuotaId = vencidaId;
                     prestamoIdsAActualizar.Add(cuota.PrestamoId);
 
-                    if (!string.IsNullOrEmpty(cuota.Prestamo?.GestorId))
-                    {
-                        cuotasANotificar.Add((
-                            cuota.PrestamoId,
-                            cuota.Prestamo.Codigo,
-                            cuota.Prestamo.GestorId,
-                            cuota.Prestamo.Cliente?.NombreCompleto ?? "N/A",
-                            cuota.NumeroCuota,
-                            cuota.FechaVencimiento
-                        ));
-                    }
+                    cuotasANotificar.Add((
+                        cuota.PrestamoId,
+                        cuota.Prestamo.TenantId,
+                        cuota.Prestamo.Codigo,
+                        cuota.Prestamo.Cliente?.NombreCompleto ?? "N/A",
+                        cuota.NumeroCuota,
+                        cuota.FechaVencimiento
+                    ));
                 }
             }
 
@@ -148,17 +142,37 @@ namespace Mikaela.Prestamos.Core.Application.Services
 
             if (cuotasANotificar.Count > 0)
             {
-                var tenantId = _tenantContext.TenantId ?? Guid.Empty;
+                var tenantIds = cuotasANotificar.Select(c => c.TenantId).Distinct().ToList();
+                var destinatarios = await _context.GestoresCobranza
+                    .Where(g => tenantIds.Contains(g.TenantId))
+                    .Select(g => new { g.TenantId, g.AuthUserId })
+                    .ToListAsync(cancellationToken);
+
+                var supervisores = await _context.Supervisores
+                    .Where(s => tenantIds.Contains(s.TenantId))
+                    .Select(s => new { s.TenantId, s.AuthUserId })
+                    .ToListAsync(cancellationToken);
+
+                destinatarios.AddRange(supervisores);
+
                 foreach (var c in cuotasANotificar)
                 {
-                    await _notificacionService.CrearAsync(
-                        tenantId,
-                        c.GestorId,
-                        "CuotaVencida",
-                        $"Cuota #{c.NumeroCuota} vencida",
-                        $"La cuota #{c.NumeroCuota} del préstamo {c.Codigo} ({c.ClienteNombre}) está vencida desde {c.FechaVencimiento:dd/MM/yyyy}.",
-                        c.PrestamoId.ToString(),
-                        cancellationToken);
+                    var usuariosDelTenant = destinatarios
+                        .Where(d => d.TenantId == c.TenantId)
+                        .Select(d => d.AuthUserId)
+                        .Distinct();
+
+                    foreach (var userId in usuariosDelTenant)
+                    {
+                        await _notificacionService.CrearAsync(
+                            c.TenantId,
+                            userId,
+                            "CuotaVencida",
+                            $"Cuota #{c.NumeroCuota} vencida",
+                            $"La cuota #{c.NumeroCuota} del préstamo {c.Codigo} ({c.ClienteNombre}) está vencida desde {c.FechaVencimiento:dd/MM/yyyy}.",
+                            c.PrestamoId.ToString(),
+                            cancellationToken);
+                    }
                 }
             }
 

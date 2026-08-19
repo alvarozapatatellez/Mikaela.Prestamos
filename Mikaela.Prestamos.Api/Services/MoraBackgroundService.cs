@@ -1,4 +1,6 @@
 using Mikaela.Prestamos.Core.Application.Interfaces;
+using Mikaela.Prestamos.Core.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
 
 namespace Mikaela.Prestamos.Api.Services
 {
@@ -17,12 +19,12 @@ namespace Mikaela.Prestamos.Api.Services
 
         protected override async Task ExecuteAsync(CancellationToken stoppingToken)
         {
-            var intervalMinutes = GetIntervalMinutes();
-            _logger.LogInformation(
-                "MoraBackgroundService iniciado. Intervalo: {Minutes} minutos", intervalMinutes);
-
             while (!stoppingToken.IsCancellationRequested)
             {
+                var intervalMinutes = await GetIntervalMinutesAsync();
+                _logger.LogInformation(
+                    "MoraBackgroundService ejecutando ciclo. Intervalo: {Minutes} minutos", intervalMinutes);
+
                 try
                 {
                     await RunAsync(stoppingToken);
@@ -53,12 +55,29 @@ namespace Mikaela.Prestamos.Api.Services
                 _logger.LogInformation("{Count} notificaciones de mora creadas", notificacionesCreadas);
         }
 
-        private static int GetIntervalMinutes()
+        private async Task<int> GetIntervalMinutesAsync()
         {
-            var value = Environment.GetEnvironmentVariable("MORA_INTERVALO_MINUTOS");
-            if (int.TryParse(value, out var minutes) && minutes >= 5 && minutes <= 1440)
-                return minutes;
-            return 60;
+            try
+            {
+                using var scope = _serviceProvider.CreateScope();
+                var context = scope.ServiceProvider.GetRequiredService<PrestamosDbContext>();
+                var param = await context.ParametrosGenerales
+                    .IgnoreQueryFilters()
+                    .FirstOrDefaultAsync(p => p.Clave == "Mora.IntervaloMinutos");
+
+                if (param is not null && int.TryParse(param.Valor, out var minutes) && minutes >= 1 && minutes <= 1440)
+                    return minutes;
+            }
+            catch
+            {
+                // Si hay error leyendo la BD, usar fallback
+            }
+
+            var envValue = Environment.GetEnvironmentVariable("MORA_INTERVALO_MINUTOS");
+            if (int.TryParse(envValue, out var envMinutes) && envMinutes >= 1 && envMinutes <= 1440)
+                return envMinutes;
+
+            return 5;
         }
     }
 }

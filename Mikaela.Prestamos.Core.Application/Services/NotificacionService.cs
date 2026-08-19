@@ -63,39 +63,62 @@ namespace Mikaela.Prestamos.Core.Application.Services
 
             if (moraIds.Count == 0) return 0;
 
-            var existentes = (await _context.Notificaciones
-                .IgnoreQueryFilters()
-                .Where(n => n.Tipo == "Mora")
-                .Select(n => n.EntidadId)
-                .ToListAsync(cancellationToken))
-                .Where(x => x is not null)
-                .ToHashSet();
-
             var prestamos = await _context.Prestamos
                 .IgnoreQueryFilters()
-                .Where(p => moraIds.Contains(p.EstadoId) && p.GestorId != null && p.GestorId != "")
-                .Select(p => new { p.Id, p.Codigo, p.GestorId, p.TenantId })
+                .Where(p => moraIds.Contains(p.EstadoId))
+                .Select(p => new { p.Id, p.Codigo, p.TenantId })
                 .ToListAsync(cancellationToken);
+
+            if (prestamos.Count == 0) return 0;
+
+            var usuariosExistentes = (await _context.Notificaciones
+                .IgnoreQueryFilters()
+                .Where(n => n.Tipo == "Mora" && prestamos.Select(p => p.Id.ToString()).Contains(n.EntidadId))
+                .Select(n => new { n.EntidadId, n.AuthUserId })
+                .ToListAsync(cancellationToken))
+                .ToHashSet();
+
+            var tenantIds = prestamos.Select(p => p.TenantId).Distinct().ToList();
+            var destinatarios = await _context.GestoresCobranza
+                .Where(g => tenantIds.Contains(g.TenantId))
+                .Select(g => new { g.TenantId, g.AuthUserId })
+                .ToListAsync(cancellationToken);
+
+            var supervisores = await _context.Supervisores
+                .Where(s => tenantIds.Contains(s.TenantId))
+                .Select(s => new { s.TenantId, s.AuthUserId })
+                .ToListAsync(cancellationToken);
+
+            destinatarios.AddRange(supervisores);
 
             var creadas = 0;
 
             foreach (var prestamo in prestamos)
             {
                 var entidadId = prestamo.Id.ToString();
-                if (existentes.Contains(entidadId)) continue;
+                var usuariosDelTenant = destinatarios
+                    .Where(d => d.TenantId == prestamo.TenantId)
+                    .Select(d => d.AuthUserId)
+                    .Distinct();
 
-                _context.Notificaciones.Add(new Notificacion
+                foreach (var userId in usuariosDelTenant)
                 {
-                    TenantId = prestamo.TenantId,
-                    AuthUserId = prestamo.GestorId!,
-                    Tipo = "Mora",
-                    Titulo = $"Préstamo {prestamo.Codigo} en mora",
-                    Mensaje = $"El préstamo {prestamo.Codigo} tiene cuotas vencidas y entró en estado de mora.",
-                    EntidadId = entidadId,
-                    CreatedBy = "system-mora"
-                });
+                    if (usuariosExistentes.Any(e => e.EntidadId == entidadId && e.AuthUserId == userId))
+                        continue;
 
-                creadas++;
+                    _context.Notificaciones.Add(new Notificacion
+                    {
+                        TenantId = prestamo.TenantId,
+                        AuthUserId = userId,
+                        Tipo = "Mora",
+                        Titulo = $"Préstamo {prestamo.Codigo} en mora",
+                        Mensaje = $"El préstamo {prestamo.Codigo} tiene cuotas vencidas y entró en estado de mora.",
+                        EntidadId = entidadId,
+                        CreatedBy = "system-mora"
+                    });
+
+                    creadas++;
+                }
             }
 
             if (creadas > 0)
