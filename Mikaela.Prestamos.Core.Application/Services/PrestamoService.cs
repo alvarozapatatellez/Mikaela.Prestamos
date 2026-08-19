@@ -24,6 +24,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
         private readonly ITenantContext _tenantContext;
         private readonly IReglaNegocioService _reglaNegocioService;
         private readonly IConsecutivoService _consecutivoService;
+        private readonly INotificacionService _notificacionService;
 
         public PrestamoService(
             PrestamosDbContext context,
@@ -36,7 +37,8 @@ namespace Mikaela.Prestamos.Core.Application.Services
             IContratoTemplateRepository contratoTemplateRepo,
             ITenantContext tenantContext,
             IReglaNegocioService reglaNegocioService,
-            IConsecutivoService consecutivoService)
+            IConsecutivoService consecutivoService,
+            INotificacionService notificacionService)
         {
             _context = context;
             _currentUser = currentUser;
@@ -49,6 +51,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
             _tenantContext = tenantContext;
             _reglaNegocioService = reglaNegocioService;
             _consecutivoService = consecutivoService;
+            _notificacionService = notificacionService;
         }
 
         public async Task<List<PrestamoListDto>> GetAllAsync(CancellationToken cancellationToken = default)
@@ -203,6 +206,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
         {
             var prestamo = await _context.Prestamos
                 .Include(p => p.GestionCobranza)
+                .Include(p => p.Cliente)
                 .FirstOrDefaultAsync(p => p.Id == id, cancellationToken);
             if (prestamo is null) return null;
 
@@ -221,6 +225,19 @@ namespace Mikaela.Prestamos.Core.Application.Services
 
             _context.Prestamos.Update(prestamo);
             await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+            if (!string.IsNullOrEmpty(gestorId))
+            {
+                var tenantId = _tenantContext.TenantId ?? Guid.Empty;
+                await _notificacionService.CrearAsync(
+                    tenantId,
+                    gestorId,
+                    "GestorAsignado",
+                    $"Préstamo asignado - {prestamo.Codigo}",
+                    $"Se te asignó el préstamo {prestamo.Codigo} del cliente {prestamo.Cliente?.NombreCompleto ?? "N/A"}.",
+                    prestamo.Id.ToString(),
+                    cancellationToken);
+            }
 
             return await GetByIdAsync(id, cancellationToken);
         }

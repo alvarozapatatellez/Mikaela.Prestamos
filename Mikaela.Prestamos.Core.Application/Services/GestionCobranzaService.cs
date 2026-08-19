@@ -19,6 +19,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
         private readonly ITenantContext _tenantContext;
         private readonly ICurrentUserContext _currentUser;
         private readonly IUserSupervisionAssignmentRepository _supervisorRepo;
+        private readonly INotificacionService _notificacionService;
 
         public GestionCobranzaService(
             IGestionCobranzaRepository gestionRepo,
@@ -29,7 +30,8 @@ namespace Mikaela.Prestamos.Core.Application.Services
             IUnitOfWork unitOfWork,
             ITenantContext tenantContext,
             ICurrentUserContext currentUser,
-            IUserSupervisionAssignmentRepository supervisorRepo)
+            IUserSupervisionAssignmentRepository supervisorRepo,
+            INotificacionService notificacionService)
         {
             _gestionRepo = gestionRepo;
             _registroRepo = registroRepo;
@@ -40,6 +42,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
             _tenantContext = tenantContext;
             _currentUser = currentUser;
             _supervisorRepo = supervisorRepo;
+            _notificacionService = notificacionService;
         }
 
         public async Task<List<GestionCobranzaDto>> GetAllAsync(CancellationToken cancellationToken = default)
@@ -155,6 +158,19 @@ namespace Mikaela.Prestamos.Core.Application.Services
             }
 
             await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+            if (!string.IsNullOrEmpty(request.GestorId))
+            {
+                var tenantId = _tenantContext.TenantId ?? Guid.Empty;
+                await _notificacionService.CrearAsync(
+                    tenantId,
+                    request.GestorId,
+                    "GestorAsignado",
+                    $"Préstamo asignado - {gestion.Prestamo?.Codigo}",
+                    $"Se te asignó el préstamo {gestion.Prestamo?.Codigo} del cliente {gestion.Prestamo?.Cliente?.NombreCompleto ?? "N/A"}.",
+                    gestion.PrestamoId.ToString(),
+                    cancellationToken);
+            }
 
             return MapToDto(gestion);
         }

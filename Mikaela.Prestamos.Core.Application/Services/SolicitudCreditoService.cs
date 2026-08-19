@@ -27,6 +27,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
         private readonly IGestionClienteRepository _gestionClienteRepo;
         private readonly IContratoTemplateRepository _contratoTemplateRepo;
         private readonly IZonaHorariaService _zonaHoraria;
+        private readonly INotificacionService _notificacionService;
 
         public SolicitudCreditoService(
             ISolicitudCreditoRepository solicitudRepo,
@@ -43,7 +44,8 @@ namespace Mikaela.Prestamos.Core.Application.Services
             IGestionCobranzaRepository gestionCobranzaRepo,
             IGestionClienteRepository gestionClienteRepo,
             IContratoTemplateRepository contratoTemplateRepo,
-            IZonaHorariaService zonaHoraria)
+            IZonaHorariaService zonaHoraria,
+            INotificacionService notificacionService)
         {
             _solicitudRepo = solicitudRepo;
             _clienteRepo = clienteRepo;
@@ -60,6 +62,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
             _gestionClienteRepo = gestionClienteRepo;
             _contratoTemplateRepo = contratoTemplateRepo;
             _zonaHoraria = zonaHoraria;
+            _notificacionService = notificacionService;
         }
 
         public async Task<List<SolicitudCreditoDto>> GetAllAsync(CancellationToken cancellationToken = default)
@@ -488,6 +491,19 @@ namespace Mikaela.Prestamos.Core.Application.Services
 
                 await _unitOfWork.SaveChangesAsync(cancellationToken);
                 await _unitOfWork.CommitAsync(transaction, cancellationToken);
+
+                if (!string.IsNullOrEmpty(solicitud.GestorId))
+                {
+                    var tenantId = _tenantContext.TenantId ?? Guid.Empty;
+                    await _notificacionService.CrearAsync(
+                        tenantId,
+                        solicitud.GestorId,
+                        "PrestamoAprobado",
+                        $"Solicitud {solicitud.CodigoSolicitud} aprobada",
+                        $"La solicitud {solicitud.CodigoSolicitud} fue aprobada. Se creó el préstamo {prestamo.Codigo}.",
+                        prestamo.Id.ToString(),
+                        cancellationToken);
+                }
 
                 prestamo = await _prestamoRepo.GetWithPlanPagosAsync(prestamo.Id, cancellationToken);
                 var resultado = MapToPrestamoResult(prestamo!);
