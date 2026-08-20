@@ -22,7 +22,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
 
         private sealed record ItemPrestamo(
             Guid Id, string GestorId, Guid EstadoId, decimal SaldoPendiente,
-            Guid? PrestamoAnteriorId, Guid ClienteId);
+            Guid? PrestamoAnteriorId, Guid ClienteId, int Ciclo = 1);
 
         private sealed record ItemCuotaVencida(Guid PrestamoId, decimal MontoCuota);
 
@@ -60,10 +60,22 @@ namespace Mikaela.Prestamos.Core.Application.Services
 
             var activoOMora = new[] { activoId, moraId };
 
-            var prestamosRaw = await _db.Prestamos
-                .Where(p => activoOMora.Contains(p.EstadoId) && !string.IsNullOrEmpty(p.GestorId))
+            var todosLosPrestamos = await _db.Prestamos
+                .Where(p => !string.IsNullOrEmpty(p.GestorId))
                 .Select(p => new ItemPrestamo(p.Id, p.GestorId!, p.EstadoId, p.SaldoPendiente, p.PrestamoAnteriorId, p.ClienteId))
                 .ToListAsync(cancellationToken);
+
+            var lookup = todosLosPrestamos.ToDictionary(p => p.Id);
+            var cicloCache = new Dictionary<Guid, int>();
+
+            var prestamosRaw = todosLosPrestamos
+                .Where(p => activoOMora.Contains(p.EstadoId))
+                .Select(p =>
+                {
+                    var ciclo = CalcularCiclo(p.Id, lookup, cicloCache);
+                    return p with { Ciclo = ciclo };
+                })
+                .ToList();
 
             var prestamosConMora = prestamosRaw.Where(p => p.EstadoId == moraId).ToList();
             var prestamosActivos = prestamosRaw.Where(p => p.EstadoId == activoId).ToList();
@@ -76,21 +88,6 @@ namespace Mikaela.Prestamos.Core.Application.Services
 
             var prestamosConCuotasVencidas = cuotasVencidasRaw
                 .Select(c => c.PrestamoId).Distinct().ToHashSet();
-
-            var tz = await _zonaHoraria.ObtenerZonaHorariaAsync(cancellationToken: cancellationToken);
-            var ahoraLocal = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, tz);
-            var hoyLocal = DateOnly.FromDateTime(ahoraLocal);
-
-            DateTime? rangoInicioUtc = null, rangoFinUtc = null;
-            if (fechaDesde.HasValue || fechaHasta.HasValue)
-            {
-                var desde = fechaDesde ?? hoyLocal;
-                var hasta = fechaHasta ?? hoyLocal;
-                rangoInicioUtc = TimeZoneInfo.ConvertTimeToUtc(
-                    desde.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc), tz);
-                rangoFinUtc = TimeZoneInfo.ConvertTimeToUtc(
-                    hasta.ToDateTime(TimeOnly.MaxValue, DateTimeKind.Utc), tz);
-            }
 
             var saldoCartera = AgruparDecimal(prestamosRaw, p => p.SaldoPendiente, gestorIds);
             var clientesActivos = AgruparDistinct(prestamosRaw, p => p.ClienteId, gestorIds);
@@ -107,6 +104,30 @@ namespace Mikaela.Prestamos.Core.Application.Services
             var totalReprestamos = AgruparCount(prestamosRaw.Where(p => p.PrestamoAnteriorId.HasValue), gestorIds);
             var creditosVencidos = AgruparCount(prestamosConMora, gestorIds);
 
+            var ciclo1 = AgruparDistinct(prestamosRaw.Where(p => p.Ciclo == 1), p => p.ClienteId, gestorIds);
+            var ciclo2 = AgruparDistinct(prestamosRaw.Where(p => p.Ciclo == 2), p => p.ClienteId, gestorIds);
+            var ciclo3 = AgruparDistinct(prestamosRaw.Where(p => p.Ciclo >= 3), p => p.ClienteId, gestorIds);
+
+            var tz = await _zonaHoraria.ObtenerZonaHorariaAsync(cancellationToken: cancellationToken);
+            var ahoraLocal = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, tz);
+            var hoyLocal = DateOnly.FromDateTime(ahoraLocal);
+
+            DateTime? rangoInicioUtc = null, rangoFinUtc = null;
+            if (fechaDesde.HasValue || fechaHasta.HasValue)
+            {
+                var desde = fechaDesde ?? hoyLocal;
+                var hasta = fechaHasta ?? hoyLocal;
+                rangoInicioUtc = TimeZoneInfo.ConvertTimeToUtc(
+                    desde.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc), tz);
+                rangoFinUtc = TimeZoneInfo.ConvertTimeToUtc(
+                    hasta.ToDateTime(TimeOnly.MaxValue, DateTimeKind.Utc), tz);
+            }
+
+            var (creditosCancelados, creditosDescartados, montoDescartados) =
+                await CalcularIndicadoresPeriodoAsync(gestorIds, pagadoId, canceladoPrestamoId,
+                    rechazadoId, canceladoSolicitudId,
+                    tz, hoyLocal, rangoInicioUtc, rangoFinUtc, cancellationToken);
+
             var filas = new List<IndicadorFilaDto>();
             Agregar(filas, "saldo_cartera", "Saldo de Cartera", FmtDecimal, saldoCartera, gestorIds);
             Agregar(filas, "clientes_activos", "Nro. Clientes Activos", FmtEntero, clientesActivos, gestorIds);
@@ -117,55 +138,57 @@ namespace Mikaela.Prestamos.Core.Application.Services
             Agregar(filas, "saldos_vencidos", "Saldos Vencidos", FmtDecimal, saldosVencidos, gestorIds);
             Agregar(filas, "pct_vencidos", "% Vencidos", FmtPorcentaje, Pct(saldosVencidos, saldoCartera), gestorIds);
 
-            var (nuevosColocados, creditosCancelados, represtamosCicloAnt, represtamosDelMes,
-                 creditosDescartados, montoDescartados, creditosAVencer, montoAVencer) =
-                await CalcularIndicadoresCicloAsync(gestorIds, activoOMora, pagadoId, canceladoPrestamoId,
-                    rechazadoId, canceladoSolicitudId, pendienteId,
-                    tz, hoyLocal, rangoInicioUtc, rangoFinUtc, cancellationToken);
-
-            Agregar(filas, "nuevos_colocados", "Nuevos Colocados", FmtEntero, nuevosColocados, gestorIds);
-            Agregar(filas, "creditos_cancelados", "Créditos Cancelados", FmtEntero, creditosCancelados, gestorIds);
-            Agregar(filas, "represtamos_ciclo_ant", "Represtamos del Ciclo Anterior", FmtEntero, represtamosCicloAnt, gestorIds);
-            Agregar(filas, "represtamos_mes", "Represtamos del Mes", FmtEntero, represtamosDelMes, gestorIds);
+            Agregar(filas, "clientes_ciclo_1", "Clientes Ciclo 1 (Préstamo Nuevo)", FmtEntero, ciclo1, gestorIds);
+            Agregar(filas, "clientes_ciclo_2", "Clientes Ciclo 2 (Représtamo)", FmtEntero, ciclo2, gestorIds);
+            Agregar(filas, "clientes_ciclo_3_plus", "Clientes Ciclo 3+", FmtEntero, ciclo3, gestorIds);
             Agregar(filas, "total_represtamos", "Total Represtamos", FmtEntero, totalReprestamos, gestorIds);
+            Agregar(filas, "creditos_vencidos", "Créditos Vencidos", FmtEntero, creditosVencidos, gestorIds);
+            Agregar(filas, "creditos_cancelados", "Créditos Cancelados", FmtEntero, creditosCancelados, gestorIds);
             Agregar(filas, "creditos_descartados", "Créditos Descartados", FmtEntero, creditosDescartados, gestorIds);
             Agregar(filas, "monto_descartados", "Montos de Créditos Descartados", FmtDecimal, montoDescartados, gestorIds);
-            Agregar(filas, "creditos_vencidos", "Créditos Vencidos", FmtEntero, creditosVencidos, gestorIds);
-            Agregar(filas, "nro_creditos_vencer", "Nro. Créditos a Vencer", FmtEntero, creditosAVencer, gestorIds);
-            Agregar(filas, "monto_creditos_vencer", "Monto de Créditos a Vencer", FmtDecimal, montoAVencer, gestorIds);
 
             dto.Filas = filas;
             return dto;
         }
 
-        private async Task<(Dictionary<string, decimal>, Dictionary<string, decimal>, Dictionary<string, decimal>,
-            Dictionary<string, decimal>, Dictionary<string, decimal>, Dictionary<string, decimal>,
-            Dictionary<string, decimal>, Dictionary<string, decimal>)>
-            CalcularIndicadoresCicloAsync(
-                HashSet<string> gestorIds, Guid[] activoOMora,
+        private static int CalcularCiclo(Guid prestamoId, Dictionary<Guid, ItemPrestamo> lookup, Dictionary<Guid, int> cache)
+        {
+            if (cache.TryGetValue(prestamoId, out var cached)) return cached;
+
+            var visited = new HashSet<Guid>();
+            var current = prestamoId;
+            int depth = 1;
+
+            while (current != Guid.Empty && lookup.TryGetValue(current, out var item))
+            {
+                if (!visited.Add(current)) break;
+                if (item.PrestamoAnteriorId.HasValue && item.PrestamoAnteriorId != current)
+                {
+                    depth++;
+                    current = item.PrestamoAnteriorId.Value;
+                }
+                else break;
+            }
+
+            cache[prestamoId] = depth;
+            return depth;
+        }
+
+        private async Task<(Dictionary<string, decimal>, Dictionary<string, decimal>, Dictionary<string, decimal>)>
+            CalcularIndicadoresPeriodoAsync(
+                HashSet<string> gestorIds,
                 Guid pagadoId, Guid canceladoPrestamoId,
                 Guid rechazadoId, Guid canceladoSolicitudId,
-                Guid pendienteId, TimeZoneInfo tz, DateOnly hoyLocal,
+                TimeZoneInfo tz, DateOnly hoyLocal,
                 DateTime? inicio, DateTime? fin,
                 CancellationToken ct)
         {
-            var nc = Enteros(gestorIds); var cc = Enteros(gestorIds);
-            var rca = Enteros(gestorIds); var rm = Enteros(gestorIds);
+            var cc = Enteros(gestorIds);
             var cd = Enteros(gestorIds); var md = Enteros(gestorIds);
-            var cav = Enteros(gestorIds); var mav = Enteros(gestorIds);
 
-            if (!inicio.HasValue || !fin.HasValue) return (nc, cc, rca, rm, cd, md, cav, mav);
+            if (!inicio.HasValue || !fin.HasValue) return (cc, cd, md);
 
             var desde = inicio.Value; var hasta = fin.Value;
-
-            var colocadosList = await _db.Prestamos
-                .Where(p => p.FechaDesembolso >= desde && p.FechaDesembolso <= hasta
-                    && !string.IsNullOrEmpty(p.GestorId))
-                .GroupBy(p => p.GestorId!)
-                .Select(g => new { g.Key, Cnt = g.Count() })
-                .ToListAsync(ct);
-            foreach (var c in colocadosList)
-                if (gestorIds.Contains(c.Key)) nc[c.Key] = c.Cnt;
 
             if (pagadoId != Guid.Empty || canceladoPrestamoId != Guid.Empty)
             {
@@ -180,25 +203,6 @@ namespace Mikaela.Prestamos.Core.Application.Services
                     if (gestorIds.Contains(c.Key)) cc[c.Key] = c.Cnt;
             }
 
-            var antes = await _db.Prestamos
-                .Where(p => p.PrestamoAnteriorId != null && p.FechaDesembolso < desde
-                    && activoOMora.Contains(p.EstadoId) && !string.IsNullOrEmpty(p.GestorId))
-                .GroupBy(p => p.GestorId!)
-                .Select(g => new { g.Key, Cnt = g.Count() })
-                .ToListAsync(ct);
-            foreach (var c in antes)
-                if (gestorIds.Contains(c.Key)) rca[c.Key] = c.Cnt;
-
-            var mes = await _db.Prestamos
-                .Where(p => p.PrestamoAnteriorId != null
-                    && p.FechaDesembolso >= desde && p.FechaDesembolso <= hasta
-                    && !string.IsNullOrEmpty(p.GestorId))
-                .GroupBy(p => p.GestorId!)
-                .Select(g => new { g.Key, Cnt = g.Count() })
-                .ToListAsync(ct);
-            foreach (var c in mes)
-                if (gestorIds.Contains(c.Key)) rm[c.Key] = c.Cnt;
-
             var descartados = await _db.SolicitudesCredito
                 .Where(s => (s.EstadoId == rechazadoId || s.EstadoId == canceladoSolicitudId)
                     && s.CreatedAt >= desde && s.CreatedAt <= hasta
@@ -212,31 +216,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 if (gestorIds.Contains(c.Key)) md[c.Key] = c.Monto;
             }
 
-            var hoyInicioUtc = TimeZoneInfo.ConvertTimeToUtc(
-                hoyLocal.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc), tz);
-            var cuotas = await _db.PlanesPago
-                .Where(c => c.EstadoCuotaId == pendienteId
-                    && c.FechaVencimiento >= hoyInicioUtc && c.FechaVencimiento <= hasta
-                    && !string.IsNullOrEmpty(c.Prestamo.GestorId))
-                .Select(c => new { c.Prestamo.GestorId, c.MontoCuota, c.PrestamoId })
-                .ToListAsync(ct);
-            var cuotasPorGestor = cuotas
-                .GroupBy(c => c.GestorId!)
-                .ToDictionary(g => g.Key, g => new
-                {
-                    Cnt = g.Select(x => x.PrestamoId).Distinct().Count(),
-                    Monto = g.Sum(x => x.MontoCuota)
-                });
-            foreach (var kv in cuotasPorGestor)
-            {
-                if (gestorIds.Contains(kv.Key))
-                {
-                    cav[kv.Key] = kv.Value.Cnt;
-                    mav[kv.Key] = kv.Value.Monto;
-                }
-            }
-
-            return (nc, cc, rca, rm, cd, md, cav, mav);
+            return (cc, cd, md);
         }
 
         private static Dictionary<string, decimal> AgruparDecimal(
