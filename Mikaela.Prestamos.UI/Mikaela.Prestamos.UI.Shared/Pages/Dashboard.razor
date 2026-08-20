@@ -261,8 +261,6 @@
                 <div class="d-flex align-center justify-space-between mb-4">
                     <div class="d-flex align-center gap-4">
                         <MudText Typo="Typo.subtitle1">Indicadores por Gestor</MudText>
-                        <MudDateRangePicker @bind-DateRange="_cicloRange" Label="Ciclo" DateFormat="dd/MM/yyyy"
-                            Clearable="true" Class="flex-shrink-1" />
                         <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="CargarIndicadoresAsync"
                             Loading="_loadingIndicadores" StartIcon="@Icons.Material.Filled.Refresh">
                             Cargar
@@ -306,7 +304,7 @@
                     else
                     {
                         <MudText Typo="Typo.body2" Class="text-medium-emphasis pa-4">
-                            Selecciona un rango de fechas y haz clic en "Cargar" para ver los indicadores por gestor.
+                            Haz clic en "Cargar" para ver los indicadores por gestor.
                         </MudText>
                     }
                 </MudPaper>
@@ -385,7 +383,6 @@
     }
 
     private IndicadoresPorGestorDto? _indicadores;
-    private DateRange? _cicloRange;
     private bool _loadingIndicadores;
     private bool _loadingPdf;
 
@@ -394,9 +391,7 @@
         _loadingIndicadores = true;
         try
         {
-            DateOnly? desde = _cicloRange?.Start.HasValue == true ? DateOnly.FromDateTime(_cicloRange.Start.Value) : null;
-            DateOnly? hasta = _cicloRange?.End.HasValue == true ? DateOnly.FromDateTime(_cicloRange.End.Value) : null;
-            _indicadores = await DashboardService.GetIndicadoresPorGestorAsync(desde, hasta);
+            _indicadores = await DashboardService.GetIndicadoresPorGestorAsync(null, null);
         }
         catch { }
         _loadingIndicadores = false;
@@ -426,8 +421,6 @@
         sb.AppendLine("td:first-child{font-weight:500;white-space:nowrap;}");
         sb.AppendLine("</style></head><body>");
         sb.Append("<h2>Indicadores por Gestor</h2>");
-        if (_indicadores?.FechaDesde != null || _indicadores?.FechaHasta != null)
-            sb.Append($"<p>Ciclo: {_indicadores?.FechaDesde:dd/MM/yyyy} — {_indicadores?.FechaHasta:dd/MM/yyyy}</p>");
         sb.AppendLine("<table><thead><tr><th>Indicador / Gestor</th>");
         foreach (var g in _indicadores?.Gestores ?? [])
             sb.Append($"<th>{System.Net.WebUtility.HtmlEncode(g.NombreCompleto)}</th>");
