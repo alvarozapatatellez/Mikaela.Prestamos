@@ -171,7 +171,7 @@
 
         @if (_data.GestionesRecientes.Count > 0)
         {
-            <MudPaper Class="pa-4 mb-6" Elevation="1">
+            <MudPaper Class="pa-4 mb-4" Elevation="1">
                 <MudText Typo="Typo.subtitle1" Class="mb-2">
                     <MudIcon Icon="@Icons.Material.Filled.Assignment" Color="Color.Info" Class="mr-1" />
                     Gestiones Recientes
@@ -199,7 +199,7 @@
 
         @if (_data.MoraAlertas.Count > 0)
         {
-            <MudPaper Class="pa-4" Elevation="1">
+            <MudPaper Class="pa-4 mb-4" Elevation="1">
                 <MudText Typo="Typo.subtitle1" Class="mb-2">
                     <MudIcon Icon="@Icons.Material.Filled.WarningAmber" Color="Color.Error" Class="mr-1" />
                     Alertas de Mora (@_data.MoraAlertas.Count)
@@ -225,7 +225,7 @@
 
         @if (_data.CuotasProximasMora.Count > 0)
         {
-            <MudPaper Class="pa-4" Elevation="1">
+            <MudPaper Class="pa-4 mb-4" Elevation="1">
                 <MudText Typo="Typo.subtitle1" Class="mb-2">
                     <MudIcon Icon="@Icons.Material.Filled.Schedule" Color="Color.Warning" Class="mr-1" />
                     Próximas a caer en mora (@_data.CuotasProximasMora.Count)
@@ -256,59 +256,58 @@
                 </MudTable>
             </MudPaper>
         }
-        <MudContainer MaxWidth="MaxWidth.Large" Class="pb-6">
-            <MudPaper Class="pa-4" Elevation="1">
-                <div class="d-flex align-center justify-space-between mb-4">
-                    <div class="d-flex align-center gap-4">
-                        <MudText Typo="Typo.subtitle1">Indicadores por Gestor</MudText>
-                        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="CargarIndicadoresAsync"
-                            Loading="_loadingIndicadores" StartIcon="@Icons.Material.Filled.Refresh">
-                            Cargar
-                        </MudButton>
-                    </div>
-                    <MudButton Variant="Variant.Outlined" Color="Color.Secondary" OnClick="ExportarIndicadoresPdf"
-                        StartIcon="@Icons.Material.Filled.PictureAsPdf">Exportar PDF</MudButton>
-                </div>
 
-                @if (_indicadores is { Filas.Count: > 0 })
-                {
-                        <div class="indicadores-table" style="overflow-x:auto;">
-                            <table class="mud-table-root" style="min-width:100%;">
-                                <thead>
-                                    <tr class="mud-table-head">
-                                        <th style="position:sticky;left:0;background:var(--mud-palette-background-grey);z-index:2;min-width:200px;">Indicador / Gestor</th>
-                                        @foreach (var g in _indicadores.Gestores)
-                                        {
-                                            <th style="text-align:right;white-space:nowrap;min-width:100px;">@g.NombreCompleto</th>
-                                        }
-                                        <th style="text-align:right;font-weight:bold;min-width:80px;">Total</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    @foreach (var fila in _indicadores.Filas)
+        <MudPaper Class="pa-4 mb-4" Elevation="1">
+            <div class="d-flex align-center justify-space-between mb-4">
+                <div class="d-flex align-center gap-4">
+                    <MudText Typo="Typo.subtitle1">Indicadores por Gestor</MudText>
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="CargarIndicadoresAsync"
+                        Loading="_loadingIndicadores" StartIcon="@Icons.Material.Filled.Refresh">
+                        Cargar
+                    </MudButton>
+                </div>
+                <MudButton Variant="Variant.Outlined" Color="Color.Secondary" OnClick="ExportarIndicadoresPdf"
+                    StartIcon="@Icons.Material.Filled.PictureAsPdf">Exportar PDF</MudButton>
+            </div>
+
+            @if (_indicadores is { Filas.Count: > 0 })
+            {
+                <div style="overflow-x:auto;">
+                    <table class="mud-table-root" style="width:100%;border-collapse:collapse;">
+                        <thead>
+                            <tr>
+                                <th style="position:sticky;left:0;background:var(--mud-palette-background-grey);z-index:2;min-width:200px;padding:8px 12px;text-align:left;border-bottom:1px solid var(--mud-palette-lines-default);">Indicador / Gestor</th>
+                                @foreach (var g in _indicadores.Gestores)
+                                {
+                                    <th style="text-align:right;white-space:nowrap;min-width:100px;padding:8px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">@g.NombreCompleto</th>
+                                }
+                                <th style="text-align:right;font-weight:bold;min-width:80px;padding:8px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">Total</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var fila in _indicadores.Filas)
+                            {
+                                <tr>
+                                    <td style="position:sticky;left:0;background:var(--mud-palette-background);z-index:1;font-weight:500;white-space:nowrap;padding:6px 12px;border-bottom:1px solid var(--mud-palette-lines-default);min-width:200px;">@fila.Nombre</td>
+                                    @foreach (var g in _indicadores.Gestores)
                                     {
-                                        <tr class="mud-table-row">
-                                            <td style="position:sticky;left:0;background:var(--mud-palette-background);font-weight:500;white-space:nowrap;">@fila.Nombre</td>
-                                            @foreach (var g in _indicadores.Gestores)
-                                            {
-                                                var val = fila.Valores.TryGetValue(g.AuthUserId, out var v) ? v : 0;
-                                                <td style="text-align:right;white-space:nowrap;">@FormatearIndicador(val, fila.Formato)</td>
-                                            }
-                                            <td style="text-align:right;font-weight:bold;white-space:nowrap;">@FormatearIndicador(fila.Total, fila.Formato)</td>
-                                        </tr>
+                                        var val = fila.Valores.TryGetValue(g.AuthUserId, out var v) ? v : 0;
+                                        <td style="text-align:right;white-space:nowrap;padding:6px 12px;border-bottom:1px solid var(--mud-palette-lines-default);min-width:100px;">@FormatearIndicador(val, fila.Formato)</td>
                                     }
-                                </tbody>
-                            </table>
-                        </div>
-                    }
-                    else
-                    {
-                        <MudText Typo="Typo.body2" Class="text-medium-emphasis pa-4">
-                            Haz clic en "Cargar" para ver los indicadores por gestor.
-                        </MudText>
-                    }
-                </MudPaper>
-            </MudContainer>
+                                    <td style="text-align:right;font-weight:bold;white-space:nowrap;padding:6px 12px;border-bottom:1px solid var(--mud-palette-lines-default);min-width:80px;">@FormatearIndicador(fila.Total, fila.Formato)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+            else
+            {
+                <MudText Typo="Typo.body2" Class="text-medium-emphasis pa-4">
+                    Haz clic en "Cargar" para ver los indicadores por gestor.
+                </MudText>
+            }
+        </MudPaper>
         <MudOverlay Visible="_loadingPdf" Absolute="false">
             <MudProgressCircular Color="Color.Primary" Indeterminate="true" />
         </MudOverlay>
