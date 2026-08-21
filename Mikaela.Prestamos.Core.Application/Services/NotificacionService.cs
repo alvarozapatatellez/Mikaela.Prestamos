@@ -80,11 +80,13 @@ namespace Mikaela.Prestamos.Core.Application.Services
 
             var tenantIds = prestamos.Select(p => p.TenantId).Distinct().ToList();
             var destinatarios = await _context.GestoresCobranza
+                .IgnoreQueryFilters()
                 .Where(g => tenantIds.Contains(g.TenantId))
                 .Select(g => new { g.TenantId, g.AuthUserId })
                 .ToListAsync(cancellationToken);
 
             var supervisores = await _context.Supervisores
+                .IgnoreQueryFilters()
                 .Where(s => tenantIds.Contains(s.TenantId))
                 .Select(s => new { s.TenantId, s.AuthUserId })
                 .ToListAsync(cancellationToken);
