@@ -266,8 +266,8 @@
                         Cargar
                     </MudButton>
                 </div>
-                <MudButton Variant="Variant.Outlined" Color="Color.Secondary" OnClick="ExportarIndicadoresPdf"
-                    StartIcon="@Icons.Material.Filled.PictureAsPdf">Exportar PDF</MudButton>
+                <MudButton Variant="Variant.Outlined" Color="Color.Secondary" OnClick="ExportarIndicadoresExcel"
+                    StartIcon="@Icons.Material.Filled.TableChart">Exportar Excel</MudButton>
             </div>
 
             @if (_indicadores is { Filas.Count: > 0 })
@@ -308,9 +308,6 @@
                 </MudText>
             }
         </MudPaper>
-        <MudOverlay Visible="_loadingPdf" Absolute="false">
-            <MudProgressCircular Color="Color.Primary" Indeterminate="true" />
-        </MudOverlay>
     }
 </MudContainer>
 
@@ -383,7 +380,7 @@
 
     private IndicadoresPorGestorDto? _indicadores;
     private bool _loadingIndicadores;
-    private bool _loadingPdf;
+    private bool _loadingExcel;
 
     private async Task CargarIndicadoresAsync()
     {
@@ -396,45 +393,38 @@
         _loadingIndicadores = false;
     }
 
-    private async Task ExportarIndicadoresPdf()
+    private async Task ExportarIndicadoresExcel()
     {
-        _loadingPdf = true;
+        _loadingExcel = true;
         try
         {
-            var html = GenerarHtmlIndicadores();
-            await Js.InvokeVoidAsync("eval", $"var w=window.open('');w.document.write({System.Text.Json.JsonSerializer.Serialize(html)});w.document.close();setTimeout(function(){{w.print();}},500);");
+            var csv = GenerarCsvIndicadores();
+            var bytes = System.Text.Encoding.UTF8.GetBytes(csv);
+            var base64 = Convert.ToBase64String(bytes);
+            await Js.InvokeVoidAsync("downloadFile", "indicadores_gestor.csv", base64);
         }
         catch { }
-        _loadingPdf = false;
+        _loadingExcel = false;
     }
 
-    private string GenerarHtmlIndicadores()
+    private string GenerarCsvIndicadores()
     {
         var sb = new System.Text.StringBuilder();
-        sb.AppendLine("<!DOCTYPE html><html><head><meta charset='UTF-8'><style>");
-        sb.AppendLine("body{font-family:sans-serif;margin:20px;}");
-        sb.AppendLine("table{border-collapse:collapse;width:100%;font-size:12px;}");
-        sb.AppendLine("th,td{border:1px solid #ccc;padding:6px 8px;text-align:right;}");
-        sb.AppendLine("td:first-child,th:first-child{text-align:left;}");
-        sb.AppendLine("th{background:#f5f5f5;font-weight:bold;}");
-        sb.AppendLine("td:first-child{font-weight:500;white-space:nowrap;}");
-        sb.AppendLine("</style></head><body>");
-        sb.Append("<h2>Indicadores por Gestor</h2>");
-        sb.AppendLine("<table><thead><tr><th>Indicador / Gestor</th>");
+        sb.Append("Indicador / Gestor");
         foreach (var g in _indicadores?.Gestores ?? [])
-            sb.Append($"<th>{System.Net.WebUtility.HtmlEncode(g.NombreCompleto)}</th>");
-        sb.Append("<th>Total</th></tr></thead><tbody>");
+            sb.Append($";{g.NombreCompleto}");
+        sb.AppendLine(";Total");
+
         foreach (var fila in _indicadores?.Filas ?? [])
         {
-            sb.Append($"<tr><td>{System.Net.WebUtility.HtmlEncode(fila.Nombre)}</td>");
+            sb.Append($"\"{fila.Nombre}\"");
             foreach (var g in _indicadores?.Gestores ?? [])
             {
                 var val = fila.Valores.TryGetValue(g.AuthUserId, out var v) ? v : 0;
-                sb.Append($"<td>{FormatearHtmlIndicador(val, fila.Formato)}</td>");
+                sb.Append($";{FormatearCsvIndicador(val, fila.Formato)}");
             }
-            sb.Append($"<td><strong>{FormatearHtmlIndicador(fila.Total, fila.Formato)}</strong></td></tr>");
+            sb.AppendLine($";{FormatearCsvIndicador(fila.Total, fila.Formato)}");
         }
-        sb.AppendLine("</tbody></table></body></html>");
         return sb.ToString();
     }
 
@@ -445,10 +435,10 @@
         _ => valor.ToString("N2"),
     };
 
-    private static string FormatearHtmlIndicador(decimal valor, string formato) => formato switch
+    private static string FormatearCsvIndicador(decimal valor, string formato) => formato switch
     {
-        "entero" => ((int)valor).ToString("N0"),
-        "porcentaje" => $"{valor:N2}%",
-        _ => valor.ToString("N2"),
+        "entero" => ((int)valor).ToString(),
+        "porcentaje" => $"{valor:N2}".Replace(',', '.'),
+        _ => valor.ToString("N2", System.Globalization.CultureInfo.InvariantCulture),
     };
 }
