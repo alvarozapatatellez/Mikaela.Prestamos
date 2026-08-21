@@ -1,3 +1,16 @@
+window.downloadFile = function (filename, base64) {
+    var bytes = Uint8Array.from(atob(base64), function (c) { return c.charCodeAt(0); });
+    var blob = new Blob([bytes], { type: 'text/csv;charset=utf-8;' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+};
+
 window.appInterop = {
     getCurrentPosition: function () {
         return new Promise((resolve, reject) => {
