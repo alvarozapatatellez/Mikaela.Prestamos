@@ -294,9 +294,9 @@ window.geoMap = (function () {
             dotNetRef = ref || null;
 
             map = L.map(elementId, { attributionControl: false });
-            L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-                attribution: '&copy; OpenStreetMap &copy; CARTO',
-                subdomains: 'abcd',
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '&copy; OpenStreetMap contributors',
+                subdomains: 'abc',
                 maxZoom: 19
             }).addTo(map);
 
@@ -380,7 +380,9 @@ window.torreMap = (function () {
     }
 
     function createBaseLayers() {
-        var standard = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+        var standard = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '&copy; OpenStreetMap contributors',
+            subdomains: 'abc',
             maxZoom: 19
         });
         var satellite = L.layerGroup([
@@ -393,7 +395,7 @@ window.torreMap = (function () {
         ]);
         return {
             layers: {
-                'Estándar (Google)': standard,
+                'Estándar': standard,
                 'Satélite': satellite
             },
             default: standard
@@ -729,9 +731,9 @@ window.gestorMap = (function () {
         if (!el) return false;
 
         var map = L.map(elementId, { attributionControl: false });
-        L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-            attribution: '&copy; OpenStreetMap &copy; CARTO',
-            subdomains: 'abcd',
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '&copy; OpenStreetMap contributors',
+            subdomains: 'abc',
             maxZoom: 19
         }).addTo(map);
 

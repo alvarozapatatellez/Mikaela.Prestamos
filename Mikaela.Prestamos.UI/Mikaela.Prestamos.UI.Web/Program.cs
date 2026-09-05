@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.JSInterop;
+using Mikaela.Prestamos.UI.Shared.Authorization;
 using Mikaela.Prestamos.UI.Shared.Services;
 using Mikaela.Prestamos.UI.Web.Components;
 using Mikaela.Prestamos.UI.Web.Services;
@@ -48,6 +50,7 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
     });
 
 builder.Services.AddAuthorization();
+builder.Services.AddSingleton<IAuthorizationPolicyProvider, DynamicPermissionAuthorizationPolicyProvider>();
 builder.Services.AddControllers();
 builder.Services.AddMemoryCache();
 builder.Services.AddSingleton<ServerAccessTokenStore>();
