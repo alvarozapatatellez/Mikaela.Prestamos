@@ -213,9 +213,11 @@ namespace Mikaela.Prestamos.Core.Application.Services
                         ?? await _context.Monedas.AsNoTracking().FirstOrDefaultAsync(m => m.EsBase, cancellationToken)
                         ?? throw new InvalidOperationException("Moneda no encontrada.");
 
-                    // Crear préstamo.
+                    // Crear préstamo. Se asigna el Id explícitamente para que las cuotas y pagos
+                    // referencien un PrestamoId válido antes de ser añadidos al contexto.
                     var prestamo = new Prestamo
                     {
+                        Id = Guid.NewGuid(),
                         TenantId = tenantId,
                         Codigo = row.CodigoPrestamo.Trim(),
                         ClienteId = cliente.Id,
@@ -236,6 +238,10 @@ namespace Mikaela.Prestamos.Core.Application.Services
                         ? GenerarPlanSistema(row, tipoCuota, prestamo.Id, tenantId, estadoCuota: catalogoEstadoCuota, metodoInteres, tipoTasa)
                         : GenerarPlanSimple(row, tipoCuota, prestamo.Id, tenantId, estadoCuota: catalogoEstadoCuota);
 
+                    // Asignar Id a cada cuota para que los PagoCuota y la FK PrestamoId sean consistentes.
+                    foreach (var cuota in plan)
+                        cuota.Id = Guid.NewGuid();
+
                     // Aplicar pagos históricos sobre el plan.
                     if (pagosPorPrestamo.TryGetValue(row.CodigoPrestamo.Trim(), out var listaPagos))
                     {
@@ -250,6 +256,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
                                 ?? throw new InvalidOperationException($"Método de pago '{pg.MetodoPago}' desconocido.");
                             var pago = new Pago
                             {
+                                Id = Guid.NewGuid(),
                                 TenantId = tenantId,
                                 PrestamoId = prestamo.Id,
                                 MontoPagado = pg.MontoPagado,
@@ -273,6 +280,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
 
                                 pagoCuotas.Add(new PagoCuota
                                 {
+                                    Id = Guid.NewGuid(),
                                     TenantId = tenantId,
                                     PagoId = pago.Id,
                                     PlanPagoId = cuota.Id,
@@ -327,6 +335,10 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 {
                     var codigo = Valor(fila, 7) ?? "";
                     resultado.Errores.Add(Error(filaNumero.ToString(), "Préstamos", codigo, ex.Message.Replace(Environment.NewLine, " ")));
+                    // Si el SaveChanges de la fila falló, sus entidades quedaron en Added y serían
+                    // reintentadas en el guardado final provocando un 500. Se descartan del tracker.
+                    foreach (var entry in _context.ChangeTracker.Entries().Where(e => e.State == EntityState.Added).ToList())
+                        entry.State = EntityState.Detached;
                 }
             }
 

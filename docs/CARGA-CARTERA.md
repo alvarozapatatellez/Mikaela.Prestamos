@@ -5,7 +5,10 @@ Crea gestores, clientes, préstamos, plan de pagos y pagos históricos.
 
 ## Plantilla
 
-Archivo: `docs/plantilla_carga_cartera.xlsx` (la que se le pasa al cliente para que la llene).
+La plantilla se descarga desde la propia app: **`/plantilla_carga_cartera.xlsx`**
+(botón "Descargar plantilla" en el modal de carga). El archivo vive en
+`UI.Web/wwwroot/plantilla_carga_cartera.xlsx` y se sirve por `MapStaticAssets`;
+**no** usar más `docs/plantilla_carga_cartera.xlsx` (no existe en el contenedor de staging/producción).
 
 Hojas (por orden):
 - **Instrucciones**: guía de llenado.

@@ -13,9 +13,18 @@
             clientes, préstamos, plan de pagos y pagos históricos.
         </MudAlert>
         <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Class="mb-4">
-            Descargue la plantilla en <strong>docs/plantilla_carga_cartera.xlsx</strong>. Llene las hojas
-            <strong>Préstamos</strong>, <strong>Pagos Históricos</strong> y <strong>Gestores</strong>,
-            bórre la fila de ejemplo y suba el archivo aquí.
+            <MudStack Spacing="2">
+                <MudText>
+                    Descargue la plantilla, llene las hojas <strong>Préstamos</strong>,
+                    <strong>Pagos Históricos</strong> y <strong>Gestores</strong>, bórre la fila de
+                    ejemplo y suba el archivo aquí.
+                </MudText>
+                <MudButton Variant="Variant.Text" Color="Color.Primary"
+                           Href="/plantilla_carga_cartera.xlsx" Target="_blank"
+                           StartIcon="@Icons.Material.Filled.CloudDownload">
+                    Descargar plantilla (.xlsx)
+                </MudButton>
+            </MudStack>
         </MudAlert>
 
         <InputFile OnChange="OnInputFileChange" accept=".xlsx" class="mb-4" />
