@@ -46,6 +46,7 @@ namespace Mikaela.Prestamos.UI.Services
 
                 var hoy = DateOnly.FromDateTime(DateTime.Today);
                 var gestorId = user.UserId.ToString();
+                var inicioHoyUtc = DateTime.Today.ToUniversalTime();
 
                 var rutasHoy = await db.Rutas
                     .AsNoTracking()
@@ -60,9 +61,14 @@ namespace Mikaela.Prestamos.UI.Services
                 dto.VisitasPendientes = visitas.Count(v => v.EstadoAgendaNombre == "Pendiente");
                 dto.VisitasEnCurso = visitas.Count(v => v.EstadoAgendaNombre == "EnCurso");
                 dto.VisitasRealizadas = visitas.Count(v => v.EstadoAgendaNombre == "Realizada");
+                dto.VisitasCanceladas = visitas.Count(v => v.EstadoAgendaNombre == "Cancelada");
                 dto.RecaudadoHoy = visitas
                     .Where(v => v.Pago is not null)
                     .Sum(v => v.Pago!.MontoPagado);
+
+                dto.ClientesNuevos = await db.ClientesProspecto
+                    .AsNoTracking()
+                    .CountAsync(p => p.UpdatedAt >= inicioHoyUtc, ct);
 
                 var activa = rutasHoy.FirstOrDefault(r => r.EstadoRutaNombre is "Programada" or "EnCurso");
                 if (activa is not null)

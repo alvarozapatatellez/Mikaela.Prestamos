@@ -36,6 +36,7 @@ builder.Services.AddScoped<IPagoService, PagoService>();
 builder.Services.AddScoped<ITipoCambioService, TipoCambioService>();
 builder.Services.AddScoped<IParametroGeneralService, ParametroGeneralService>();
 builder.Services.AddScoped<IGestorCobranzaService, GestorCobranzaService>();
+builder.Services.AddScoped<ICarteraImportService, CarteraImportService>();
 builder.Services.AddScoped<IGestionCobranzaService, GestionCobranzaService>();
 builder.Services.AddScoped<IGestionClienteService, GestionClienteService>();
 builder.Services.AddScoped<IRutaVisitaService, RutaVisitaService>();

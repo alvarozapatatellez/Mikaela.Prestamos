@@ -1,0 +1,119 @@
+@using Mikaela.Prestamos.UI.Shared.Models.DTOs
+@inject ICarteraImportService CarteraService
+@inject ISnackbar Snackbar
+
+<MudDialog>
+    <TitleContent>
+        <MudText Typo="Typo.h5">Carga inicial de cartera</MudText>
+    </TitleContent>
+    <DialogContent>
+        <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Class="mb-4">
+            Esta operación se realiza <strong>una sola vez</strong> para cargar la cartera inicial de la empresa.
+            Suba el archivo Excel (.xlsx) con la plantilla de carga inicial. El sistema creará los gestores,
+            clientes, préstamos, plan de pagos y pagos históricos.
+        </MudAlert>
+        <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Class="mb-4">
+            Descargue la plantilla en <strong>docs/plantilla_carga_cartera.xlsx</strong>. Llene las hojas
+            <strong>Préstamos</strong>, <strong>Pagos Históricos</strong> y <strong>Gestores</strong>,
+            bórre la fila de ejemplo y suba el archivo aquí.
+        </MudAlert>
+
+        <InputFile OnChange="OnInputFileChange" accept=".xlsx" class="mb-4" />
+        @if (_archivoName != null)
+        {
+            <MudText Typo="Typo.body2" Class="mb-2">Archivo seleccionado: <strong>@_archivoName</strong></MudText>
+        }
+
+        @if (_errorImport != null)
+        {
+            <MudAlert Severity="Severity.Error" Variant="Variant.Filled" Class="mb-4">@_errorImport</MudAlert>
+        }
+
+        @if (_resultado != null)
+        {
+            <MudAlert Severity="@(_resultado.Errores.Count == 0 ? Severity.Success : Severity.Warning)"
+                      Variant="Variant.Filled" Class="mb-4">
+                Procesados @(_resultado.PrestamosCreados) préstamos con @(_resultado.CuotasGeneradas) cuotas y
+                @(_resultado.PagosImportados) pagos históricos.
+            </MudAlert>
+
+            <MudGrid>
+                <MudItem xs="6" md="3"><MudText Typo="Typo.body2">Gestores creados</MudText><MudText Typo="Typo.h6">@_resultado.GestoresCreados</MudText></MudItem>
+                <MudItem xs="6" md="3"><MudText Typo="Typo.body2">Clientes creados</MudText><MudText Typo="Typo.h6">@_resultado.ClientesCreados</MudText></MudItem>
+                <MudItem xs="6" md="3"><MudText Typo="Typo.body2">Clientes existentes</MudText><MudText Typo="Typo.h6">@_resultado.ClientesExistentes</MudText></MudItem>
+                <MudItem xs="6" md="3"><MudText Typo="Typo.body2">Préstamos creados</MudText><MudText Typo="Typo.h6">@_resultado.PrestamosCreados</MudText></MudItem>
+            </MudGrid>
+
+            @if (_resultado.Errores.Count > 0)
+            {
+                <MudText Typo="Typo.body2" Class="mt-4 mb-2"><strong>@_resultado.Errores.Count</strong> filas con observaciones:</MudText>
+                <MudTable Items="_resultado.Errores" Dense="true" Hover="true" Striped="true">
+                    <HeaderContent>
+                        <MudTh>Fila</MudTh>
+                        <MudTh>Código</MudTh>
+                        <MudTh>Mensaje</MudTh>
+                    </HeaderContent>
+                    <RowTemplate>
+                        <MudTd Data="@context.Fila">@context.Fila</MudTd>
+                        <MudTd Data="@context.CodigoPrestamo">@context.CodigoPrestamo</MudTd>
+                        <MudTd Data="@context.Mensaje">@context.Mensaje</MudTd>
+                    </RowTemplate>
+                </MudTable>
+            }
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton Variant="Variant.Text" Color="Color.Default" OnClick="Cancel">Cerrar</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.CloudUpload"
+                   Disabled="@(_bytes is null || _importando)" OnClick="ImportarAsync" Loading="@_importando">
+            Importar cartera
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    private byte[]? _bytes;
+    private string? _archivoName;
+    private bool _importando;
+    private CarteraImportResultDto? _resultado;
+    private string? _errorImport;
+
+    private async Task OnInputFileChange(InputFileChangeEventArgs e)
+    {
+        _resultado = null;
+        _errorImport = null;
+        var file = e.File;
+        _archivoName = file.Name;
+        using var ms = new MemoryStream();
+        await file.OpenReadStream(maxAllowedSize: 50 * 1024 * 1024).CopyToAsync(ms);
+        _bytes = ms.ToArray();
+    }
+
+    private async Task ImportarAsync()
+    {
+        if (_bytes is null) return;
+        _importando = true;
+        _errorImport = null;
+        try
+        {
+            _resultado = await CarteraService.ImportarAsync(_bytes, _archivoName ?? "cartera.xlsx");
+            if (_resultado != null)
+            {
+                Snackbar.Add($"Carga completada: {_resultado.PrestamosCreados} préstamos importados",
+                    _resultado.Errores.Count == 0 ? Severity.Success : Severity.Warning);
+            }
+        }
+        catch (Exception ex)
+        {
+            _errorImport = ex.Message;
+        }
+        finally
+        {
+            _importando = false;
+        }
+    }
+
+    private void Cancel() => MudDialog.Cancel();
+}

@@ -11,6 +11,7 @@
 @inject INavegacionService Navegacion
 @inject IGpsService Gps
 @inject IConexionService Conexion
+@inject IFormFactor FormFactor
 
 <PageTitle>Ejecutar Ruta</PageTitle>
 
@@ -715,6 +716,7 @@ else
     private List<CatalogoItemDto> _actividades = new();
     private bool _cargando = true;
     private bool _accionEnProceso;
+    private bool _esMaui => FormFactor.GetFormFactor() == "Maui";
     private bool _mapaListo;
     private Guid? _objetivoId;
     private bool _gpsVerificado;
@@ -1007,7 +1009,7 @@ else
                         Severity.Success);
 
                     if (pagoResult.Pago is not null)
-                        await VerReciboAsync(pagoResult.Pago.Id, visita.Id);
+                        await VerReciboAsync(pagoResult.Pago.Id, visita.Id, pagoResult.Pago, visita, pagoResult.NuevoSaldoPendiente);
                 }
             }
             catch (InvalidOperationException ex)
@@ -1031,7 +1033,7 @@ else
         {
             ["Visita"] = visita,
         };
-        var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true };
+        var options = Dialogo.Accion(_esMaui, MaxWidth.Small);
         var dialog = await DialogService.ShowAsync<CompletarVisitaDialog>("Completar Visita", parameters, options);
         var result = await dialog.Result;
 
@@ -1286,12 +1288,28 @@ else
             await VerReciboAsync(visita.PagoId.Value, visita.Id);
     }
 
-    private async Task VerReciboAsync(Guid pagoId, Guid? agendaId = null)
+    private async Task VerReciboAsync(Guid pagoId, Guid? agendaId = null, PagoDto? pago = null, AgendaGestionDto? visita = null, decimal? saldoPendiente = null)
     {
-        var options = new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true };
+        var options = Dialogo.Accion(_esMaui, MaxWidth.Medium);
+        var parametros = new DialogParameters
+        {
+            ["PagoId"] = pagoId,
+            ["AgendaId"] = agendaId,
+        };
+
+        if (pago is not null)
+        {
+            parametros["ClienteNombre"] = visita?.ClienteNombre;
+            parametros["MontoPagado"] = pago.MontoPagado;
+            parametros["MetodoPago"] = pago.MetodoPagoNombre;
+            parametros["NumeroTransaccion"] = pago.NumeroTransaccion;
+            parametros["Banco"] = pago.Banco;
+            parametros["SaldoPendiente"] = saldoPendiente;
+        }
+
         await DialogService.ShowAsync<ReciboPagoDialog>(
             "Recibo de Pago",
-            new DialogParameters { ["PagoId"] = pagoId, ["AgendaId"] = agendaId },
+            parametros,
             options);
     }
 
@@ -1385,7 +1403,7 @@ else
             ["Visita"] = visita,
             ["FechaInicio"] = fechaInicio,
         };
-        var options = new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true };
+        var options = Dialogo.Accion(_esMaui, MaxWidth.Medium);
         var dialog = await DialogService.ShowAsync<GeorreferenciaDialog>("Georreferencia", parameters, options);
         var result = await dialog.Result;
 
@@ -1411,7 +1429,7 @@ else
             ["Visita"] = visita,
             ["FechaInicio"] = fechaInicio,
         };
-        var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true };
+        var options = Dialogo.Accion(_esMaui, MaxWidth.Small);
         var dialog = await DialogService.ShowAsync<VerificacionGarantiaDialog>("Verificación de Garantía", parameters, options);
         var result = await dialog.Result;
 
@@ -1437,7 +1455,7 @@ else
             ["Visita"] = visita,
             ["FechaInicio"] = fechaInicio,
         };
-        var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true };
+        var options = Dialogo.Accion(_esMaui, MaxWidth.Small);
         var dialog = await DialogService.ShowAsync<RegistrarActividadDialog>(actividad.Nombre, parameters, options);
         var result = await dialog.Result;
 
@@ -1462,7 +1480,7 @@ else
             ["Visita"] = visita,
             ["FechaInicio"] = fechaInicio,
         };
-        var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true };
+        var options = Dialogo.Accion(_esMaui, MaxWidth.Small);
         var dialog = await DialogService.ShowAsync<DesembolsoDialog>("Entregar Desembolso", parameters, options);
         var result = await dialog.Result;
 
@@ -1487,7 +1505,7 @@ else
             ["Visita"] = visita,
             ["FechaInicio"] = fechaInicio,
         };
-        var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true };
+        var options = Dialogo.Accion(_esMaui, MaxWidth.Small);
         var dialog = await DialogService.ShowAsync<SolicitudCreditoDialog>("Solicitud de Crédito", parameters, options);
         var result = await dialog.Result;
 

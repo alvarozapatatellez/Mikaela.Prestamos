@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Mikaela.Prestamos.UI.Shared.Services;
@@ -17,15 +18,21 @@ namespace Mikaela.Prestamos.UI.Services
         public async Task<T?> GetAsync<T>(string endpoint)
         {
             var response = await _http.GetAsync($"api/{endpoint}");
-            await EnsureSuccessOrThrowAsync(response);
-            var wrapper = await response.Content.ReadFromJsonAsync<ApiResponse<T>>(_json);
+            var content = await response.Content.ReadAsStringAsync();
+            if (!response.IsSuccessStatusCode)
+                throw BuildStatusException<T>(response.StatusCode, content);
+            var wrapper = JsonSerializer.Deserialize<ApiResponse<T>>(content, _json);
             return wrapper is not null ? wrapper.Data : default;
         }
 
         public async Task<List<T>> GetListAsync<T>(string endpoint)
         {
             var response = await _http.GetAsync($"api/{endpoint}");
-            await EnsureSuccessOrThrowAsync(response);
+            if (!response.IsSuccessStatusCode)
+            {
+                var errorContent = await response.Content.ReadAsStringAsync();
+                throw BuildStatusException<List<T>>(response.StatusCode, errorContent);
+            }
             var content = await response.Content.ReadAsStringAsync();
 
             // Try the expected ApiResponse<List<T>> wrapper first.
@@ -50,16 +57,20 @@ namespace Mikaela.Prestamos.UI.Services
         public async Task<T?> PostAsync<T>(string endpoint, object data)
         {
             var response = await _http.PostAsJsonAsync($"api/{endpoint}", data);
-            await EnsureSuccessOrThrowAsync(response);
-            var wrapper = await response.Content.ReadFromJsonAsync<ApiResponse<T>>(_json);
+            var content = await response.Content.ReadAsStringAsync();
+            if (!response.IsSuccessStatusCode)
+                throw BuildStatusException<T>(response.StatusCode, content);
+            var wrapper = JsonSerializer.Deserialize<ApiResponse<T>>(content, _json);
             return wrapper is not null ? wrapper.Data : default;
         }
 
         public async Task<T?> PutAsync<T>(string endpoint, object data)
         {
             var response = await _http.PutAsJsonAsync($"api/{endpoint}", data);
-            await EnsureSuccessOrThrowAsync(response);
-            var wrapper = await response.Content.ReadFromJsonAsync<ApiResponse<T>>(_json);
+            var content = await response.Content.ReadAsStringAsync();
+            if (!response.IsSuccessStatusCode)
+                throw BuildStatusException<T>(response.StatusCode, content);
+            var wrapper = JsonSerializer.Deserialize<ApiResponse<T>>(content, _json);
             return wrapper is not null ? wrapper.Data : default;
         }
 
@@ -69,14 +80,38 @@ namespace Mikaela.Prestamos.UI.Services
             return response.IsSuccessStatusCode;
         }
 
-        private static async Task EnsureSuccessOrThrowAsync(HttpResponseMessage response)
+        public async Task<T?> UploadFileAsync<T>(string endpoint, byte[] archivo, string fileName, string fieldName = "archivo")
         {
-            if (response.IsSuccessStatusCode)
-                return;
+            using var content = new MultipartFormDataContent();
+            var fileContent = new ByteArrayContent(archivo);
+            fileContent.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+            content.Add(fileContent, fieldName, fileName);
 
-            var content = await response.Content.ReadAsStringAsync();
-            var error = ExtractError(content) ?? $"Error HTTP {(int)response.StatusCode}";
-            throw new InvalidOperationException(error);
+            var response = await _http.PostAsync($"api/{endpoint}", content);
+            var responseContent = await response.Content.ReadAsStringAsync();
+            if (!response.IsSuccessStatusCode)
+                throw BuildStatusException<T>(response.StatusCode, responseContent);
+            var wrapper = JsonSerializer.Deserialize<ApiResponse<T>>(responseContent, _json);
+            if (wrapper is not null && !wrapper.Success && !string.IsNullOrEmpty(wrapper.Error))
+                throw new ApiStatusException<T>(response.StatusCode, wrapper.Error, wrapper.Data);
+            return wrapper is not null ? wrapper.Data : default;
+        }
+
+        private static ApiStatusException<T> BuildStatusException<T>(HttpStatusCode statusCode, string content)
+        {
+            var error = ExtractError(content) ?? $"Error HTTP {(int)statusCode}";
+            T? data = default;
+            try
+            {
+                using var doc = JsonDocument.Parse(content);
+                if (doc.RootElement.TryGetProperty("data", out var dataNode) && dataNode.ValueKind != JsonValueKind.Null)
+                    data = JsonSerializer.Deserialize<T>(dataNode.GetRawText(), _json);
+            }
+            catch (JsonException)
+            {
+            }
+            return new ApiStatusException<T>(statusCode, error, data);
         }
 
         private static string? ExtractError(string content)

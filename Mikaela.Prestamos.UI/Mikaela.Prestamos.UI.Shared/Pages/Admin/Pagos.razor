@@ -5,6 +5,7 @@
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 @inject NavigationManager Navigation
+@inject IFormFactor FormFactor
 
 <PageTitle>Pagos</PageTitle>
 
@@ -152,7 +153,7 @@
 
                         if (pagoResult.Pago is not null)
                         {
-                            var reciboOptions = new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true, CloseButton = true, CloseOnEscapeKey = true };
+                            var reciboOptions = Dialogo.Accion(FormFactor.GetFormFactor() == "Maui", MaxWidth.Medium);
                             await DialogService.ShowAsync<ReciboPagoDialog>(
                                 "Recibo de Pago",
                                 new DialogParameters { ["PagoId"] = pagoResult.Pago.Id },

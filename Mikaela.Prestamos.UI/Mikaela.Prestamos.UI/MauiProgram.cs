@@ -125,6 +125,8 @@ namespace Mikaela.Prestamos.UI
             builder.Services.AddScoped<INavegacionService, MauiNavegacionService>();
             builder.Services.AddScoped<IGpsService, MauiGpsService>();
             builder.Services.AddScoped<IConexionService, MauiConexionService>();
+            builder.Services.AddSingleton<IImpresionService, MauiImpresionService>();
+            builder.Services.AddSingleton<ICompartirArchivoService, MauiCompartirArchivoService>();
 
             builder.Services.AddMudServices();
             builder.Services.AddMauiBlazorWebView();

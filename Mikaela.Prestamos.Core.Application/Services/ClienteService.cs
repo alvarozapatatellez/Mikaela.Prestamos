@@ -48,6 +48,12 @@ namespace Mikaela.Prestamos.Core.Application.Services
             return cliente is null ? null : await MapToDtoAsync(cliente, null, cancellationToken);
         }
 
+        public async Task<ClienteDto?> FindByDocumentoAsync(Guid tipoDocumentoId, string numeroDocumento, CancellationToken cancellationToken = default)
+        {
+            var cliente = await _clienteRepository.GetByDocumentoAsync(tipoDocumentoId, numeroDocumento, cancellationToken);
+            return cliente is null ? null : await MapToDtoAsync(cliente, null, cancellationToken);
+        }
+
         public async Task<ClienteDto> CreateAsync(CreateClienteRequest request, CancellationToken cancellationToken = default)
         {
             var exists = await _clienteRepository.ExistsByDocumentoAsync(

@@ -73,6 +73,25 @@ namespace Mikaela.Prestamos.UI.Services
                 Longitud = prospecto.Longitud,
             });
 
+            // La foto del local (fachada) no cabe en la evidencia de la actividad principal,
+            // así que se registra como una segunda actividad de captación para que ambas
+            // fotos viajen al servidor por el canal de registro de gestión.
+            if (!string.IsNullOrWhiteSpace(prospecto.FotoLocalBase64))
+            {
+                await _actividad.RegistrarAsync(new RegistrarActividadGestorRequest
+                {
+                    TipoGestionNombre = "Captación de Cliente",
+                    ClienteProspectoId = prospecto.Id,
+                    FechaGestion = DateTime.Now,
+                    Resultado = "Captado",
+                    Notas = $"Foto del local: {prospecto.NombreCompleto} ({prospecto.NumeroDocumento})",
+                    PersonaContacto = prospecto.NombreCompleto,
+                    EvidenciaFotografica = prospecto.FotoLocalBase64,
+                    Latitud = prospecto.Latitud,
+                    Longitud = prospecto.Longitud,
+                });
+            }
+
             return prospecto.Id;
         }
     }

@@ -111,6 +111,7 @@ builder.Services.AddScoped<IPagoService, Mikaela.Prestamos.UI.Shared.Services.Pa
 builder.Services.AddScoped<ITipoCambioService, Mikaela.Prestamos.UI.Shared.Services.TipoCambioService>();
 builder.Services.AddScoped<IParametroGeneralService, Mikaela.Prestamos.UI.Shared.Services.ParametroGeneralService>();
 builder.Services.AddScoped<IGestorCobranzaService, Mikaela.Prestamos.UI.Shared.Services.GestorCobranzaService>();
+builder.Services.AddScoped<ICarteraImportService, Mikaela.Prestamos.UI.Shared.Services.CarteraImportService>();
 builder.Services.AddScoped<IGestionCobranzaService, Mikaela.Prestamos.UI.Shared.Services.GestionCobranzaService>();
 builder.Services.AddScoped<IRutaVisitaService, Mikaela.Prestamos.UI.Shared.Services.RutaVisitaService>();
 builder.Services.AddScoped<ICatalogoService, Mikaela.Prestamos.UI.Shared.Services.CatalogoService>();
@@ -142,6 +143,8 @@ builder.Services.AddScoped<IRegistroGestionService, RegistroGestionService>();
 builder.Services.AddScoped<ICierreDiarioService, CierreDiarioService>();
 builder.Services.AddScoped<INavegacionService, WebNavegacionService>();
 builder.Services.AddScoped<IGpsService, WebGpsService>();
+builder.Services.AddSingleton<IImpresionService, NoOpImpresionService>();
+builder.Services.AddSingleton<ICompartirArchivoService, NoOpCompartirArchivoService>();
 builder.Services.AddScoped<IConexionService, WebConexionService>();
 builder.Services.AddScoped<ISolicitudGestorService, WebSolicitudGestorService>();
 builder.Services.AddHttpContextAccessor();

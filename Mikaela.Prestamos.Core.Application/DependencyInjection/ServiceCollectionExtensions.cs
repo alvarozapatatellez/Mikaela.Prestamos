@@ -42,6 +42,7 @@ namespace Mikaela.Prestamos.Core.Application.DependencyInjection
             services.AddScoped<IVisitaPagoService, VisitaPagoService>();
             services.AddScoped<IRutaEstadisticasService, RutaEstadisticasService>();
             services.AddScoped<IIndicadoresService, IndicadoresService>();
+            services.AddScoped<ICarteraImportService, CarteraImportService>();
 
             return services;
         }
