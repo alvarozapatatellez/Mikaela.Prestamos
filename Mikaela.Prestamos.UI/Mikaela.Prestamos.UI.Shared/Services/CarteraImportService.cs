@@ -1,0 +1,20 @@
+using System.Threading.Tasks;
+using Mikaela.Prestamos.UI.Shared.Models.DTOs;
+using Mikaela.Prestamos.UI.Shared.Services;
+
+namespace Mikaela.Prestamos.UI.Shared.Services
+{
+    public interface ICarteraImportService
+    {
+        Task<CarteraImportResultDto?> ImportarAsync(byte[] archivo, string fileName);
+    }
+
+    public class CarteraImportService : ICarteraImportService
+    {
+        private readonly IApiService _api;
+        public CarteraImportService(IApiService api) => _api = api;
+
+        public Task<CarteraImportResultDto?> ImportarAsync(byte[] archivo, string fileName)
+            => _api.UploadFileAsync<CarteraImportResultDto>("cartera/importar", archivo, fileName);
+    }
+}

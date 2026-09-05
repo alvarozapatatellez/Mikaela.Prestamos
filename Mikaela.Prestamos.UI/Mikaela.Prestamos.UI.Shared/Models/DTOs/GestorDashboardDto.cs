@@ -11,7 +11,9 @@ namespace Mikaela.Prestamos.UI.Shared.Models.DTOs
         public int VisitasPendientes { get; set; }
         public int VisitasEnCurso { get; set; }
         public int VisitasRealizadas { get; set; }
+        public int VisitasCanceladas { get; set; }
         public decimal RecaudadoHoy { get; set; }
+        public int ClientesNuevos { get; set; }
         public int PendientesSync { get; set; }
         public bool IsOnline { get; set; }
     }

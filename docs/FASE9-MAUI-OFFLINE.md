@@ -15,10 +15,10 @@
 | 9.1 | Arquitectura offline (SQLite, entidades, cola de sync, servicios base, background sync) | ✅ Base implementada |
 | 9.2 | Visitas offline (inicio/fin con GPS, geocerca local, firma/foto) | 🚧 Implementación inicial; las páginas `/mis-rutas` y `/rutas/{id}/ejecutar` ya usan el decorador offline. Pantalla `/rutas` ahora renderiza tarjetas en móvil y filtra solo las rutas del gestor cuando no tiene `Rutas.Manage`. Actividades de visita congruentes con el propósito (Desembolso solo en `PendienteDesembolso`, sin "Registrar pago" para visitas de desembolso, Verificación de Garantía y Georreferencia siempre); diálogos dedicados `GeorreferenciaDialog` (GPS nativo + mapa Leaflet con pin ajustable, `POST .../georreferencia` actualiza la ubicación del cliente) y `VerificacionGarantiaDialog`; GPS nativo (`IGpsService`) en todos los diálogos de actividad. |
 | 9.3 | Sync pull/push (rutas del día, visitas, pagos) | 🚧 Pull de rutas + push de visitas/pagos/rutas implementado |
-| 9.4 | Captura de clientes offline | 🔜 Pendiente |
+| 9.4 | Captura de clientes offline | 🚧 Implementada con reconciliación de conflictos y fotos en el sync (ver detalle abajo). Falta: validación E2E en Android */ |
 | 9.5 | Recorrido optimizado | 🚧 Modo "recorrido tipo Waze" implementado (lista-primero con "Ver mapa" a pantalla completa, tarjeta del pin seleccionado con botón "Navegar" al punto exacto, GPS nativo con permiso/validación, chooser Waze/Google Maps cuando hay conexión, línea de guía interna, sugerido por cercanía y fallback con el mapa interno sin internet); falta el mapa offline |
-| 9.6 | Dashboard del gestor | 🔜 Pendiente |
-| 9.7 | Impresión Bluetooth | 🔜 Pendiente |
+| 9.6 | Dashboard del gestor | 🚧 Dashboard `/gestor` (Inicio.razor) con KPIs del día, ruta activa, pendientes de sync y acciones. Se agregaron **visitas canceladas** y **clientes nuevos capturados** (offline-first sobre BD local). */ |
+| 9.7 | Impresión Bluetooth | 🚧 Implementado: `IImpresionService` + `MauiImpresionService` (Bluetooth Classic SPP nativo Android) + `GeneradorEscPos` + botón "Imprimir" en el recibo. Falta probar en dispositivo con impresora real. */ |
 | 9.8 | Validación móvil | 🔜 Pendiente |
 
 ---
@@ -233,9 +233,12 @@ SyncQueueItem
 - [ ] Pantalla `/sync` con stepper (similar a `CargarCatalogosComponent`).
 
 ### 9.4 Captura de clientes offline
-- [ ] Formulario mínimo: nombre, identificación, teléfono, dirección, ubicación GPS.
-- [ ] Captura de fotos: documento y fachada del negocio/local.
-- [ ] Guardar en `ClienteProspectoLocal`; push como borrador de cliente/solicitud.
+- [x] Formulario `CaptarCliente.razor` en `/gestor/captar-cliente`: nombre, tipo de persona, documento, GPS, fotos.
+- [x] Persistencia local: `MauiProspectoService` guarda `ClienteProspectoLocal` + encola `SyncQueueItem(EntityType="ClienteProspecto", Operation="Create", Priority=2)` y `ActividadGestorLocal`.
+- [x] Push de sync: `OperacionSyncService.SubirClienteProspectoAsync` hace `POST /api/clientes` con `CreateClienteRequest`.
+- [x] **Reconciliación de conflictos (409)**: cuando el servidor detecta un documento duplicado devuelve `409 Conflict` con el cliente existente en el cuerpo (`ClientesController.Create` + `FindByDocumentoAsync`). En el cliente, `SubirClienteProspectoAsync` captura el 409 (mediante `ApiStatusException<T>` expuesto por `ApiService`/`MauiApiService`), **vincula el prospecto al cliente existente** (guarda `ServerClienteId`, marca `Sincronizado`) y lo saca de la cola → se elimina el bucle infinito de reintentos. Regla del §5.3 ("Cliente prospecto offline colisiona → se vincula al existente") implementada.
+- [x] **Fotos del prospecto en el sync**: la foto del **documento** se conserva como evidencia de la actividad "Captación de Cliente" (registro de gestión). La foto del **local/fachada** (`FotoLocalBase64`) se registra como una **segunda actividad de captación** con su propia evidencia, de modo que ambas fotos viajan al servidor por el canal offline-first de registros de gestión (sin cambio de esquema en BD).
+- [ ] Falta verificar E2E en Android que ambas fotos lleguen como evidencias de registros de gestión.
 
 ### 9.5 Recorrido optimizado
 - [x] **Modo "recorrido tipo Waze"** en `EjecutarRuta.razor`: la vista principal es la **lista de visitas** con botón **"Ver mapa"**; al pulsarlo el mapa Leaflet se abre a **pantalla completa** (overlay con botón para volver a la lista, encima del app bar y la barra inferior del gestor). Pines numerados por el orden de la ruta, polyline, leyenda de estados y posición GPS del gestor (`wwwroot/app.js` → `window.gestorMap`).
@@ -249,16 +252,19 @@ SyncQueueItem
 - [ ] Mapa offline: tiles cacheados para usar sin conexión (pendiente).
 
 ### 9.6 Dashboard del gestor
-- [ ] Pantalla `/dashboard-gestor` con tarjetas:
-  - Visitas pendientes / realizadas / canceladas.
-  - Total cobrado hoy (offline + sync).
-  - Clientes nuevos capturados.
-  - Estado de sincronización.
+- [x] Pantalla `Inicio.razor` (`/gestor`) con `IGestorDashboardService` (`MauiGestorDashboardService`, offline-first sobre la BD local).
+- [x] Saludo + fecha, tarjeta de **ruta en curso** (con "Continuar") o **ruta de hoy** ("Mis rutas").
+- [x] KPIs del día: visitas **pendientes / en curso / realizadas / canceladas**, **recaudado hoy** (offline + sync, desde `Pago.MontoPagado`) y **clientes nuevos capturados** (prospectos de hoy).
+- [x] Alerta de **pendientes de sync** + botón "Sincronizar" (con `IOfflineSyncService`).
+- [x] Acciones rápidas (Mi Ruta, Registrar Pago, Captar Cliente, Nueva Solicitud, Cierre Diario, Sincronizar).
+- [ ] Falta validar en dispositivos reales que los KPIs reflejen datos aún no sincronizados.
 
 ### 9.7 Impresión Bluetooth
-- [ ] Integrar plugin de Bluetooth (ej. `Plugin.BLE` o `InTheHand.BluetoothLE`).
-- [ ] Generar recibo ESC/POS simple (texto + separadores).
-- [ ] Asociar impresora desde configuración de la app.
+- [x] `IImpresionService` (shared) + `NoOpImpresionService` (web); registro DI en MAUI y Web.
+- [x] `MauiImpresionService`: conexión a impresoras por **Bluetooth Classic SPP (RFCOMM)** usando las APIs nativas de Android (`BluetoothAdapter` + `BluetoothSocket` + UUID SPP), enumeración de impresoras emparejadas, envío de bytes. Sin librerías NuGet externas. Permisos en `AndroidManifest.xml` (`BLUETOOTH_CONNECT`, etc.).
+- [x] `GeneradorEscPos`: genera los bytes ESC/POS del recibo (cabecera empresa, N. recibo, fecha, cliente, monto, saldo, método pago, corte de papel) en ASCII para máxima compatibilidad.
+- [x] UI: botón **"Imprimir"** en `ReciboPagoDialog` (solo MAUI) + `ImpresoraPickerDialog` para elegir impresora emparejada. `EjecutarRuta` pasa datos estructurados del pago (monto, cliente, saldo) al imprimir.
+- [ ] Falta probar en dispositivo Android con impresora térmica real (SPP).
 
 ### 9.8 Validación móvil
 - [ ] Probar en Android (teléfono/tablet) y Windows.
@@ -310,6 +316,6 @@ SyncQueueItem
 7. ✅ Implementar inicio/fin de visita offline con GPS nativo y geocerca local.
 8. ✅ Crear cola de sync para visitas completadas, pagos y cambios de ruta.
 9. 🚧 **Validar flujo E2E** en dispositivo Android: sync matutina, ejecutar ruta offline, recuperar conexión y subir cambios.
-10. 🚧 Implementar captura de clientes offline (Fase 9.4).
-11. 🚧 Implementar recorrido optimizado y dashboard del gestor (Fases 9.5-9.6). **9.5 parcial ✅**: modo "recorrido tipo Waze" (mapa + siguiente visita + navegación Waze/Google Maps).
-12. 🚧 Integrar impresión de recibos vía Bluetooth (Fase 9.7).
+10. ✅ Implementar captura de clientes offline (Fase 9.4) — ver detalle en §7/9.4 (incluye reconciliación 409 y fotos en el sync). Validación E2E queda 🚧.
+11. 🚧 Implementar recorrido optimizado y dashboard del gestor (Fases 9.5-9.6). **9.5 parcial ✅**: modo "recorrido tipo Waze" (mapa + siguiente visita + navegación Waze/Google Maps). **9.6 ✅ (parcial)**: dashboard `/gestor` con KPIs del día, recaudado, clientes nuevos y sync.
+12. ✅ Integrar impresión de recibos vía Bluetooth (Fase 9.7) — implementación lista (SPP nativo + ESC/POS + botón Imprimir); falta probar con impresora real.

@@ -49,7 +49,14 @@ namespace Mikaela.Prestamos.Api.Controllers
             }
             catch (InvalidOperationException ex)
             {
-                return Conflict(ApiResponse.Failure(ex.Message, HttpContext.TraceIdentifier));
+                var existing = await _clienteService.FindByDocumentoAsync(
+                    request.TipoDocumentoId, request.NumeroDocumento, cancellationToken);
+                return Conflict(new ApiResponse<ClienteDto>
+                {
+                    Success = false,
+                    Error = ex.Message,
+                    Data = existing
+                });
             }
         }
 

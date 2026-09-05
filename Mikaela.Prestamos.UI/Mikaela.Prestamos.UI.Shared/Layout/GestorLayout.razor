@@ -4,6 +4,7 @@
 @inject NavigationManager Navigation
 @inject IFormFactor FormFactor
 @inject IOfflineSyncService Sync
+@inject ISnackbar Snackbar
 @implements IDisposable
 
 <MudThemeProvider @bind-IsDarkMode="_isDarkMode" Theme="_theme" />
@@ -42,7 +43,7 @@
 <div class="gestor-bottomnav">
     @foreach (var tab in _tabs)
     {
-        <button type="button" class="gestor-nav-item @(tab.Path == _currentPath ? "active" : "")" @onclick="() => NavigateTo(tab.Path)">
+        <button type="button" class="gestor-nav-item @(tab.Path == _currentPath ? "active" : "")" @onclick="() => OnTabClick(tab)">
             <MudIcon Icon="@tab.Icon" Color="@(tab.Path == _currentPath ? Color.Primary : Color.Inherit)" Size="Size.Large" Class="gestor-nav-icon" />
             <span class="gestor-nav-label">@tab.Label</span>
         </button>
@@ -156,7 +157,7 @@
 </style>
 
 @code {
-    private sealed record GestorTab(string Label, string Icon, string Path);
+    private sealed record GestorTab(string Label, string? Icon, string? Path);
 
     private readonly List<GestorTab> _tabs = new()
     {
@@ -164,7 +165,7 @@
         new("Mi Ruta", Icons.Material.Filled.Route, "/mis-rutas"),
         new("Captar", Icons.Material.Filled.PersonAdd, "/gestor/captar-cliente"),
         new("Actividad", Icons.Material.Filled.History, "/gestor/trazabilidad"),
-        new("Sincronizar", Icons.Material.Filled.CloudSync, "/sync"),
+        new("Sincronizar", Icons.Material.Filled.CloudSync, null),
     };
 
     private string? _userName;
@@ -233,6 +234,30 @@
     }
 
     private void NavigateTo(string path) => Navigation.NavigateTo(path);
+
+    private void OnTabClick(GestorTab tab)
+    {
+        if (string.IsNullOrEmpty(tab.Path))
+        {
+            _ = SincronizarAsync();
+            return;
+        }
+
+        NavigateTo(tab.Path);
+    }
+
+    private async Task SincronizarAsync()
+    {
+        if (!Sync.IsOnline)
+        {
+            Snackbar.Add("No hay conexión a internet", Severity.Warning);
+            return;
+        }
+
+        var progress = new Progress<string>(msg => Snackbar.Add(msg, Severity.Info));
+        await Sync.RunSyncAsync(progress);
+        Snackbar.Add("Sincronización finalizada", Severity.Success);
+    }
 
     private async Task CheckInitialSetupAsync()
     {

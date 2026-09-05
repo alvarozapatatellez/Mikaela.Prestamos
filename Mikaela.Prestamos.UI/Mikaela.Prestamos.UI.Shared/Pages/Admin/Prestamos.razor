@@ -32,6 +32,16 @@
                         <MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="ReloadGrid" />
                     </MudTooltip>
                 </MudStack>
+                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                    <AuthorizeView Policy="Cartera.Import">
+                        <MudTooltip Text="Carga inicial de cartera desde Excel (una sola vez)">
+                            <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                                       StartIcon="@Icons.Material.Filled.CloudUpload" OnClick="OpenCarteraImportDialog">
+                                Cargar cartera
+                            </MudButton>
+                        </MudTooltip>
+                    </AuthorizeView>
+                </MudStack>
             </MudStack>
         </ToolBarContent>
         <Columns>
@@ -135,6 +145,17 @@
                 Snackbar.Add("Gestor asignado exitosamente", Severity.Success);
                 await LoadData();
             }
+        }
+    }
+
+    private async Task OpenCarteraImportDialog()
+    {
+        var options = new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true };
+        var dialog = await DialogService.ShowAsync<CarteraImportDialog>("Carga inicial de cartera", options);
+        var result = await dialog.Result;
+        if (!result.Canceled)
+        {
+            await LoadData();
         }
     }
 

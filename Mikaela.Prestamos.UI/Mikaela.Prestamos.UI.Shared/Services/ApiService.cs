@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Mikaela.Prestamos.UI.Shared.Services;
@@ -82,6 +83,18 @@ namespace Mikaela.Prestamos.UI.Shared.Services
             return response.IsSuccessStatusCode;
         }
 
+        public async Task<T?> UploadFileAsync<T>(string endpoint, byte[] archivo, string fileName, string fieldName = "archivo")
+        {
+            using var content = new MultipartFormDataContent();
+            var fileContent = new ByteArrayContent(archivo);
+            fileContent.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+            content.Add(fileContent, fieldName, fileName);
+
+            var response = await _http.PostAsync($"api/proxy/{endpoint}", content);
+            return await HandleWriteAsync<T>(response);
+        }
+
         private static async Task<T?> HandleWriteAsync<T>(HttpResponseMessage response)
         {
             var content = await response.Content.ReadAsStringAsync();
@@ -89,13 +102,28 @@ namespace Mikaela.Prestamos.UI.Shared.Services
             if (!response.IsSuccessStatusCode)
             {
                 var error = ExtractError(content) ?? $"Error HTTP {(int)response.StatusCode}";
-                throw new InvalidOperationException(error);
+                var data = TryExtractData<T>(content);
+                throw new ApiStatusException<T>(response.StatusCode, error, data);
             }
 
             var wrapper = JsonSerializer.Deserialize<ApiResponse<T>>(content, _json);
             if (wrapper is not null && !wrapper.Success && !string.IsNullOrEmpty(wrapper.Error))
-                throw new InvalidOperationException(wrapper.Error);
+                throw new ApiStatusException<T>(response.StatusCode, wrapper.Error, wrapper.Data);
             return wrapper is not null ? wrapper.Data : default;
+        }
+
+        private static T? TryExtractData<T>(string content)
+        {
+            try
+            {
+                using var doc = JsonDocument.Parse(content);
+                if (doc.RootElement.TryGetProperty("data", out var data) && data.ValueKind != JsonValueKind.Null)
+                    return JsonSerializer.Deserialize<T>(data.GetRawText(), _json);
+            }
+            catch (JsonException)
+            {
+            }
+            return default;
         }
 
         private static string? ExtractError(string content)

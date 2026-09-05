@@ -2,6 +2,11 @@
 @using Mikaela.Prestamos.UI.Shared.Services
 @inject IPagoService PagoService
 @inject IRutaVisitaService RutaService
+@inject IImpresionService Impresion
+@inject ICompartirArchivoService CompartirArchivo
+@inject IFormFactor FormFactor
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
 @inject IJSRuntime JS
 
 <MudDialog>
@@ -35,12 +40,37 @@
         }
     </DialogContent>
     <DialogActions>
-        <MudButton Variant="Variant.Filled" Color="Color.Tertiary"
-                   Disabled="@(_recibo is null)"
-                   OnClick="ShareRecibo">
-            <MudIcon Icon="@Icons.Material.Filled.Share" Class="mr-1" />
-            Compartir
-        </MudButton>
+        @if (FormFactor.GetFormFactor() == "Maui")
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Print"
+                       Disabled="@(_recibo is null)" OnClick="ImprimirRecibo">
+                Imprimir
+            </MudButton>
+        }
+        @if (FormFactor.GetFormFactor() == "Maui")
+        {
+            <MudMenu Label="Compartir" Variant="Variant.Filled" Color="Color.Tertiary"
+                     Icon="@Icons.Material.Filled.Share" Disabled="@(_recibo is null)">
+                <MudMenuItem Icon="@Icons.Material.Filled.Image" OnClick="@(() => CompartirTicketAsync(false))">
+                    Enviar como imagen (PNG)
+                </MudMenuItem>
+                <MudMenuItem Icon="@Icons.Material.Filled.Description" OnClick="@(() => CompartirTicketAsync(true))">
+                    Enviar como PDF
+                </MudMenuItem>
+                <MudMenuItem Icon="@Icons.Material.Filled.TextFields" OnClick="CompartirTextoAsync">
+                    Compartir como texto
+                </MudMenuItem>
+            </MudMenu>
+        }
+        else
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Tertiary"
+                       Disabled="@(_recibo is null)"
+                       OnClick="ShareRecibo">
+                <MudIcon Icon="@Icons.Material.Filled.Share" Class="mr-1" />
+                Compartir
+            </MudButton>
+        }
         <MudButton Variant="Variant.Text" Color="Color.Default" OnClick="Close">Cerrar</MudButton>
     </DialogActions>
 </MudDialog>
@@ -50,11 +80,24 @@
     [Parameter] public Guid PagoId { get; set; }
     [Parameter] public Guid? AgendaId { get; set; }
 
+    // Datos estructurados opcionales para un recibo de impresión completo.
+    [Parameter] public string? ClienteNombre { get; set; }
+    [Parameter] public string? DocumentoCliente { get; set; }
+    [Parameter] public decimal? MontoPagado { get; set; }
+    [Parameter] public string? MetodoPago { get; set; }
+    [Parameter] public string? NumeroTransaccion { get; set; }
+    [Parameter] public string? Banco { get; set; }
+    [Parameter] public decimal? SaldoPendiente { get; set; }
+    [Parameter] public string? GestorNombre { get; set; }
+    [Parameter] public string? NumeroCuota { get; set; }
+
     private readonly string _iframeId = $"recibo-iframe-{Guid.NewGuid():N}";
     private readonly DialogOptions _dialogOptions = new() { MaxWidth = MaxWidth.Medium, FullWidth = true };
     private ReciboPagoResultDto? _recibo;
     private string? _errorMessage;
     private bool _isLoading = true;
+    private bool _imprimiendo;
+    private bool _compartiendo;
 
     protected override async Task OnInitializedAsync()
     {
@@ -86,6 +129,104 @@
         var title = _recibo.Titulo;
         var text = $"{title}\n{_recibo.NumeroRecibo}";
         await JS.InvokeVoidAsync("appInterop.shareViaWebApi", title, text, title);
+    }
+
+    private async Task CompartirTicketAsync(bool comoPdf)
+    {
+        if (_recibo is null || _compartiendo) return;
+
+        _compartiendo = true;
+        try
+        {
+            var ok = comoPdf
+                ? await CompartirArchivo.CompartirPdfAsync(ConstruirRecibo())
+                : await CompartirArchivo.CompartirImagenAsync(ConstruirRecibo());
+
+            if (!ok)
+                Snackbar.Add(comoPdf
+                    ? "No se pudo generar el PDF. Esta opción solo está disponible en la app Android."
+                    : "No se pudo generar la imagen. Esta opción solo está disponible en la app Android.", Severity.Error);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error al compartir: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _compartiendo = false;
+        }
+    }
+
+    private async Task CompartirTextoAsync()
+    {
+        if (_recibo is null || _compartiendo) return;
+
+        _compartiendo = true;
+        try
+        {
+            var ok = await CompartirArchivo.CompartirTextoAsync(ConstruirRecibo());
+            if (!ok)
+                Snackbar.Add("No se pudo compartir el texto. Esta opción solo está disponible en la app Android.", Severity.Error);
+        }
+        finally
+        {
+            _compartiendo = false;
+        }
+    }
+
+    private async Task ImprimirRecibo()
+    {
+        if (_recibo is null || _imprimiendo) return;
+
+        var dispositivos = await Impresion.ObtenerDispositivosAsync();
+        if (dispositivos.Count == 0)
+        {
+            Snackbar.Add("No hay impresoras Bluetooth emparejadas.", Severity.Warning);
+            return;
+        }
+
+        var opciones = dispositivos
+            .Select(d => new ImpresoraOpcion(d.Nombre, d.Mac))
+            .ToList();
+
+        var dialog = await DialogService.ShowAsync<ImpresoraPickerDialog>(
+            "Seleccionar impresora",
+            new DialogParameters { ["Opciones"] = opciones },
+            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true });
+        var result = await dialog.Result;
+
+        if (result is { Canceled: false } && result.Data is ImpresoraOpcion { Mac: { } mac } && !string.IsNullOrWhiteSpace(mac))
+        {
+            _imprimiendo = true;
+            try
+            {
+                var resultado = await Impresion.ImprimirReciboAsync(ConstruirRecibo(), mac);
+                Snackbar.Add(resultado.Mensaje, resultado.Exitoso ? Severity.Success : Severity.Error);
+            }
+            finally
+            {
+                _imprimiendo = false;
+            }
+        }
+    }
+
+    private ReciboImpresionDto ConstruirRecibo()
+    {
+        return new ReciboImpresionDto
+        {
+            Titulo = _recibo?.Titulo ?? "RECIBO DE PAGO",
+            NumeroRecibo = _recibo?.NumeroRecibo ?? string.Empty,
+            Fecha = DateTime.Now,
+            ClienteNombre = ClienteNombre,
+            DocumentoCliente = DocumentoCliente,
+            MontoPagado = MontoPagado ?? 0m,
+            MetodoPago = MetodoPago,
+            NumeroTransaccion = NumeroTransaccion,
+            Banco = Banco,
+            SaldoPendiente = SaldoPendiente,
+            GestorNombre = GestorNombre,
+            NumeroCuota = NumeroCuota,
+        };
     }
 
     private void Close() => MudDialog.Cancel();

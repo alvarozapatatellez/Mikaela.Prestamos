@@ -1,3 +1,4 @@
+using System.IO;
 using System.Net.Http.Headers;
 using System.Security.Claims;
 using System.Text;
@@ -65,9 +66,23 @@ namespace Mikaela.Prestamos.UI.Web.Controllers
 
             if (method != HttpMethod.Get && method != HttpMethod.Delete)
             {
-                using var reader = new StreamReader(Request.Body, Encoding.UTF8);
-                var body = await reader.ReadToEndAsync();
-                request.Content = new StringContent(body, Encoding.UTF8, "application/json");
+                var contentType = Request.ContentType;
+                if (contentType != null && contentType.StartsWith("multipart/form-data", StringComparison.OrdinalIgnoreCase))
+                {
+                    // Reenviar el cuerpo original (multipart) tal cual para que el IFormFile del
+                    // API de negocios pueda enlazarse correctamente.
+                    using var ms = new MemoryStream();
+                    await Request.Body.CopyToAsync(ms);
+                    var byteContent = new ByteArrayContent(ms.ToArray());
+                    byteContent.Headers.ContentType = new MediaTypeHeaderValue(contentType);
+                    request.Content = byteContent;
+                }
+                else
+                {
+                    using var reader = new StreamReader(Request.Body, Encoding.UTF8);
+                    var body = await reader.ReadToEndAsync();
+                    request.Content = new StringContent(body, Encoding.UTF8, "application/json");
+                }
             }
 
             return request;
@@ -98,7 +113,7 @@ namespace Mikaela.Prestamos.UI.Web.Controllers
             }
 
             // Retry original request with new token
-            var retryRequest = CloneRequest(request);
+            var retryRequest = await CloneRequestAsync(request);
             var newAccessToken = string.IsNullOrEmpty(userId) ? null : _accessTokenStore.Get(userId);
             client.DefaultRequestHeaders.Authorization = null;
             if (!string.IsNullOrEmpty(newAccessToken))
@@ -146,7 +161,7 @@ namespace Mikaela.Prestamos.UI.Web.Controllers
             }
         }
 
-        private static HttpRequestMessage CloneRequest(HttpRequestMessage request)
+        private static async Task<HttpRequestMessage> CloneRequestAsync(HttpRequestMessage request)
         {
             var clone = new HttpRequestMessage(request.Method, request.RequestUri);
 
@@ -155,10 +170,22 @@ namespace Mikaela.Prestamos.UI.Web.Controllers
 
             if (request.Content != null)
             {
-                var content = request.Content.ReadAsStringAsync().Result;
-                clone.Content = new StringContent(content, Encoding.UTF8, request.Content.Headers.ContentType?.MediaType ?? "application/json");
-                foreach (var header in request.Content.Headers)
-                    clone.Content.Headers.TryAddWithoutValidation(header.Key, header.Value);
+                if (request.Content is ByteArrayContent byteArray)
+                {
+                    var bytes = await byteArray.ReadAsByteArrayAsync();
+                    var cloneBytes = new ByteArrayContent(bytes);
+                    cloneBytes.Headers.ContentType = request.Content.Headers.ContentType;
+                    foreach (var header in request.Content.Headers)
+                        cloneBytes.Headers.TryAddWithoutValidation(header.Key, header.Value);
+                    clone.Content = cloneBytes;
+                }
+                else
+                {
+                    var content = request.Content.ReadAsStringAsync().Result;
+                    clone.Content = new StringContent(content, Encoding.UTF8, request.Content.Headers.ContentType?.MediaType ?? "application/json");
+                    foreach (var header in request.Content.Headers)
+                        clone.Content.Headers.TryAddWithoutValidation(header.Key, header.Value);
+                }
             }
 
             return clone;

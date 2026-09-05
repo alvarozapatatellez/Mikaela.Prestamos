@@ -3,6 +3,7 @@
 @inject ISnackbar Snackbar
 @inject IDialogService DialogService
 @inject IJSRuntime JSRuntime
+@inject IFormFactor FormFactor
 
 <MudDialog>
     <TitleContent>
@@ -135,7 +136,7 @@
     private async Task CompletarVisita(AgendaGestionDto visita)
     {
         var parameters = new DialogParameters { ["Visita"] = visita };
-        var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true };
+        var options = Dialogo.Accion(FormFactor.GetFormFactor() == "Maui", MaxWidth.Small);
         var dialog = await DialogService.ShowAsync<CompletarVisitaDialog>("Completar Visita", parameters, options);
         var result = await dialog.Result;
         if (!result.Canceled && result.Data is CompletarVisitaRequest request)
@@ -185,7 +186,7 @@
 
                     if (pagoResult.Pago is not null)
                     {
-                        var reciboOptions = new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true };
+                        var reciboOptions = Dialogo.Accion(FormFactor.GetFormFactor() == "Maui", MaxWidth.Medium);
                         await DialogService.ShowAsync<ReciboPagoDialog>(
                             "Recibo de Pago",
                             new DialogParameters { ["PagoId"] = pagoResult.Pago.Id, ["AgendaId"] = visita.Id },

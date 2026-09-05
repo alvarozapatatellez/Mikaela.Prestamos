@@ -14,3 +14,43 @@
         z-index: 9999;
     }
 }
+
+/* ============ MAUI: modales a pantalla completa ============
+   Los diálogos fullscreen llenan todo el alto y el formulario
+   rellena/reparte el área de contenido para que no quede espacio
+   en blanco abajo, justo antes del botón de acciones. */
+.mud-dialog-fullscreen.mud-dialog {
+    width: 100% !important;
+    height: 100% !important;
+    max-height: 100dvh !important;
+    max-height: 100vh !important;
+    margin: 0 !important;
+    border-radius: 0 !important;
+}
+
+.mud-dialog-fullscreen .mud-dialog-content {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+}
+
+/* Formularios con un MudStack directo: el stack crece y reparte los campos */
+.mud-dialog-fullscreen .mud-dialog-content > form.mud-form {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.mud-dialog-fullscreen .mud-dialog-content > form.mud-form > .mud-stack {
+    flex: 1 1 auto;
+    justify-content: space-between;
+}
+
+/* Acciones ancladas al final con respiro para la barra de gestos */
+.mud-dialog-fullscreen .mud-dialog-actions {
+    flex: 0 0 auto;
+    padding-bottom: max(8px, env(safe-area-inset-bottom)) !important;
+}

@@ -4,6 +4,7 @@ using Mikaela.Prestamos.UI.Data;
 using Mikaela.Prestamos.UI.Data.Entities;
 using Mikaela.Prestamos.UI.Shared.Models.DTOs;
 using Mikaela.Prestamos.UI.Shared.Services;
+using System.Net;
 using System.Text.Json;
 
 namespace Mikaela.Prestamos.UI.Services
@@ -305,19 +306,30 @@ namespace Mikaela.Prestamos.UI.Services
             var prospecto = await db.ClientesProspecto.FindAsync(new object[] { item.EntityId }, ct);
             if (prospecto is null) return;
 
-            var creado = await _api.PostAsync<ClienteDto>("clientes", new CreateClienteRequest
+            ClienteDto creado;
+            try
             {
-                NombreCompleto = prospecto.NombreCompleto,
-                TipoDocumentoId = prospecto.TipoDocumentoId ?? Guid.Empty,
-                NumeroDocumento = prospecto.NumeroDocumento,
-                TipoPersonaId = prospecto.TipoPersonaId ?? Guid.Empty,
-                Email = prospecto.Email,
-                Telefono = prospecto.Telefono,
-                Direccion = prospecto.Direccion,
-                Latitud = prospecto.Latitud,
-                Longitud = prospecto.Longitud,
-                EsNacional = prospecto.EsNacional,
-            });
+                creado = await _api.PostAsync<ClienteDto>("clientes", new CreateClienteRequest
+                {
+                    NombreCompleto = prospecto.NombreCompleto,
+                    TipoDocumentoId = prospecto.TipoDocumentoId ?? Guid.Empty,
+                    NumeroDocumento = prospecto.NumeroDocumento,
+                    TipoPersonaId = prospecto.TipoPersonaId ?? Guid.Empty,
+                    Email = prospecto.Email,
+                    Telefono = prospecto.Telefono,
+                    Direccion = prospecto.Direccion,
+                    Latitud = prospecto.Latitud,
+                    Longitud = prospecto.Longitud,
+                    EsNacional = prospecto.EsNacional,
+                });
+            }
+            catch (ApiStatusException<ClienteDto> ex) when (ex.StatusCode == HttpStatusCode.Conflict)
+            {
+                // Reconciliación idempotente: un cliente con el mismo documento ya existe.
+                // Vincular el prospecto al cliente existente en lugar de reintentar indefinidamente.
+                creado = ex.Data
+                    ?? throw new InvalidOperationException("El servidor reportó un cliente duplicado pero no devolvió sus datos");
+            }
 
             if (creado is null)
                 throw new InvalidOperationException("El servidor no confirmó la creación del cliente");
