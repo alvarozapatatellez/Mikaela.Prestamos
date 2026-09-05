@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Logging;
 using Mikaela.Prestamos.Api.Authorization;
 using Mikaela.Prestamos.Api.DTOs;
 using Mikaela.Prestamos.Core.Application.DTOs;
@@ -13,10 +14,12 @@ namespace Mikaela.Prestamos.Api.Controllers
     public class CarteraController : ControllerBase
     {
         private readonly ICarteraImportService _importService;
+        private readonly ILogger<CarteraController> _logger;
 
-        public CarteraController(ICarteraImportService importService)
+        public CarteraController(ICarteraImportService importService, ILogger<CarteraController> logger)
         {
             _importService = importService;
+            _logger = logger;
         }
 
         [HttpPost("importar")]
@@ -42,6 +45,11 @@ namespace Mikaela.Prestamos.Api.Controllers
             catch (InvalidOperationException ex)
             {
                 return BadRequest(ApiResponse.Failure(ex.Message, HttpContext.TraceIdentifier));
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error no controlado al procesar la carga de cartera");
+                return StatusCode(500, ApiResponse.Failure("Error interno al procesar la carga de cartera.", HttpContext.TraceIdentifier));
             }
         }
     }
