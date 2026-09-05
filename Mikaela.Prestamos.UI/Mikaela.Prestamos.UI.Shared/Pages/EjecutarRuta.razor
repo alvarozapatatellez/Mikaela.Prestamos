@@ -15,6 +15,8 @@
 
 <PageTitle>Ejecutar Ruta</PageTitle>
 
+<GpsObteniendoOverlay Visible="_obteniendoGps" />
+
 @if (_cargando)
 {
     <div class="d-flex justify-center align-center pa-8">
@@ -725,6 +727,7 @@ else
     private bool _mostrarLista = true;
     private double? _ultimaLat;
     private double? _ultimaLng;
+    private bool _obteniendoGps;
     private DotNetObjectReference<EjecutarRuta>? _dotNetRef;
 
     private List<AgendaGestionDto> _visitasOrdenadas =>
@@ -1245,15 +1248,24 @@ else
 
     private async Task<GpsEstado> ObtenerGpsAsync()
     {
-        var gps = await Gps.ObtenerPosicionAsync();
-        if (gps.PosicionObtenida)
-        {
-            _ultimaLat = gps.Latitud;
-            _ultimaLng = gps.Longitud;
-        }
-        _gpsEstado = gps;
+        _obteniendoGps = true;
         await InvokeAsync(StateHasChanged);
-        return gps;
+        try
+        {
+            var gps = await Gps.ObtenerPosicionAsync();
+            if (gps.PosicionObtenida)
+            {
+                _ultimaLat = gps.Latitud;
+                _ultimaLng = gps.Longitud;
+            }
+            _gpsEstado = gps;
+            return gps;
+        }
+        finally
+        {
+            _obteniendoGps = false;
+            await InvokeAsync(StateHasChanged);
+        }
     }
 
     private async Task<bool> MostrarIrSugeridoAsync(AgendaGestionDto sugerido)

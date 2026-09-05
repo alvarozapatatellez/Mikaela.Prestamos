@@ -3,6 +3,8 @@
 @inject IGpsService Gps
 @inject IJSRuntime JSRuntime
 
+<GpsObteniendoOverlay Visible="_obteniendoGps" />
+
 <MudDialog>
     <TitleContent>
         <MudText Typo="Typo.h5">Georreferencia de la visita</MudText>
@@ -83,6 +85,7 @@
     private double? _latitud;
     private double? _longitud;
     private string? _notas;
+    private bool _obteniendoGps;
     private string _gpsStatus = "se captura automáticamente al abrir esta ventana. Puedes ajustarlo en el mapa.";
 
     [Parameter] public AgendaGestionDto Visita { get; set; } = null!;
@@ -134,6 +137,8 @@
 
     private async Task ObtenerUbicacionActual()
     {
+        _obteniendoGps = true;
+        StateHasChanged();
         try
         {
             var estado = await Gps.ObtenerPosicionAsync();
@@ -155,6 +160,7 @@
         }
         finally
         {
+            _obteniendoGps = false;
             StateHasChanged();
         }
     }

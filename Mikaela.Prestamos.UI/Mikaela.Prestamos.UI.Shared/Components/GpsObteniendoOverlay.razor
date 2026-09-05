@@ -1,0 +1,28 @@
+@if (Visible)
+{
+    <div class="gps-obteniendo-overlay">
+        <MudPaper Elevation="8" Class="pa-6 text-center" Style="border-radius: 12px; min-width: 260px;">
+            <MudProgressCircular Indeterminate="true" Color="Color.Primary" Size="Size.Large" Class="mb-3" />
+            <MudText Typo="Typo.h6">Obteniendo GPS...</MudText>
+            <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mt-1">
+                Mantente en el mismo lugar mientras se captura la posición.
+            </MudText>
+        </MudPaper>
+    </div>
+}
+
+<style>
+    .gps-obteniendo-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 99999;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: rgba(0, 0, 0, 0.45);
+    }
+</style>
+
+@code {
+    [Parameter] public bool Visible { get; set; }
+}

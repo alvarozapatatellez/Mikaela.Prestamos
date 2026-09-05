@@ -2,6 +2,8 @@
 @inject ICatalogoService CatalogoService
 @inject IJSRuntime JSRuntime
 
+<GpsObteniendoOverlay Visible="_obteniendoGps" />
+
 <MudDialog>
     <TitleContent>
         <MudText Typo="Typo.h5">Nuevo Registro de Gestión</MudText>
@@ -147,6 +149,7 @@
     [Parameter] public bool SoloDesembolso { get; set; }
 
     private CreateRegistroGestionRequest _model = new();
+    private bool _obteniendoGps;
 
     protected override async Task OnInitializedAsync()
     {
@@ -185,6 +188,8 @@
 
     private async Task ObtenerUbicacionActual()
     {
+        _obteniendoGps = true;
+        StateHasChanged();
         try
         {
             var coords = await JSRuntime.InvokeAsync<GeolocationCoordinates>("window.appInterop.getCurrentPosition");
@@ -193,6 +198,11 @@
         }
         catch
         {
+        }
+        finally
+        {
+            _obteniendoGps = false;
+            StateHasChanged();
         }
     }
 

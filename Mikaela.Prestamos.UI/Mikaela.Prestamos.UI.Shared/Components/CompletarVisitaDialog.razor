@@ -3,6 +3,8 @@
 @inject IParametroGeneralService ParametroService
 @inject IJSRuntime JSRuntime
 
+<GpsObteniendoOverlay Visible="_obteniendoGps" />
+
 <MudDialog>
     <TitleContent>
         <MudText Typo="Typo.h5">Completar Visita</MudText>
@@ -105,6 +107,7 @@
     private List<string> _resultados = new();
     private CompletarVisitaRequest _model = new();
     private string _gpsStatus = "se captura automáticamente al abrir esta ventana. Puede editarla o usar el botón si lo requiere.";
+    private bool _obteniendoGps;
 
     [Parameter] public AgendaGestionDto? Visita { get; set; }
 
@@ -150,6 +153,8 @@
 
     private async Task ObtenerUbicacionActual()
     {
+        _obteniendoGps = true;
+        StateHasChanged();
         try
         {
             var coords = await JSRuntime.InvokeAsync<GeolocationCoordinates>("window.appInterop.getCurrentPosition");
@@ -163,6 +168,7 @@
         }
         finally
         {
+            _obteniendoGps = false;
             StateHasChanged();
         }
     }

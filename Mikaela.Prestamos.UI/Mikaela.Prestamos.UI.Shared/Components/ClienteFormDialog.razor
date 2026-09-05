@@ -1,6 +1,8 @@
 @using Mikaela.Prestamos.UI.Shared.Models.DTOs
 @inject ICatalogoService CatalogoService
 
+<GpsObteniendoOverlay Visible="_obteniendoGps" />
+
 <MudDialog>
     <TitleContent>
         <MudText Typo="Typo.h5">@(_isEdit ? "Editar Cliente" : "Nuevo Cliente")</MudText>
@@ -184,6 +186,7 @@
     private string _address = "";
     private double? _latitud;
     private double? _longitud;
+    private bool _obteniendoGps;
     private List<CatalogoItemDto>? _tiposDocumento;
     private List<CatalogoItemDto>? _tiposPersona;
     private List<CatalogoItemDto>? _clasificaciones;
@@ -258,6 +261,8 @@
 
     private async Task ObtenerUbicacionActual()
     {
+        _obteniendoGps = true;
+        StateHasChanged();
         try
         {
             var coords = await JSRuntime.InvokeAsync<GeolocationCoordinates>("window.appInterop.getCurrentPosition");
@@ -266,6 +271,11 @@
         }
         catch
         {
+        }
+        finally
+        {
+            _obteniendoGps = false;
+            StateHasChanged();
         }
     }
 
