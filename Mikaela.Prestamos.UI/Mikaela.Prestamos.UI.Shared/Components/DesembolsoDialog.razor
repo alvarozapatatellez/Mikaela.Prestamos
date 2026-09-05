@@ -1,6 +1,8 @@
 @using Mikaela.Prestamos.UI.Shared.Models.DTOs
 @inject IGpsService Gps
 
+<GpsObteniendoOverlay Visible="_obteniendoGps" />
+
 <MudDialog>
     <TitleContent>
         <MudText Typo="Typo.h5">Entregar Desembolso</MudText>
@@ -91,6 +93,7 @@
     private bool _formValid;
     private DesembolsoVisitaRequest _model = new();
     private string _gpsStatus = "se captura automáticamente al abrir esta ventana. Puede editarla o usar el botón si lo requiere.";
+    private bool _obteniendoGps;
 
     [Parameter] public AgendaGestionDto Visita { get; set; } = null!;
     [Parameter] public DateTime? FechaInicio { get; set; }
@@ -118,6 +121,8 @@
 
     private async Task ObtenerUbicacionActual()
     {
+        _obteniendoGps = true;
+        StateHasChanged();
         try
         {
             var estado = await Gps.ObtenerPosicionAsync();
@@ -138,6 +143,7 @@
         }
         finally
         {
+            _obteniendoGps = false;
             StateHasChanged();
         }
     }

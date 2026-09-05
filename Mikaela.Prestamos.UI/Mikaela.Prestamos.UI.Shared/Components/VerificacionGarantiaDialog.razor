@@ -1,6 +1,8 @@
 @using Mikaela.Prestamos.UI.Shared.Models.DTOs
 @inject IGpsService Gps
 
+<GpsObteniendoOverlay Visible="_obteniendoGps" />
+
 <MudDialog>
     <TitleContent>
         <MudText Typo="Typo.h5">Verificación de Garantía</MudText>
@@ -101,6 +103,7 @@
     private string? _personaContacto;
     private string? _notas;
     private string _gpsStatus = "se captura automáticamente al abrir esta ventana. Puede editarla o usar el botón si lo requiere.";
+    private bool _obteniendoGps;
     private readonly List<string> _opcionesResultado = new()
     {
         "Garantía verificada",
@@ -136,6 +139,8 @@
 
     private async Task ObtenerUbicacionActual()
     {
+        _obteniendoGps = true;
+        StateHasChanged();
         try
         {
             var estado = await Gps.ObtenerPosicionAsync();
@@ -156,6 +161,7 @@
         }
         finally
         {
+            _obteniendoGps = false;
             StateHasChanged();
         }
     }

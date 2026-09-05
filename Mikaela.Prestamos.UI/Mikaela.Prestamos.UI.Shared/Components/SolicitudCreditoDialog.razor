@@ -1,6 +1,8 @@
 @using Mikaela.Prestamos.UI.Shared.Models.DTOs
 @inject IGpsService Gps
 
+<GpsObteniendoOverlay Visible="_obteniendoGps" />
+
 <MudDialog>
     <TitleContent>
         <MudText Typo="Typo.h5">Solicitud de Crédito</MudText>
@@ -96,6 +98,7 @@
     private MudForm? _form;
     private bool _formValid;
     private SolicitudCreditoVisitaRequest _model = new();
+    private bool _obteniendoGps;
     private string _gpsStatus = "se captura automáticamente al abrir esta ventana. Puede editarla o usar el botón si lo requiere.";
 
     [Parameter] public AgendaGestionDto Visita { get; set; } = null!;
@@ -112,6 +115,8 @@
 
     private async Task ObtenerUbicacionActual()
     {
+        _obteniendoGps = true;
+        StateHasChanged();
         try
         {
             var estado = await Gps.ObtenerPosicionAsync();
@@ -132,6 +137,7 @@
         }
         finally
         {
+            _obteniendoGps = false;
             StateHasChanged();
         }
     }

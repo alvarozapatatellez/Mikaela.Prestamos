@@ -5,6 +5,8 @@
 @inject IJSRuntime JSRuntime
 @inject IFormFactor FormFactor
 
+<GpsObteniendoOverlay Visible="_obteniendoGps" />
+
 <MudDialog>
     <TitleContent>
         <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
@@ -101,6 +103,7 @@
 
 @code {
     [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+    private bool _obteniendoGps;
 
     [Parameter] public RutaVisitaDto? Ruta { get; set; }
 
@@ -207,6 +210,8 @@
 
     private async Task<GeolocationCoordinates?> ObtenerUbicacionActual()
     {
+        _obteniendoGps = true;
+        StateHasChanged();
         try
         {
             return await JSRuntime.InvokeAsync<GeolocationCoordinates>("window.appInterop.getCurrentPosition");
@@ -214,6 +219,11 @@
         catch
         {
             return null;
+        }
+        finally
+        {
+            _obteniendoGps = false;
+            StateHasChanged();
         }
     }
 
