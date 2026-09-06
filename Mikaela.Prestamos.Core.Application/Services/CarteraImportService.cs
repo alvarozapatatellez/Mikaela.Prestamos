@@ -42,13 +42,16 @@ namespace Mikaela.Prestamos.Core.Application.Services
         public async Task<CarteraImportResultDto> ValidarAsync(byte[] archivo, CancellationToken cancellationToken = default)
         {
             var tenantId = _tenantContext.TenantId ?? throw new InvalidOperationException("TenantId no disponible");
+            Trace($"ValidarAsync inicio tenant={tenantId} bytes={archivo?.Length}");
             var preparacion = await PrepararCargaAsync(archivo, tenantId, cancellationToken);
+            Trace($"ValidarAsync fin errores={preparacion.Resultado.Errores.Count} prestamos={preparacion.Resultado.PrestamosCreados} bloqueante={preparacion.ErrorBloqueante ?? "-"}");
             return preparacion.Resultado;
         }
 
         public async Task<CarteraImportResultDto> ImportarAsync(byte[] archivo, CancellationToken cancellationToken = default)
         {
             var tenantId = _tenantContext.TenantId ?? throw new InvalidOperationException("TenantId no disponible");
+            Trace($"ImportarAsync inicio tenant={tenantId} bytes={archivo?.Length}");
             var usuario = string.IsNullOrEmpty(_currentUser.UserId) ? "import" : _currentUser.UserId;
             var resultado = new CarteraImportResultDto();
 
@@ -72,6 +75,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
             // 2) Consecutivo de recibos: se lee una sola vez y se incrementa en memoria.
             //    Evita el SaveChanges intermedio por pago que corrompía el ChangeTracker.
             var consecutivoRecibo = await ObtenerConsecutivoReciboAsync(tenantId, cancellationToken);
+            Trace($"consecutivo_recibo={(consecutivoRecibo is null ? "NULL" : $"{consecutivoRecibo.Entidad}/{consecutivoRecibo.Codigo} valor={consecutivoRecibo.ValorActual}")}");
             if (consecutivoRecibo is null)
             {
                 resultado.Errores.Add(new CarteraImportErrorDto
@@ -87,6 +91,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
             using var transaction = await _unitOfWork.BeginTransactionAsync(cancellationToken);
             try
             {
+                Trace("inicio materializacion");
                 var valorRecibo = consecutivoRecibo.ValorActual;
 
                 foreach (var fila in preparacion.Filas)
@@ -109,7 +114,9 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 _context.Consecutivos.Attach(consecutivoRecibo);
 
                 await _unitOfWork.SaveChangesAsync(cancellationToken);
+                Trace($"SaveChanges OK filas={preparacion.Filas.Count}");
                 await _unitOfWork.CommitAsync(transaction, cancellationToken);
+                Trace("Commit OK");
 
                 var res = preparacion.Resultado;
                 res.Success = true;
@@ -118,6 +125,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
             }
             catch (Exception ex)
             {
+                Trace($"SaveChanges ERROR: {ex.Message} {ex.InnerException?.Message}");
                 await _unitOfWork.RollbackAsync(transaction, cancellationToken);
                 // Se limpia el ChangeTracker para que ningún estado residual afecte
                 // operaciones posteriores del request.
@@ -147,11 +155,24 @@ namespace Mikaela.Prestamos.Core.Application.Services
             var modelo = ValorParam(parametrosEmpresa, "Cartera.ModeloAmortizacion", "informal");
             var metodoInteres = ParseCarteraInt(parametrosEmpresa, "Cartera.MetodoInteres", 1);
             var tipoTasa = ParseCarteraIntNullable(parametrosEmpresa, "Cartera.TipoTasa");
+            Trace($"parametros_empresa={parametrosEmpresa.Count} modelo={modelo ?? "?"}");
 
-            var hojas = ExcelLector.LeerHojas(archivo);
-            var tablaGestores = ObtenerTabla(hojas, "Gestores");
-            var tablaPagos = ObtenerTabla(hojas, "Pagos Históricos");
-            var tablaPrestamos = ObtenerTabla(hojas, "Préstamos");
+            List<List<string?>>? tablaGestores = null;
+            List<List<string?>>? tablaPagos = null;
+            List<List<string?>>? tablaPrestamos = null;
+            try
+            {
+                var hojas = ExcelLector.LeerHojas(archivo);
+                tablaGestores = ObtenerTabla(hojas, "Gestores");
+                tablaPagos = ObtenerTabla(hojas, "Pagos Históricos");
+                tablaPrestamos = ObtenerTabla(hojas, "Préstamos");
+            }
+            catch (Exception ex)
+            {
+                Trace($"¿DEBE CORRER ACA: ExcelLector.LeerHojas lanzó {ex.GetType().Name}: {ex.Message} {ex.InnerException?.Message}");
+                throw;
+            }
+            Trace($"hojas encontradas: Gestores={tablaGestores != null} Pagos={tablaPagos != null} Prestamos={tablaPrestamos != null}");
 
             if (tablaPrestamos == null)
             {
@@ -167,12 +188,14 @@ namespace Mikaela.Prestamos.Core.Application.Services
             var catalogoEstadoCuota = await ResolverCatalogoNombre<EstadoCuota>(cancellationToken);
             var catalogoTipoCuota = await ResolverCatalogoNombre<TipoCuota>(cancellationToken);
             var catalogoMetodoPago = await ResolverCatalogoNombre<MetodoPago>(cancellationToken);
+            Trace($"catalogos: TipDoc={catalogoTipoDoc.Count} TipPer={catalogoTipoPersona.Count} TipPre={catalogoTipoPrestamo.Count} EstPre={catalogoEstadoPrestamo.Count} EstCuo={catalogoEstadoCuota.Count} TipCuo={catalogoTipoCuota.Count} MetPag={catalogoMetodoPago.Count}");
 
             // Datos existentes del tenant (solo lectura).
             var clientesExistentes = await _context.Clientes.AsNoTracking()
                 .Where(c => c.TenantId == tenantId)
                 .Select(c => new { c.Id, c.TipoDocumentoId, c.NumeroDocumento })
                 .ToListAsync(cancellationToken);
+            Trace($"clientes_existentes={clientesExistentes.Count}");
             var clientePorDocTipo = new Dictionary<string, Guid>();
             foreach (var c in clientesExistentes)
                 clientePorDocTipo[ClaveCliente(c.TipoDocumentoId, c.NumeroDocumento)] = c.Id;
@@ -181,6 +204,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 .Where(g => g.TenantId == tenantId)
                 .Select(g => new { g.AuthUserId, g.NombreCompleto })
                 .ToListAsync(cancellationToken);
+            Trace($"gestores_existentes={gestoresExistentes.Count}");
             var gestorPorNombre = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
             foreach (var g in gestoresExistentes)
             {
@@ -193,9 +217,11 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 .Select(p => p.Codigo)
                 .ToListAsync(cancellationToken);
             var codigosExistentesSet = new HashSet<string>(codigosExistentes, StringComparer.OrdinalIgnoreCase);
+            Trace($"prestamos_existentes={codigosExistentes.Count}");
 
             var monedaBase = await _context.Monedas.AsNoTracking()
                 .FirstOrDefaultAsync(m => m.EsBase, cancellationToken);
+            Trace($"moneda_base={(monedaBase is null ? "NULL" : monedaBase.Codigo)}");
 
             // ---- Gestores (hoja "Gestores") ----
             var gestoresHoja = new List<GestorCobranza>();
@@ -224,6 +250,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
             var gestoresNuevosPorNombre = new Dictionary<string, GestorCobranza>(StringComparer.OrdinalIgnoreCase);
             foreach (var gestor in gestoresHoja)
                 gestoresNuevosPorNombre[gestor.NombreCompleto] = gestor;
+            Trace($"gestores_hoja={gestoresHoja.Count}");
 
             // ---- Pagos: agrupar por código de préstamo ----
             var pagosPorPrestamo = new Dictionary<string, List<CarteraPagoRow>>(StringComparer.OrdinalIgnoreCase);
@@ -250,10 +277,12 @@ namespace Mikaela.Prestamos.Core.Application.Services
             var codigosEnArchivo = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var clientesNuevosPorClave = new Dictionary<string, Cliente>();
             var gestoresNuevosEnPrestamos = new List<GestorCobranza>();
+            Trace("inicio procesamiento de filas");
 
             foreach (var fila in FilasDesdeCabecera(tablaPrestamos, "Código préstamo"))
             {
                 filaNumero++;
+                Trace($"--- fila {filaNumero} ---");
 
                 try
                 {
@@ -483,9 +512,11 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 catch (Exception ex)
                 {
                     var codigo = Valor(fila, 7) ?? "";
+                    Trace($"fila {filaNumero} ERROR: {ex.Message} {ex.InnerException?.Message}");
                     resultado.Errores.Add(Error(filaNumero.ToString(), "Préstamos", codigo, ex.Message.Replace(Environment.NewLine, " ")));
                 }
             }
+            Trace($"fin filas OK={resultado.PrestamosCreados} errores={resultado.Errores.Count}");
 
             // Gestores nuevos (hoja + referenciados en préstamos) en una sola lista y sin duplicados.
             var nombreGestorVisto = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -526,6 +557,9 @@ namespace Mikaela.Prestamos.Core.Application.Services
 
         private static string FormatearRecibo(int valor, Consecutivo c) =>
             $"{c.Prefijo ?? ""}{valor.ToString($"D{c.Longitud}")}{c.Sufijo ?? ""}";
+
+        /// <summary>Trazabilidad temporal para diagnosticar la carga en staging/dev. RETIRAR tras el fix.</summary>
+        private static void Trace(string mensaje) => Console.WriteLine($"[CARTERA] {mensaje}");
 
         private static string ClaveCliente(Guid tipoDocumentoId, string numeroDocumento)
             => $"{tipoDocumentoId}|{numeroDocumento.Trim().ToUpperInvariant()}";

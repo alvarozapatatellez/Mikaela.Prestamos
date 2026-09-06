@@ -43,7 +43,7 @@ namespace Mikaela.Prestamos.Api.Controllers
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error no controlado al validar la carga de cartera");
-                return StatusCode(500, ApiResponse.Failure("Error interno al validar la carga de cartera.", HttpContext.TraceIdentifier));
+                return StatusCode(500, ApiResponse.Failure(MensajeError(ex, "Error interno al validar la carga de cartera."), HttpContext.TraceIdentifier));
             }
         }
 
@@ -68,8 +68,16 @@ namespace Mikaela.Prestamos.Api.Controllers
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error no controlado al procesar la carga de cartera");
-                return StatusCode(500, ApiResponse.Failure("Error interno al procesar la carga de cartera.", HttpContext.TraceIdentifier));
+                return StatusCode(500, ApiResponse.Failure(MensajeError(ex, "Error interno al procesar la carga de cartera."), HttpContext.TraceIdentifier));
             }
+        }
+
+        private static string MensajeError(Exception ex, string mensajeGenerico)
+        {
+            var environment = (Environment.GetEnvironmentVariable("ENVIRONMENT") ?? Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT"))?.ToLowerInvariant();
+            return string.Equals(environment, "production", StringComparison.OrdinalIgnoreCase)
+                ? mensajeGenerico
+                : $"{mensajeGenerico} {ex.Message} {ex.InnerException?.Message}".Trim();
         }
 
         private async Task<byte[]?> LeerArchivoAsync(IFormFile? archivo, CancellationToken cancellationToken)

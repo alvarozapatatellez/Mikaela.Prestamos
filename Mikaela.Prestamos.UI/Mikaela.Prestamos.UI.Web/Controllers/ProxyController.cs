@@ -52,9 +52,17 @@ namespace Mikaela.Prestamos.UI.Web.Controllers
                 result.StatusCode = (int)response.StatusCode;
                 return result;
             }
-            catch (HttpRequestException)
+catch (HttpRequestException)
             {
                 return StatusCode(503, new { success = false, error = "Servicio no disponible" });
+            }
+            catch (Exception ex)
+            {
+                var environment = (Environment.GetEnvironmentVariable("ENVIRONMENT") ?? Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT"))?.ToLowerInvariant();
+                var mensaje = string.Equals(environment, "production", StringComparison.OrdinalIgnoreCase)
+                    ? "Error interno en el proxy"
+                    : $"Error interno en el proxy: {ex.Message} {ex.InnerException?.Message}".Trim();
+                return StatusCode(500, new { success = false, error = mensaje, traceId = HttpContext.TraceIdentifier });
             }
         }
 
