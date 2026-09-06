@@ -42,28 +42,41 @@
         {
             <MudAlert Severity="@(_resultado.Errores.Count == 0 ? Severity.Success : Severity.Warning)"
                       Variant="Variant.Filled" Class="mb-4">
-                Procesados @(_resultado.PrestamosCreados) préstamos con @(_resultado.CuotasGeneradas) cuotas y
+                @if (_validando)
+                {
+                    <span>Validación completada:</span>
+                }
+                else
+                {
+                    <span>Procesados</span>
+                }
+                @(_resultado.PrestamosCreados) préstamos con @(_resultado.CuotasGeneradas) cuotas y
                 @(_resultado.PagosImportados) pagos históricos.
             </MudAlert>
 
             <MudGrid>
-                <MudItem xs="6" md="3"><MudText Typo="Typo.body2">Gestores creados</MudText><MudText Typo="Typo.h6">@_resultado.GestoresCreados</MudText></MudItem>
-                <MudItem xs="6" md="3"><MudText Typo="Typo.body2">Clientes creados</MudText><MudText Typo="Typo.h6">@_resultado.ClientesCreados</MudText></MudItem>
+                <MudItem xs="6" md="3"><MudText Typo="Typo.body2">Gestores a crear</MudText><MudText Typo="Typo.h6">@_resultado.GestoresCreados</MudText></MudItem>
+                <MudItem xs="6" md="3"><MudText Typo="Typo.body2">Clientes a crear</MudText><MudText Typo="Typo.h6">@_resultado.ClientesCreados</MudText></MudItem>
                 <MudItem xs="6" md="3"><MudText Typo="Typo.body2">Clientes existentes</MudText><MudText Typo="Typo.h6">@_resultado.ClientesExistentes</MudText></MudItem>
-                <MudItem xs="6" md="3"><MudText Typo="Typo.body2">Préstamos creados</MudText><MudText Typo="Typo.h6">@_resultado.PrestamosCreados</MudText></MudItem>
+                <MudItem xs="6" md="3"><MudText Typo="Typo.body2">Préstamos a importar</MudText><MudText Typo="Typo.h6">@_resultado.PrestamosCreados</MudText></MudItem>
             </MudGrid>
 
             @if (_resultado.Errores.Count > 0)
             {
-                <MudText Typo="Typo.body2" Class="mt-4 mb-2"><strong>@_resultado.Errores.Count</strong> filas con observaciones:</MudText>
+                <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Class="mt-4 mb-2">
+                    <strong>@_resultado.Errores.Count</strong> filas con observaciones. Revíselas antes de importar;
+                    las filas con error no serán procesadas.
+                </MudAlert>
                 <MudTable Items="_resultado.Errores" Dense="true" Hover="true" Striped="true">
                     <HeaderContent>
                         <MudTh>Fila</MudTh>
+                        <MudTh>Hoja</MudTh>
                         <MudTh>Código</MudTh>
                         <MudTh>Mensaje</MudTh>
                     </HeaderContent>
                     <RowTemplate>
                         <MudTd Data="@context.Fila">@context.Fila</MudTd>
+                        <MudTd Data="@context.Hoja">@context.Hoja</MudTd>
                         <MudTd Data="@context.CodigoPrestamo">@context.CodigoPrestamo</MudTd>
                         <MudTd Data="@context.Mensaje">@context.Mensaje</MudTd>
                     </RowTemplate>
@@ -73,8 +86,13 @@
     </DialogContent>
     <DialogActions>
         <MudButton Variant="Variant.Text" Color="Color.Default" OnClick="Cancel">Cerrar</MudButton>
+        <MudButton Variant="Variant.Text" Color="Color.Primary" StartIcon="@Icons.Material.Filled.FactCheck"
+                   Disabled="@(_bytes is null || _procesando)" OnClick="ValidarAsync" Loading="@_validando">
+            Validar
+        </MudButton>
         <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.CloudUpload"
-                   Disabled="@(_bytes is null || _importando)" OnClick="ImportarAsync" Loading="@_importando">
+                   Disabled="@(_bytes is null || _procesando || _resultado != null && !_validarOk)"
+                   OnClick="ImportarAsync" Loading="@_importando">
             Importar cartera
         </MudButton>
     </DialogActions>
@@ -85,7 +103,10 @@
 
     private byte[]? _bytes;
     private string? _archivoName;
+    private bool _validando;
     private bool _importando;
+    private bool _procesando => _validando || _importando;
+    private bool _validarOk;
     private CarteraImportResultDto? _resultado;
     private string? _errorImport;
 
@@ -93,11 +114,34 @@
     {
         _resultado = null;
         _errorImport = null;
+        _validarOk = false;
         var file = e.File;
         _archivoName = file.Name;
         using var ms = new MemoryStream();
         await file.OpenReadStream(maxAllowedSize: 50 * 1024 * 1024).CopyToAsync(ms);
         _bytes = ms.ToArray();
+    }
+
+    private async Task ValidarAsync()
+    {
+        if (_bytes is null) return;
+        _validando = true;
+        _errorImport = null;
+        try
+        {
+            _resultado = await CarteraService.ValidarAsync(_bytes, _archivoName ?? "cartera.xlsx");
+            _validarOk = _resultado is { Errores.Count: 0 };
+            if (_validarOk)
+                Snackbar.Add("El archivo es válido. Puede importar la cartera.", Severity.Success);
+        }
+        catch (Exception ex)
+        {
+            _errorImport = ex.Message;
+        }
+        finally
+        {
+            _validando = false;
+        }
     }
 
     private async Task ImportarAsync()
@@ -108,6 +152,7 @@
         try
         {
             _resultado = await CarteraService.ImportarAsync(_bytes, _archivoName ?? "cartera.xlsx");
+            _validarOk = _resultado is { Errores.Count: 0 };
             if (_resultado != null)
             {
                 Snackbar.Add($"Carga completada: {_resultado.PrestamosCreados} préstamos importados",

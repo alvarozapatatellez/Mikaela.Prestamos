@@ -20,25 +20,30 @@ namespace Mikaela.Prestamos.Core.Application.Services
     {
         private readonly PrestamosDbContext _context;
         private readonly ITenantContext _tenantContext;
-        private readonly ICatalogoLookup _catalogoLookup;
-        private readonly IConsecutivoService _consecutivoService;
         private readonly ICurrentUserContext _currentUser;
         private readonly IUnitOfWork _unitOfWork;
 
         public CarteraImportService(
             PrestamosDbContext context,
             ITenantContext tenantContext,
-            ICatalogoLookup catalogoLookup,
-            IConsecutivoService consecutivoService,
             ICurrentUserContext currentUser,
             IUnitOfWork unitOfWork)
         {
             _context = context;
             _tenantContext = tenantContext;
-            _catalogoLookup = catalogoLookup;
-            _consecutivoService = consecutivoService;
             _currentUser = currentUser;
             _unitOfWork = unitOfWork;
+        }
+
+        /// <summary>
+        /// Validación de solo lectura: parsea el archivo, resuelve catálogos y reporta
+        /// errores por fila SIN escribir nada en la base de datos.
+        /// </summary>
+        public async Task<CarteraImportResultDto> ValidarAsync(byte[] archivo, CancellationToken cancellationToken = default)
+        {
+            var tenantId = _tenantContext.TenantId ?? throw new InvalidOperationException("TenantId no disponible");
+            var preparacion = await PrepararCargaAsync(archivo, tenantId, cancellationToken);
+            return preparacion.Resultado;
         }
 
         public async Task<CarteraImportResultDto> ImportarAsync(byte[] archivo, CancellationToken cancellationToken = default)
@@ -46,6 +51,90 @@ namespace Mikaela.Prestamos.Core.Application.Services
             var tenantId = _tenantContext.TenantId ?? throw new InvalidOperationException("TenantId no disponible");
             var usuario = string.IsNullOrEmpty(_currentUser.UserId) ? "import" : _currentUser.UserId;
             var resultado = new CarteraImportResultDto();
+
+            // 1) Validar todo el archivo primero (solo lectura). Si hay errores se aborta
+            //    sin tocar la base de datos: el usuario corrige y reintenta.
+            var preparacion = await PrepararCargaAsync(archivo, tenantId, cancellationToken);
+            if (preparacion.ErrorBloqueante != null)
+            {
+                resultado.Errores.Add(new CarteraImportErrorDto
+                {
+                    Fila = "-",
+                    Hoja = "Sistema",
+                    Mensaje = preparacion.ErrorBloqueante,
+                });
+                return resultado;
+            }
+
+            if (preparacion.Resultado.Errores.Count > 0)
+                return preparacion.Resultado;
+
+            // 2) Consecutivo de recibos: se lee una sola vez y se incrementa en memoria.
+            //    Evita el SaveChanges intermedio por pago que corrompía el ChangeTracker.
+            var consecutivoRecibo = await ObtenerConsecutivoReciboAsync(tenantId, cancellationToken);
+            if (consecutivoRecibo is null)
+            {
+                resultado.Errores.Add(new CarteraImportErrorDto
+                {
+                    Fila = "-",
+                    Hoja = "Sistema",
+                    Mensaje = "No hay un consecutivo configurado para la entidad 'Recibo'. Cree un consecutivo con Entidad='Recibo' o defina el parámetro general 'Consecutivo.Recibo'.",
+                });
+                return resultado;
+            }
+
+            // 3) Materializar TODO en una sola transacción con un único SaveChanges.
+            using var transaction = await _unitOfWork.BeginTransactionAsync(cancellationToken);
+            try
+            {
+                var valorRecibo = consecutivoRecibo.ValorActual;
+
+                foreach (var fila in preparacion.Filas)
+                {
+                    foreach (var pago in fila.Prestamo.Pagos)
+                        pago.NumeroRecibo = FormatearRecibo(++valorRecibo, consecutivoRecibo);
+
+                    foreach (var cliente in fila.ClientesNuevos)
+                        _context.Clientes.Add(cliente);
+
+                    _context.Prestamos.Add(fila.Prestamo);
+                    foreach (var cuota in fila.Cuotas)
+                        _context.PlanesPago.Add(cuota);
+                }
+
+                foreach (var gestor in preparacion.GestoresNuevos)
+                    _context.GestoresCobranza.Add(gestor);
+
+                consecutivoRecibo.ValorActual = valorRecibo;
+                _context.Consecutivos.Attach(consecutivoRecibo);
+
+                await _unitOfWork.SaveChangesAsync(cancellationToken);
+                await _unitOfWork.CommitAsync(transaction, cancellationToken);
+
+                var res = preparacion.Resultado;
+                res.Success = true;
+                res.GestoresCreados = preparacion.GestoresNuevos.Count;
+                return res;
+            }
+            catch (Exception ex)
+            {
+                await _unitOfWork.RollbackAsync(transaction, cancellationToken);
+                // Se limpia el ChangeTracker para que ningún estado residual afecte
+                // operaciones posteriores del request.
+                _context.ChangeTracker.Clear();
+                throw new InvalidOperationException($"No se pudo guardar la cartera. Ningún dato fue importado: {ex.Message}", ex);
+            }
+        }
+
+        /// <summary>
+        /// Parsea y valida el archivo en memoria. No realiza ninguna escritura.
+        /// </summary>
+        private async Task<CargaPreparada> PrepararCargaAsync(byte[] archivo, Guid tenantId, CancellationToken cancellationToken)
+        {
+            var usuario = string.IsNullOrEmpty(_currentUser.UserId) ? "import" : _currentUser.UserId;
+            var preparacion = new CargaPreparada();
+            var resultado = preparacion.Resultado;
+            var filaNumero = 1;
 
             // Modelo de amortización por defecto de la empresa.
             //  - Informe: interés simple (cuota = (capital + interés total) / nº pagos).
@@ -60,13 +149,15 @@ namespace Mikaela.Prestamos.Core.Application.Services
             var tipoTasa = ParseCarteraIntNullable(parametrosEmpresa, "Cartera.TipoTasa");
 
             var hojas = ExcelLector.LeerHojas(archivo);
-
             var tablaGestores = ObtenerTabla(hojas, "Gestores");
             var tablaPagos = ObtenerTabla(hojas, "Pagos Históricos");
             var tablaPrestamos = ObtenerTabla(hojas, "Préstamos");
 
             if (tablaPrestamos == null)
-                throw new InvalidOperationException("La hoja 'Préstamos' no fue encontrada en el archivo.");
+            {
+                preparacion.ErrorBloqueante = "La hoja 'Préstamos' no fue encontrada en el archivo.";
+                return preparacion;
+            }
 
             // Resolver catálogos de una sola vez.
             var catalogoTipoDoc = await ResolverCatalogoNombre<TipoDocumento>(cancellationToken);
@@ -77,16 +168,44 @@ namespace Mikaela.Prestamos.Core.Application.Services
             var catalogoTipoCuota = await ResolverCatalogoNombre<TipoCuota>(cancellationToken);
             var catalogoMetodoPago = await ResolverCatalogoNombre<MetodoPago>(cancellationToken);
 
-            // ---- Gestores ----
-            var gestoresPorNombre = new Dictionary<string, GestorCobranza>(StringComparer.OrdinalIgnoreCase);
+            // Datos existentes del tenant (solo lectura).
+            var clientesExistentes = await _context.Clientes.AsNoTracking()
+                .Where(c => c.TenantId == tenantId)
+                .Select(c => new { c.Id, c.TipoDocumentoId, c.NumeroDocumento })
+                .ToListAsync(cancellationToken);
+            var clientePorDocTipo = new Dictionary<string, Guid>();
+            foreach (var c in clientesExistentes)
+                clientePorDocTipo[ClaveCliente(c.TipoDocumentoId, c.NumeroDocumento)] = c.Id;
+
+            var gestoresExistentes = await _context.GestoresCobranza.AsNoTracking()
+                .Where(g => g.TenantId == tenantId)
+                .Select(g => new { g.AuthUserId, g.NombreCompleto })
+                .ToListAsync(cancellationToken);
+            var gestorPorNombre = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+            foreach (var g in gestoresExistentes)
+            {
+                if (!gestorPorNombre.ContainsKey(g.NombreCompleto ?? ""))
+                    gestorPorNombre[g.NombreCompleto ?? ""] = g.AuthUserId;
+            }
+
+            var codigosExistentes = await _context.Prestamos.AsNoTracking()
+                .Where(p => p.TenantId == tenantId)
+                .Select(p => p.Codigo)
+                .ToListAsync(cancellationToken);
+            var codigosExistentesSet = new HashSet<string>(codigosExistentes, StringComparer.OrdinalIgnoreCase);
+
+            var monedaBase = await _context.Monedas.AsNoTracking()
+                .FirstOrDefaultAsync(m => m.EsBase, cancellationToken);
+
+            // ---- Gestores (hoja "Gestores") ----
+            var gestoresHoja = new List<GestorCobranza>();
             if (tablaGestores != null)
             {
                 foreach (var fila in FilasDesdeCabecera(tablaGestores, "Nombre completo"))
                 {
-                    var nombre = Valor(fila, 0);
-                    if (string.IsNullOrWhiteSpace(nombre)) continue;
-                    nombre = nombre.Trim();
-                    if (gestoresPorNombre.ContainsKey(nombre)) continue;
+                    var nombre = (Valor(fila, 0) ?? "").Trim();
+                    if (nombre.Length == 0) continue;
+                    if (gestorPorNombre.ContainsKey(nombre)) continue;
 
                     var gestor = new GestorCobranza
                     {
@@ -97,9 +216,14 @@ namespace Mikaela.Prestamos.Core.Application.Services
                         Email = Nulo(Valor(fila, 2)),
                         CreatedBy = usuario,
                     };
-                    gestoresPorNombre[nombre] = gestor;
+                    gestorPorNombre[nombre] = gestor.AuthUserId;
+                    gestoresHoja.Add(gestor);
                 }
             }
+            // Los gestores creados se registran en GestoresNuevos (IDs únicos por nombre).
+            var gestoresNuevosPorNombre = new Dictionary<string, GestorCobranza>(StringComparer.OrdinalIgnoreCase);
+            foreach (var gestor in gestoresHoja)
+                gestoresNuevosPorNombre[gestor.NombreCompleto] = gestor;
 
             // ---- Pagos: agrupar por código de préstamo ----
             var pagosPorPrestamo = new Dictionary<string, List<CarteraPagoRow>>(StringComparer.OrdinalIgnoreCase);
@@ -112,7 +236,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
                     var pago = new CarteraPagoRow
                     {
                         CodigoPrestamo = codigo,
-                        FechaPago = ParseFecha(Valor(fila, 1), DateTime.Now),
+                        FechaPago = ParseFecha(Valor(fila, 1), DateTime.UtcNow),
                         MontoPagado = ParseDecimal(Valor(fila, 2), 0),
                         MetodoPago = string.IsNullOrWhiteSpace(Valor(fila, 3)) ? "Efectivo" : Valor(fila, 3)!.Trim(),
                     };
@@ -123,10 +247,14 @@ namespace Mikaela.Prestamos.Core.Application.Services
             }
 
             // ---- Préstamos ----
-            var filaNumero = 1;
+            var codigosEnArchivo = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var clientesNuevosPorClave = new Dictionary<string, Cliente>();
+            var gestoresNuevosEnPrestamos = new List<GestorCobranza>();
+
             foreach (var fila in FilasDesdeCabecera(tablaPrestamos, "Código préstamo"))
             {
                 filaNumero++;
+
                 try
                 {
                     var row = ParsePrestamo(fila);
@@ -145,35 +273,75 @@ namespace Mikaela.Prestamos.Core.Application.Services
                             "Fila omitida: 'Monto prestado' o 'N° pagos' inválidos."));
                         continue;
                     }
+                    if (!codigosEnArchivo.Add(row.CodigoPrestamo.Trim()))
+                    {
+                        resultado.Errores.Add(Error(filaNumero.ToString(), "Préstamos", row.CodigoPrestamo,
+                            "Código de préstamo duplicado en el archivo. Se omite esta fila."));
+                        continue;
+                    }
+                    if (codigosExistentesSet.Contains(row.CodigoPrestamo.Trim()))
+                    {
+                        resultado.Errores.Add(Error(filaNumero.ToString(), "Préstamos", row.CodigoPrestamo,
+                            "Código de préstamo ya existe en el sistema."));
+                        continue;
+                    }
+
+                    // Catálogos: nombres desconocidos se reportan como error de fila.
+                    var tipoDoc = CatalogoPorNombre(catalogoTipoDoc, row.TipoDocumento);
+                    var tipoPersona = CatalogoPorNombre(catalogoTipoPersona, row.TipoPersona);
+                    var estadoPrestamo = CatalogoPorNombre(catalogoEstadoPrestamo, row.Estado);
+                    var tipoPrestamo = CatalogoPorNombre(catalogoTipoPrestamo, row.TipoPrestamo);
+                    var tipoCuota = CatalogoPorNombre(catalogoTipoCuota, row.Frecuencia);
+
+                    if (tipoDoc is null || tipoPersona is null)
+                        throw new InvalidOperationException($"Tipo de documento o persona desconocido (doc='{row.TipoDocumento}', persona='{row.TipoPersona}').");
+                    if (estadoPrestamo is null)
+                        throw new InvalidOperationException($"Estado de préstamo '{row.Estado}' desconocido.");
+                    if (tipoPrestamo is null)
+                        throw new InvalidOperationException($"Tipo de préstamo '{row.TipoPrestamo}' desconocido.");
+                    if (tipoCuota is null)
+                        throw new InvalidOperationException($"Frecuencia '{row.Frecuencia}' desconocida.");
+
+                    var moneda = await _context.Monedas.AsNoTracking()
+                        .FirstOrDefaultAsync(m => m.Codigo.ToLower() == row.Moneda.ToLowerInvariant(), cancellationToken)
+                        ?? monedaBase;
+                    if (moneda is null)
+                        throw new InvalidOperationException("Moneda no encontrada.");
 
                     // Gestor (si se indicó un nombre).
-                    GestorCobranza? gestor = null;
+                    var gestorAuthUserId = (string?)null;
                     if (!string.IsNullOrWhiteSpace(row.NombreGestor))
                     {
                         var nombreGestor = row.NombreGestor!.Trim();
-                        if (!gestoresPorNombre.TryGetValue(nombreGestor, out gestor))
+                        if (!gestorPorNombre.TryGetValue(nombreGestor, out gestorAuthUserId))
                         {
-                            gestor = new GestorCobranza
+                            var gestor = new GestorCobranza
                             {
                                 TenantId = tenantId,
                                 AuthUserId = "gestor-" + Guid.NewGuid().ToString("N")[..16],
                                 NombreCompleto = nombreGestor,
                                 CreatedBy = usuario,
                             };
-                            gestoresPorNombre[nombreGestor] = gestor;
+                            gestorPorNombre[nombreGestor] = gestor.AuthUserId;
+                            gestoresNuevosEnPrestamos.Add(gestor);
+                            gestorAuthUserId = gestor.AuthUserId;
                         }
                     }
 
                     // Cliente (reutilizar por documento+tipo).
-                    var tipoDoc = CatalogoPorNombre(catalogoTipoDoc, row.TipoDocumento) ?? throw new InvalidOperationException($"Tipo de documento '{row.TipoDocumento}' desconocido.");
-                    var tipoPersona = CatalogoPorNombre(catalogoTipoPersona, row.TipoPersona) ?? throw new InvalidOperationException($"Tipo de persona '{row.TipoPersona}' desconocido.");
-
-                    var cliente = await _context.Clientes.AsNoTracking()
-                        .FirstOrDefaultAsync(c => c.TenantId == tenantId
-                            && c.TipoDocumentoId == tipoDoc.Id
-                            && c.NumeroDocumento == row.NumeroDocumento.Trim(), cancellationToken);
-
-                    if (cliente is null)
+                    var claveCliente = ClaveCliente(tipoDoc.Id, row.NumeroDocumento.Trim());
+                    Cliente? cliente = null;
+                    var clienteEsNuevo = false;
+                    if (clientePorDocTipo.TryGetValue(claveCliente, out var clienteIdExistente))
+                    {
+                        cliente = new Cliente { Id = clienteIdExistente };
+                        resultado.ClientesExistentes++;
+                    }
+                    else if (clientesNuevosPorClave.TryGetValue(claveCliente, out var clienteNuevo))
+                    {
+                        cliente = clienteNuevo;
+                    }
+                    else
                     {
                         cliente = new Cliente
                         {
@@ -188,30 +356,12 @@ namespace Mikaela.Prestamos.Core.Application.Services
                             EsNacional = true,
                             CreatedBy = usuario,
                         };
-                        _context.Clientes.Add(cliente);
-                        await _context.SaveChangesAsync(cancellationToken);
+                        clientesNuevosPorClave[claveCliente] = cliente;
+                        clienteEsNuevo = true;
                         resultado.ClientesCreados++;
                     }
-                    else
-                    {
-                        resultado.ClientesExistentes++;
-                    }
 
-                    // Estado del préstamo.
-                    var estadoPrestamo = CatalogoPorNombre(catalogoEstadoPrestamo, row.Estado)
-                        ?? throw new InvalidOperationException($"Estado de préstamo '{row.Estado}' desconocido.");
                     var esEstadoTerminal = EsEstadoTerminal(estadoPrestamo.Nombre);
-
-                    var tipoPrestamo = CatalogoPorNombre(catalogoTipoPrestamo, row.TipoPrestamo)
-                        ?? throw new InvalidOperationException($"Tipo de préstamo '{row.TipoPrestamo}' desconocido.");
-
-                    var tipoCuota = CatalogoPorNombre(catalogoTipoCuota, row.Frecuencia)
-                        ?? throw new InvalidOperationException($"Frecuencia '{row.Frecuencia}' desconocida.");
-
-                    var moneda = await _context.Monedas.AsNoTracking()
-                        .FirstOrDefaultAsync(m => m.Codigo.ToLower() == row.Moneda.ToLowerInvariant(), cancellationToken)
-                        ?? await _context.Monedas.AsNoTracking().FirstOrDefaultAsync(m => m.EsBase, cancellationToken)
-                        ?? throw new InvalidOperationException("Moneda no encontrada.");
 
                     // Crear préstamo. Se asigna el Id explícitamente para que las cuotas y pagos
                     // referencien un PrestamoId válido antes de ser añadidos al contexto.
@@ -229,14 +379,14 @@ namespace Mikaela.Prestamos.Core.Application.Services
                         FechaDesembolso = row.FechaDesembolso,
                         MonedaId = moneda.Id,
                         EstadoId = estadoPrestamo.Id,
-                        GestorId = gestor?.AuthUserId,
+                        GestorId = gestorAuthUserId,
                         CreatedBy = usuario,
                     };
 
                     // Plan de pagos (modelo simple "informal" o "sistema" con AmortizacionHelper).
                     var plan = modelo == "sistema" || modelo == "formal" || modelo == "sistematizado"
-                        ? GenerarPlanSistema(row, tipoCuota, prestamo.Id, tenantId, estadoCuota: catalogoEstadoCuota, metodoInteres, tipoTasa)
-                        : GenerarPlanSimple(row, tipoCuota, prestamo.Id, tenantId, estadoCuota: catalogoEstadoCuota);
+                        ? GenerarPlanSistema(row, tipoCuota, prestamo.Id, tenantId, estadoCuota: catalogoEstadoCuota, metodoInteres, tipoTasa, usuario)
+                        : GenerarPlanSimple(row, tipoCuota, prestamo.Id, tenantId, estadoCuota: catalogoEstadoCuota, usuario);
 
                     // Asignar Id a cada cuota para que los PagoCuota y la FK PrestamoId sean consistentes.
                     foreach (var cuota in plan)
@@ -264,7 +414,6 @@ namespace Mikaela.Prestamos.Core.Application.Services
                                 FechaPago = pg.FechaPago,
                                 MetodoPagoId = metodo.Id,
                                 UsuarioRegistra = usuario,
-                                NumeroRecibo = await _consecutivoService.GenerarSiguienteParaEntidadAsync("Recibo", cancellationToken),
                                 CreatedBy = usuario,
                             };
 
@@ -323,11 +472,11 @@ namespace Mikaela.Prestamos.Core.Application.Services
                         prestamo.SaldoPendiente = 0;
                     }
 
-                    _context.Prestamos.Add(prestamo);
-                    foreach (var cuota in plan)
-                        _context.PlanesPago.Add(cuota);
-                    await _context.SaveChangesAsync(cancellationToken);
+                    var filaPreparada = new PrestamoRowPreparado { Prestamo = prestamo, Cuotas = plan };
+                    if (clienteEsNuevo)
+                        filaPreparada.ClientesNuevos.Add(cliente);
 
+                    preparacion.Filas.Add(filaPreparada);
                     resultado.PrestamosCreados++;
                     resultado.CuotasGeneradas += plan.Count;
                 }
@@ -335,37 +484,57 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 {
                     var codigo = Valor(fila, 7) ?? "";
                     resultado.Errores.Add(Error(filaNumero.ToString(), "Préstamos", codigo, ex.Message.Replace(Environment.NewLine, " ")));
-                    // Si el SaveChanges de la fila falló, sus entidades quedaron en Added y serían
-                    // reintentadas en el guardado final provocando un 500. Se descartan del tracker.
-                    foreach (var entry in _context.ChangeTracker.Entries().Where(e => e.State == EntityState.Added).ToList())
-                        entry.State = EntityState.Detached;
                 }
             }
 
-            // Persistir gestores nuevos (los creados por nombre de gestor en préstamos).
-            if (gestoresPorNombre.Count > 0)
+            // Gestores nuevos (hoja + referenciados en préstamos) en una sola lista y sin duplicados.
+            var nombreGestorVisto = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var gestor in gestoresHoja)
             {
-                var existentes = await _context.GestoresCobranza.AsNoTracking()
-                    .Where(g => g.TenantId == tenantId)
-                    .Select(g => g.NombreCompleto).ToListAsync(cancellationToken);
-                var existentesSet = new HashSet<string>(existentes, StringComparer.OrdinalIgnoreCase);
-                foreach (var gestor in gestoresPorNombre.Values)
-                {
-                    if (existentesSet.Contains(gestor.NombreCompleto)) continue;
-                    _context.GestoresCobranza.Add(gestor);
-                    resultado.GestoresCreados++;
-                }
+                if (nombreGestorVisto.Add(gestor.NombreCompleto))
+                    preparacion.GestoresNuevos.Add(gestor);
+            }
+            foreach (var gestor in gestoresNuevosEnPrestamos)
+            {
+                if (nombreGestorVisto.Add(gestor.NombreCompleto))
+                    preparacion.GestoresNuevos.Add(gestor);
             }
 
-            await _context.SaveChangesAsync(cancellationToken);
-            resultado.Success = true;
-            return resultado;
+            return preparacion;
         }
+
+        /// <summary>
+        /// Resuelve el consecutivo usado para los números de recibo: override por
+        /// parámetro general "Consecutivo.Recibo" o por entidad "Recibo".
+        /// </summary>
+        private async Task<Consecutivo?> ObtenerConsecutivoReciboAsync(Guid tenantId, CancellationToken cancellationToken)
+        {
+            var clave = "Consecutivo.Recibo";
+            var parametro = await _context.ParametrosGenerales
+                .AsNoTracking()
+                .FirstOrDefaultAsync(p => p.TenantId == tenantId && p.Clave == clave, cancellationToken);
+
+            if (parametro is not null)
+                return await _context.Consecutivos.AsNoTracking()
+                    .IgnoreQueryFilters()
+                    .FirstOrDefaultAsync(c => c.TenantId == tenantId && c.Codigo == parametro.Valor, cancellationToken);
+
+            return await _context.Consecutivos.AsNoTracking()
+                .IgnoreQueryFilters()
+                .FirstOrDefaultAsync(c => c.TenantId == tenantId && c.Entidad == "Recibo", cancellationToken);
+        }
+
+        private static string FormatearRecibo(int valor, Consecutivo c) =>
+            $"{c.Prefijo ?? ""}{valor.ToString($"D{c.Longitud}")}{c.Sufijo ?? ""}";
+
+        private static string ClaveCliente(Guid tipoDocumentoId, string numeroDocumento)
+            => $"{tipoDocumentoId}|{numeroDocumento.Trim().ToUpperInvariant()}";
 
         #region Helpers de plan (modelo simple)
 
         private List<PlanPago> GenerarPlanSimple(
-            CarteraPrestamoRow row, TipoCuota tipoCuota, Guid prestamoId, Guid tenantId, Dictionary<string, EstadoCuota> estadoCuota)
+            CarteraPrestamoRow row, TipoCuota tipoCuota, Guid prestamoId, Guid tenantId,
+            Dictionary<string, EstadoCuota> estadoCuota, string usuario)
         {
             var plan = new List<PlanPago>();
             var n = row.NumeroPagos;
@@ -394,7 +563,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
                     Interes = i == n ? Math.Max(0, totalInteres - interesCuota * (n - 1)) : interesCuota,
                     SaldoRestante = saldo,
                     EstadoCuotaId = estadoPendienteId,
-                    CreatedBy = _currentUser.UserId,
+                    CreatedBy = usuario,
                 };
                 plan.Add(cuota);
                 fecha = fecha.AddDays(diasPeriodo);
@@ -410,7 +579,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
         /// </summary>
         private List<PlanPago> GenerarPlanSistema(
             CarteraPrestamoRow row, TipoCuota tipoCuota, Guid prestamoId, Guid tenantId,
-            Dictionary<string, EstadoCuota> estadoCuota, int metodoInteres, int? tipoTasa)
+            Dictionary<string, EstadoCuota> estadoCuota, int metodoInteres, int? tipoTasa, string usuario)
         {
             var diasPorPeriodo = tipoCuota.DiasPeriodo > 0 ? tipoCuota.DiasPeriodo : 1;
             var periodosPorAnio = tipoCuota.PeriodosPorAnio > 0 ? tipoCuota.PeriodosPorAnio : 12;
@@ -428,6 +597,9 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 estadoPendienteId,
                 metodoInteres: metodoInteres,
                 tipoTasa: tipoTasa);
+
+            foreach (var cuota in plan)
+                cuota.CreatedBy = usuario;
 
             return plan;
         }
@@ -461,7 +633,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 Email = Valor(fila, 5),
                 Direccion = Valor(fila, 6),
                 CodigoPrestamo = Valor(fila, 7) ?? "",
-                FechaDesembolso = ParseFecha(Valor(fila, 8), DateTime.Today),
+                FechaDesembolso = ParseFecha(Valor(fila, 8), DateTime.UtcNow.Date),
                 MontoPrestado = ParseDecimal(Valor(fila, 9), 0),
                 TasaInteres = ParseDecimal(Valor(fila, 10), 0),
                 NumeroPagos = (int)Math.Round(ParseDecimal(Valor(fila, 11), 0)),
@@ -489,19 +661,23 @@ namespace Mikaela.Prestamos.Core.Application.Services
 
         private static DateTime ParseFecha(string? v, DateTime def)
         {
+            // Npgsql exige Kind=Utc para columnas 'timestamp with time zone'.
+            def = DateTime.SpecifyKind(def, DateTimeKind.Utc);
             if (string.IsNullOrWhiteSpace(v)) return def;
             v = v.Trim();
             // Fecha serial de Excel (double).
             if (double.TryParse(v, NumberStyles.Any, CultureInfo.InvariantCulture, out var serial) && serial > 20000)
             {
-                try { return DateTime.FromOADate(serial); } catch { return def; }
+                try { return DateTime.SpecifyKind(DateTime.FromOADate(serial), DateTimeKind.Utc); } catch { return def; }
             }
             // dd-MMM-yyyy (ej: 27-ago-2026) o ISO.
             var cult = new CultureInfo("es-ES");
             if (DateTime.TryParseExact(v, new[] { "dd-MMM-yyyy", "dd-MM-yyyy", "yyyy-MM-dd", "dd/MM/yyyy", "M/d/yyyy" },
                 cult, DateTimeStyles.None, out var d))
-                return d;
-            return DateTime.TryParse(v, cult, DateTimeStyles.None, out var d2) ? d2 : def;
+                return DateTime.SpecifyKind(d, DateTimeKind.Utc);
+            return DateTime.TryParse(v, cult, DateTimeStyles.None, out var d2)
+                ? DateTime.SpecifyKind(d2, DateTimeKind.Utc)
+                : def;
         }
 
         private static CarteraImportErrorDto Error(string? fila, string hoja, string? codigo, string mensaje) => new()
@@ -566,6 +742,23 @@ namespace Mikaela.Prestamos.Core.Application.Services
         {
             var raw = parametros.FirstOrDefault(p => p.Clave == clave)?.Valor?.Trim();
             return int.TryParse(raw, out var v) ? v : null;
+        }
+
+        /// <summary>Resultado del parseo del archivo, completamente en memoria.</summary>
+        private sealed class CargaPreparada
+        {
+            public CarteraImportResultDto Resultado { get; } = new();
+            public List<PrestamoRowPreparado> Filas { get; } = new();
+            public List<GestorCobranza> GestoresNuevos { get; } = new();
+            public string? ErrorBloqueante { get; set; }
+        }
+
+        /// <summary>Fila de préstamo validada, lista para materializar en un único SaveChanges.</summary>
+        private sealed class PrestamoRowPreparado
+        {
+            public Prestamo Prestamo { get; init; } = null!;
+            public List<PlanPago> Cuotas { get; init; } = new();
+            public List<Cliente> ClientesNuevos { get; init; } = new();
         }
 
         #endregion
