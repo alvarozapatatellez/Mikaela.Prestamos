@@ -78,11 +78,13 @@ catch (HttpRequestException)
                 if (contentType != null && contentType.StartsWith("multipart/form-data", StringComparison.OrdinalIgnoreCase))
                 {
                     // Reenviar el cuerpo original (multipart) tal cual para que el IFormFile del
-                    // API de negocios pueda enlazarse correctamente.
+                    // API de negocios pueda enlazarse correctamente. El header se copia sin validar
+                    // porque MediaTypeHeaderValue no soporta boundary con comillas ("boundary=\"...\"")
+                    // que genera HttpClient/.NET.
                     using var ms = new MemoryStream();
                     await Request.Body.CopyToAsync(ms);
                     var byteContent = new ByteArrayContent(ms.ToArray());
-                    byteContent.Headers.ContentType = new MediaTypeHeaderValue(contentType);
+                    byteContent.Headers.TryAddWithoutValidation("Content-Type", contentType);
                     request.Content = byteContent;
                 }
                 else
