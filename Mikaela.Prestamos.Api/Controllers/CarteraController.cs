@@ -22,24 +22,43 @@ namespace Mikaela.Prestamos.Api.Controllers
             _logger = logger;
         }
 
+        [HttpPost("validar")]
+        [Authorize(Policy = Permissions.Cartera_Import)]
+        [RequestSizeLimit(50 * 1024 * 1024)]
+        public async Task<IActionResult> Validar([FromForm] IFormFile archivo, CancellationToken cancellationToken)
+        {
+            var archivoBytes = await LeerArchivoAsync(archivo, cancellationToken);
+            if (archivoBytes is null)
+                return BadRequest(ApiResponse.Failure("Debe adjuntar un archivo .xlsx", HttpContext.TraceIdentifier));
+
+            try
+            {
+                var resultado = await _importService.ValidarAsync(archivoBytes, cancellationToken);
+                return Ok(ApiResponse<CarteraImportResultDto>.Ok(resultado, "Validación de cartera completada"));
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(ApiResponse.Failure(ex.Message, HttpContext.TraceIdentifier));
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error no controlado al validar la carga de cartera");
+                return StatusCode(500, ApiResponse.Failure("Error interno al validar la carga de cartera.", HttpContext.TraceIdentifier));
+            }
+        }
+
         [HttpPost("importar")]
         [Authorize(Policy = Permissions.Cartera_Import)]
         [RequestSizeLimit(50 * 1024 * 1024)]
         public async Task<IActionResult> Importar([FromForm] IFormFile archivo, CancellationToken cancellationToken)
         {
-            if (archivo is null || archivo.Length == 0)
+            var archivoBytes = await LeerArchivoAsync(archivo, cancellationToken);
+            if (archivoBytes is null)
                 return BadRequest(ApiResponse.Failure("Debe adjuntar un archivo .xlsx", HttpContext.TraceIdentifier));
-
-            if (!archivo.FileName.EndsWith(".xlsx", StringComparison.OrdinalIgnoreCase))
-                return BadRequest(ApiResponse.Failure("El archivo debe tener extensión .xlsx", HttpContext.TraceIdentifier));
-
-            using var ms = new MemoryStream();
-            await archivo.CopyToAsync(ms, cancellationToken);
-            var bytes = ms.ToArray();
 
             try
             {
-                var resultado = await _importService.ImportarAsync(bytes, cancellationToken);
+                var resultado = await _importService.ImportarAsync(archivoBytes, cancellationToken);
                 return Ok(ApiResponse<CarteraImportResultDto>.Ok(resultado, "Carga de cartera procesada"));
             }
             catch (InvalidOperationException ex)
@@ -51,6 +70,19 @@ namespace Mikaela.Prestamos.Api.Controllers
                 _logger.LogError(ex, "Error no controlado al procesar la carga de cartera");
                 return StatusCode(500, ApiResponse.Failure("Error interno al procesar la carga de cartera.", HttpContext.TraceIdentifier));
             }
+        }
+
+        private async Task<byte[]?> LeerArchivoAsync(IFormFile? archivo, CancellationToken cancellationToken)
+        {
+            if (archivo is null || archivo.Length == 0)
+                return null;
+
+            if (!archivo.FileName.EndsWith(".xlsx", StringComparison.OrdinalIgnoreCase))
+                return null;
+
+            using var ms = new MemoryStream();
+            await archivo.CopyToAsync(ms, cancellationToken);
+            return ms.ToArray();
         }
     }
 }

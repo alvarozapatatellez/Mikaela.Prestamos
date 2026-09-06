@@ -6,6 +6,7 @@ namespace Mikaela.Prestamos.UI.Shared.Services
 {
     public interface ICarteraImportService
     {
+        Task<CarteraImportResultDto?> ValidarAsync(byte[] archivo, string fileName);
         Task<CarteraImportResultDto?> ImportarAsync(byte[] archivo, string fileName);
     }
 
@@ -14,6 +15,8 @@ namespace Mikaela.Prestamos.UI.Shared.Services
         private readonly IApiService _api;
         public CarteraImportService(IApiService api) => _api = api;
 
+        public Task<CarteraImportResultDto?> ValidarAsync(byte[] archivo, string fileName)
+            => _api.UploadFileAsync<CarteraImportResultDto>("cartera/validar", archivo, fileName);
         public Task<CarteraImportResultDto?> ImportarAsync(byte[] archivo, string fileName)
             => _api.UploadFileAsync<CarteraImportResultDto>("cartera/importar", archivo, fileName);
     }
