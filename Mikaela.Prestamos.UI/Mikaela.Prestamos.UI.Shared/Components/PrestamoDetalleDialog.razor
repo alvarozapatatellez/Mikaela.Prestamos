@@ -2,6 +2,7 @@
 @using Mikaela.Prestamos.UI.Shared.Models.DTOs
 @using Mikaela.Prestamos.UI.Shared.Services
 @inject IPrestamoService PrestamoService
+@inject IPagoService PagoService
 @inject IJSRuntime JS
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
@@ -28,6 +29,47 @@
         }
         else if (_dto is not null)
         {
+            <MudPaper Elevation="0" Class="pa-3 mb-3" Style="border-radius:8px; border:1px solid var(--mud-palette-lines-default);">
+                <MudStack Spacing="1">
+                    <MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
+                        <MudText Typo="Typo.subtitle2">Estado del préstamo</MudText>
+                        @if (_carteraEstado is not null)
+                        {
+                            <MudChip T="string" Size="Size.Small" Color="@EstadoChipColor(_carteraEstado.Estado)">
+                                @_carteraEstado.EstadoNombre
+                            </MudChip>
+                        }
+                    </MudStack>
+                    <MudStack Row="true" Wrap="Wrap.Wrap" Spacing="3">
+                        <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                            Saldo pendiente
+                        </MudText>
+                        <MudText Typo="Typo.subtitle1" Class="font-weight-bold">@_dto.MonedaSimbolo @_dto.SaldoPendiente.ToString("N2")</MudText>
+                    </MudStack>
+                    <MudStack Row="true" Wrap="Wrap.Wrap" Spacing="3">
+                        <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                            Cuotas pendientes
+                        </MudText>
+                        <MudText Typo="Typo.body2">@(_carteraEstado?.CuotasPendientes ?? 0)</MudText>
+                        @if (_carteraEstado is { CuotasEnMora: > 0 })
+                        {
+                            <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                                · Mora:
+                            </MudText>
+                            <MudText Typo="Typo.body2" Style="color: var(--mud-palette-error);">
+                                @_carteraEstado.CuotasEnMora cuota(s) · @_dto.MonedaSimbolo @_carteraEstado.MontoEnMora.ToString("N2")
+                            </MudText>
+                        }
+                        @if (_carteraEstado is { DiasVencido: > 0 })
+                        {
+                            <MudText Typo="Typo.body2" Style="color: var(--mud-palette-error);">
+                                · @_carteraEstado.DiasVencido día(s) vencido
+                            </MudText>
+                        }
+                    </MudStack>
+                </MudStack>
+            </MudPaper>
+
             <MudTabs @bind-ActivePanelIndex="_activeTabIndex" Class="mt-2">
                 <MudTabPanel Text="Contrato" Icon="@Icons.Material.Filled.Description">
                     @if (!string.IsNullOrEmpty(_dto.Contrato?.ContenidoHtml))
@@ -83,6 +125,56 @@
                         </NoRecordsContent>
                     </MudDataGrid>
                 </MudTabPanel>
+                <MudTabPanel Text="Historial de Pagos" Icon="@Icons.Material.Filled.History">
+                    @if (_cargandoHistorial)
+                    {
+                        <div class="d-flex justify-center pa-4">
+                            <MudProgressCircular Size="Size.Small" Indeterminate="true" />
+                        </div>
+                    }
+                    else if (_pagosHistoricos.Count == 0)
+                    {
+                        <MudText Class="pa-4" Align="Align.Center">No hay pagos registrados.</MudText>
+                    }
+                    else
+                    {
+                        <MudStack Spacing="2" Class="mt-1">
+                            @foreach (var pago in _pagosHistoricos)
+                            {
+                                <MudPaper Elevation="0" Class="pa-3" Style="border-radius:8px; border:1px solid var(--mud-palette-lines-default);">
+                                    <MudStack Spacing="1">
+                                        <MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
+                                            <MudStack Row="true" Spacing="1" AlignItems="AlignItems.Center">
+                                                @if (!string.IsNullOrEmpty(pago.NumeroRecibo))
+                                                {
+                                                    <MudText Typo="Typo.subtitle2" Class="@(pago.Anulado ? "mud-error-text" : "")">@pago.NumeroRecibo</MudText>
+                                                }
+                                                <MudChip T="string" Size="Size.Small" Color="@(pago.Anulado ? Color.Error : Color.Success)">
+                                                    @(pago.Anulado ? "Anulado" : "Vigente")
+                                                </MudChip>
+                                            </MudStack>
+                                            <MudText Typo="Typo.subtitle2" Class="font-weight-bold">@_dto.MonedaSimbolo @pago.MontoPagado.ToString("N2")</MudText>
+                                        </MudStack>
+                                        <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                                            @pago.FechaPago.ToString("dd/MM/yyyy") · @pago.MetodoPagoNombre
+                                            @if (!string.IsNullOrEmpty(pago.Banco)) { <span>· @pago.Banco</span> }
+                                            @if (!string.IsNullOrEmpty(pago.NumeroTransaccion)) { <span>· @pago.NumeroTransaccion</span> }
+                                        </MudText>
+                                        @if (!string.IsNullOrEmpty(pago.UsuarioRegistra))
+                                        {
+                                            <MudText Typo="Typo.caption" Class="mud-text-secondary">Registró: @pago.UsuarioRegistra</MudText>
+                                        }
+                                        <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Primary"
+                                                   OnClick="@(() => ShowRecibo(pago))">
+                                            <MudIcon Icon="@Icons.Material.Filled.ReceiptLong" Size="Size.Small" Class="mr-1" />
+                                            Recibo
+                                        </MudButton>
+                                    </MudStack>
+                                </MudPaper>
+                            }
+                        </MudStack>
+                    }
+                </MudTabPanel>
             </MudTabs>
         }
     </DialogContent>
@@ -131,6 +223,9 @@
     private string _planPagosHtml = string.Empty;
 
     private List<PlanPagoDto> _planPagosOrdenados => _dto?.PlanPagos?.OrderBy(p => p.NumeroCuota).ToList() ?? [];
+    private CarteraEstadoDto? _carteraEstado;
+    private List<PagoDto> _pagosHistoricos = new();
+    private bool _cargandoHistorial;
 
     private bool _canPrint =>
         _dto is not null && (
@@ -156,14 +251,61 @@
         try
         {
             _dto = await PrestamoService.GetByIdAsync(PrestamoId);
-            if (_dto?.PlanPagos is not null)
-                _planPagosHtml = GenerarTablaPlanPagosHtml(_dto.PlanPagos.OrderBy(p => p.NumeroCuota).ToList(), _dto);
+            if (_dto is not null)
+            {
+                _carteraEstado = CarteraEstadoService.Calcular(_dto);
+                if (_dto.PlanPagos is not null)
+                    _planPagosHtml = GenerarTablaPlanPagosHtml(_dto.PlanPagos.OrderBy(p => p.NumeroCuota).ToList(), _dto);
+                await CargarHistorialAsync();
+            }
         }
         finally
         {
             _isLoading = false;
         }
     }
+
+    private async Task CargarHistorialAsync()
+    {
+        _cargandoHistorial = true;
+        try
+        {
+            var historico = _dto is null ? null : await PagoService.GetByPrestamoAsync(_dto.Id);
+            _pagosHistoricos = historico is { Count: > 0 }
+                ? historico.OrderByDescending(p => p.FechaPago).ThenByDescending(p => p.CreatedAt).ToList()
+                : (_dto?.UltimosPagos ?? new List<PagoDto>())
+                    .OrderByDescending(p => p.FechaPago)
+                    .ToList();
+        }
+        catch
+        {
+            // Sin conexión o error del API: se muestra el último corte incluido en el detalle.
+            _pagosHistoricos = (_dto?.UltimosPagos ?? new List<PagoDto>())
+                .OrderByDescending(p => p.FechaPago)
+                .ToList();
+        }
+        finally
+        {
+            _cargandoHistorial = false;
+        }
+    }
+
+    private async Task ShowRecibo(PagoDto pago)
+    {
+        var options = new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true };
+        await DialogService.ShowAsync<ReciboPagoDialog>(
+            "Recibo de Pago",
+            new DialogParameters { ["PagoId"] = pago.Id, ["AgendaId"] = (Guid?)null },
+            options);
+    }
+
+    private static Color EstadoChipColor(CarteraEstadoCliente estado) => estado switch
+    {
+        CarteraEstadoCliente.AlDia => Color.Success,
+        CarteraEstadoCliente.MoraCorriente => Color.Warning,
+        CarteraEstadoCliente.Vencido => Color.Error,
+        _ => Color.Default,
+    };
 
     private async Task PrintActive()
     {
@@ -220,6 +362,7 @@
             else
             {
                 Snackbar.Add("Plan de pago recalculado exitosamente", Severity.Success);
+                _carteraEstado = CarteraEstadoService.Calcular(_dto);
                 if (_dto?.PlanPagos is not null)
                     _planPagosHtml = GenerarTablaPlanPagosHtml(_dto.PlanPagos.OrderBy(p => p.NumeroCuota).ToList(), _dto);
                 StateHasChanged();
