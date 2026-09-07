@@ -6,6 +6,7 @@
 @inject NavigationManager Navigation
 @inject IFormFactor FormFactor
 @inject IOfflineSyncService Sync
+@inject IAdminTenantService TenantService
 @implements IDisposable
 
 <MudThemeProvider @bind-IsDarkMode="_isDarkMode" Theme="_theme" />
@@ -17,7 +18,13 @@
 <MudLayout>
     <MudAppBar Elevation="1" Color="Color.Primary">
         <MudIconButton Icon="@Icons.Material.Filled.Menu" Color="Color.Inherit" Edge="Edge.Start" OnClick="@((e) => _drawerToggle())" />
-        <MudText Typo="Typo.h6" Class="ml-2">Mikaela</MudText>
+        <div class="appbar-brand ml-2 d-flex flex-column justify-content-center">
+            <MudText Typo="Typo.h6" Class="appbar-brand-title m-0">@(_tenantName ?? "Mikaela")</MudText>
+            @if (!string.IsNullOrEmpty(_tenantDescription))
+            {
+                <MudText Typo="Typo.caption" Class="appbar-brand-sub m-0">@_tenantDescription</MudText>
+            }
+        </div>
         <MudSpacer />
         <NotificationBell @ref="_notifBell" OnOpen="@OnNotificacionesOpen" />
         <MudHidden Breakpoint="Breakpoint.SmAndDown" Invert="false">
@@ -125,6 +132,23 @@
     .mud-nav-link .mud-icon-root {
         margin-right: 8px;
     }
+    .appbar-brand {
+        min-width: 0;
+        max-width: 320px;
+        line-height: 1.15;
+    }
+    .appbar-brand-title {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-weight: 600;
+    }
+    .appbar-brand-sub {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        opacity: 0.85;
+    }
     .sync-bar {
         position: fixed;
         bottom: 0;
@@ -151,6 +175,7 @@
 </style>
 
 @code {
+    private string? _tenantDescription;
     private string? _tenantName;
     private bool _drawerOpen = true;
     private bool _notificationsOpen;
@@ -201,12 +226,27 @@
 
         if (user is not null)
         {
+            await LoadTenantDescriptionAsync(user.TenantId);
+
             await CheckOnboardingAsync();
 
             if (_isMaui)
             {
                 await CheckInitialSetupAsync();
             }
+        }
+    }
+
+    private async Task LoadTenantDescriptionAsync(Guid tenantId)
+    {
+        try
+        {
+            var tenant = await TenantService.GetByIdAsync(tenantId);
+            _tenantDescription = string.IsNullOrWhiteSpace(tenant?.Description) ? null : tenant.Description;
+        }
+        catch
+        {
+            _tenantDescription = null;
         }
     }
 
