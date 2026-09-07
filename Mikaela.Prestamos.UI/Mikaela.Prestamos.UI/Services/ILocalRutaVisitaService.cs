@@ -22,6 +22,11 @@ namespace Mikaela.Prestamos.UI.Services
         Task<List<VisitaLocal>> GetVisitasPendientesSyncAsync(CancellationToken ct = default);
         Task<List<PagoLocal>> GetPagosPendientesSyncAsync(CancellationToken ct = default);
         Task MarcarSincronizadoAsync<T>(T entity, CancellationToken ct = default) where T : class, ILocalEntity;
+
+        Task<VisitaLocal?> GetVisitaByServerIdAsync(Guid serverVisitaId, CancellationToken ct = default);
+        Task GuardarPrestamoAsync(PrestamoLocal prestamo, CancellationToken ct = default);
+        Task<PrestamoLocal?> GetPrestamoByServerIdAsync(Guid serverPrestamoId, CancellationToken ct = default);
+        Task<PrestamoLocal?> MarcarCuotaPagadaOfflineAsync(Guid prestamoServerId, CancellationToken ct = default);
     }
 
     public class CompletarVisitaLocalData

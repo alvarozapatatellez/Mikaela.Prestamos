@@ -172,7 +172,8 @@ namespace Mikaela.Prestamos.UI.Services
         public async Task<AgendaGestionDto?> IniciarVisitaAsync(Guid agendaId, IniciarVisitaRequest request)
         {
             var localVisita = await _local.GetVisitaByIdAsync(agendaId)
-                ?? (await _local.GetVisitasPendientesSyncAsync()).FirstOrDefault(v => v.ServerVisitaId == agendaId);
+            ?? (await _local.GetVisitasPendientesSyncAsync()).FirstOrDefault(v => v.ServerVisitaId == agendaId)
+            ?? await _local.GetVisitaByServerIdAsync(agendaId);
 
             var serverId = localVisita?.ServerVisitaId ?? agendaId;
 
@@ -203,7 +204,8 @@ namespace Mikaela.Prestamos.UI.Services
         public async Task<AgendaGestionDto?> CompletarVisitaAsync(Guid agendaId, CompletarVisitaRequest request)
         {
             var localVisita = await _local.GetVisitaByIdAsync(agendaId)
-                ?? (await _local.GetVisitasPendientesSyncAsync()).FirstOrDefault(v => v.ServerVisitaId == agendaId);
+                ?? (await _local.GetVisitasPendientesSyncAsync()).FirstOrDefault(v => v.ServerVisitaId == agendaId)
+                ?? await _local.GetVisitaByServerIdAsync(agendaId);
 
             var serverId = localVisita?.ServerVisitaId ?? agendaId;
 
@@ -286,7 +288,8 @@ namespace Mikaela.Prestamos.UI.Services
 
         public async Task<PagoResultDto?> RegistrarPagoVisitaAsync(Guid agendaId, CreatePagoRequest request)
         {            var localVisita = await _local.GetVisitaByIdAsync(agendaId)
-                ?? (await _local.GetVisitasPendientesSyncAsync()).FirstOrDefault(v => v.ServerVisitaId == agendaId);
+                ?? (await _local.GetVisitasPendientesSyncAsync()).FirstOrDefault(v => v.ServerVisitaId == agendaId)
+                ?? await _local.GetVisitaByServerIdAsync(agendaId);
             var serverId = localVisita?.ServerVisitaId ?? agendaId;
 
             if (_connectivity.IsOnline)
@@ -334,7 +337,11 @@ namespace Mikaela.Prestamos.UI.Services
 
             await _local.GuardarPagoAsync(localVisita.Id, pagoLocal);
 
-            // Devolvemos un resultado estimado; el saldo real se recalculará al sincronizar.
+            // Corte offline simple: marca la primera cuota impaga como Pagada y recalcula el estado localmente.
+            var prestamoLocal = localVisita.PrestamoId.HasValue
+                ? await _local.MarcarCuotaPagadaOfflineAsync(localVisita.PrestamoId.Value)
+                : null;
+
             return new PagoResultDto
             {
                 Pago = new PagoDto
@@ -350,8 +357,8 @@ namespace Mikaela.Prestamos.UI.Services
                     Notas = request.Notas,
                     NumeroRecibo = idempotencyKey
                 },
-                NuevoSaldoPendiente = 0,
-                NuevoSaldoCapital = 0
+                NuevoSaldoPendiente = prestamoLocal?.SaldoPendiente ?? 0,
+                NuevoSaldoCapital = prestamoLocal?.SaldoCapital ?? 0
             };
         }
 
@@ -371,9 +378,23 @@ namespace Mikaela.Prestamos.UI.Services
 
         public async Task<PrestamoDetalleDto?> GetPrestamoDeVisitaAsync(Guid agendaId)
         {
-            if (!_connectivity.IsOnline)
-                throw new InvalidOperationException("La consulta del préstamo requiere conexión a internet.");
-            return await _api.GetPrestamoDeVisitaAsync(agendaId);
+            var localVisita = await _local.GetVisitaByIdAsync(agendaId)
+                ?? await _local.GetVisitaByServerIdAsync(agendaId);
+
+            if (_connectivity.IsOnline)
+            {
+                var serverId = localVisita?.ServerVisitaId ?? agendaId;
+                var dto = await _api.GetPrestamoDeVisitaAsync(serverId);
+                if (dto is not null && dto.PlanPagos is { Count: > 0 })
+                    await _local.GuardarPrestamoAsync(PrestamoLocalMapper.FromDto(dto));
+                return dto;
+            }
+
+            if (localVisita?.PrestamoId is null)
+                return null;
+
+            var local = await _local.GetPrestamoByServerIdAsync(localVisita.PrestamoId.Value);
+            return local is null ? null : PrestamoLocalMapper.ToDetalleDto(local);
         }
 
         public async Task<List<RutaVisitaDto>?> GenerarRutasCobroAsync(DateOnly fecha)

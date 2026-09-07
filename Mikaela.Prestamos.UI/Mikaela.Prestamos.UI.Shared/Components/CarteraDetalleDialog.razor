@@ -1,0 +1,193 @@
+@using Mikaela.Prestamos.UI.Shared.Services
+@inject IRutaVisitaService RutaService
+@inject ISnackbar Snackbar
+
+<MudDialog>
+    <TitleContent>
+        <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Spacing="2">
+            <MudText Typo="Typo.h5">Detalle del Préstamo</MudText>
+            @if (_estado is not null)
+            {
+                <MudChip T="string" Size="Size.Small" Color="@EstadoChipColor(_estado.Estado)">
+                    @_estado.EstadoNombre
+                </MudChip>
+            }
+        </MudStack>
+    </TitleContent>
+    <DialogContent>
+        @if (_cargando)
+        {
+            <div class="d-flex justify-center pa-6">
+                <MudProgressCircular Indeterminate="true" />
+            </div>
+        }
+        else if (_prestamo is null)
+        {
+            <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined">
+                No se encontró información del préstamo.
+            </MudAlert>
+        }
+        else
+        {
+            <MudStack Spacing="3">
+                <MudPaper Elevation="0" Class="pa-3" Style="border-radius:8px; border:1px solid var(--mud-palette-lines-default);">
+                    <MudStack Spacing="0">
+                        <MudText Typo="Typo.body1"><strong>@_prestamo.ClienteNombre</strong></MudText>
+                        <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                            @_prestamo.TipoPrestamoNombre · Préstamo @_prestamo.Codigo
+                        </MudText>
+                        @if (!string.IsNullOrEmpty(_prestamo.ClienteDocumento))
+                        {
+                            <MudText Typo="Typo.caption" Class="mud-text-secondary">Doc: @_prestamo.ClienteDocumento</MudText>
+                        }
+                        @if (!string.IsNullOrEmpty(_prestamo.ClienteTelefono))
+                        {
+                            <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                                <MudIcon Icon="@Icons.Material.Filled.Call" Size="Size.Small" Class="mr-1" />
+                                @_prestamo.ClienteTelefono
+                            </MudText>
+                        }
+                        @if (!string.IsNullOrEmpty(_prestamo.ClienteDireccion))
+                        {
+                            <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                                <MudIcon Icon="@Icons.Material.Filled.Place" Size="Size.Small" Class="mr-1" />
+                                @_prestamo.ClienteDireccion
+                            </MudText>
+                        }
+                    </MudStack>
+                </MudPaper>
+
+                <MudSimpleTable Dense="true">
+                    <tbody>
+                        <tr>
+                            <td class="mud-text-secondary">Fecha desembolso</td>
+                            <td class="text-right">@_prestamo.FechaDesembolso.ToString("dd/MM/yyyy")</td>
+                        </tr>
+                        <tr>
+                            <td class="mud-text-secondary">Fecha vencimiento</td>
+                            <td class="text-right">@_prestamo.FechaVencimiento.ToString("dd/MM/yyyy")</td>
+                        </tr>
+                        <tr>
+                            <td class="mud-text-secondary">Estado del préstamo</td>
+                            <td class="text-right">@_prestamo.EstadoNombre</td>
+                        </tr>
+                        <tr>
+                            <td class="mud-text-secondary">Saldo pendiente</td>
+                            <td class="text-right">@_prestamo.MonedaSimbolo @_prestamo.SaldoPendiente.ToString("N2")</td>
+                        </tr>
+                        <tr>
+                            <td class="mud-text-secondary">Saldo capital</td>
+                            <td class="text-right">@_prestamo.MonedaSimbolo @_prestamo.SaldoCapital.ToString("N2")</td>
+                        </tr>
+                        @if (_estado is not null && _estado.CuotaImpaga is not null)
+                        {
+                            <tr>
+                                <td class="mud-text-secondary">Cuota a pagar</td>
+                                <td class="text-right">
+                                    Cuota #@_estado.CuotaImpaga.NumeroCuota · @_estado.CuotaImpaga.MontoCuota.ToString("N2")
+                                </td>
+                            </tr>
+                        }
+                        @if (_estado is { CuotasEnMora: > 0 })
+                        {
+                            <tr>
+                                <td class="mud-text-secondary" Style="color: var(--mud-palette-error);">Mora</td>
+                                <td class="text-right" Style="color: var(--mud-palette-error);">
+                                    @_estado.CuotasEnMora cuota(s) · @_estado.MontoEnMora.ToString("N2")
+                                    @if (_estado.DiasVencido > 0)
+                                    {
+                                        <text> · @_estado.DiasVencido día(s)</text>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </MudSimpleTable>
+
+                @if (_prestamo.PlanPagos is { Count: > 0 })
+                {
+                    <MudText Typo="Typo.subtitle2" Class="mt-1">Plan de pagos</MudText>
+                    <div style="max-height: 220px; overflow-y: auto;">
+                        <MudSimpleTable Dense="true">
+                            <thead>
+                                <tr>
+                                    <th>#</th>
+                                    <th>Vencimiento</th>
+                                    <th>Monto</th>
+                                    <th>Estado</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var cuota in _prestamo.PlanPagos.OrderBy(c => c.NumeroCuota))
+                                {
+                                    <tr>
+                                        <td>@cuota.NumeroCuota</td>
+                                        <td>@cuota.FechaVencimiento.ToString("dd/MM/yyyy")</td>
+                                        <td>@cuota.MontoCuota.ToString("N2")</td>
+                                        <td>
+                                            <MudChip T="string" Size="Size.Small" Style="width: fit-content;" Color="@CuotaEstadoColor(cuota.EstadoCuotaNombre)">
+                                                @cuota.EstadoCuotaNombre
+                                            </MudChip>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </MudSimpleTable>
+                    </div>
+                }
+            </MudStack>
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton Variant="Variant.Text" Color="Color.Default" OnClick="Cerrar">Cerrar</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    [Parameter] public Guid AgendaId { get; set; }
+
+    [Parameter] public PrestamoDetalleDto? Prestamo { get; set; }
+
+    private bool _cargando = true;
+    private PrestamoDetalleDto? _prestamo;
+    private CarteraEstadoDto? _estado;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _prestamo = Prestamo ?? await RutaService.GetPrestamoDeVisitaAsync(AgendaId);
+            if (_prestamo is not null)
+                _estado = CarteraEstadoService.Calcular(_prestamo);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error al cargar el detalle: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _cargando = false;
+        }
+    }
+
+    private static Color EstadoChipColor(CarteraEstadoCliente estado) => estado switch
+    {
+        CarteraEstadoCliente.AlDia => Color.Success,
+        CarteraEstadoCliente.MoraCorriente => Color.Warning,
+        CarteraEstadoCliente.Vencido => Color.Error,
+        CarteraEstadoCliente.Saldado => Color.Default,
+        _ => Color.Default,
+    };
+
+    private static Color CuotaEstadoColor(string estadoCuota) => estadoCuota switch
+    {
+        "Pagada" => Color.Success,
+        "Parcial" => Color.Warning,
+        "Vencida" => Color.Error,
+        _ => Color.Info,
+    };
+
+    private void Cerrar() => MudDialog.Close();
+}
