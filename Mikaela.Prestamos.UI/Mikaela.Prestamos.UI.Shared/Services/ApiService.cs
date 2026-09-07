@@ -85,11 +85,12 @@ namespace Mikaela.Prestamos.UI.Shared.Services
 
         public async Task<T?> UploadFileAsync<T>(string endpoint, byte[] archivo, string fileName, string fieldName = "archivo")
         {
-            using var content = new MultipartFormDataContent();
-            var fileContent = new ByteArrayContent(archivo);
-            fileContent.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(
+            // Blazor WebAssembly no serializa el multipart en fetch con boundary consistente, así que
+            // el cliente envía los bytes crudos del .xlsx y el proxy (BFF) construye el multipart real.
+            var content = new ByteArrayContent(archivo);
+            content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(
                 "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-            content.Add(fileContent, fieldName, fileName);
+            content.Headers.TryAddWithoutValidation("X-Archivo-Nombre", fileName);
 
             var response = await _http.PostAsync($"api/proxy/{endpoint}", content);
             return await HandleWriteAsync<T>(response);
