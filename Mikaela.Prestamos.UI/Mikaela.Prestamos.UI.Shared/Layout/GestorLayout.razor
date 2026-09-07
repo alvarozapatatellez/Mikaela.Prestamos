@@ -16,7 +16,7 @@
 <MudLayout>
     <MudAppBar Elevation="1" Color="Color.Primary" Class="gestor-appbar">
         <MudIcon Icon="@Icons.Material.Filled.AccountBalanceWallet" Color="Color.Inherit" Class="mr-2" />
-        <MudText Typo="Typo.h6">Mikaela</MudText>
+        <MudText Typo="Typo.h6" Class="appbar-brand-title">@(_tenantName ?? "Mikaela")</MudText>
         <MudSpacer />
         <SyncStatus />
         <MudMenu Icon="@Icons.Material.Filled.MoreVert" Color="Color.Inherit" AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight">
@@ -97,6 +97,12 @@
         max-width: 640px;
         margin: 0 auto;
     }
+    .appbar-brand-title {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        max-width: 55vw;
+    }
     .gestor-bottomnav {
         position: fixed;
         bottom: 0;
@@ -170,6 +176,7 @@
     };
 
     private string? _userName;
+    private string? _tenantName;
     private bool _isDarkMode;
     private bool _isMaui;
     private string _currentPath = "/gestor";
@@ -207,6 +214,7 @@
     {
         var user = await AuthService.GetCurrentUserAsync();
         _userName = user?.FullName ?? user?.Email;
+        _tenantName = user?.TenantName;
         _isMaui = FormFactor.GetFormFactor() == "Maui";
         _currentPath = NormalizePath(Navigation.Uri);
         Navigation.LocationChanged += OnLocationChanged;
