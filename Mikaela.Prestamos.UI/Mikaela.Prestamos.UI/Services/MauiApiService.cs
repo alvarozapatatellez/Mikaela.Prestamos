@@ -8,11 +8,13 @@ namespace Mikaela.Prestamos.UI.Services
     public class MauiApiService : IApiService
     {
         private readonly HttpClient _http;
+        private readonly ISesionExpiradaNotifier? _notifier;
         private static readonly JsonSerializerOptions _json = new() { PropertyNameCaseInsensitive = true };
 
-        public MauiApiService(HttpClient http)
+        public MauiApiService(HttpClient http, ISesionExpiradaNotifier? notifier = null)
         {
             _http = http;
+            _notifier = notifier;
         }
 
         public async Task<T?> GetAsync<T>(string endpoint)
@@ -20,7 +22,7 @@ namespace Mikaela.Prestamos.UI.Services
             var response = await _http.GetAsync($"api/{endpoint}");
             var content = await response.Content.ReadAsStringAsync();
             if (!response.IsSuccessStatusCode)
-                throw BuildStatusException<T>(response.StatusCode, content);
+                throw await BuildStatusException<T>(response.StatusCode, content);
             var wrapper = JsonSerializer.Deserialize<ApiResponse<T>>(content, _json);
             return wrapper is not null ? wrapper.Data : default;
         }
@@ -31,7 +33,7 @@ namespace Mikaela.Prestamos.UI.Services
             if (!response.IsSuccessStatusCode)
             {
                 var errorContent = await response.Content.ReadAsStringAsync();
-                throw BuildStatusException<List<T>>(response.StatusCode, errorContent);
+                throw await BuildStatusException<List<T>>(response.StatusCode, errorContent);
             }
             var content = await response.Content.ReadAsStringAsync();
 
@@ -59,7 +61,7 @@ namespace Mikaela.Prestamos.UI.Services
             var response = await _http.PostAsJsonAsync($"api/{endpoint}", data);
             var content = await response.Content.ReadAsStringAsync();
             if (!response.IsSuccessStatusCode)
-                throw BuildStatusException<T>(response.StatusCode, content);
+                throw await BuildStatusException<T>(response.StatusCode, content);
             var wrapper = JsonSerializer.Deserialize<ApiResponse<T>>(content, _json);
             return wrapper is not null ? wrapper.Data : default;
         }
@@ -69,7 +71,7 @@ namespace Mikaela.Prestamos.UI.Services
             var response = await _http.PutAsJsonAsync($"api/{endpoint}", data);
             var content = await response.Content.ReadAsStringAsync();
             if (!response.IsSuccessStatusCode)
-                throw BuildStatusException<T>(response.StatusCode, content);
+                throw await BuildStatusException<T>(response.StatusCode, content);
             var wrapper = JsonSerializer.Deserialize<ApiResponse<T>>(content, _json);
             return wrapper is not null ? wrapper.Data : default;
         }
@@ -77,6 +79,8 @@ namespace Mikaela.Prestamos.UI.Services
         public async Task<bool> DeleteAsync(string endpoint)
         {
             var response = await _http.DeleteAsync($"api/{endpoint}");
+            if (!response.IsSuccessStatusCode)
+                await Notificar401Async(response.StatusCode);
             return response.IsSuccessStatusCode;
         }
 
@@ -91,15 +95,23 @@ namespace Mikaela.Prestamos.UI.Services
             var response = await _http.PostAsync($"api/{endpoint}", content);
             var responseContent = await response.Content.ReadAsStringAsync();
             if (!response.IsSuccessStatusCode)
-                throw BuildStatusException<T>(response.StatusCode, responseContent);
+                throw await BuildStatusException<T>(response.StatusCode, responseContent);
             var wrapper = JsonSerializer.Deserialize<ApiResponse<T>>(responseContent, _json);
             if (wrapper is not null && !wrapper.Success && !string.IsNullOrEmpty(wrapper.Error))
                 throw new ApiStatusException<T>(response.StatusCode, wrapper.Error, wrapper.Data);
             return wrapper is not null ? wrapper.Data : default;
         }
 
-        private static ApiStatusException<T> BuildStatusException<T>(HttpStatusCode statusCode, string content)
+        private async Task Notificar401Async(HttpStatusCode statusCode)
         {
+            if (statusCode != HttpStatusCode.Unauthorized || _notifier is null)
+                return;
+            await _notifier.NotificarAsync();
+        }
+
+        private async Task<ApiStatusException<T>> BuildStatusException<T>(HttpStatusCode statusCode, string content)
+        {
+            await Notificar401Async(statusCode);
             var error = ExtractError(content) ?? $"Error HTTP {(int)statusCode}";
             T? data = default;
             try

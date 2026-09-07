@@ -8,11 +8,20 @@ namespace Mikaela.Prestamos.UI.Shared.Services
     public class ApiService : IApiService
     {
         private readonly HttpClient _http;
+        private readonly ISesionExpiradaNotifier? _notifier;
         private static readonly JsonSerializerOptions _json = new() { PropertyNameCaseInsensitive = true };
 
-        public ApiService(HttpClient http)
+        public ApiService(HttpClient http, ISesionExpiradaNotifier? notifier = null)
         {
             _http = http;
+            _notifier = notifier;
+        }
+
+        private async Task Notificar401Async(HttpStatusCode statusCode)
+        {
+            if (statusCode != HttpStatusCode.Unauthorized || _notifier is null)
+                return;
+            await _notifier.NotificarAsync();
         }
 
         public async Task<T?> GetAsync<T>(string endpoint)
@@ -27,7 +36,10 @@ namespace Mikaela.Prestamos.UI.Shared.Services
             }
 
             if (!response.IsSuccessStatusCode)
+            {
+                await Notificar401Async(response.StatusCode);
                 return default;
+            }
 
             var wrapper = JsonSerializer.Deserialize<ApiResponse<T>>(content, _json);
             if (wrapper is not null && !wrapper.Success && !string.IsNullOrEmpty(wrapper.Error))
@@ -42,6 +54,7 @@ namespace Mikaela.Prestamos.UI.Shared.Services
             {
                 var errorContent = await response.Content.ReadAsStringAsync();
                 var error = ExtractError(errorContent) ?? $"Error HTTP {(int)response.StatusCode}";
+                await Notificar401Async(response.StatusCode);
                 throw new InvalidOperationException(error);
             }
             var content = await response.Content.ReadAsStringAsync();
@@ -80,6 +93,8 @@ namespace Mikaela.Prestamos.UI.Shared.Services
         public async Task<bool> DeleteAsync(string endpoint)
         {
             var response = await _http.DeleteAsync($"api/proxy/{endpoint}");
+            if (!response.IsSuccessStatusCode)
+                await Notificar401Async(response.StatusCode);
             return response.IsSuccessStatusCode;
         }
 
@@ -96,7 +111,7 @@ namespace Mikaela.Prestamos.UI.Shared.Services
             return await HandleWriteAsync<T>(response);
         }
 
-        private static async Task<T?> HandleWriteAsync<T>(HttpResponseMessage response)
+        private async Task<T?> HandleWriteAsync<T>(HttpResponseMessage response)
         {
             var content = await response.Content.ReadAsStringAsync();
 
@@ -104,6 +119,7 @@ namespace Mikaela.Prestamos.UI.Shared.Services
             {
                 var error = ExtractError(content) ?? $"Error HTTP {(int)response.StatusCode}";
                 var data = TryExtractData<T>(content);
+                await Notificar401Async(response.StatusCode);
                 throw new ApiStatusException<T>(response.StatusCode, error, data);
             }
 

@@ -29,6 +29,7 @@ namespace Mikaela.Prestamos.UI
 
             // Device-specific services
             builder.Services.AddSingleton<IFormFactor, FormFactor>();
+            builder.Services.AddSingleton<ISesionExpiradaNotifier, SesionExpiradaNotifier>();
 
             // MAUI uses JWT Bearer auth against the Prestamos API directly (no cookie proxy)
             var configuredApiUrl = builder.Configuration["PrestamosApi:Url"] ?? "https://test-merakodepresta-api.duckdns.org";

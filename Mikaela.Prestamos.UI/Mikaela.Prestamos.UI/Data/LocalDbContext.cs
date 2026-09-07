@@ -20,16 +20,20 @@ namespace Mikaela.Prestamos.UI.Data
         public DbSet<CierreDiarioLocal> CierresDiarios { get; set; }
         public DbSet<SyncQueueItem> SyncQueue { get; set; }
 
+        // Offline-first Fase 10: corte del plan de pagos para estados/modal offline
+        public DbSet<PrestamoLocal> PrestamosLocal { get; set; }
+        public DbSet<CuotaPrestamoLocal> CuotasPrestamoLocal { get; set; }
+
         private readonly string _dbPath;
 
         public LocalDbContext()
         {
-            _dbPath = Path.Combine(FileSystem.AppDataDirectory, "prestamos_local_fase10.db");
+            _dbPath = Path.Combine(FileSystem.AppDataDirectory, "prestamos_local_fase11.db");
         }
 
         public LocalDbContext(DbContextOptions<LocalDbContext> options) : base(options)
         {
-            _dbPath = Path.Combine(FileSystem.AppDataDirectory, "prestamos_local_fase10.db");
+            _dbPath = Path.Combine(FileSystem.AppDataDirectory, "prestamos_local_fase11.db");
         }
 
         protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
@@ -144,6 +148,25 @@ namespace Mikaela.Prestamos.UI.Data
                 entity.HasIndex(e => e.EntityId);
                 entity.HasIndex(e => e.Priority);
                 entity.HasIndex(e => e.CreatedAt);
+            });
+
+            modelBuilder.Entity<PrestamoLocal>(entity =>
+            {
+                entity.ToTable("PrestamosLocal");
+                entity.HasIndex(e => e.ServerPrestamoId).IsUnique();
+                entity.HasIndex(e => e.ClienteId);
+
+                entity.HasMany(p => p.Cuotas)
+                      .WithOne(c => c.Prestamo)
+                      .HasForeignKey(c => c.PrestamoLocalId)
+                      .OnDelete(DeleteBehavior.Cascade);
+            });
+
+            modelBuilder.Entity<CuotaPrestamoLocal>(entity =>
+            {
+                entity.ToTable("CuotasPrestamoLocal");
+                entity.HasIndex(e => e.PrestamoLocalId);
+                entity.HasIndex(e => new { e.PrestamoLocalId, e.NumeroCuota });
             });
         }
     }

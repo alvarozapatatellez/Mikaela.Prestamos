@@ -180,6 +180,106 @@ namespace Mikaela.Prestamos.UI.Services
                 .FirstOrDefaultAsync(v => v.Id == id, ct);
         }
 
+        public async Task<VisitaLocal?> GetVisitaByServerIdAsync(Guid serverVisitaId, CancellationToken ct = default)
+        {
+            await using var db = await _dbFactory.CreateDbContextAsync(ct);
+            return await db.Visitas
+                .Include(v => v.Pago)
+                .FirstOrDefaultAsync(v => v.ServerVisitaId == serverVisitaId, ct);
+        }
+
+        public async Task GuardarPrestamoAsync(PrestamoLocal prestamo, CancellationToken ct = default)
+        {
+            await using var db = await _dbFactory.CreateDbContextAsync(ct);
+            var existing = await db.PrestamosLocal
+                .Include(p => p.Cuotas)
+                .FirstOrDefaultAsync(p => p.ServerPrestamoId == prestamo.ServerPrestamoId, ct);
+
+            if (existing is null)
+            {
+                prestamo.Id = Guid.NewGuid();
+                foreach (var cuota in prestamo.Cuotas)
+                {
+                    cuota.Id = Guid.NewGuid();
+                    cuota.PrestamoLocalId = prestamo.Id;
+                }
+                db.PrestamosLocal.Add(prestamo);
+            }
+            else
+            {
+                // Conservar cuotas marcadas Pagada localmente (offline) que el servidor aún ve pendientes.
+                var pagadasLocales = existing.Cuotas
+                    .Where(c => c.EstadoCuotaNombre == "Pagada")
+                    .Select(c => c.NumeroCuota)
+                    .ToHashSet();
+
+                existing.Codigo = prestamo.Codigo;
+                existing.ClienteId = prestamo.ClienteId;
+                existing.ClienteNombre = prestamo.ClienteNombre;
+                existing.ClienteDocumento = prestamo.ClienteDocumento;
+                existing.ClienteTelefono = prestamo.ClienteTelefono;
+                existing.ClienteDireccion = prestamo.ClienteDireccion;
+                existing.TipoPrestamoNombre = prestamo.TipoPrestamoNombre;
+                existing.FechaDesembolso = prestamo.FechaDesembolso;
+                existing.FechaVencimiento = prestamo.FechaVencimiento;
+                existing.SaldoPendiente = prestamo.SaldoPendiente;
+                existing.SaldoCapital = prestamo.SaldoCapital;
+                existing.EstadoNombre = prestamo.EstadoNombre;
+                existing.MonedaSimbolo = prestamo.MonedaSimbolo;
+                existing.IsSynced = true;
+                existing.UpdatedAt = DateTime.UtcNow;
+
+                db.CuotasPrestamoLocal.RemoveRange(existing.Cuotas);
+                existing.Cuotas = prestamo.Cuotas.Select(c => new CuotaPrestamoLocal
+                {
+                    Id = Guid.NewGuid(),
+                    PrestamoLocalId = existing.Id,
+                    NumeroCuota = c.NumeroCuota,
+                    FechaVencimiento = c.FechaVencimiento,
+                    MontoCuota = c.MontoCuota,
+                    Capital = c.Capital,
+                    Interes = c.Interes,
+                    SaldoRestante = pagadasLocales.Contains(c.NumeroCuota) ? 0 : c.SaldoRestante,
+                    EstadoCuotaNombre = pagadasLocales.Contains(c.NumeroCuota) ? "Pagada" : c.EstadoCuotaNombre
+                }).ToList();
+            }
+
+            await db.SaveChangesAsync(ct);
+        }
+
+        public async Task<PrestamoLocal?> GetPrestamoByServerIdAsync(Guid serverPrestamoId, CancellationToken ct = default)
+        {
+            await using var db = await _dbFactory.CreateDbContextAsync(ct);
+            return await db.PrestamosLocal
+                .Include(p => p.Cuotas)
+                .FirstOrDefaultAsync(p => p.ServerPrestamoId == serverPrestamoId, ct);
+        }
+
+        public async Task<PrestamoLocal?> MarcarCuotaPagadaOfflineAsync(Guid prestamoServerId, CancellationToken ct = default)
+        {
+            await using var db = await _dbFactory.CreateDbContextAsync(ct);
+            var prestamo = await db.PrestamosLocal
+                .Include(p => p.Cuotas)
+                .FirstOrDefaultAsync(p => p.ServerPrestamoId == prestamoServerId, ct);
+            if (prestamo is null)
+                return null;
+
+            var cuota = prestamo.Cuotas
+                .OrderBy(c => c.NumeroCuota)
+                .FirstOrDefault(c => c.EstadoCuotaNombre != "Pagada");
+            if (cuota is not null)
+            {
+                cuota.EstadoCuotaNombre = "Pagada";
+                cuota.SaldoRestante = 0;
+                prestamo.SaldoPendiente = Math.Max(0, prestamo.SaldoPendiente - cuota.MontoCuota);
+                prestamo.SaldoCapital = Math.Max(0, prestamo.SaldoCapital - cuota.Capital);
+            }
+
+            prestamo.UpdatedAt = DateTime.UtcNow;
+            await db.SaveChangesAsync(ct);
+            return prestamo;
+        }
+
         public async Task IniciarVisitaAsync(Guid visitaLocalId, GeoPosition? position, CancellationToken ct = default)
         {
             await using var db = await _dbFactory.CreateDbContextAsync(ct);

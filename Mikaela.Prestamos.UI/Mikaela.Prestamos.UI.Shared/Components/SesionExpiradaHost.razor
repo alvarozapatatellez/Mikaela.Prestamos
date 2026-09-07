@@ -1,0 +1,51 @@
+@inject ISesionExpiradaNotifier Notifier
+@inject IDialogService DialogService
+@inject NavigationManager Navigation
+@implements IDisposable
+
+@code {
+    private bool _subscribed;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && !_subscribed)
+        {
+            _subscribed = true;
+            Notifier.SesionExpirada += OnSesionExpirada;
+        }
+
+        await base.OnAfterRenderAsync(firstRender);
+    }
+
+    private async Task OnSesionExpirada()
+    {
+        try
+        {
+            await InvokeAsync(async () =>
+            {
+                var parameters = new DialogParameters<SesionExpiradaDialog>
+                {
+                    { x => x.ReturnUri, Navigation.Uri }
+                };
+                var options = new DialogOptions
+                {
+                    MaxWidth = MaxWidth.Small,
+                    FullWidth = true,
+                    BackdropClick = false,
+                    CloseOnEscapeKey = false
+                };
+                await DialogService.ShowAsync<SesionExpiradaDialog>("Sesión Expirada", parameters, options);
+            });
+        }
+        finally
+        {
+            Notifier.Resolver();
+        }
+    }
+
+    public void Dispose()
+    {
+        if (_subscribed)
+            Notifier.SesionExpirada -= OnSesionExpirada;
+    }
+}
