@@ -18,62 +18,62 @@
     else if (_data is not null)
     {
         <MudGrid Spacing="3" Class="mb-6">
-            <MudItem xs="12" sm="6" md="4" lg="2">
-                <MudPaper Class="pa-4 d-flex flex-column" Elevation="1">
+            <MudItem xs="12" sm="6" md="4" lg="3">
+                <MudPaper Class="pa-4 d-flex flex-column dash-kpi-card" Elevation="1">
                     <MudText Typo="Typo.body2" Class="text-medium-emphasis">Clientes</MudText>
-                    <MudText Typo="Typo.h4" Color="Color.Primary">@_data.ClientesActivos</MudText>
-                    <MudText Typo="Typo.caption" Class="text-medium-emphasis">@_data.TotalClientes total registrados</MudText>
+                    <MudText Typo="Typo.h4" Color="Color.Primary" Class="dash-kpi-val">@_data.ClientesActivos</MudText>
+                    <MudText Typo="Typo.caption" Class="text-medium-emphasis dash-kpi-sub">@_data.TotalClientes total registrados</MudText>
                 </MudPaper>
             </MudItem>
-            <MudItem xs="12" sm="6" md="4" lg="2">
-                <MudPaper Class="pa-4 d-flex flex-column" Elevation="1">
+            <MudItem xs="12" sm="6" md="4" lg="3">
+                <MudPaper Class="pa-4 d-flex flex-column dash-kpi-card" Elevation="1">
                     <MudText Typo="Typo.body2" Class="text-medium-emphasis">Préstamos Activos</MudText>
-                    <MudText Typo="Typo.h4" Color="Color.Primary">@_data.PrestamosActivos</MudText>
-                    <MudText Typo="Typo.caption" Class="text-medium-emphasis">@_data.PrestamosEnMora en mora</MudText>
+                    <MudText Typo="Typo.h4" Color="Color.Primary" Class="dash-kpi-val">@_data.PrestamosActivos</MudText>
+                    <MudText Typo="Typo.caption" Class="text-medium-emphasis dash-kpi-sub">@_data.PrestamosEnMora en mora</MudText>
                 </MudPaper>
             </MudItem>
-            <MudItem xs="12" sm="6" md="4" lg="2">
-                <MudPaper Class="pa-4 d-flex flex-column" Elevation="1">
+            <MudItem xs="12" sm="6" md="4" lg="3">
+                <MudPaper Class="pa-4 d-flex flex-column dash-kpi-card" Elevation="1">
                     <MudText Typo="Typo.body2" Class="text-medium-emphasis">Solicitudes Pendientes</MudText>
-                    <MudText Typo="Typo.h4" Color="Color.Warning">@_data.SolicitudesPendientes</MudText>
+                    <MudText Typo="Typo.h4" Color="Color.Warning" Class="dash-kpi-val">@_data.SolicitudesPendientes</MudText>
                     <MudButton Variant="Variant.Text" Color="Color.Primary" Size="Size.Small" Class="mt-auto align-self-start pa-0" OnClick="@GoToSolicitudes">Ver todas</MudButton>
                 </MudPaper>
             </MudItem>
-            <MudItem xs="12" sm="6" md="4" lg="2">
-                <MudPaper Class="pa-4 d-flex flex-column" Elevation="1">
+            <MudItem xs="12" sm="6" md="4" lg="3">
+                <MudPaper Class="pa-4 d-flex flex-column dash-kpi-card" Elevation="1">
                     <MudText Typo="Typo.body2" Class="text-medium-emphasis">Cartera Total</MudText>
-                    <MudText Typo="Typo.h4" Color="Color.Primary">@FormatMoney(_data.TotalCartera)</MudText>
-                    <MudText Typo="Typo.caption" Class="text-medium-emphasis">@FormatMoney(_data.CarteraEnMora) en mora</MudText>
+                    <MudText Typo="Typo.h4" Color="Color.Primary" Class="dash-kpi-val">@FormatMoney(_data.TotalCartera)</MudText>
+                    <MudText Typo="Typo.caption" Class="text-medium-emphasis dash-kpi-sub">@FormatMoney(_data.CarteraEnMora) en mora</MudText>
                 </MudPaper>
             </MudItem>
-            <MudItem xs="12" sm="6" md="4" lg="2">
-                <MudPaper Class="pa-4 d-flex flex-column" Elevation="1">
+            <MudItem xs="12" sm="6" md="4" lg="3">
+                <MudPaper Class="pa-4 d-flex flex-column dash-kpi-card" Elevation="1">
                     <MudText Typo="Typo.body2" Class="text-medium-emphasis">Pagos del Mes</MudText>
-                    <MudText Typo="Typo.h4" Color="Color.Success">@FormatMoney(_data.PagosDelMes)</MudText>
-                    <MudText Typo="Typo.caption" Class="text-medium-emphasis">@_data.PagosDelMesCount transacciones</MudText>
+                    <MudText Typo="Typo.h4" Color="Color.Success" Class="dash-kpi-val">@FormatMoney(_data.PagosDelMes)</MudText>
+                    <MudText Typo="Typo.caption" Class="text-medium-emphasis dash-kpi-sub">@_data.PagosDelMesCount transacciones</MudText>
                 </MudPaper>
             </MudItem>
-            <MudItem xs="12" sm="6" md="4" lg="2">
-                <MudPaper Class="pa-4 d-flex flex-column" Elevation="1">
+            <MudItem xs="12" sm="6" md="4" lg="3">
+                <MudPaper Class="pa-4 d-flex flex-column dash-kpi-card" Elevation="1">
                     <MudText Typo="Typo.body2" Class="text-medium-emphasis">En Mora</MudText>
-                    <MudText Typo="Typo.h4" Color="Color.Error">@_data.PrestamosEnMora</MudText>
-                    <MudText Typo="Typo.caption" Class="text-medium-emphasis">@FormatMoney(_data.CarteraEnMora)</MudText>
+                    <MudText Typo="Typo.h4" Color="Color.Error" Class="dash-kpi-val">@_data.PrestamosEnMora</MudText>
+                    <MudText Typo="Typo.caption" Class="text-medium-emphasis dash-kpi-sub">@FormatMoney(_data.CarteraEnMora)</MudText>
                 </MudPaper>
             </MudItem>
         </MudGrid>
 
         <MudGrid Spacing="3" Class="mb-6">
-            <MudItem xs="12" sm="6" md="4" lg="2">
-                <MudPaper Class="pa-4 d-flex flex-column" Elevation="1">
+            <MudItem xs="12" sm="6" md="4" lg="3">
+                <MudPaper Class="pa-4 d-flex flex-column dash-kpi-card" Elevation="1">
                     <MudText Typo="Typo.body2" Class="text-medium-emphasis">Gestiones del Día</MudText>
-                    <MudText Typo="Typo.h4" Color="Color.Info">@_data.GestionesDelDia</MudText>
-                    <MudText Typo="Typo.caption" Class="text-medium-emphasis">registros de gestión hoy</MudText>
+                    <MudText Typo="Typo.h4" Color="Color.Info" Class="dash-kpi-val">@_data.GestionesDelDia</MudText>
+                    <MudText Typo="Typo.caption" Class="text-medium-emphasis dash-kpi-sub">registros de gestión hoy</MudText>
                 </MudPaper>
             </MudItem>
-            <MudItem xs="12" sm="6" md="4" lg="2">
-                <MudPaper Class="pa-4 d-flex flex-column" Elevation="1">
+            <MudItem xs="12" sm="6" md="4" lg="3">
+                <MudPaper Class="pa-4 d-flex flex-column dash-kpi-card" Elevation="1">
                     <MudText Typo="Typo.body2" Class="text-medium-emphasis">Desembolsos Pendientes</MudText>
-                    <MudText Typo="Typo.h4" Color="Color.Warning">@_data.DesembolsosPendientes</MudText>
+                    <MudText Typo="Typo.h4" Color="Color.Warning" Class="dash-kpi-val">@_data.DesembolsosPendientes</MudText>
                     <MudButton Variant="Variant.Text" Color="Color.Primary" Size="Size.Small" Class="mt-auto align-self-start pa-0" OnClick="@GoToCobranza">Ir a Cobranza</MudButton>
                 </MudPaper>
             </MudItem>
@@ -310,6 +310,22 @@
         </MudPaper>
     }
 </MudContainer>
+
+<style>
+    .dash-kpi-card {
+        min-width: 0;
+    }
+    .dash-kpi-val {
+        overflow-wrap: anywhere;
+        word-break: break-word;
+        line-height: 1.15;
+        min-width: 0;
+    }
+    .dash-kpi-sub {
+        overflow-wrap: anywhere;
+        min-width: 0;
+    }
+</style>
 
 @code {
     private DashboardDto? _data;
