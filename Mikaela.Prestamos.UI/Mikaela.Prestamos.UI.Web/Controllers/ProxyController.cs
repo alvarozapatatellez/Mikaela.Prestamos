@@ -77,17 +77,26 @@ catch (HttpRequestException)
                 var contentType = Request.ContentType;
                 if (contentType != null && contentType.StartsWith("multipart/form-data", StringComparison.OrdinalIgnoreCase))
                 {
-                    // El cliente (Blazor WebAssembly en el navegador) re-encoda los multipart con
-                    // su propio boundary, rompiendo la coincidencia boundary <-> cuerpo que el
-                    // reenvío crudo no garantiza. Se reconstruye el multipart con un solo campo
-                    // 'archivo' (los bytes crudos) para que el IFormFile del API se enlace siempre.
+                    // Un multipart real (cliente MAUI/desktop) se reenvía tal cual; el header se
+                    // copia sin validar porque MediaTypeHeaderValue no soporta boundary con comillas.
+                    using var ms = new MemoryStream();
+                    await Request.Body.CopyToAsync(ms);
+                    var byteContent = new ByteArrayContent(ms.ToArray());
+                    byteContent.Headers.TryAddWithoutValidation("Content-Type", contentType);
+                    request.Content = byteContent;
+                }
+                else if (contentType != null && contentType.StartsWith("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", StringComparison.OrdinalIgnoreCase))
+                {
+                    // Blazor WebAssembly no serializa en el fetch un multipart con boundary consistente
+                    // con su cuerpo, por lo que al API la parte 'archivo' le llega vacía. El cliente web
+                    // envía los bytes crudos del .xlsx y aquí se construye el multipart canónico cuyo
+                    // IFormFile el API siempre enlaza.
                     using var ms = new MemoryStream();
                     await Request.Body.CopyToAsync(ms);
                     var body = ms.ToArray();
                     var upload = new MultipartFormDataContent();
-                    var filePart = new ByteArrayContent(body);
-                    filePart.Headers.ContentType = new MediaTypeHeaderValue("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-                    upload.Add(filePart, "archivo", "cartera.xlsx");
+                    var fileName = Request.Headers["X-Archivo-Nombre"].ToString();
+                    upload.Add(new ByteArrayContent(body), "archivo", string.IsNullOrEmpty(fileName) ? "cartera.xlsx" : fileName);
                     request.Content = upload;
                 }
                 else
