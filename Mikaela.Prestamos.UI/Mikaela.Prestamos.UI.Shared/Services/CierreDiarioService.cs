@@ -20,6 +20,12 @@ namespace Mikaela.Prestamos.UI.Shared.Services
             return _api.GetListAsync<CierreDiarioDto>(query);
         }
 
+        public Task<List<CierreDiarioDto>> GetByRangoAsync(DateTime desde, DateTime hasta)
+        {
+            var query = $"cierresdiarios/rango?desde={Uri.EscapeDataString(desde.ToString("O"))}&hasta={Uri.EscapeDataString(hasta.ToString("O"))}";
+            return _api.GetListAsync<CierreDiarioDto>(query);
+        }
+
         public Task<List<ResumenCierreMensualDto>> ResumenMensualAsync(int anio, int mes, string? gestorId = null)
         {
             var query = $"cierresdiarios/resumen-mensual?anio={anio}&mes={mes}";

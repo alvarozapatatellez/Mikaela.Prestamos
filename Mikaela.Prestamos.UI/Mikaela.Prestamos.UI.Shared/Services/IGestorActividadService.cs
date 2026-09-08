@@ -13,5 +13,11 @@ namespace Mikaela.Prestamos.UI.Shared.Services
 
         /// <summary>Actividades del día actual (local, incluye pendientes de sincronizar).</summary>
         Task<List<ActividadGestorDto>> GetDelDiaAsync();
+
+        /// <summary>
+        /// Resumen contable de la jornada (cobros, gestiones, captaciones y desembolsos del día),
+        /// calculado desde los datos locales del dispositivo con las mismas fuentes del cierre diario.
+        /// </summary>
+        Task<ResumenJornadaDto> GetResumenDelDiaAsync();
     }
 }

@@ -9,6 +9,7 @@ services:
     env_file:
       - .env.dev
     environment:
+      - TZ=${TZ:-America/Managua}
       - ASPNETCORE_ENVIRONMENT=${ENVIRONMENT:-Development}
       - ASPNETCORE_URLS=${ASPNETCORE_URLS:-http://+:8080}
       - JWT_SECRET=${JWT_SECRET}

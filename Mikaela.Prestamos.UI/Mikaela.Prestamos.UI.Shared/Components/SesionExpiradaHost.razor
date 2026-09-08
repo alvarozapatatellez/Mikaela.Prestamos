@@ -6,15 +6,15 @@
 @code {
     private bool _subscribed;
 
-    protected override async Task OnAfterRenderAsync(bool firstRender)
+    protected override void OnInitialized()
     {
-        if (firstRender && !_subscribed)
+        if (!_subscribed)
         {
             _subscribed = true;
             Notifier.SesionExpirada += OnSesionExpirada;
         }
 
-        await base.OnAfterRenderAsync(firstRender);
+        base.OnInitialized();
     }
 
     private async Task OnSesionExpirada()

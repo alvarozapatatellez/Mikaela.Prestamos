@@ -134,15 +134,18 @@ else
 
         try
         {
-            var actividades = await ActividadService.GetDelDiaAsync();
-            _gestionesHoy = actividades.Count;
-            _cobrosHoy = actividades.Count(a => a.TipoGestionNombre == "Registro de Pago");
-            _captacionesHoy = actividades.Count(a => a.TipoGestionNombre == "Captación de Cliente");
-            _desembolsosHoy = actividades.Count(a => a.TipoGestionNombre == "Desembolso");
+            var resumen = await ActividadService.GetResumenDelDiaAsync();
+            _cobrosHoy = resumen.Cobros;
+            _gestionesHoy = resumen.Gestiones;
+            _captacionesHoy = resumen.Captaciones;
+            _desembolsosHoy = resumen.Desembolsos;
         }
         catch
         {
+            _cobrosHoy = 0;
             _gestionesHoy = 0;
+            _captacionesHoy = 0;
+            _desembolsosHoy = 0;
         }
 
         _loading = false;

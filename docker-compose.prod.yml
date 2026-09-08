@@ -5,6 +5,7 @@ services:
     env_file:
       - .env.prod
     environment:
+      - TZ=${TZ:-America/Managua}
       - ASPNETCORE_ENVIRONMENT=Production
       - ASPNETCORE_URLS=${ASPNETCORE_URLS:-https://+:443;http://+:8080}
       - AUTH_API_URL=${AUTH_API_URL:-http://merakodesoft-auth-api:80}

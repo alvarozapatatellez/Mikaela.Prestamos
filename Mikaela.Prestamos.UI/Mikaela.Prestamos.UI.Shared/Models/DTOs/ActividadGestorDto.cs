@@ -23,7 +23,7 @@ namespace Mikaela.Prestamos.UI.Shared.Models.DTOs
         public decimal? Monto { get; set; }
     }
 
-    /// <summary>Actividad del gestor para mostrar en el dispositivo (local + estado de sync).</summary>
+/// <summary>Actividad del gestor para mostrar en el dispositivo (local + estado de sync).</summary>
     public class ActividadGestorDto
     {
         public Guid Id { get; set; }
@@ -45,5 +45,17 @@ namespace Mikaela.Prestamos.UI.Shared.Models.DTOs
         public decimal? Monto { get; set; }
         public bool IsSynced { get; set; }
         public string? ErrorSync { get; set; }
+    }
+
+    /// <summary>
+    /// Resumen contable de la jornada del gestor calculado sobre los datos del dispositivo,
+    /// con las mismas fuentes que se guardan en el cierre diario (pagos, actividades, prospectos).
+    /// </summary>
+    public class ResumenJornadaDto
+    {
+        public int Cobros { get; set; }
+        public int Gestiones { get; set; }
+        public int Captaciones { get; set; }
+        public int Desembolsos { get; set; }
     }
 }

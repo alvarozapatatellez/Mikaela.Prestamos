@@ -14,16 +14,18 @@ namespace Mikaela.Prestamos.UI.Shared.Services
 
         public async Task NotificarAsync()
         {
+            Func<Task>? handler;
             lock (_lock)
             {
                 if (_mostrando)
                     return;
+
+                handler = SesionExpirada;
+                if (handler is null)
+                    return;
+
                 _mostrando = true;
             }
-
-            var handler = SesionExpirada;
-            if (handler is null)
-                return;
 
             try
             {

@@ -62,9 +62,11 @@ namespace Mikaela.Prestamos.UI.Services
                 dto.VisitasEnCurso = visitas.Count(v => v.EstadoAgendaNombre == "EnCurso");
                 dto.VisitasRealizadas = visitas.Count(v => v.EstadoAgendaNombre == "Realizada");
                 dto.VisitasCanceladas = visitas.Count(v => v.EstadoAgendaNombre == "Cancelada");
-                dto.RecaudadoHoy = visitas
-                    .Where(v => v.Pago is not null)
-                    .Sum(v => v.Pago!.MontoPagado);
+                dto.RecaudadoHoy = await db.Pagos
+                    .AsNoTracking()
+                    .Where(p => p.FechaPago >= hoy.ToDateTime(TimeOnly.MinValue)
+                             && p.FechaPago < hoy.ToDateTime(TimeOnly.MinValue).AddDays(1))
+                    .SumAsync(p => p.MontoPagado, ct);
 
                 dto.ClientesNuevos = await db.ClientesProspecto
                     .AsNoTracking()

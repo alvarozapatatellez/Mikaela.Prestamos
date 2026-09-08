@@ -8,5 +8,7 @@ namespace Mikaela.Prestamos.UI.Shared.Services
         public Task<Guid> RegistrarAsync(RegistrarActividadGestorRequest request) => Task.FromResult(Guid.Empty);
 
         public Task<List<ActividadGestorDto>> GetDelDiaAsync() => Task.FromResult(new List<ActividadGestorDto>());
+
+        public Task<ResumenJornadaDto> GetResumenDelDiaAsync() => Task.FromResult(new ResumenJornadaDto());
     }
 }
