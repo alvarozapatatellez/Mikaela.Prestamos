@@ -130,8 +130,28 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 // Se limpia el ChangeTracker para que ningún estado residual afecte
                 // operaciones posteriores del request.
                 _context.ChangeTracker.Clear();
-                throw new InvalidOperationException($"No se pudo guardar la cartera. Ningún dato fue importado: {ex.Message}", ex);
+                throw new InvalidOperationException($"No se pudo guardar la cartera. Ningún dato fue importado: {DetalleError(ex)}", ex);
             }
+        }
+
+        /// <summary>
+        /// Concatena el detalle real del error (inner exception SQL + entidades del lote)
+        /// para que el mensaje que llega al cliente sea diagnóstico y no solo genérico.
+        /// </summary>
+        private static string DetalleError(Exception ex)
+        {
+            var mensajes = new List<string>();
+            if (ex is DbUpdateException due && due.Entries.Count > 0)
+            {
+                mensajes.Add($"Entidades del lote que fallaron: {string.Join(", ", due.Entries.Select(e => e.Entity.GetType().Name))}");
+            }
+            for (var e = ex; e != null; e = e.InnerException)
+            {
+                var msg = e.Message?.Trim();
+                if (!string.IsNullOrWhiteSpace(msg) && !mensajes.Contains(msg))
+                    mensajes.Add(msg);
+            }
+            return string.Join(" | ", mensajes);
         }
 
         /// <summary>
