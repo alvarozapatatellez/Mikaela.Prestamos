@@ -66,6 +66,15 @@ namespace Mikaela.Prestamos.Core.Application.Services
             if (request.Email is not null)
                 gestor.Email = request.Email;
 
+            if (!string.IsNullOrWhiteSpace(request.AuthUserId))
+            {
+                var existing = await _gestorRepo.GetByAuthUserIdAsync(request.AuthUserId, cancellationToken);
+                if (existing is not null && existing.Id != id)
+                    throw new InvalidOperationException("Ya existe otro gestor con ese AuthUserId");
+
+                gestor.AuthUserId = request.AuthUserId;
+            }
+
             gestor.UpdatedAt = DateTime.UtcNow;
             _gestorRepo.Update(gestor);
             await _unitOfWork.SaveChangesAsync(cancellationToken);

@@ -156,6 +156,22 @@ namespace Mikaela.Prestamos.Api.Controllers
         [Authorize(Policy = Permissions.Gestores_Manage)]
         public async Task<ActionResult<GestorCobranzaDto>> Update(Guid id, [FromBody] UpdateGestorCobranzaRequest request, CancellationToken ct)
         {
+            // Si se vincula un usuario de Auth a un gestor sin usuario, validar que exista
+            if (!string.IsNullOrWhiteSpace(request.AuthUserId))
+            {
+                if (!Guid.TryParse(request.AuthUserId, out var authUserId))
+                    return BadRequest(ApiResponse.Failure("AuthUserId no válido", HttpContext.TraceIdentifier));
+
+                try
+                {
+                    await _auth.Users.GetByIdAsync(authUserId, ct);
+                }
+                catch
+                {
+                    return BadRequest(ApiResponse.Failure("El usuario de Auth no existe", HttpContext.TraceIdentifier));
+                }
+            }
+
             var item = await _gestorService.UpdateAsync(id, request, ct);
             if (item is null)
                 return NotFound(ApiResponse.Failure("Gestor no encontrado", HttpContext.TraceIdentifier));
