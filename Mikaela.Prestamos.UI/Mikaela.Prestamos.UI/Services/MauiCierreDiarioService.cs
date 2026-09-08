@@ -107,6 +107,31 @@ namespace Mikaela.Prestamos.UI.Services
             return items.Select(MapLocalToDto).ToList();
         }
 
+        public async Task<List<CierreDiarioDto>> GetByRangoAsync(DateTime desde, DateTime hasta)
+        {
+            if (_connectivity.IsOnline)
+            {
+                try
+                {
+                    var query = $"cierresdiarios/rango?desde={Uri.EscapeDataString(desde.ToString("O"))}&hasta={Uri.EscapeDataString(hasta.ToString("O"))}";
+                    return await _api.GetListAsync<CierreDiarioDto>(query);
+                }
+                catch
+                {
+                    // Caer a datos locales.
+                }
+            }
+
+            await using var db = await _dbFactory.CreateDbContextAsync();
+            var items = await db.CierresDiarios
+                .AsNoTracking()
+                .Where(c => c.FechaCierre >= desde.Date && c.FechaCierre <= hasta.Date)
+                .OrderBy(c => c.FechaCierre)
+                .ToListAsync();
+
+            return items.Select(MapLocalToDto).ToList();
+        }
+
         public async Task<List<ResumenCierreMensualDto>> ResumenMensualAsync(int anio, int mes, string? gestorId = null)
         {
             if (_connectivity.IsOnline)

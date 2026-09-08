@@ -76,6 +76,14 @@ namespace Mikaela.Prestamos.Core.Application.Services
             return cierres.Select(c => MapToDto(c, nombres.GetValueOrDefault(c.GestorId) ?? c.GestorId)).ToList();
         }
 
+        public async Task<List<CierreDiarioDto>> GetRangoAsync(DateTime desde, DateTime hasta, CancellationToken cancellationToken = default)
+        {
+            var cierres = await _cierreRepo.GetRangoAsync(desde.Date, hasta.Date, cancellationToken);
+            var gestorIds = cierres.Select(c => c.GestorId).Distinct().ToList();
+            var nombres = await _gestorRepo.GetNombresByAuthUserIdsAsync(gestorIds, cancellationToken);
+            return cierres.Select(c => MapToDto(c, nombres.GetValueOrDefault(c.GestorId) ?? c.GestorId)).ToList();
+        }
+
         public async Task<List<ResumenCierreMensualDto>> ResumenMensualAsync(int anio, int mes, string? gestorId, CancellationToken cancellationToken = default)
         {
             var desde = new DateTime(anio, mes, 1);

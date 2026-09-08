@@ -108,6 +108,30 @@ namespace Mikaela.Prestamos.UI.Services
             }).ToList();
         }
 
+        public async Task<ResumenJornadaDto> GetResumenDelDiaAsync()
+        {
+            await using var db = await _dbFactory.CreateDbContextAsync();
+
+            var inicio = DateTime.Today;
+            var fin = inicio.AddDays(1);
+            var inicioUtc = inicio.ToUniversalTime();
+            var finUtc = inicioUtc.AddDays(1);
+
+            var cobros = await db.Pagos.CountAsync(p => p.FechaPago >= inicio && p.FechaPago < fin);
+            var gestiones = await db.ActividadesGestor.CountAsync(a => a.FechaGestion >= inicio && a.FechaGestion < fin);
+            var captaciones = await db.ClientesProspecto.CountAsync(c => c.UpdatedAt >= inicioUtc && c.UpdatedAt < finUtc);
+            var desembolsos = await db.ActividadesGestor.CountAsync(a =>
+                a.TipoGestionNombre == "Desembolso" && a.FechaGestion >= inicio && a.FechaGestion < fin);
+
+            return new ResumenJornadaDto
+            {
+                Cobros = cobros,
+                Gestiones = gestiones,
+                Captaciones = captaciones,
+                Desembolsos = desembolsos,
+            };
+        }
+
         /// <summary>Resuelve el TipoGestionId desde el catálogo local cacheado; null si no está disponible.</summary>
         private async Task<Guid?> ResolverTipoGestionIdAsync(string? nombre)
         {

@@ -67,6 +67,15 @@ namespace Mikaela.Prestamos.Api.Controllers
             return Ok(ApiResponse<List<CierreDiarioDto>>.Ok(cierres));
         }
 
+        /// <summary>Cierres diarios de todos los gestores en un rango de fechas (para reportes).</summary>
+        [Authorize(Policy = Permissions.Visitas_ControlTower)]
+        [HttpGet("rango")]
+        public async Task<IActionResult> GetRango([FromQuery] DateTime desde, [FromQuery] DateTime hasta, CancellationToken cancellationToken)
+        {
+            var cierres = await _cierreService.GetRangoAsync(desde, hasta, cancellationToken);
+            return Ok(ApiResponse<List<CierreDiarioDto>>.Ok(cierres));
+        }
+
         /// <summary>Resumen mensual por gestor (totaliza los cierres diarios del mes).</summary>
         [Authorize(Policy = Permissions.Visitas_ControlTower)]
         [HttpGet("resumen-mensual")]
