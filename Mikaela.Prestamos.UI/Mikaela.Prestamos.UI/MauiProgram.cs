@@ -31,9 +31,11 @@ namespace Mikaela.Prestamos.UI
             builder.Services.AddSingleton<IFormFactor, FormFactor>();
             builder.Services.AddSingleton<ISesionExpiradaNotifier, SesionExpiradaNotifier>();
 
-            // MAUI uses JWT Bearer auth against the Prestamos API directly (no cookie proxy)
-            var configuredApiUrl = builder.Configuration["PrestamosApi:Url"] ?? "https://test-merakodepresta-api.duckdns.org";
-                //"http://localhost:3031";
+            // MAUI usa JWT Bearer contra el API de Prestamos directamente (sin proxy de cookie).
+            // La URL la define el branding (Branding\<empresa>\appsettings.Branding.json embebido,
+            // cargado al final de LoadAppSettings).
+            var configuredApiUrl = builder.Configuration["PrestamosApi:Url"]
+                                   ?? "https://test-merakodepresta-api.duckdns.org";
             var apiBaseAddress = ResolveApiBaseAddress(configuredApiUrl);
 
             builder.Services.AddScoped<MauiAuthMessageHandler>();
@@ -143,7 +145,14 @@ namespace Mikaela.Prestamos.UI
         private static void LoadAppSettings(MauiAppBuilder builder)
         {
             var assembly = Assembly.GetExecutingAssembly();
-            var resourceName = GetAppSettingsResourceName();
+            AddJsonResource(builder, assembly, GetAppSettingsResourceName());
+            // El archivo por configuracion marca el ambiente; el de branding
+            // (appsettings.Branding.json por empresa) se carga de ultimo para que la URL gane.
+            AddJsonResource(builder, assembly, "Mikaela.Prestamos.UI.appsettings.Branding.json");
+        }
+
+        private static void AddJsonResource(MauiAppBuilder builder, Assembly assembly, string resourceName)
+        {
             using var stream = assembly.GetManifestResourceStream(resourceName);
             if (stream != null)
             {

@@ -5,7 +5,7 @@
 
   <PropertyGroup>
     <TargetFrameworks>net10.0-android</TargetFrameworks>
-    <TargetFrameworks Condition="!$([MSBuild]::IsOSPlatform('linux'))">$(TargetFrameworks);net10.0-ios;net10.0-maccatalyst</TargetFrameworks>
+    <TargetFrameworks Condition="!$([MSBuild]::IsOSPlatform('linux'))">$(TargetFrameworks);net10.0-maccatalyst</TargetFrameworks>
     <TargetFrameworks Condition="$([MSBuild]::IsOSPlatform('windows'))">$(TargetFrameworks);net10.0-windows10.0.19041.0</TargetFrameworks>
 
     <!-- Note for MacCatalyst:
@@ -31,16 +31,19 @@
            <MauiXaml Update="MyPage.xaml" Inflator="Runtime" /> (force runtime inflation) -->
     <MauiXamlInflator>SourceGen</MauiXamlInflator>
 
-    <!-- Display name (configurable via Branding\Branding.config.props) -->
+    <!-- Display name (configurable via Branding\<empresa>\<empresa>.props) -->
     <ApplicationTitle Condition="'$(BrandingAppName)' != ''">$(BrandingAppName)</ApplicationTitle>
     <ApplicationTitle Condition="'$(BrandingAppName)' == ''">Mikaela.Prestamos.UI</ApplicationTitle>
 
-    <!-- App Identifier -->
-    <ApplicationId>com.companyname.mikaela.prestamos.ui</ApplicationId>
+    <!-- App Identifier (configurable via Branding) -->
+    <ApplicationId Condition="'$(BrandingApplicationId)' == ''">com.companyname.mikaela.prestamos.ui</ApplicationId>
+    <ApplicationId Condition="'$(BrandingApplicationId)' != ''">$(BrandingApplicationId)</ApplicationId>
 
-    <!-- Versions -->
-    <ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
-    <ApplicationVersion>1</ApplicationVersion>
+    <!-- Versions (configurables via Branding) -->
+    <ApplicationDisplayVersion Condition="'$(BrandingApplicationDisplayVersion)' == ''">1.0</ApplicationDisplayVersion>
+    <ApplicationDisplayVersion Condition="'$(BrandingApplicationDisplayVersion)' != ''">$(BrandingApplicationDisplayVersion)</ApplicationDisplayVersion>
+    <ApplicationVersion Condition="'$(BrandingApplicationVersion)' == ''">1</ApplicationVersion>
+    <ApplicationVersion Condition="'$(BrandingApplicationVersion)' != ''">$(BrandingApplicationVersion)</ApplicationVersion>
 
     <!-- To develop, package, and publish an app to the Microsoft Store, see: https://aka.ms/MauiTemplateUnpackaged -->
     <WindowsPackageType>None</WindowsPackageType>
@@ -50,6 +53,7 @@
     <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">24.0</SupportedOSPlatformVersion>
     <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">10.0.17763.0</SupportedOSPlatformVersion>
     <TargetPlatformMinVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">10.0.17763.0</TargetPlatformMinVersion>
+    <Copyright Condition="'$(BrandingCopyright)' == ''">Alvaro Zapata Tellez</Copyright>
   </PropertyGroup>
 
   <!-- Constants para elegir appsettings embebido según configuración de build -->
@@ -59,6 +63,15 @@
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)' == 'Release'">
     <DefineConstants>$(DefineConstants);PRODUCTION</DefineConstants>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(TargetFramework)|$(Platform)'=='Debug|net10.0-android|AnyCPU'">
+    <AndroidKeyStore>False</AndroidKeyStore>
+    <AndroidCreatePackagePerAbi>False</AndroidCreatePackagePerAbi>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(TargetFramework)|$(Platform)'=='Release|net10.0-android|AnyCPU'">
+    <AndroidKeyStore>False</AndroidKeyStore>
+    <AndroidCreatePackagePerAbi>False</AndroidCreatePackagePerAbi>
+    <AndroidPackageFormat>apk</AndroidPackageFormat>
   </PropertyGroup>
 
   <ItemGroup>
@@ -92,6 +105,10 @@
     <EmbeddedResource Include="appsettings.json" />
     <EmbeddedResource Include="appsettings.Staging.json" />
     <EmbeddedResource Include="appsettings.Production.json" />
+    <!-- URL del API por empresa: Branding\<empresa>\appsettings.Branding.json -->
+    <EmbeddedResource Include="Branding\$(BrandingCompany)\appsettings.Branding.json"
+                      LogicalName="Mikaela.Prestamos.UI.appsettings.Branding.json"
+                      Condition="Exists('Branding\$(BrandingCompany)\appsettings.Branding.json')" />
   </ItemGroup>
 
   <ItemGroup>

@@ -1,0 +1,28 @@
+<Project>
+
+  <!--
+    Datos de la empresa "al-instante".
+    Este archivo lo carga Branding.config.props al fijar BrandingCompany=al-instante
+    (o por defecto). Si se anade otra empresa, crear Branding\<empresa>\<empresa>.props
+    con los mismos valores.
+  -->
+  <PropertyGroup>
+    <!-- Nombre que se muestra en el launcher -->
+    <BrandingAppName>Al Instante Prestamos</BrandingAppName>
+
+    <!-- Package / ApplicationId -->
+    <BrandingApplicationId>com.alinstante.app</BrandingApplicationId>
+
+    <!-- Versiones del APK -->
+    <BrandingApplicationDisplayVersion>1.0.0</BrandingApplicationDisplayVersion>
+    <BrandingApplicationVersion>1</BrandingApplicationVersion>
+
+    <!-- Copyright -->
+    <BrandingCopyright>Alvaro Zapata Tellez</BrandingCopyright>
+  </PropertyGroup>
+
+  <!-- La URL del API no esta aqui: vive en appsettings.Branding.json (misma carpeta) para que
+       este tambien embebida como recurso. Staging: test-merakodepresta-api.duckdns.org
+       Produccion (cuando este corriendo): merakodepresta-api.duckdns.org -->
+
+</Project>
