@@ -28,5 +28,9 @@ namespace Mikaela.Prestamos.Core.Application.DTOs
         public string? NombreCompleto { get; set; }
         public string? Telefono { get; set; }
         public string? Email { get; set; }
+
+        // Permite vincular un usuario de Auth existente a un gestor que quedó
+        // sin usuario (ej. creado por importación de cartera).
+        public string? AuthUserId { get; set; }
     }
 }

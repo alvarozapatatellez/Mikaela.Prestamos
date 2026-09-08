@@ -28,6 +28,7 @@ namespace Mikaela.Prestamos.UI.Shared.Models.DTOs
         public string? NombreCompleto { get; set; }
         public string? Telefono { get; set; }
         public string? Email { get; set; }
+        public string? AuthUserId { get; set; }
     }
 
     public class CreateGestorWithUserRequest

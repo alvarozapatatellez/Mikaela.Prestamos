@@ -112,14 +112,31 @@
                     <MudTextField @bind-Value="_email"
                                   Label="Correo Electrónico"
                                   Variant="Variant.Outlined" />
-                }
 
-                @if (Item is not null && string.IsNullOrWhiteSpace(Item?.AuthUserId))
-                {
-                    <MudDivider Class="my-2" />
-                    <MudAlert Severity="Severity.Warning" Dense="true">
-                        Este gestor no está vinculado a un usuario de Auth, por lo que no se le pueden asignar supervisores.
-                    </MudAlert>
+                    @if (string.IsNullOrWhiteSpace(Item?.AuthUserId))
+                    {
+                        <MudDivider Class="my-2" />
+                        <MudAlert Severity="Severity.Warning" Dense="true">
+                            Este gestor no está vinculado a un usuario de Auth, por lo que no se le pueden asignar supervisores.
+                        </MudAlert>
+                        <MudSelect T="UserDto"
+                                   @bind-Value="_selectedLinkUser"
+                                   Label="Vincular usuario existente"
+                                   Variant="Variant.Outlined"
+                                   Clearable="true"
+                                   ToStringFunc="@GetUserDisplayText">
+                            @foreach (var user in _authUsers)
+                            {
+                                <MudSelectItem T="UserDto" Value="@user">@GetUserDisplayText(user)</MudSelectItem>
+                            }
+                        </MudSelect>
+                        @if (_selectedLinkUser is not null)
+                        {
+                            <MudAlert Severity="Severity.Info" Dense="true">
+                                Se vinculará al gestor el usuario: <strong>@_selectedLinkUser.FullName</strong> (@_selectedLinkUser.Email)
+                            </MudAlert>
+                        }
+                    }
                 }
 
                 @if (ShouldShowSupervisors())
@@ -214,6 +231,7 @@
 
     private List<UserDto> _authUsers = new();
     private UserDto? _selectedUser;
+    private UserDto? _selectedLinkUser;
 
     private List<SupervisorInfoDto> _supervisors = new();
     private List<UserDto> _availableSupervisors = new();
@@ -234,6 +252,7 @@
         {
             _name = Item.NombreCompleto;
             _phone = Item.Telefono;
+            _selectedLinkUser = null;
 
             if (!string.IsNullOrWhiteSpace(Item.Email))
             {
@@ -417,7 +436,8 @@
             {
                 NombreCompleto = _name,
                 Telefono = _phone,
-                Email = _email
+                Email = _email,
+                AuthUserId = _selectedLinkUser?.UserId.ToString()
             }));
         }
         else if (_mode == NewUserMode)
