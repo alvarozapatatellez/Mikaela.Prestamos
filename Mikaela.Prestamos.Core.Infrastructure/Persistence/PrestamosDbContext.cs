@@ -138,7 +138,7 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence
                 entity.Property(e => e.Direccion).HasMaxLength(500);
                 entity.Property(e => e.GestorId).HasMaxLength(100);
                 entity.Property(e => e.Ubicacion).HasColumnType("geometry (point, 4326)");
-                entity.HasIndex(e => new { e.TipoDocumentoId, e.NumeroDocumento }).IsUnique();
+                entity.HasIndex(e => new { e.TenantId, e.TipoDocumentoId, e.NumeroDocumento }).IsUnique();
                 entity.HasIndex(e => e.GestorId);
 
                 entity.HasOne(e => e.TipoDocumento).WithMany().HasForeignKey(e => e.TipoDocumentoId).OnDelete(DeleteBehavior.Restrict);
@@ -502,7 +502,7 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence
             {
                 entity.HasKey(e => e.Id);
                 entity.Property(e => e.Codigo).HasMaxLength(30).IsRequired();
-                entity.HasIndex(e => e.Codigo).IsUnique();
+                entity.HasIndex(e => new { e.TenantId, e.Codigo }).IsUnique();
                 entity.Property(e => e.MontoAprobado).HasPrecision(18, 2);
                 entity.Property(e => e.TasaInteres).HasPrecision(5, 2);
                 entity.Property(e => e.SaldoPendiente).HasPrecision(18, 2);
