@@ -1,0 +1,14 @@
+<Project>
+
+  <!--
+    Configuracion de branding del APK.
+    - BrandingCompany:  id de la carpeta en Branding\ (ej. "al-instante") que contiene appicon.png, appiconfg.png y splash.png
+    - BrandingAppName:  nombre que se muestra en el launcher cuando se instala/pulsa la app
+    Para compilar otra empresa: edita estas dos lineas (o pasalas con -p:BrandingCompany=... -p:BrandingAppName=...).
+  -->
+  <PropertyGroup>
+    <BrandingCompany>al-instante</BrandingCompany>
+    <BrandingAppName>Al Instante Préstamos</BrandingAppName>
+  </PropertyGroup>
+
+</Project>
