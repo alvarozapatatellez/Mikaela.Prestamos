@@ -3,14 +3,14 @@
   <!--
     Selector de empresa para el APK.
     - BrandingCompany: id de la carpeta en Branding\ (ej. "al-instante") que contiene
-      appicon.png, appiconfg.png y splash.png, mas un archivo "<empresa>.props" dentro de esa
-      misma carpeta con el resto de datos (nombre de la app, ApplicationId/paquete, versiones,
-      copyright y URL del API).
+      appicon.png, appiconfg.png y splash.png, mas un archivo "<empresa>.props" con el resto
+      de datos (nombre de la app, ApplicationId/paquete, versiones y copyright) y un
+      appsettings.Branding.json con la URL del API.
 
     Para compilar otra empresa solo hay que indicar la empresa:
         dotnet publish -c Release -f net10.0-android -p:BrandingCompany=al-instante
       (o editar el valor por defecto de aqui abajo). Todo lo demas lo toma de
-      Branding\<empresa>\<empresa>.props.
+      Branding\<empresa>\<empresa>.props y Branding\<empresa>\appsettings.Branding.json.
   -->
   <PropertyGroup>
     <BrandingCompany Condition="'$(BrandingCompany)' == ''">al-instante</BrandingCompany>

@@ -105,6 +105,10 @@
     <EmbeddedResource Include="appsettings.json" />
     <EmbeddedResource Include="appsettings.Staging.json" />
     <EmbeddedResource Include="appsettings.Production.json" />
+    <!-- URL del API por empresa: Branding\<empresa>\appsettings.Branding.json -->
+    <EmbeddedResource Include="Branding\$(BrandingCompany)\appsettings.Branding.json"
+                      LogicalName="Mikaela.Prestamos.UI.appsettings.Branding.json"
+                      Condition="Exists('Branding\$(BrandingCompany)\appsettings.Branding.json')" />
   </ItemGroup>
 
   <ItemGroup>
@@ -114,21 +118,5 @@
   <ItemGroup>
     <Folder Include="Resources\Splash\" />
   </ItemGroup>
-
-  <!-- Genera BrandingConfig (clase estatica) en obj/ con la URL del API (BrandingApiUrl)
-       definida en Branding\Branding.config.props o via -p:BrandingApiUrl=... al compilar. -->
-  <Target Name="GenerateBrandingConfig" BeforeTargets="CoreCompile">
-    <PropertyGroup>
-      <BrandingApiUrl Condition="'$(BrandingApiUrl)' == ''">https://test-merakodepresta-api.duckdns.org</BrandingApiUrl>
-      <BrandingConfigFile>$(IntermediateOutputPath)$(Configuration).$(BrandingCompany).Branding.g.cs</BrandingConfigFile>
-    </PropertyGroup>
-    <WriteLinesToFile File="$(BrandingConfigFile)"
-                      Lines="public static class BrandingConfig { public const string ApiBaseUrl = &quot;$(BrandingApiUrl)&quot;%3B }"
-                      Overwrite="true" />
-    <ItemGroup>
-      <Compile Remove="$(BrandingConfigFile)" />
-      <Compile Include="$(BrandingConfigFile)" />
-    </ItemGroup>
-  </Target>
 
 </Project>

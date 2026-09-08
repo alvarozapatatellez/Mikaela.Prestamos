@@ -19,11 +19,10 @@
 
     <!-- Copyright -->
     <BrandingCopyright>Alvaro Zapata Tellez</BrandingCopyright>
-
-    <!-- URL del API de Prestamos al que se conecta este build.
-         STAGING:  https://test-merakodepresta-api.duckdns.org
-         PRODUCCION (cuando este corriendo): https://merakodepresta-api.duckdns.org -->
-    <BrandingApiUrl>https://test-merakodepresta-api.duckdns.org</BrandingApiUrl>
   </PropertyGroup>
+
+  <!-- La URL del API no esta aqui: vive en appsettings.Branding.json (misma carpeta) para que
+       este tambien embebida como recurso. Staging: test-merakodepresta-api.duckdns.org
+       Produccion (cuando este corriendo): merakodepresta-api.duckdns.org -->
 
 </Project>
