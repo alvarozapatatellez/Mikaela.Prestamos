@@ -113,7 +113,7 @@
                                   Label="Correo Electrónico"
                                   Variant="Variant.Outlined" />
 
-                    @if (string.IsNullOrWhiteSpace(Item?.AuthUserId))
+                    @if (EsGestorSinUsuario())
                     {
                         <MudDivider Class="my-2" />
                         <MudAlert Severity="Severity.Warning" Dense="true">
@@ -252,6 +252,7 @@
         {
             _name = Item.NombreCompleto;
             _phone = Item.Telefono;
+            _email = Item.Email;
             _selectedLinkUser = null;
 
             if (!string.IsNullOrWhiteSpace(Item.Email))
@@ -322,7 +323,16 @@
         return selectedNames.Any() ? string.Join(", ", selectedNames) : "Seleccione los roles";
     }
 
-    private bool ShouldShowSupervisors() => Item is not null && !string.IsNullOrWhiteSpace(Item?.AuthUserId);
+    private bool EsGestorConUsuarioReal() =>
+        Item is not null && !string.IsNullOrWhiteSpace(Item.AuthUserId)
+        && !Item.AuthUserId.StartsWith("gestor-", StringComparison.OrdinalIgnoreCase);
+
+    private bool EsGestorSinUsuario() =>
+        Item is not null
+        && (string.IsNullOrWhiteSpace(Item.AuthUserId)
+            || Item.AuthUserId.StartsWith("gestor-", StringComparison.OrdinalIgnoreCase));
+
+    private bool ShouldShowSupervisors() => EsGestorConUsuarioReal();
 
     private string GetAuthUserId() => Item?.AuthUserId ?? string.Empty;
 
