@@ -287,13 +287,15 @@
                             <MudSelect T="int" @bind-Value="_mesNum" Label="Mes" Variant="Variant.Outlined" Style="min-width:150px">
                                 @for (var i = 1; i <= 12; i++)
                                 {
-                                    <MudSelectItem T="int" Value="i">@i</MudSelectItem>
+                                    var mes = i;
+                                    <MudSelectItem T="int" Value="mes">@mes</MudSelectItem>
                                 }
                             </MudSelect>
                             <MudSelect T="int" @bind-Value="_anioNum" Label="Año" Variant="Variant.Outlined" Style="min-width:120px">
                                 @for (var y = DateTime.Today.Year; y >= DateTime.Today.Year - 5; y--)
                                 {
-                                    <MudSelectItem T="int" Value="y">@y</MudSelectItem>
+                                    var anio = y;
+                                    <MudSelectItem T="int" Value="anio">@anio</MudSelectItem>
                                 }
                             </MudSelect>
                             <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="CargarResumenMensualAsync"
@@ -347,9 +349,11 @@
                                 }
                             </MudSelect>
                             <MudDatePicker @bind-Date="_desdeCierre" Label="Desde"
-                                           Variant="Variant.Outlined" Style="max-width:170px" />
+                                           Dense="true" Margin="Margin.Dense" Variant="Variant.Outlined"
+                                           Style="width:180px;flex:0 0 auto" />
                             <MudDatePicker @bind-Date="_hastaCierre" Label="Hasta"
-                                           Variant="Variant.Outlined" Style="max-width:170px" />
+                                           Dense="true" Margin="Margin.Dense" Variant="Variant.Outlined"
+                                           Style="width:180px;flex:0 0 auto" />
                             <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="CargarCierresDiariosAsync"
                                        Loading="_loadingCierres" StartIcon="@Icons.Material.Filled.Search">Consultar</MudButton>
                         </div>
