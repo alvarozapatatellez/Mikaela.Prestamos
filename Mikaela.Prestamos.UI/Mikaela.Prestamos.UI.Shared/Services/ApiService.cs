@@ -31,13 +31,15 @@ namespace Mikaela.Prestamos.UI.Shared.Services
 
             if ((int)response.StatusCode >= 500)
             {
-                var error = ExtractError(content) ?? $"Error HTTP {(int)response.StatusCode}";
+                var error = ExtractError(content) ?? MensajeSegunEstado(response.StatusCode);
                 throw new InvalidOperationException(error);
             }
 
             if (!response.IsSuccessStatusCode)
             {
                 await Notificar401Async(response.StatusCode);
+                if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
+                    throw new InvalidOperationException(MensajeSegunEstado(response.StatusCode));
                 return default;
             }
 
@@ -53,7 +55,7 @@ namespace Mikaela.Prestamos.UI.Shared.Services
             if (!response.IsSuccessStatusCode)
             {
                 var errorContent = await response.Content.ReadAsStringAsync();
-                var error = ExtractError(errorContent) ?? $"Error HTTP {(int)response.StatusCode}";
+                var error = ExtractError(errorContent) ?? MensajeSegunEstado(response.StatusCode);
                 await Notificar401Async(response.StatusCode);
                 throw new InvalidOperationException(error);
             }
@@ -117,7 +119,7 @@ namespace Mikaela.Prestamos.UI.Shared.Services
 
             if (!response.IsSuccessStatusCode)
             {
-                var error = ExtractError(content) ?? $"Error HTTP {(int)response.StatusCode}";
+                var error = ExtractError(content) ?? MensajeSegunEstado(response.StatusCode);
                 var data = TryExtractData<T>(content);
                 await Notificar401Async(response.StatusCode);
                 throw new ApiStatusException<T>(response.StatusCode, error, data);
@@ -152,6 +154,13 @@ namespace Mikaela.Prestamos.UI.Shared.Services
             }
             return default;
         }
+
+        private static string MensajeSegunEstado(HttpStatusCode status) => status switch
+        {
+            HttpStatusCode.Unauthorized => "Tu sesión ha expirado. Inicia sesión nuevamente.",
+            HttpStatusCode.Forbidden => "No tienes permiso para realizar esta acción.",
+            _ => $"Error HTTP {(int)status}"
+        };
 
         private static string? ExtractError(string content)
         {

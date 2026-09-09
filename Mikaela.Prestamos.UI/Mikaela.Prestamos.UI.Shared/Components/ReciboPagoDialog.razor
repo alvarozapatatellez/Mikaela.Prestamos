@@ -43,9 +43,24 @@
         @if (FormFactor.GetFormFactor() == "Maui")
         {
             <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Print"
-                       Disabled="@(_recibo is null)" OnClick="ImprimirRecibo">
+                       Disabled="@(_recibo is null || _imprimiendo || _verificandoPermiso)" OnClick="ImprimirRecibo">
                 Imprimir
             </MudButton>
+        }
+        @if (FormFactor.GetFormFactor() == "Maui")
+        {
+            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1" Class="mr-auto">
+                <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                    @(_impresoraNombreGuardada is not null
+                        ? $"Impresora: {_impresoraNombreGuardada}"
+                        : "Sin impresora seleccionada")
+                </MudText>
+                <MudButton Variant="Variant.Text" Color="Color.Default" Size="Size.Small"
+                           Disabled="@(_imprimiendo || _verificandoPermiso)"
+                           OnClick="CambiarImpresora">
+                    Cambiar
+                </MudButton>
+            </MudStack>
         }
         @if (FormFactor.GetFormFactor() == "Maui")
         {
@@ -98,6 +113,9 @@
     private bool _isLoading = true;
     private bool _imprimiendo;
     private bool _compartiendo;
+    private string? _impresoraMacGuardada;
+    private string? _impresoraNombreGuardada;
+    private bool _verificandoPermiso;
 
     protected override async Task OnInitializedAsync()
     {
@@ -116,10 +134,21 @@
         {
             _errorMessage = $"Error al generar el recibo: {ex.Message}";
         }
-        finally
+
+        if (FormFactor.GetFormFactor() == "Maui")
         {
-            _isLoading = false;
+            try
+            {
+                _impresoraMacGuardada = await Impresion.ObtenerUltimaImpresoraMacAsync();
+                if (!string.IsNullOrWhiteSpace(_impresoraMacGuardada))
+                    _impresoraNombreGuardada = await ObtenerNombreImpresoraAsync(_impresoraMacGuardada);
+            }
+            catch
+            {
+            }
         }
+
+        _isLoading = false;
     }
 
     private async Task ShareRecibo()
@@ -138,6 +167,9 @@
         _compartiendo = true;
         try
         {
+            if (!await VerificarPermisoCompartirAsync())
+                return;
+
             var ok = comoPdf
                 ? await CompartirArchivo.CompartirPdfAsync(ConstruirRecibo())
                 : await CompartirArchivo.CompartirImagenAsync(ConstruirRecibo());
@@ -164,6 +196,9 @@
         _compartiendo = true;
         try
         {
+            if (!await VerificarPermisoCompartirAsync())
+                return;
+
             var ok = await CompartirArchivo.CompartirTextoAsync(ConstruirRecibo());
             if (!ok)
                 Snackbar.Add("No se pudo compartir el texto. Esta opción solo está disponible en la app Android.", Severity.Error);
@@ -174,17 +209,92 @@
         }
     }
 
+    private async Task<bool> VerificarPermisoCompartirAsync()
+    {
+        try
+        {
+            var ok = await CompartirArchivo.VerificarOSolicitarPermisoAsync();
+            if (!ok)
+                Snackbar.Add("Para compartir el recibo otorga el permiso solicitado. Si lo rechazaste, actívalo en Ajustes de la app.", Severity.Error);
+            return ok;
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"No se pudo verificar el permiso: {ex.Message}", Severity.Error);
+            return false;
+        }
+    }
+
     private async Task ImprimirRecibo()
     {
-        if (_recibo is null || _imprimiendo) return;
+        if (_recibo is null || _imprimiendo || _verificandoPermiso) return;
 
-        var dispositivos = await Impresion.ObtenerDispositivosAsync();
-        if (dispositivos.Count == 0)
+        _verificandoPermiso = true;
+        try
         {
-            Snackbar.Add("No hay impresoras Bluetooth emparejadas.", Severity.Warning);
+            var permiso = await Impresion.VerificarOSolicitarPermisoAsync();
+            if (!permiso)
+            {
+                Snackbar.Add("Debes otorgar el permiso de Bluetooth para imprimir. Actívalo en Ajustes del teléfono.", Severity.Error);
+                return;
+            }
+
+            var dispositivos = await ObtenerDispositivosSeguroAsync();
+            if (dispositivos.Count == 0)
+            {
+                Snackbar.Add("No hay impresoras Bluetooth emparejadas. Empareja la impresora en Ajustes → Bluetooth.", Severity.Warning);
+                return;
+            }
+
+            var guardada = dispositivos.FirstOrDefault(d => d.Mac == _impresoraMacGuardada);
+            if (guardada is not null)
+            {
+                _impresoraNombreGuardada = guardada.Nombre;
+                await EjecutarImpresionAsync(guardada.Mac);
+                return;
+            }
+
+            _impresoraMacGuardada = null;
+            _impresoraNombreGuardada = null;
+
+            var seleccionada = await SeleccionarImpresoraAsync(dispositivos);
+            if (seleccionada is not null)
+            {
+                await GuardarImpresoraAsync(seleccionada.Mac);
+                await EjecutarImpresionAsync(seleccionada.Mac);
+            }
+        }
+        finally
+        {
+            _verificandoPermiso = false;
+        }
+    }
+
+    private async Task CambiarImpresora()
+    {
+        if (_imprimiendo || _verificandoPermiso) return;
+
+        var permiso = await Impresion.VerificarOSolicitarPermisoAsync();
+        if (!permiso)
+        {
+            Snackbar.Add("Debes otorgar el permiso de Bluetooth para imprimir. Actívalo en Ajustes del teléfono.", Severity.Error);
             return;
         }
 
+        var dispositivos = await ObtenerDispositivosSeguroAsync();
+        if (dispositivos.Count == 0)
+        {
+            Snackbar.Add("No hay impresoras Bluetooth emparejadas. Empareja la impresora en Ajustes → Bluetooth.", Severity.Warning);
+            return;
+        }
+
+        var seleccionada = await SeleccionarImpresoraAsync(dispositivos);
+        if (seleccionada is not null)
+            await GuardarImpresoraAsync(seleccionada.Mac);
+    }
+
+    private async Task<ImpresoraOpcion?> SeleccionarImpresoraAsync(List<DispositivoBluetoothDto> dispositivos)
+    {
         var opciones = dispositivos
             .Select(d => new ImpresoraOpcion(d.Nombre, d.Mac))
             .ToList();
@@ -195,18 +305,56 @@
             new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true });
         var result = await dialog.Result;
 
-        if (result is { Canceled: false } && result.Data is ImpresoraOpcion { Mac: { } mac } && !string.IsNullOrWhiteSpace(mac))
+        return result is { Canceled: false } && result.Data is ImpresoraOpcion opcion && !string.IsNullOrWhiteSpace(opcion.Mac)
+            ? opcion
+            : null;
+    }
+
+    private async Task GuardarImpresoraAsync(string mac)
+    {
+        _impresoraMacGuardada = mac;
+        _impresoraNombreGuardada = await ObtenerNombreImpresoraAsync(mac);
+        await Impresion.GuardarUltimaImpresoraAsync(mac);
+        Snackbar.Add($"Impresora configurada: {_impresoraNombreGuardada ?? "seleccionada"}", Severity.Success);
+    }
+
+    private async Task EjecutarImpresionAsync(string mac)
+    {
+        _imprimiendo = true;
+        try
         {
-            _imprimiendo = true;
-            try
-            {
-                var resultado = await Impresion.ImprimirReciboAsync(ConstruirRecibo(), mac);
-                Snackbar.Add(resultado.Mensaje, resultado.Exitoso ? Severity.Success : Severity.Error);
-            }
-            finally
-            {
-                _imprimiendo = false;
-            }
+            var resultado = await Impresion.ImprimirReciboAsync(ConstruirRecibo(), mac);
+            Snackbar.Add(resultado.Mensaje, resultado.Exitoso ? Severity.Success : Severity.Error);
+        }
+        finally
+        {
+            _imprimiendo = false;
+        }
+    }
+
+    private async Task<List<DispositivoBluetoothDto>> ObtenerDispositivosSeguroAsync()
+    {
+        try
+        {
+            return await Impresion.ObtenerDispositivosAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"No se pudo leer el Bluetooth: {ex.Message}", Severity.Error);
+            return new List<DispositivoBluetoothDto>();
+        }
+    }
+
+    private async Task<string?> ObtenerNombreImpresoraAsync(string mac)
+    {
+        try
+        {
+            var dispositivos = await Impresion.ObtenerDispositivosAsync();
+            return dispositivos.FirstOrDefault(d => d.Mac == mac)?.Nombre;
+        }
+        catch
+        {
+            return null;
         }
     }
 

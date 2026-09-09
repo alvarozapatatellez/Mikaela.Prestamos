@@ -1,6 +1,7 @@
 @using Mikaela.Prestamos.UI.Shared.Models.DTOs
 @inject ICatalogoService CatalogoService
 @inject ISnackbar Snackbar
+@inject IFormFactor FormFactor
 
 <MudDialog>
     <TitleContent>
@@ -50,11 +51,12 @@
                         }
                     </MudSelect>
 
-                    <MudDatePicker @bind-Value="_model.FechaPago"
+<MudDatePicker @bind-Value="_model.FechaPago"
                                    Label="Fecha del Pago"
                                    Variant="Variant.Outlined"
                                    Required="true"
-                                   RequiredError="La fecha es requerida" />
+                                   RequiredError="La fecha es requerida"
+                                   ReadOnly="@EsMaui" />
 
                     <MudSelect @bind-Value="_model.MonedaId"
                                Label="Moneda"
@@ -117,6 +119,8 @@
     {
         FechaPago = DateTime.Today,
     };
+
+    private bool EsMaui => FormFactor.GetFormFactor() == "Maui";
 
     private bool _esEfectivo
     {

@@ -120,6 +120,12 @@ h1:focus {
     overflow-y: auto;
 }
 
+/* Fullscreen dialogs (MAUI y modales a pantalla completa): el contenido llena
+   todo el alto restante y las acciones quedan compactas al final, sin huecos. */
+.mud-dialog-fullscreen .mud-dialog-content {
+    max-height: none;
+}
+
 /* Mapa de recorrido del gestor (tipo Waze) */
 .gestor-mapa {
     height: 320px;

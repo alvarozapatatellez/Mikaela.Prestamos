@@ -10,5 +10,7 @@ namespace Mikaela.Prestamos.UI.Shared.Services
         public Task<bool> CompartirPdfAsync(ReciboImpresionDto recibo) => Task.FromResult(false);
 
         public Task<bool> CompartirTextoAsync(ReciboImpresionDto recibo) => Task.FromResult(false);
+
+        public Task<bool> VerificarOSolicitarPermisoAsync() => Task.FromResult(true);
     }
 }
