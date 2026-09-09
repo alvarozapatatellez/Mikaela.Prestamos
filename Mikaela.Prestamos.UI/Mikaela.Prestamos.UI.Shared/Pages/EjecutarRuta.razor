@@ -1003,23 +1003,28 @@ else
         {
             var tareas = visitas.Select(async visita =>
             {
-                await _estadosThrottle.WaitAsync();
-                try
+                var prestamo = visita.Prestamo;
+                if (prestamo is null)
                 {
-                    var prestamo = await RutaService.GetPrestamoDeVisitaAsync(visita.Id);
-                    if (prestamo is not null)
+                    await _estadosThrottle.WaitAsync();
+                    try
                     {
-                        _prestamoPorVisita[visita.Id] = prestamo;
-                        _estadoPorVisita[visita.Id] = CarteraEstadoService.Calcular(prestamo);
+                        prestamo = await RutaService.GetPrestamoDeVisitaAsync(visita.Id);
+                    }
+                    catch
+                    {
+                        // Sin datos (equiv. offline sin corte) -> se omite el estado de esta visita.
+                    }
+                    finally
+                    {
+                        _estadosThrottle.Release();
                     }
                 }
-                catch
+
+                if (prestamo is not null)
                 {
-                    // Sin datos (equiv. offline sin corte) -> se omite el estado de esta visita.
-                }
-                finally
-                {
-                    _estadosThrottle.Release();
+                    _prestamoPorVisita[visita.Id] = prestamo;
+                    _estadoPorVisita[visita.Id] = CarteraEstadoService.Calcular(prestamo);
                 }
             });
             await Task.WhenAll(tareas);
@@ -1257,7 +1262,7 @@ else
             new DialogParameters
             {
                 ["AgendaId"] = visita.Id,
-                ["Prestamo"] = _prestamoPorVisita.GetValueOrDefault(visita.Id)
+                ["Prestamo"] = _prestamoPorVisita.GetValueOrDefault(visita.Id) ?? visita.Prestamo
             },
             options);
         await dialog.Result;

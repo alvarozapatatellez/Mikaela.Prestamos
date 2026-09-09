@@ -10,9 +10,9 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Repository
         {
         }
 
-        public async Task<RutaVisita?> GetWithVisitasAsync(Guid id, CancellationToken cancellationToken = default)
+        public async Task<RutaVisita?> GetWithVisitasAsync(Guid id, bool conResumenPrestamo = false, CancellationToken cancellationToken = default)
         {
-            return await _dbSet
+            IQueryable<RutaVisita> query = _dbSet
                 .Include(r => r.EstadoRuta)
                 .Include(r => r.Visitas)
                     .ThenInclude(v => v.TipoVisita)
@@ -38,8 +38,48 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Repository
                                 .ThenInclude(gc => gc!.Estado)
                 .Include(r => r.Visitas)
                     .ThenInclude(v => v.Registros)
-                        .ThenInclude(r => r.TipoGestion)
-                .FirstOrDefaultAsync(r => r.Id == id, cancellationToken);
+                        .ThenInclude(r => r.TipoGestion);
+
+            if (conResumenPrestamo)
+            {
+                query = query
+                    .Include(r => r.Visitas)
+                        .ThenInclude(v => v.GestionCobranza)
+                            .ThenInclude(g => g!.Prestamo)
+                                .ThenInclude(p => p!.TipoPrestamo)
+                    .Include(r => r.Visitas)
+                        .ThenInclude(v => v.GestionCobranza)
+                            .ThenInclude(g => g!.Prestamo)
+                                .ThenInclude(p => p!.Estado)
+                    .Include(r => r.Visitas)
+                        .ThenInclude(v => v.GestionCobranza)
+                            .ThenInclude(g => g!.Prestamo)
+                                .ThenInclude(p => p!.Moneda)
+                    .Include(r => r.Visitas)
+                        .ThenInclude(v => v.GestionCobranza)
+                            .ThenInclude(g => g!.Prestamo)
+                                .ThenInclude(p => p!.PlanPagos.Where(pp => pp.EstadoCuota.Nombre != "Pagada"))
+                                    .ThenInclude(pp => pp.EstadoCuota)
+                    .Include(r => r.Visitas)
+                        .ThenInclude(v => v.GestionCliente)
+                            .ThenInclude(g => g!.Prestamo)
+                                .ThenInclude(p => p!.TipoPrestamo)
+                    .Include(r => r.Visitas)
+                        .ThenInclude(v => v.GestionCliente)
+                            .ThenInclude(g => g!.Prestamo)
+                                .ThenInclude(p => p!.Estado)
+                    .Include(r => r.Visitas)
+                        .ThenInclude(v => v.GestionCliente)
+                            .ThenInclude(g => g!.Prestamo)
+                                .ThenInclude(p => p!.Moneda)
+                    .Include(r => r.Visitas)
+                        .ThenInclude(v => v.GestionCliente)
+                            .ThenInclude(g => g!.Prestamo)
+                                .ThenInclude(p => p!.PlanPagos.Where(pp => pp.EstadoCuota.Nombre != "Pagada"))
+                                    .ThenInclude(pp => pp.EstadoCuota);
+            }
+
+            return await query.FirstOrDefaultAsync(r => r.Id == id, cancellationToken);
         }
 
         public async Task<RutaVisita?> GetByAgendaIdAsync(Guid agendaId, CancellationToken cancellationToken = default)

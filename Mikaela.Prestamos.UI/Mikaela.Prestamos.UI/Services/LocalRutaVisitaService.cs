@@ -105,6 +105,11 @@ namespace Mikaela.Prestamos.UI.Services
             }
 
             await GuardarRutaAsync(ruta, ct);
+
+            foreach (var v in dto.Visitas.Where(v => v.Prestamo is not null))
+            {
+                await GuardarPrestamoAsync(PrestamoLocalMapper.FromDto(v.Prestamo!), ct);
+            }
         }
 
         public async Task GuardarRutaAsync(RutaLocal ruta, CancellationToken ct = default)

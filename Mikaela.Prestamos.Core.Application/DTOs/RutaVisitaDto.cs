@@ -72,6 +72,7 @@ namespace Mikaela.Prestamos.Core.Application.DTOs
         public string? DireccionCliente { get; set; }
         public string? TelefonoCliente { get; set; }
         public List<RegistroGestionDto>? Registros { get; set; }
+        public PrestamoDetalleDto? Prestamo { get; set; }
     }
 
     public class IniciarVisitaRequest

@@ -56,6 +56,7 @@ namespace Mikaela.Prestamos.Core.Application.DTOs
         public string? GestorId { get; set; }
         public ContratoDto? Contrato { get; set; }
         public List<PlanPagoDto> PlanPagos { get; set; } = [];
+        public bool PlanPagosResumido { get; set; }
         public List<PagoDto> UltimosPagos { get; set; } = [];
         public DateTime CreatedAt { get; set; }
     }
