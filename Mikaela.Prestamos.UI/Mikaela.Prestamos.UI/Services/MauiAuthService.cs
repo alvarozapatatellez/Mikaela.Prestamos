@@ -16,6 +16,7 @@ namespace Mikaela.Prestamos.UI.Services
         private const string EmailKey = "prestamos_email";
         private const string TokenKey = "access_token";
         private const string RefreshTokenKey = "refresh_token";
+        private const string TenantNameKey = "tenant_name";
 
         public MauiAuthService(HttpClient httpClient)
         {
@@ -50,6 +51,8 @@ namespace Mikaela.Prestamos.UI.Services
                 await SecureStorage.SetAsync(TokenKey, data.AccessToken);
                 await SecureStorage.SetAsync(RefreshTokenKey, data.RefreshToken);
                 await SaveRememberMeAsync(rememberMe, email);
+                if (!string.IsNullOrWhiteSpace(data.User?.TenantName))
+                    await SecureStorage.SetAsync(TenantNameKey, data.User.TenantName);
 
                 var jwtPermissions = ExtractJwtClaims(data.AccessToken, "permission");
                 var jwtRoles = ExtractJwtClaims(data.AccessToken, ClaimTypes.Role);
@@ -94,18 +97,36 @@ namespace Mikaela.Prestamos.UI.Services
             try
             {
                 var response = await _httpClient.GetAsync("api/auth/me");
-                if (!response.IsSuccessStatusCode) return null;
-
-                var content = await response.Content.ReadFromJsonAsync<JsonElement>(_jsonOptions);
-                if (content.TryGetProperty("data", out var data))
-                    return JsonSerializer.Deserialize<UserInfo>(data.GetRawText(), _jsonOptions);
-
-                return null;
+                if (response.IsSuccessStatusCode)
+                {
+                    var content = await response.Content.ReadFromJsonAsync<JsonElement>(_jsonOptions);
+                    if (content.TryGetProperty("data", out var data))
+                    {
+                        var user = JsonSerializer.Deserialize<UserInfo>(data.GetRawText(), _jsonOptions);
+                        if (user is not null)
+                        {
+                            // El claim tenantName no se propaga en /me del BFF; lo completamos desde el login.
+                            if (string.IsNullOrWhiteSpace(user.TenantName))
+                                user.TenantName = await SecureStorage.GetAsync(TenantNameKey);
+                            return user;
+                        }
+                    }
+                }
             }
             catch
             {
-                return null;
             }
+
+            // Si /me falla (p. ej. sin red) devolvemos el usuario mínimo desde el almacenamiento local.
+            var token = await SecureStorage.GetAsync(TokenKey);
+            if (string.IsNullOrWhiteSpace(token))
+                return null;
+
+            return new UserInfo
+            {
+                Email = Preferences.Get(EmailKey, null),
+                TenantName = await SecureStorage.GetAsync(TenantNameKey),
+            };
         }
 
         public async Task<bool> IsAuthenticatedAsync()
