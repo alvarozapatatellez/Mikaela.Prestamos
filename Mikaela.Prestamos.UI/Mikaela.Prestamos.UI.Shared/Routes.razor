@@ -1,9 +1,19 @@
 ﻿@using Mikaela.Prestamos.UI.Shared.Pages
+@inject IFormFactor FormFactor
 
 <CascadingAuthenticationState>
     <Router AppAssembly="typeof(Layout.MainLayout).Assembly" NotFoundPage="typeof(Pages.NotFound)">
         <Found Context="routeData">
-            <AuthorizeRouteView RouteData="routeData" DefaultLayout="typeof(Layout.MainLayout)">
+            <AuthorizeRouteView RouteData="routeData" DefaultLayout="_defaultLayout">
+                <Authorizing>
+                    @if (_isMaui)
+                    {
+                        <div id="auth-splash">
+                            <div class="esfera"></div>
+                            <div class="etiqueta">Verificando sesión...</div>
+                        </div>
+                    }
+                </Authorizing>
                 <NotAuthorized>
                     @if (context.User.Identity?.IsAuthenticated != true)
                     {
@@ -23,3 +33,48 @@
         </Found>
     </Router>
 </CascadingAuthenticationState>
+
+@if (_isMaui)
+{
+    <style>
+        #auth-splash {
+            position: fixed;
+            inset: 0;
+            z-index: 99999;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 18px;
+            background: #1a237e;
+        }
+        #auth-splash .esfera {
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            border: 4px solid rgba(255, 255, 255, 0.25);
+            border-top-color: #ffffff;
+            animation: auth-esfera-rotate 0.9s linear infinite;
+        }
+        #auth-splash .etiqueta {
+            color: rgba(255, 255, 255, 0.9);
+            font-family: Roboto, "Segoe UI", sans-serif;
+            font-size: 14px;
+            letter-spacing: 0.3px;
+        }
+        @@keyframes auth-esfera-rotate {
+            to { transform: rotate(360deg); }
+        }
+    </style>
+}
+
+@code {
+    private bool _isMaui;
+
+    private Type _defaultLayout => _isMaui ? typeof(Layout.GestorLayout) : typeof(Layout.MainLayout);
+
+    protected override void OnInitialized()
+    {
+        _isMaui = FormFactor.GetFormFactor() == "Maui";
+    }
+}

@@ -126,7 +126,17 @@ namespace Mikaela.Prestamos.UI.Shared.Services
             var wrapper = JsonSerializer.Deserialize<ApiResponse<T>>(content, _json);
             if (wrapper is not null && !wrapper.Success && !string.IsNullOrEmpty(wrapper.Error))
                 throw new ApiStatusException<T>(response.StatusCode, wrapper.Error, wrapper.Data);
-            return wrapper is not null ? wrapper.Data : default;
+            return wrapper is not null ? NormalizarRespuesta(wrapper) : default;
+        }
+
+        private static T? NormalizarRespuesta<T>(ApiResponse<T> wrapper)
+        {
+            // Los endpoints de acciones (iniciar/completar/eliminar, etc.) responden Ok(ApiResponse.Ok("..."))
+            // sin campo data. Para Task<bool> eso se deserializa como false y el cliente reporta fallo aunque
+            // la operación sí se realizó en el servidor. Si success=true y no vino data, asumimos true.
+            if (typeof(T) == typeof(bool) && wrapper.Success && EqualityComparer<T>.Default.Equals(wrapper.Data, default!))
+                return (T)(object)true;
+            return wrapper.Data;
         }
 
         private static T? TryExtractData<T>(string content)

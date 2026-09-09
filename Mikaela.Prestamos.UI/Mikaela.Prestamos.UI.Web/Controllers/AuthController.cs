@@ -66,6 +66,9 @@ namespace Mikaela.Prestamos.UI.Web.Controllers
                     new("tenantId", user.TenantId.ToString()),
                 };
 
+                if (!string.IsNullOrEmpty(user.TenantName))
+                    claims.Add(new Claim("tenantName", user.TenantName));
+
                 if (!string.IsNullOrEmpty(user.FullName))
                     claims.Add(new Claim(ClaimTypes.Name, user.FullName));
 

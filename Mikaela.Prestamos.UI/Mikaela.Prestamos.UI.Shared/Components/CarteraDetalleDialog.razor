@@ -1,8 +1,9 @@
+@using System.Net
+@using System.Threading.Tasks
 @using Mikaela.Prestamos.UI.Shared.Services
 @inject IRutaVisitaService RutaService
-@inject ISnackbar Snackbar
 
-<MudDialog>
+<MudDialog Style="max-height: 100vh; height: auto;">
     <TitleContent>
         <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Spacing="2">
             <MudText Typo="Typo.h5">Detalle del Préstamo</MudText>
@@ -15,6 +16,7 @@
         </MudStack>
     </TitleContent>
     <DialogContent>
+        <div Style="max-height: 80vh; overflow-y: auto; padding: 16px;">
         @if (_cargando)
         {
             <div class="d-flex justify-center pa-6">
@@ -26,6 +28,15 @@
             <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined">
                 No se encontró información del préstamo.
             </MudAlert>
+        }
+        else if (!string.IsNullOrEmpty(_error))
+        {
+            <MudStack Spacing="2" Class="text-center">
+                <MudAlert Severity="Severity.Error" Variant="Variant.Outlined">
+                    @_error
+                </MudAlert>
+                <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="CargarAsync">Reintentar</MudButton>
+            </MudStack>
         }
         else
         {
@@ -137,6 +148,7 @@
                 }
             </MudStack>
         }
+        </div>
     </DialogContent>
     <DialogActions>
         <MudButton Variant="Variant.Text" Color="Color.Default" OnClick="Cerrar">Cerrar</MudButton>
@@ -153,9 +165,14 @@
     private bool _cargando = true;
     private PrestamoDetalleDto? _prestamo;
     private CarteraEstadoDto? _estado;
+    private string? _error;
 
-    protected override async Task OnInitializedAsync()
+    protected override Task OnInitializedAsync() => CargarAsync();
+
+    private async Task CargarAsync()
     {
+        _cargando = true;
+        _error = null;
         try
         {
             _prestamo = Prestamo ?? await RutaService.GetPrestamoDeVisitaAsync(AgendaId);
@@ -164,7 +181,18 @@
         }
         catch (Exception ex)
         {
-            Snackbar.Add($"Error al cargar el detalle: {ex.Message}", Severity.Error);
+            _prestamo = null;
+            _error = ex switch
+            {
+                ApiStatusException { StatusCode: HttpStatusCode.NotFound } =>
+                    "No se encontró la información del préstamo. Cierra y vuelve a abrir el detalle.",
+                TaskCanceledException =>
+                    "El servidor tardó demasiado en responder. Revisa tu conexión e inténtalo de nuevo.",
+                _ =>
+                    string.IsNullOrWhiteSpace(ex.Message)
+                        ? "No se pudo cargar el detalle. Revisa tu conexión e inténtalo de nuevo."
+                        : ex.Message,
+            };
         }
         finally
         {

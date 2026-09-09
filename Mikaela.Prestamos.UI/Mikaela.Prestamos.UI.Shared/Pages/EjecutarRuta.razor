@@ -12,6 +12,8 @@
 @inject IGpsService Gps
 @inject IConexionService Conexion
 @inject IFormFactor FormFactor
+@using System.Net
+    @using System.Threading
 
 <PageTitle>Ejecutar Ruta</PageTitle>
 
@@ -48,6 +50,17 @@ else
                 <MudText Typo="Typo.caption"><strong>@_visitasRealizadas</strong>/@_visitasOrdenadas.Count visitas</MudText>
             </MudStack>
         </MudPaper>
+
+        @if (_ruta.EstadoRutaNombre == "Programada")
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" FullWidth="true" Size="Size.Large"
+                       StartIcon="@Icons.Material.Filled.PlayArrow"
+                       Disabled="@_accionEnProceso"
+                       OnClick="IniciarRuta"
+                       Class="mb-4">
+                Iniciar ruta
+            </MudButton>
+        }
 
         @if (_gpsVerificado && _gpsEstado is { Problema: true })
         {
@@ -225,25 +238,25 @@ else
             </MudPaper>
         }
 
-        @if (_ruta.EstadoRutaNombre == "Programada")
+        @if (_ruta.EstadoRutaNombre is "Programada" or "EnCurso" or "Completada")
         {
-            <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Class="mb-4">
-                La ruta está programada. Presiona <strong>Iniciar ruta</strong> para comenzar la jornada y habilitar las visitas.
-            </MudAlert>
-        }
-        else if (_ruta.EstadoRutaNombre == "EnCurso")
-        {
-            <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Class="mb-4" Dense="true">
-                <MudText Typo="Typo.body2">
-                    Elige un cliente de la lista o toca <strong>Ver mapa</strong> para navegar. Cuando llegues, el botón inferior inicia la visita.
+            <div class="d-inline-flex align-center mb-2">
+                <MudIconButton Icon="@Icons.Material.Filled.Info" Size="Size.Small" Color="@(_mostrarAyudaRuta ? Color.Primary : Color.Default)"
+                               Title="Ayuda" OnClick="AlternarAyudaRuta" aria-label="Ayuda" />
+                <MudText Typo="Typo.caption" Color="@(_mostrarAyudaRuta ? Color.Primary : Color.Default)"
+                         Style="cursor: pointer;"
+                         @onclick="AlternarAyudaRuta">
+                    @(_mostrarAyudaRuta ? "Ocultar ayuda" : "Ayuda")
                 </MudText>
-            </MudAlert>
-        }
-        else if (_ruta.EstadoRutaNombre == "Completada")
-        {
-            <MudAlert Severity="Severity.Success" Variant="Variant.Outlined" Class="mb-4">
-                Ruta completada. Todas las visitas fueron gestionadas.
-            </MudAlert>
+            </div>
+            @if (_mostrarAyudaRuta)
+            {
+                <MudPaper Elevation="0" Class="pa-2 mb-3" Style="border-radius:8px; border:1px solid var(--mud-palette-lines-default); background: var(--mud-palette-background-grey);">
+                    <MudText Typo="Typo.caption" Class="text-medium-emphasis">
+                        @TextoAyudaRuta
+                    </MudText>
+                </MudPaper>
+            }
         }
 
         @if (_mostrarLista || _ruta.EstadoRutaNombre != "EnCurso")
@@ -256,7 +269,8 @@ else
                               Immediate="true"
                               DebounceInterval="200"
                               Size="Size.Small"
-                              Margin="Margin.Dense" />
+                              Margin="Margin.Dense"
+                              OnValueChanged="ResetearVisibles" />
                 <MudStack Row="true" Wrap="Wrap.Wrap" Spacing="1" Class="mt-1">
                     <MudChip T="string" Size="Size.Small"
                              Variant="@(FiltroEstado == null ? Variant.Filled : Variant.Outlined)"
@@ -276,7 +290,7 @@ else
                 </MudStack>
             </MudPaper>
 
-        @foreach (var visita in _visitasFiltradas)
+        @foreach (var visita in _visitasVisibles)
         {
             <MudPaper id="@($"visita-{visita.Id}")" Elevation="2" Class="pa-3 mb-3 visita-card" Style="@($"border-left: 4px solid {BorderEstadoColor(visita)};")">
                 <MudStack Spacing="1">
@@ -491,6 +505,16 @@ else
                     </MudList>
                 }
             </MudPaper>
+        }
+
+        @if (_visitasOcultas > 0)
+        {
+            <MudButton Variant="Variant.Outlined" Color="Color.Primary" FullWidth="true"
+                       StartIcon="@Icons.Material.Filled.ExpandMore"
+                       OnClick="MostrarMasVisitas"
+                       Class="mb-2">
+                Mostrar más (@_visitasOcultas visitas)
+            </MudButton>
         }
         }
     </div>
@@ -776,9 +800,14 @@ else
 
     private string FiltroBusqueda { get; set; } = string.Empty;
     private CarteraEstadoCliente? FiltroEstado { get; set; }
+    private const int LoteVisitas = 15;
+    private int _visibles = LoteVisitas;
     private readonly Dictionary<Guid, CarteraEstadoDto> _estadoPorVisita = new();
     private readonly Dictionary<Guid, PrestamoDetalleDto> _prestamoPorVisita = new();
+    private static readonly SemaphoreSlim _estadosThrottle = new(4);
     private bool _cargandoEstados;
+    private bool _cargandoMapa;
+    private bool _mostrarAyudaRuta;
 
     private static readonly CarteraEstadoCliente[] EstadosConFiltro =
         [CarteraEstadoCliente.AlDia, CarteraEstadoCliente.MoraCorriente, CarteraEstadoCliente.Vencido, CarteraEstadoCliente.Saldado];
@@ -809,6 +838,12 @@ else
         }
     }
 
+    private List<AgendaGestionDto> _visitasVisibles =>
+        _visitasFiltradas.Take(_visibles).ToList();
+
+    private int _visitasOcultas =>
+        Math.Max(0, _visitasFiltradas.Count - _visitasVisibles.Count);
+
     private CarteraEstadoDto? EstadoDeVisita(AgendaGestionDto visita) =>
         _estadoPorVisita.TryGetValue(visita.Id, out var estado) ? estado : null;
 
@@ -818,8 +853,32 @@ else
     private void SetFiltroEstado(CarteraEstadoCliente? estado)
     {
         FiltroEstado = estado;
+        _visibles = LoteVisitas;
         StateHasChanged();
     }
+
+    private void ResetearVisibles()
+    {
+        _visibles = LoteVisitas;
+    }
+
+    private void MostrarMasVisitas()
+    {
+        _visibles += LoteVisitas;
+    }
+
+    private void AlternarAyudaRuta()
+    {
+        _mostrarAyudaRuta = !_mostrarAyudaRuta;
+    }
+
+    private string TextoAyudaRuta => _ruta?.EstadoRutaNombre switch
+    {
+        "Programada" => "La ruta está programada. Presiona \"Iniciar ruta\" para comenzar la jornada y habilitar las visitas.",
+        "EnCurso" => "Elige un cliente de la lista o toca \"Ver mapa\" para navegar. Cuando llegues, el botón inferior inicia la visita.",
+        "Completada" => "Ruta completada. Todas las visitas fueron gestionadas.",
+        _ => "",
+    };
 
     private static Color EstadoColor(CarteraEstadoCliente estado) => estado switch
     {
@@ -897,17 +956,21 @@ else
         _dotNetRef = null;
     }
 
-    private async Task LoadAsync()
+    private async Task LoadAsync(bool mantenerContenido = false)
     {
-        _cargando = true;
+        if (!mantenerContenido)
+            _cargando = true;
         try
         {
             _ruta = await RutaService.GetByIdAsync(Id);
-            await CargarEstadosAsync();
-            _actividades = (await CatalogoService.GetTiposGestionAsync())
-                .Where(x => x.IsActive && x.ActivaParaVisita)
-                .OrderBy(x => x.Nombre)
-                .ToList();
+            if (_actividades.Count == 0)
+            {
+                _actividades = (await CatalogoService.GetTiposGestionAsync())
+                    .Where(x => x.IsActive && x.ActivaParaVisita)
+                    .OrderBy(x => x.Nombre)
+                    .ToList();
+            }
+            _visibles = LoteVisitas;
         }
         catch (Exception ex)
         {
@@ -915,11 +978,75 @@ else
         }
         finally
         {
-            _cargando = false;
+            if (!mantenerContenido)
+                _cargando = false;
+
+            // Los estados de cartera son N requests (uno por visita); no bloquean la lista.
+            _ = CargarEstadosAsync();
+
             await VerificarConexionAsync();
             _ = ObtenerGpsAsync();
             await RefrescarMapaAsync();
         }
+    }
+
+    private async Task CargarEstadosAsync()
+    {
+        if (_ruta is null) return;
+
+        var visitas = _ruta.Visitas.Where(v => v.PrestamoId.HasValue).ToList();
+        if (visitas.Count == 0)
+            return;
+
+        _cargandoEstados = true;
+        try
+        {
+            var tareas = visitas.Select(async visita =>
+            {
+                await _estadosThrottle.WaitAsync();
+                try
+                {
+                    var prestamo = await RutaService.GetPrestamoDeVisitaAsync(visita.Id);
+                    if (prestamo is not null)
+                    {
+                        _prestamoPorVisita[visita.Id] = prestamo;
+                        _estadoPorVisita[visita.Id] = CarteraEstadoService.Calcular(prestamo);
+                    }
+                }
+                catch
+                {
+                    // Sin datos (equiv. offline sin corte) -> se omite el estado de esta visita.
+                }
+                finally
+                {
+                    _estadosThrottle.Release();
+                }
+            });
+            await Task.WhenAll(tareas);
+        }
+        finally
+        {
+            _cargandoEstados = false;
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    private static string MensajeErrorAmigable(Exception ex, string accion)
+    {
+        if (ex is not ApiStatusException st)
+            return ex.Message;
+
+        return st.StatusCode switch
+        {
+            HttpStatusCode.Unauthorized =>
+                "Tu sesión expiró. Vuelve a abrir la sesión e intenta de nuevo.",
+            HttpStatusCode.Forbidden =>
+                $"No tienes permiso para {accion}. Pídele a tu administrador que te lo asigne y, cuando lo tenga, cierra y vuelve a abrir la sesión en la app.",
+            HttpStatusCode.NotFound =>
+                string.IsNullOrWhiteSpace(ex.Message) ? $"No se encontró la información para {accion}. Recarga la ruta e inténtalo de nuevo." : ex.Message,
+            _ =>
+                string.IsNullOrWhiteSpace(ex.Message) ? $"No se pudo {accion}. Revisa tu conexión e inténtalo de nuevo." : ex.Message,
+        };
     }
 
     private async Task IniciarRuta()
@@ -964,7 +1091,7 @@ else
                 Snackbar.Add("Ruta iniciada. ¡Buen cobro!", Severity.Success);
                 _mostrarLista = true;
                 await VerificarConexionAsync();
-                await LoadAsync();
+                await LoadAsync(mantenerContenido: true);
             }
             else
             {
@@ -974,6 +1101,10 @@ else
         catch (InvalidOperationException ex)
         {
             Snackbar.Add(ex.Message, Severity.Error);
+        }
+        catch (ApiStatusException ex)
+        {
+            Snackbar.Add(MensajeErrorAmigable(ex, "iniciar la ruta"), Severity.Error);
         }
         catch (Exception ex)
         {
@@ -1035,6 +1166,10 @@ else
         {
             Snackbar.Add(ex.Message, Severity.Error);
         }
+        catch (ApiStatusException ex)
+        {
+            Snackbar.Add(MensajeErrorAmigable(ex, "finalizar la ruta"), Severity.Error);
+        }
         catch (Exception ex)
         {
             Snackbar.Add($"Error al finalizar la ruta: {ex.Message}", Severity.Error);
@@ -1070,6 +1205,10 @@ else
         {
             Snackbar.Add(ex.Message, Severity.Error);
         }
+        catch (ApiStatusException ex)
+        {
+            Snackbar.Add(MensajeErrorAmigable(ex, "iniciar la visita"), Severity.Error);
+        }
         catch (Exception ex)
         {
             Snackbar.Add($"Error al iniciar la visita: {ex.Message}", Severity.Error);
@@ -1077,41 +1216,6 @@ else
         finally
         {
             _accionEnProceso = false;
-        }
-    }
-
-    private async Task CargarEstadosAsync()
-    {
-        if (_ruta is null) return;
-
-        var visitas = _ruta.Visitas.Where(v => v.PrestamoId.HasValue).ToList();
-        if (visitas.Count == 0)
-            return;
-
-        _cargandoEstados = true;
-        try
-        {
-            var tareas = visitas.Select(async visita =>
-            {
-                try
-                {
-                    var prestamo = await RutaService.GetPrestamoDeVisitaAsync(visita.Id);
-                    if (prestamo is not null)
-                    {
-                        _prestamoPorVisita[visita.Id] = prestamo;
-                        _estadoPorVisita[visita.Id] = CarteraEstadoService.Calcular(prestamo);
-                    }
-                }
-                catch
-                {
-                    // Sin datos (equiv. offline sin corte) -> se omite el estado de esta visita.
-                }
-            });
-            await Task.WhenAll(tareas);
-        }
-        finally
-        {
-            _cargandoEstados = false;
         }
     }
 
@@ -1196,6 +1300,10 @@ else
             {
                 Snackbar.Add(ex.Message, Severity.Error);
             }
+            catch (ApiStatusException ex)
+            {
+                Snackbar.Add(MensajeErrorAmigable(ex, "registrar el pago"), Severity.Error);
+            }
             catch (Exception ex)
             {
                 Snackbar.Add($"Error al registrar el pago: {ex.Message}", Severity.Error);
@@ -1247,6 +1355,10 @@ else
             {
                 Snackbar.Add(ex.Message, Severity.Error);
             }
+            catch (ApiStatusException ex)
+            {
+                Snackbar.Add(MensajeErrorAmigable(ex, "completar la visita"), Severity.Error);
+            }
             catch (Exception ex)
             {
                 Snackbar.Add($"Error al completar la visita: {ex.Message}", Severity.Error);
@@ -1279,11 +1391,12 @@ else
 
     private async Task RefrescarMapaAsync()
     {
-        if (_cargando || _visitasConUbicacion == 0)
+        if (_cargando || _visitasConUbicacion == 0 || _cargandoMapa)
             return;
         if (_ruta is not null && _ruta.EstadoRutaNombre == "EnCurso" && _mostrarLista)
             return;
 
+        _cargandoMapa = true;
         try
         {
             var gps = await ObtenerGpsAsync();
@@ -1305,6 +1418,10 @@ else
         }
         catch
         {
+        }
+        finally
+        {
+            _cargandoMapa = false;
         }
     }
 
@@ -1722,6 +1839,10 @@ else
         catch (InvalidOperationException ex)
         {
             Snackbar.Add(ex.Message, Severity.Error);
+        }
+        catch (ApiStatusException ex)
+        {
+            Snackbar.Add(MensajeErrorAmigable(ex, "realizar esta acción"), Severity.Error);
         }
         catch (Exception ex)
         {
