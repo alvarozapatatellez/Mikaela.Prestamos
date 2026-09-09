@@ -179,6 +179,20 @@ namespace Mikaela.Prestamos.Core.Application.Services
             return prestamo is null ? null : MapToDetalleDto(prestamo);
         }
 
+        public async Task<PrestamoDetalleDto?> GetDetalleResumenAsync(Guid id, CancellationToken cancellationToken = default)
+        {
+            var prestamo = await _context.Prestamos
+                .Include(p => p.Cliente)
+                .Include(p => p.TipoPrestamo)
+                .Include(p => p.Estado)
+                .Include(p => p.Moneda)
+                .Include(p => p.PlanPagos)
+                    .ThenInclude(pp => pp.EstadoCuota)
+                .FirstOrDefaultAsync(p => p.Id == id, cancellationToken);
+
+            return prestamo is null ? null : MapToDetalleDto(prestamo);
+        }
+
         public async Task<List<PrestamoListDto>> GetByClienteAsync(Guid clienteId, CancellationToken cancellationToken = default)
         {
             var query = _context.Prestamos

@@ -74,6 +74,25 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Repository
                 .FirstOrDefaultAsync(r => r.Visitas.Any(v => v.Id == agendaId), cancellationToken);
         }
 
+        public async Task<(string GestorId, Guid? PrestamoId)?> GetGestorYPrestamoPorAgendaAsync(Guid agendaId, CancellationToken cancellationToken = default)
+        {
+            var resultado = await _dbSet
+                .SelectMany(r => r.Visitas.Where(v => v.Id == agendaId),
+                    (r, v) => new
+                    {
+                        r.GestorId,
+                        PrestamoId = v.GestionCobranza != null
+                            ? v.GestionCobranza.PrestamoId
+                            : v.GestionCliente != null ? v.GestionCliente.PrestamoId : (Guid?)null,
+                    })
+                .FirstOrDefaultAsync(cancellationToken);
+
+            if (resultado is null)
+                return null;
+
+            return (resultado.GestorId, resultado.PrestamoId);
+        }
+
         public async Task<List<RutaVisita>> GetByGestorAsync(string gestorId, CancellationToken cancellationToken = default)
         {
             return await _dbSet
