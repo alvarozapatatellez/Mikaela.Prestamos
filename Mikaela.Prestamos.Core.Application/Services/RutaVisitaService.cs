@@ -616,21 +616,22 @@ namespace Mikaela.Prestamos.Core.Application.Services
 
         public async Task<PrestamoDetalleDto?> GetPrestamoDeVisitaAsync(Guid agendaId, CancellationToken cancellationToken = default)
         {
-            var info = await _rutaRepo.GetGestorYPrestamoPorAgendaAsync(agendaId, cancellationToken);
-            if (info is null)
-                throw new InvalidOperationException("Visita no encontrada en ninguna ruta");
+            var ruta = await _rutaRepo.GetByAgendaIdAsync(agendaId, cancellationToken)
+                ?? throw new InvalidOperationException("Visita no encontrada en ninguna ruta");
 
             if (!_currentUser.Permissions.Contains("Rutas.ReadAll"))
             {
                 var ids = await _supervisorRepo.GetAllSubordinateAuthUserIdsRecursiveAsync(_currentUser.UserId, cancellationToken);
-                if (info.Value.GestorId != _currentUser.UserId && !ids.Contains(info.Value.GestorId))
+                if (ruta.GestorId != _currentUser.UserId && !ids.Contains(ruta.GestorId))
                     throw new InvalidOperationException("No tiene permiso para ver el préstamo de esta visita.");
             }
 
-            if (info.Value.PrestamoId is null)
+            var agenda = ruta.Visitas.First(v => v.Id == agendaId);
+            var prestamoId = agenda.GestionCobranza?.PrestamoId ?? agenda.GestionCliente?.PrestamoId;
+            if (prestamoId is null)
                 throw new InvalidOperationException("La visita no tiene un préstamo asociado");
 
-            return await _prestamoService.GetDetalleResumenAsync(info.Value.PrestamoId.Value, cancellationToken);
+            return await _prestamoService.GetDetalleResumenAsync(prestamoId.Value, cancellationToken);
         }
 
         private async Task PublishVisitaIniciadaAsync(RutaVisita ruta, AgendaGestion agenda, CancellationToken cancellationToken)
