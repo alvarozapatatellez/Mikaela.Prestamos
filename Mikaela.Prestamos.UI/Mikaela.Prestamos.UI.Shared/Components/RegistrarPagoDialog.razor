@@ -51,12 +51,23 @@
                         }
                     </MudSelect>
 
-<MudDatePicker @bind-Value="_model.FechaPago"
-                                   Label="Fecha del Pago"
-                                   Variant="Variant.Outlined"
-                                   Required="true"
-                                   RequiredError="La fecha es requerida"
-                                   ReadOnly="@EsMaui" />
+@if (EsMaui)
+{
+    <MudTextField Label="Fecha del Pago"
+                  Variant="Variant.Outlined"
+                  Value="@_model.FechaPago.ToString("dd/MM/yyyy")"
+                  ReadOnly="true"
+                  Adornment="Adornment.Start"
+                  AdornmentIcon="@Icons.Material.Filled.Event" />
+}
+else
+{
+    <MudDatePicker @bind-Value="_model.FechaPago"
+                   Label="Fecha del Pago"
+                   Variant="Variant.Outlined"
+                   Required="true"
+                   RequiredError="La fecha es requerida" />
+}
 
                     <MudSelect @bind-Value="_model.MonedaId"
                                Label="Moneda"
