@@ -12,8 +12,10 @@
 @inject IGpsService Gps
 @inject IConexionService Conexion
 @inject IFormFactor FormFactor
+@inject IParametroGeneralService ParametroService
 @using System.Net
     @using System.Threading
+    @using System.Text.Json
 
 <PageTitle>Ejecutar Ruta</PageTitle>
 
@@ -1298,7 +1300,10 @@ else
                     await RecargarEstadoAsync(visita);
 
                     if (pagoResult.Pago is not null)
+                    {
                         await VerReciboAsync(pagoResult.Pago.Id, visita.Id, pagoResult.Pago, visita, pagoResult.NuevoSaldoPendiente);
+                        await OfrecerFinalizarVisitaAsync(visita);
+                    }
                 }
             }
             catch (InvalidOperationException ex)
@@ -1338,22 +1343,7 @@ else
                 var actualizada = await RutaService.CompletarVisitaAsync(visita.Id, request);
                 if (actualizada is not null)
                 {
-                    Snackbar.Add($"Visita completada: {actualizada.ClienteNombre}", Severity.Success);
-                    ActualizarVisitaLocal(actualizada);
-                    _objetivoId = null;
-                    _mostrarLista = true;
-                    await RefrescarMapaAsync();
-
-                    if (_visitasPendientes == 0)
-                    {
-                        Snackbar.Add("Todas las visitas están realizadas. Puedes finalizar la ruta.", Severity.Info);
-                    }
-                    else if (_sugerido is not null)
-                    {
-                        Snackbar.Add($"Siguiente sugerido: {_sugerido.ClienteNombre}", Severity.Info);
-                        if (await MostrarIrSugeridoAsync(_sugerido))
-                            await SeleccionarObjetivoAsync(_sugerido);
-                    }
+                    await ProcesarVisitaCompletadaAsync(actualizada);
                 }
             }
             catch (InvalidOperationException ex)
@@ -1373,6 +1363,101 @@ else
                 _accionEnProceso = false;
             }
         }
+    }
+
+    private async Task ProcesarVisitaCompletadaAsync(AgendaGestionDto actualizada)
+    {
+        Snackbar.Add($"Visita completada: {actualizada.ClienteNombre}", Severity.Success);
+        ActualizarVisitaLocal(actualizada);
+        _objetivoId = null;
+        _mostrarLista = true;
+        await RefrescarMapaAsync();
+
+        if (_visitasPendientes == 0)
+        {
+            Snackbar.Add("Todas las visitas están realizadas. Puedes finalizar la ruta.", Severity.Info);
+        }
+        else if (_sugerido is not null)
+        {
+            Snackbar.Add($"Siguiente sugerido: {_sugerido.ClienteNombre}", Severity.Info);
+            if (await MostrarIrSugeridoAsync(_sugerido))
+                await SeleccionarObjetivoAsync(_sugerido);
+        }
+    }
+
+    private async Task OfrecerFinalizarVisitaAsync(AgendaGestionDto visita)
+    {
+        if (visita.EstadoAgendaNombre != "EnCurso")
+            return;
+
+        var parameters = new DialogParameters
+        {
+            { "Title", "Finalizar visita" },
+            { "Message", $"¿Desea finalizar la visita con {visita.ClienteNombre}?" },
+            { "YesText", "Sí, finalizar" },
+            { "NoText", "No, seguir gestionando" }
+        };
+        var options = new DialogOptions { MaxWidth = MaxWidth.Small };
+        var dialog = await DialogService.ShowAsync<MudMessageBox>("Finalizar visita", parameters, options);
+        var result = await dialog.Result;
+        if (result is { Canceled: false } && result.Data is bool confirmado && confirmado)
+        {
+            await FinalizarVisitaRapidaAsync(visita);
+        }
+    }
+
+    private async Task FinalizarVisitaRapidaAsync(AgendaGestionDto visita)
+    {
+        _accionEnProceso = true;
+        try
+        {
+            var request = new CompletarVisitaRequest
+            {
+                Resultado = await ObtenerResultadoAutomaticoAsync(),
+                Notas = "Visita finalizada tras registrar el pago.",
+                LatitudFin = _ultimaLat,
+                LongitudFin = _ultimaLng,
+            };
+
+            var actualizada = await RutaService.CompletarVisitaAsync(visita.Id, request);
+            if (actualizada is not null)
+                await ProcesarVisitaCompletadaAsync(actualizada);
+        }
+        catch (InvalidOperationException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        catch (ApiStatusException ex)
+        {
+            Snackbar.Add(MensajeErrorAmigable(ex, "finalizar la visita"), Severity.Error);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error al finalizar la visita: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _accionEnProceso = false;
+        }
+    }
+
+    private async Task<string> ObtenerResultadoAutomaticoAsync()
+    {
+        try
+        {
+            var parametro = await ParametroService.GetByClaveAsync("RutaCobro.ResultadosVisita");
+            if (parametro is not null && !string.IsNullOrWhiteSpace(parametro.Valor))
+            {
+                var opciones = JsonSerializer.Deserialize<List<string>>(parametro.Valor);
+                if (opciones is { Count: > 0 })
+                    return opciones.Contains("Atendido") ? "Atendido" : opciones[0];
+            }
+        }
+        catch
+        {
+            // Fallback al valor por defecto del servidor.
+        }
+        return "Atendido";
     }
 
     private void ActualizarVisitaLocal(AgendaGestionDto actualizada)
@@ -1618,10 +1703,11 @@ else
             parametros["SaldoPendiente"] = saldoPendiente;
         }
 
-        await DialogService.ShowAsync<ReciboPagoDialog>(
+        var dialog = await DialogService.ShowAsync<ReciboPagoDialog>(
             "Recibo de Pago",
             parametros,
             options);
+        await dialog.Result;
     }
 
     private async Task NavegarAVisita(AgendaGestionDto visita)

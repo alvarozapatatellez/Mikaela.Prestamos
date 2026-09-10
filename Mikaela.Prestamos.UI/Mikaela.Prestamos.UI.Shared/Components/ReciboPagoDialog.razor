@@ -40,32 +40,35 @@
         }
     </DialogContent>
     <DialogActions>
-        @if (FormFactor.GetFormFactor() == "Maui")
+        @if (EsMaui)
         {
             <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Print"
+                       Size="Size.Small" Style="font-size: 11px; white-space: nowrap;"
                        Disabled="@(_recibo is null || _imprimiendo || _verificandoPermiso)" OnClick="ImprimirRecibo">
                 Imprimir
             </MudButton>
         }
-        @if (FormFactor.GetFormFactor() == "Maui")
+        @if (EsMaui)
         {
             <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1" Class="mr-auto">
-                <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                <MudText Typo="Typo.caption" Class="mud-text-secondary" Style="font-size: 10px; white-space: nowrap;">
                     @(_impresoraNombreGuardada is not null
                         ? $"Impresora: {_impresoraNombreGuardada}"
                         : "Sin impresora seleccionada")
                 </MudText>
                 <MudButton Variant="Variant.Text" Color="Color.Default" Size="Size.Small"
+                           Style="font-size: 11px; white-space: nowrap;"
                            Disabled="@(_imprimiendo || _verificandoPermiso)"
                            OnClick="CambiarImpresora">
                     Cambiar
                 </MudButton>
             </MudStack>
         }
-        @if (FormFactor.GetFormFactor() == "Maui")
+        @if (EsMaui)
         {
             <MudMenu Label="Compartir" Variant="Variant.Filled" Color="Color.Tertiary"
-                     Icon="@Icons.Material.Filled.Share" Disabled="@(_recibo is null)">
+                     Icon="@Icons.Material.Filled.Share" Size="Size.Small" Style="font-size: 11px; white-space: nowrap;"
+                     Disabled="@(_recibo is null)">
                 <MudMenuItem Icon="@Icons.Material.Filled.Image" OnClick="@(() => CompartirTicketAsync(false))">
                     Enviar como imagen (PNG)
                 </MudMenuItem>
@@ -86,7 +89,11 @@
                 Compartir
             </MudButton>
         }
-        <MudButton Variant="Variant.Text" Color="Color.Default" OnClick="Close">Cerrar</MudButton>
+        <MudButton Variant="Variant.Text" Color="Color.Default" OnClick="Close"
+                   Size="@(EsMaui ? Size.Small : Size.Medium)"
+                   Style="font-size: 11px; white-space: nowrap;">
+            Cerrar
+        </MudButton>
     </DialogActions>
 </MudDialog>
 
@@ -94,6 +101,8 @@
     [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
     [Parameter] public Guid PagoId { get; set; }
     [Parameter] public Guid? AgendaId { get; set; }
+
+    private bool EsMaui => FormFactor.GetFormFactor() == "Maui";
 
     // Datos estructurados opcionales para un recibo de impresión completo.
     [Parameter] public string? ClienteNombre { get; set; }
