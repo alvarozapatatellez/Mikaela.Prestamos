@@ -1,7 +1,7 @@
 @using Mikaela.Prestamos.UI.Shared.Models.DTOs
 @using System.Text.Json
 @inject IParametroGeneralService ParametroService
-@inject IJSRuntime JSRuntime
+@inject IGpsService Gps
 
 <GpsObteniendoOverlay Visible="_obteniendoGps" />
 
@@ -157,14 +157,29 @@
         StateHasChanged();
         try
         {
-            var coords = await JSRuntime.InvokeAsync<GeolocationCoordinates>("window.appInterop.getCurrentPosition");
-            _model.LatitudFin = coords.Lat;
-            _model.LongitudFin = coords.Lng;
-            _gpsStatus = "capturada automáticamente. Puede editarla o usar el botón para recargarla.";
+            var gps = await Gps.ObtenerEstadoAsync(pedirPermiso: true);
+            if (gps.PosicionObtenida)
+            {
+                _model.LatitudFin = gps.Latitud;
+                _model.LongitudFin = gps.Longitud;
+                _gpsStatus = "capturada automáticamente. Puede editarla o usar el botón para recargarla.";
+            }
+            else if (gps.Permiso is GpsPermisoEstado.Denegado or GpsPermisoEstado.Restringido)
+            {
+                _gpsStatus = "sin permiso de ubicación. Actívalo en los ajustes del dispositivo o ingrese las coordenadas manualmente.";
+            }
+            else if (!gps.ServiciosHabilitados)
+            {
+                _gpsStatus = "GPS del dispositivo apagado. Actívalo para capturar la ubicación o ingrese las coordenadas manualmente.";
+            }
+            else
+            {
+                _gpsStatus = "no se obtuvo señal de GPS. Use el botón para reintentar o ingrese las coordenadas manualmente.";
+            }
         }
         catch
         {
-            _gpsStatus = "no se pudo obtener automáticamente. Use el botón para reintentar o ingrese las coordenadas manualmente.";
+            _gpsStatus = "no se pudo obtener la ubicación automáticamente. Use el botón para reintentar o ingrese las coordenadas manualmente.";
         }
         finally
         {
@@ -178,11 +193,5 @@
     private void Save()
     {
         MudDialog.Close(DialogResult.Ok(_model));
-    }
-
-    private class GeolocationCoordinates
-    {
-        public double Lat { get; set; }
-        public double Lng { get; set; }
     }
 }

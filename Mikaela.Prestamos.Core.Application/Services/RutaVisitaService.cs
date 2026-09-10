@@ -91,11 +91,11 @@ namespace Mikaela.Prestamos.Core.Application.Services
 
         public async Task<RutaVisitaDto?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
         {
-            var ruta = await _rutaRepo.GetWithVisitasAsync(id, cancellationToken);
+            var ruta = await _rutaRepo.GetWithVisitasAsync(id, true, cancellationToken);
             if (ruta is null) return null;
 
             var names = await GetGestorNamesAsync([ruta], cancellationToken);
-            return MapToRutaDto(ruta, names);
+            return MapToRutaDto(ruta, names, incluirPrestamo: true);
         }
 
         private async Task<Dictionary<string, string>> GetGestorNamesAsync(IEnumerable<RutaVisita> rutas, CancellationToken cancellationToken)
@@ -178,7 +178,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
 
         public async Task<bool> IniciarRutaAsync(Guid id, CancellationToken cancellationToken = default)
         {
-            var ruta = await _rutaRepo.GetWithVisitasAsync(id, cancellationToken);
+            var ruta = await _rutaRepo.GetWithVisitasAsync(id, false, cancellationToken);
             if (ruta is null) return false;
 
             if (ruta.EstadoRuta.Nombre != "Programada")
@@ -195,7 +195,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
 
         public async Task<bool> CompletarRutaAsync(Guid id, CancellationToken cancellationToken = default)
         {
-            var ruta = await _rutaRepo.GetWithVisitasAsync(id, cancellationToken);
+            var ruta = await _rutaRepo.GetWithVisitasAsync(id, false, cancellationToken);
             if (ruta is null) return false;
 
             if (ruta.EstadoRuta.Nombre != "EnCurso")
@@ -221,7 +221,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
 
         public async Task<bool> CancelarRutaAsync(Guid id, CancellationToken cancellationToken = default)
         {
-            var ruta = await _rutaRepo.GetWithVisitasAsync(id, cancellationToken);
+            var ruta = await _rutaRepo.GetWithVisitasAsync(id, false, cancellationToken);
             if (ruta is null) return false;
 
             if (ruta.EstadoRuta.Nombre is "Completada" or "Cancelada")
@@ -722,14 +722,14 @@ namespace Mikaela.Prestamos.Core.Application.Services
             var rutas = await _rutaRepo.GetAllAsync(cancellationToken);
             foreach (var ruta in rutas)
             {
-                var full = await _rutaRepo.GetWithVisitasAsync(ruta.Id, cancellationToken);
+                var full = await _rutaRepo.GetWithVisitasAsync(ruta.Id, false, cancellationToken);
                 if (full!.Visitas.Any(v => v.Id == agendaId))
                     return full;
             }
             throw new InvalidOperationException("Visita no encontrada en ninguna ruta");
         }
 
-        private static RutaVisitaDto MapToRutaDto(RutaVisita r, Dictionary<string, string>? names = null)
+        private static RutaVisitaDto MapToRutaDto(RutaVisita r, Dictionary<string, string>? names = null, bool incluirPrestamo = false)
         {
             var gestorNombre = r.GestorId;
             if (names is not null && names.TryGetValue(r.GestorId, out var name))
@@ -748,11 +748,11 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 EstadoRutaNombre = r.EstadoRuta?.Nombre ?? string.Empty,
                 EsRutaCobroAutomatica = r.EsRutaCobroAutomatica,
                 CreatedAt = r.CreatedAt,
-                Visitas = r.Visitas?.Select(MapToAgendaDto).ToList() ?? [],
+                Visitas = r.Visitas?.Select(v => MapToAgendaDto(v, incluirPrestamo)).ToList() ?? [],
             };
         }
 
-        private static AgendaGestionDto MapToAgendaDto(AgendaGestion a)
+        private static AgendaGestionDto MapToAgendaDto(AgendaGestion a, bool incluirPrestamo = false)
         {
             return new AgendaGestionDto
             {
@@ -797,6 +797,55 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 TelefonoCliente = a.GestionCobranza?.Prestamo?.Cliente?.Telefono
                     ?? a.GestionCliente?.Cliente?.Telefono,
                 Registros = a.Registros?.Select(MapRegistroDto).ToList(),
+                Prestamo = incluirPrestamo ? MapPrestamoResumen(a) : null,
+            };
+        }
+
+        private static PrestamoDetalleDto? MapPrestamoResumen(AgendaGestion a)
+        {
+            var p = a.GestionCobranza?.Prestamo ?? a.GestionCliente?.Prestamo;
+            if (p is null) return null;
+
+            var cliente = a.GestionCobranza?.Prestamo?.Cliente ?? a.GestionCliente?.Cliente;
+            return new PrestamoDetalleDto
+            {
+                Id = p.Id,
+                Codigo = p.Codigo,
+                SolicitudId = p.SolicitudId ?? Guid.Empty,
+                ClienteId = p.ClienteId,
+                ClienteNombre = cliente?.NombreCompleto ?? string.Empty,
+                ClienteDocumento = cliente?.NumeroDocumento ?? string.Empty,
+                ClienteTelefono = cliente?.Telefono ?? string.Empty,
+                ClienteDireccion = cliente?.Direccion ?? string.Empty,
+                TipoPrestamoId = p.TipoPrestamoId,
+                TipoPrestamoNombre = p.TipoPrestamo?.Nombre ?? string.Empty,
+                MontoAprobado = p.MontoAprobado,
+                TasaInteres = p.TasaInteres,
+                PlazoMeses = p.PlazoMeses,
+                FechaDesembolso = p.FechaDesembolso,
+                FechaVencimiento = p.FechaVencimiento,
+                SaldoPendiente = p.SaldoPendiente,
+                SaldoCapital = p.SaldoCapital,
+                EstadoId = p.EstadoId,
+                EstadoNombre = p.Estado?.Nombre ?? string.Empty,
+                MonedaId = p.MonedaId,
+                MonedaCodigo = p.Moneda?.Codigo ?? string.Empty,
+                MonedaSimbolo = p.Moneda?.Simbolo ?? string.Empty,
+                PlanPagos = (p.PlanPagos ?? [])
+                    .OrderBy(c => c.NumeroCuota)
+                    .Select(c => new PlanPagoDto
+                    {
+                        NumeroCuota = c.NumeroCuota,
+                        FechaVencimiento = c.FechaVencimiento,
+                        MontoCuota = c.MontoCuota,
+                        Capital = c.Capital,
+                        Interes = c.Interes,
+                        SaldoRestante = c.SaldoRestante ?? 0,
+                        EstadoCuotaId = c.EstadoCuotaId,
+                        EstadoCuotaNombre = c.EstadoCuota?.Nombre ?? string.Empty,
+                    })
+                    .ToList(),
+                PlanPagosResumido = true,
             };
         }
 

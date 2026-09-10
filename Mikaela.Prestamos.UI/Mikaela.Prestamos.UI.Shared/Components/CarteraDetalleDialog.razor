@@ -16,7 +16,7 @@
         </MudStack>
     </TitleContent>
     <DialogContent>
-        <div Style="max-height: 80vh; overflow-y: auto; padding: 16px;">
+        <div Style="min-height: 0; overflow-y: auto; padding: 16px;">
         @if (_cargando)
         {
             <div class="d-flex justify-center pa-6">
@@ -146,6 +146,22 @@
                         </MudSimpleTable>
                     </div>
                 }
+
+                @if (_prestamo.PlanPagosResumido)
+                {
+                    <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Class="mt-1">
+                        <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
+                            <MudText Typo="Typo.body2">
+                                Se muestran las cuotas pendientes del préstamo.
+                                @_planMensaje
+                            </MudText>
+                            <MudButton Variant="Variant.Text" Color="Color.Primary"
+                                       OnClick="VerPlanCompletoAsync" Disabled="_cargandoPlan" Class="flex-shrink-0">
+                                Ver plan completo
+                            </MudButton>
+                        </MudStack>
+                    </MudAlert>
+                }
             </MudStack>
         }
         </div>
@@ -166,6 +182,8 @@
     private PrestamoDetalleDto? _prestamo;
     private CarteraEstadoDto? _estado;
     private string? _error;
+    private string? _planMensaje;
+    private bool _cargandoPlan;
 
     protected override Task OnInitializedAsync() => CargarAsync();
 
@@ -197,6 +215,37 @@
         finally
         {
             _cargando = false;
+        }
+    }
+
+    private async Task VerPlanCompletoAsync()
+    {
+        _cargandoPlan = true;
+        _planMensaje = null;
+        try
+        {
+            var completo = await RutaService.GetPrestamoDeVisitaAsync(AgendaId);
+            if (completo is null)
+            {
+                _planMensaje = "No se pudo obtener el plan completo.";
+                return;
+            }
+
+            _prestamo = completo;
+            _estado = CarteraEstadoService.Calcular(_prestamo);
+            _planMensaje = null;
+        }
+        catch (Exception ex)
+        {
+            _planMensaje = ex switch
+            {
+                TaskCanceledException => "El servidor tardó demasiado. Revisa tu conexión e inténtalo de nuevo.",
+                _ => "No se pudo cargar el plan completo. Revisa tu conexión e inténtalo de nuevo.",
+            };
+        }
+        finally
+        {
+            _cargandoPlan = false;
         }
     }
 

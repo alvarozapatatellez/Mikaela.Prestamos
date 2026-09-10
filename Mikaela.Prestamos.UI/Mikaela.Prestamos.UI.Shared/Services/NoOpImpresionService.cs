@@ -14,5 +14,14 @@ namespace Mikaela.Prestamos.UI.Shared.Services
                 Exitoso = false,
                 Mensaje = "La impresión Bluetooth está disponible solo en la app Android.",
             });
+
+        public Task<bool> VerificarOSolicitarPermisoAsync()
+            => Task.FromResult(true);
+
+        public Task<string?> ObtenerUltimaImpresoraMacAsync()
+            => Task.FromResult<string?>(null);
+
+        public Task GuardarUltimaImpresoraAsync(string direccionMac)
+            => Task.CompletedTask;
     }
 }

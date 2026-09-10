@@ -58,6 +58,7 @@ namespace Mikaela.Prestamos.UI.Shared.Models.DTOs
         public string? GestorNombre { get; set; }
         public ContratoDto? Contrato { get; set; }
         public List<PlanPagoDto> PlanPagos { get; set; } = new();
+        public bool PlanPagosResumido { get; set; }
         public List<PagoDto> UltimosPagos { get; set; } = new();
         public DateTime CreatedAt { get; set; }
     }

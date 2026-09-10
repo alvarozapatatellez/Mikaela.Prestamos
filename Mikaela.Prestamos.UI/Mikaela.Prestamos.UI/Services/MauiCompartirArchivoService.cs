@@ -75,6 +75,21 @@ namespace Mikaela.Prestamos.UI.Services
 #endif
         }
 
+        public Task<bool> VerificarOSolicitarPermisoAsync()
+        {
+#if ANDROID
+            // Android 10+ (API >= 29): el ticket se guarda en la caché de la app y se comparte
+            // por FileProvider, por lo que no requiere permiso de almacenamiento.
+            if (Android.OS.Build.VERSION.SdkInt >= Android.OS.BuildVersionCodes.Q)
+                return Task.FromResult(true);
+
+            // API < 29: escritura externa legacy si la hoja de compartir lo requiere.
+            return PermisosAndroid.SolicitarAsync(Android.Manifest.Permission.WriteExternalStorage, esBluetooth: false);
+#else
+            return Task.FromResult(true);
+#endif
+        }
+
 #if ANDROID
         private static Task<bool> Fracaso(Exception ex)
         {

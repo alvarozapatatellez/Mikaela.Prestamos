@@ -1,3 +1,4 @@
+using Microsoft.Maui.Storage;
 using Mikaela.Prestamos.UI.Shared.Models.DTOs;
 using Mikaela.Prestamos.UI.Shared.Services;
 
@@ -34,6 +35,32 @@ namespace Mikaela.Prestamos.UI.Services
 #else
             return Task.FromResult(new List<DispositivoBluetoothDto>());
 #endif
+        }
+
+        public Task<bool> VerificarOSolicitarPermisoAsync()
+        {
+#if ANDROID
+            return PermisosAndroid.SolicitarAsync(Android.Manifest.Permission.BluetoothConnect, esBluetooth: true);
+#else
+            return Task.FromResult(true);
+#endif
+        }
+
+        public Task<string?> ObtenerUltimaImpresoraMacAsync()
+        {
+#if ANDROID
+            return Task.FromResult(Preferences.Default.Get<string?>("ultima_impresora_mac", null));
+#else
+            return Task.FromResult<string?>(null);
+#endif
+        }
+
+        public Task GuardarUltimaImpresoraAsync(string direccionMac)
+        {
+#if ANDROID
+            Preferences.Default.Set("ultima_impresora_mac", direccionMac);
+#endif
+            return Task.CompletedTask;
         }
 
         public async Task<ResultadoImpresion> ImprimirReciboAsync(ReciboImpresionDto recibo, string direccionMac)

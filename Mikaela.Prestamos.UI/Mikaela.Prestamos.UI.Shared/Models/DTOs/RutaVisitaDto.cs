@@ -51,6 +51,7 @@ namespace Mikaela.Prestamos.UI.Shared.Models.DTOs
         public string? DireccionCliente { get; set; }
         public string? TelefonoCliente { get; set; }
         public List<RegistroGestionDto>? Registros { get; set; }
+        public PrestamoDetalleDto? Prestamo { get; set; }
     }
 
     public class CreateRutaVisitaRequest

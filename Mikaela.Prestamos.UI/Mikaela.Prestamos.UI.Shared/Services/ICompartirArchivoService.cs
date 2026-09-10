@@ -16,5 +16,8 @@ namespace Mikaela.Prestamos.UI.Shared.Services
 
         /// <summary>Comparte el recibo como texto plano por la hoja nativa.</summary>
         Task<bool> CompartirTextoAsync(ReciboImpresionDto recibo);
+
+        /// <summary>Verifica o solicita el permiso necesario para guardar/compartir el ticket.</summary>
+        Task<bool> VerificarOSolicitarPermisoAsync();
     }
 }
