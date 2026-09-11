@@ -13,6 +13,7 @@ namespace Mikaela.Prestamos.UI.Services
     {
         private readonly IRutaVisitaService _rutaApi;
         private readonly IApiService _api;
+        private readonly IPagoService _pagoApi;
         private readonly ILocalRutaVisitaService _localRuta;
         private readonly IDbContextFactory<LocalDbContext> _dbFactory;
         private readonly IConnectivityMonitor _connectivity;
@@ -21,6 +22,7 @@ namespace Mikaela.Prestamos.UI.Services
         public OperacionSyncService(
             IRutaVisitaService rutaApi,
             IApiService api,
+            IPagoService pagoApi,
             ILocalRutaVisitaService localRuta,
             IDbContextFactory<LocalDbContext> dbFactory,
             IConnectivityMonitor connectivity,
@@ -28,6 +30,7 @@ namespace Mikaela.Prestamos.UI.Services
         {
             _rutaApi = rutaApi;
             _api = api;
+            _pagoApi = pagoApi;
             _localRuta = localRuta;
             _dbFactory = dbFactory;
             _connectivity = connectivity;
@@ -50,8 +53,10 @@ namespace Mikaela.Prestamos.UI.Services
                 {
                     await GuardarRutaDesdeServidorAsync(ruta, ct);
                     result.Descargadas++;
+                    await MaterializarJornadaAsync(ruta, ct);
                 }
 
+                await _localRuta.LimpiarJornadasAnterioresAsync(ct);
                 result.Success = true;
             }
             catch (Exception ex)
@@ -62,6 +67,53 @@ namespace Mikaela.Prestamos.UI.Services
             }
 
             return result;
+        }
+
+        /// <summary>
+        /// Materializa en SQLite el detalle de préstamo y el pago de cada visita de la jornada
+        /// actual. Así, imprimir/ver el recibo sigue funcionando sin conexión, tras reiniciar la
+        /// sesión o en otro dispositivo, porque ya no depende de la respuesta en memoria.
+        /// </summary>
+        private async Task MaterializarJornadaAsync(RutaVisitaDto ruta, CancellationToken ct)
+        {
+            var hoy = DateOnly.FromDateTime(DateTime.Now);
+            if (ruta.Fecha != hoy)
+                return;
+
+            foreach (var visita in ruta.Visitas)
+            {
+                // Detalle del préstamo (cliente, saldos, mora, plan) por visita.
+                if (visita.PrestamoId.HasValue && visita.Prestamo is null)
+                {
+                    try
+                    {
+                        await _rutaApi.GetPrestamoDeVisitaAsync(visita.Id);
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogWarning(ex, "No se pudo materializar el préstamo de la visita {VisitaId}", visita.Id);
+                    }
+                }
+
+                // Pago ya registrado en el servidor, para poder abrir "Ver recibo" offline.
+                if (visita.PagoId.HasValue)
+                {
+                    try
+                    {
+                        var pago = await _pagoApi.GetByIdAsync(visita.PagoId.Value);
+                        if (pago is null) continue;
+
+                        var localVisita = await _localRuta.GetVisitaByServerIdAsync(visita.Id, ct);
+                        if (localVisita is null) continue;
+
+                        await _localRuta.GuardarPagoSincronizadoAsync(localVisita.Id, pago, ct);
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogWarning(ex, "No se pudo materializar el pago de la visita {VisitaId}", visita.Id);
+                    }
+                }
+            }
         }
 
         public async Task<OperacionSyncResult> SincronizarCambiosPendientesAsync(CancellationToken ct = default)
@@ -253,7 +305,7 @@ namespace Mikaela.Prestamos.UI.Services
             var visita = await db.Visitas.FindAsync(new object[] { pago.VisitaLocalId.Value }, ct);
             if (visita?.ServerVisitaId is null) return;
 
-            await _rutaApi.RegistrarPagoVisitaAsync(visita.ServerVisitaId.Value, new CreatePagoRequest
+            var creado = await _rutaApi.RegistrarPagoVisitaAsync(visita.ServerVisitaId.Value, new CreatePagoRequest
             {
                 PrestamoId = pago.PrestamoId,
                 MontoPagado = pago.MontoPagado,
@@ -265,6 +317,18 @@ namespace Mikaela.Prestamos.UI.Services
                 Notas = pago.Notas,
                 AgendaGestionId = visita.ServerVisitaId
             });
+
+            // Conservar el Id real del pago en el servidor para poder abrir el recibo
+            // (GetByIdAsync) después de la sincronización, además del recibo y los nombres
+            // que el servidor resolvió, para que el ticket local quede completo.
+            if (creado?.Pago is { } pagoServer)
+            {
+                if (pagoServer.Id != Guid.Empty)
+                    pago.ServerPagoId = pagoServer.Id;
+                pago.NumeroRecibo = pagoServer.NumeroRecibo;
+                pago.MetodoPagoNombre = pagoServer.MetodoPagoNombre;
+                pago.MonedaCodigo = pagoServer.MonedaCodigo;
+            }
 
             pago.IsSynced = true;
             pago.UpdatedAt = DateTime.UtcNow;

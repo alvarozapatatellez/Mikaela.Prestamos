@@ -2,12 +2,17 @@
 @using Mikaela.Prestamos.UI.Shared.Services
 @inject IPagoService PagoService
 @inject IRutaVisitaService RutaService
+@inject IPrestamoService PrestamoService
+@inject IParametroGeneralService ParametroService
+@inject IGestorCobranzaService GestorService
+@inject IAuthService AuthService
 @inject IImpresionService Impresion
 @inject ICompartirArchivoService CompartirArchivo
 @inject IFormFactor FormFactor
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 @inject IJSRuntime JS
+@inject IConexionService Conexion
 
 <MudDialog>
     <TitleContent>
@@ -22,12 +27,28 @@
                 @_errorMessage
             </MudAlert>
         }
+        else if (!string.IsNullOrEmpty(_ticketWarning))
+        {
+            <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Class="mb-3" Size="Size.Small">
+                @_ticketWarning
+            </MudAlert>
+        }
         else if (_isLoading)
         {
             <MudProgressCircular Indeterminate="true" Class="ma-4" />
         }
+        else if (ReciboVisible is not null)
+        {
+            <ReciboTicketView Recibo="ReciboVisible" />
+        }
         else if (_recibo is not null && !string.IsNullOrEmpty(_recibo.ContenidoHtml))
         {
+            @if (!string.IsNullOrEmpty(_ticketError))
+            {
+                <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Class="mb-2" Size="Size.Small">
+                    No se pudo construir el ticket digital: @_ticketError. Mostrando recibo HTML.
+                </MudAlert>
+            }
             <div style="height: 520px; border: 1px solid #e0e0e0; border-radius: 4px;">
                 <iframe id="@_iframeId"
                         srcdoc="@_recibo.ContenidoHtml"
@@ -114,11 +135,16 @@
     [Parameter] public decimal? SaldoPendiente { get; set; }
     [Parameter] public string? GestorNombre { get; set; }
     [Parameter] public string? NumeroCuota { get; set; }
+    [Parameter] public ReciboImpresionDto? ReciboTicket { get; set; }
 
     private readonly string _iframeId = $"recibo-iframe-{Guid.NewGuid():N}";
     private readonly DialogOptions _dialogOptions = new() { MaxWidth = MaxWidth.Medium, FullWidth = true };
     private ReciboPagoResultDto? _recibo;
+    private ReciboImpresionDto? _ticket;
+    private ReciboImpresionDto? ReciboVisible => ReciboTicket ?? _ticket;
     private string? _errorMessage;
+    private string? _ticketError;
+    private string? _ticketWarning;
     private bool _isLoading = true;
     private bool _imprimiendo;
     private bool _compartiendo;
@@ -128,6 +154,10 @@
 
     protected override async Task OnInitializedAsync()
     {
+        bool offline = false;
+        try { offline = !(await Conexion.EstaConectadoAsync()); }
+        catch { }
+
         try
         {
             if (AgendaId.HasValue)
@@ -137,7 +167,8 @@
         }
         catch (InvalidOperationException ex)
         {
-            _errorMessage = ex.Message;
+            if (!offline)
+                _errorMessage = ex.Message;
         }
         catch (Exception ex)
         {
@@ -155,6 +186,25 @@
             catch
             {
             }
+        }
+
+        if (ReciboTicket is null)
+        {
+            try
+            {
+                _ticket = await ConstruirTicketAsync();
+                if (_ticket is null)
+                    _ticketError = offline
+                        ? "no hay pago o préstamo sincronizado en este dispositivo"
+                        : "no se encontraron el pago o el préstamo";
+            }
+            catch (Exception ex)
+            {
+                _ticketError = ex.Message;
+            }
+
+            if (offline && _ticket is not null)
+                _ticketWarning ??= "Modo sin conexión: recibo generado con los datos del dispositivo; la numeración y el plan completo se confirman al sincronizar.";
         }
 
         _isLoading = false;
@@ -367,8 +417,43 @@
         }
     }
 
+    private async Task<ReciboImpresionDto?> ConstruirTicketAsync()
+    {
+        var pago = await PagoService.GetByIdAsync(PagoId);
+        if (pago is null) return null;
+
+        PrestamoDetalleDto? prestamo = null;
+        if (AgendaId.HasValue)
+        {
+            try
+            {
+                prestamo = await RutaService.GetPrestamoDeVisitaAsync(AgendaId.Value);
+            }
+            catch
+            {
+                prestamo = null;
+            }
+        }
+
+        if (prestamo is null && pago.PrestamoId != Guid.Empty)
+            prestamo = await PrestamoService.GetByIdAsync(pago.PrestamoId);
+        if (prestamo is null) return null;
+
+        return await ReciboTicketProvider.CrearAsync(ParametroService, AuthService, GestorService, prestamo, pago, prestamo.SaldoPendiente);
+    }
+
     private ReciboImpresionDto ConstruirRecibo()
     {
+        if (ReciboVisible is not null)
+        {
+            var dto = ReciboVisible;
+            if (string.IsNullOrWhiteSpace(dto.NumeroRecibo))
+                dto.NumeroRecibo = _recibo?.NumeroRecibo ?? string.Empty;
+            if (dto.Fecha == default)
+                dto.Fecha = DateTime.Now;
+            return dto;
+        }
+
         return new ReciboImpresionDto
         {
             Titulo = _recibo?.Titulo ?? "RECIBO DE PAGO",

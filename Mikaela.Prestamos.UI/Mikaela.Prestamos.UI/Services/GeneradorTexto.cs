@@ -1,31 +1,43 @@
 using Mikaela.Prestamos.UI.Shared.Models.DTOs;
+using Mikaela.Prestamos.UI.Shared.Services;
 
 namespace Mikaela.Prestamos.UI.Services
 {
     /// <summary>Texto plano del recibo para compartir sin impresora/archivo.</summary>
     internal static class GeneradorTexto
     {
+        private const int Ancho = 32;
+
         public static string Generar(ReciboImpresionDto r)
         {
             var sb = new System.Text.StringBuilder();
-            sb.AppendLine(r.Empresa);
-            sb.AppendLine(new string('-', 32));
-            sb.AppendLine(r.Titulo);
-            sb.AppendLine($"N°: {r.NumeroRecibo}");
-            sb.AppendLine($"Fecha: {r.Fecha:dd/MM/yyyy HH:mm}");
-            sb.AppendLine(new string('-', 32));
-            if (!string.IsNullOrWhiteSpace(r.ClienteNombre)) sb.AppendLine($"Cliente: {r.ClienteNombre}");
-            if (!string.IsNullOrWhiteSpace(r.DocumentoCliente)) sb.AppendLine($"Doc: {r.DocumentoCliente}");
-            if (!string.IsNullOrWhiteSpace(r.NumeroCuota)) sb.AppendLine($"Cuota: {r.NumeroCuota}");
-            sb.AppendLine(new string('-', 32));
-            sb.AppendLine($"MONTO: {r.MonedaSimbolo}{r.MontoPagado:N2}");
-            if (!string.IsNullOrWhiteSpace(r.MetodoPago)) sb.AppendLine($"Método: {r.MetodoPago}");
-            if (!string.IsNullOrWhiteSpace(r.Banco)) sb.AppendLine($"Banco: {r.Banco}");
-            if (!string.IsNullOrWhiteSpace(r.NumeroTransaccion)) sb.AppendLine($"Transacción: {r.NumeroTransaccion}");
-            if (r.SaldoPendiente.HasValue) sb.AppendLine($"Saldo pendiente: {r.MonedaSimbolo}{r.SaldoPendiente:N2}");
-            if (!string.IsNullOrWhiteSpace(r.GestorNombre)) sb.AppendLine($"Gestor: {r.GestorNombre}");
-            sb.AppendLine(new string('-', 32));
+            foreach (var linea in ReciboTicketLayout.Compilar(r))
+            {
+                if (linea.EsSeparador)
+                {
+                    sb.AppendLine(new string(linea.Caracter, Ancho));
+                }
+                else if (linea.EsBlanco)
+                {
+                    sb.AppendLine();
+                }
+                else if (linea.Centrado)
+                {
+                    sb.AppendLine(Centrar(linea.Texto));
+                }
+                else
+                {
+                    sb.AppendLine(linea.Texto);
+                }
+            }
             return sb.ToString();
+        }
+
+        private static string Centrar(string texto)
+        {
+            var espacio = Ancho - texto.Length;
+            if (espacio <= 0) return texto;
+            return new string(' ', espacio / 2) + texto;
         }
     }
 

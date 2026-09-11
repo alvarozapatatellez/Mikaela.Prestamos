@@ -19,6 +19,9 @@ namespace Mikaela.Prestamos.UI.Services
         Task CancelarVisitaAsync(Guid visitaLocalId, string? notas, CancellationToken ct = default);
 
         Task GuardarPagoAsync(Guid visitaLocalId, PagoLocal pago, CancellationToken ct = default);
+        Task GuardarPagoSincronizadoAsync(Guid visitaLocalId, Mikaela.Prestamos.UI.Shared.Models.DTOs.PagoDto pago, CancellationToken ct = default);
+        Task<PagoLocal?> GetPagoByIdAsync(Guid id, CancellationToken ct = default);
+        Task GuardarPagoDtoAsync(Mikaela.Prestamos.UI.Shared.Models.DTOs.PagoDto pago, CancellationToken ct = default);
         Task<List<VisitaLocal>> GetVisitasPendientesSyncAsync(CancellationToken ct = default);
         Task<List<PagoLocal>> GetPagosPendientesSyncAsync(CancellationToken ct = default);
         Task MarcarSincronizadoAsync<T>(T entity, CancellationToken ct = default) where T : class, ILocalEntity;
@@ -27,6 +30,7 @@ namespace Mikaela.Prestamos.UI.Services
         Task GuardarPrestamoAsync(PrestamoLocal prestamo, CancellationToken ct = default);
         Task<PrestamoLocal?> GetPrestamoByServerIdAsync(Guid serverPrestamoId, CancellationToken ct = default);
         Task<PrestamoLocal?> MarcarCuotaPagadaOfflineAsync(Guid prestamoServerId, CancellationToken ct = default);
+        Task LimpiarJornadasAnterioresAsync(CancellationToken ct = default);
     }
 
     public class CompletarVisitaLocalData

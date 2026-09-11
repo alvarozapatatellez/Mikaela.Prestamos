@@ -224,7 +224,7 @@ else
         }
 
         var progress = new Progress<string>(msg => Snackbar.Add(msg, Severity.Info));
-        await Sync.RunSyncAsync(progress);
+        await Task.Run(() => Sync.RunSyncAsync(progress));
         _data = await DashboardService.GetDashboardAsync();
         await InvokeAsync(StateHasChanged);
         Snackbar.Add("Sincronización finalizada", Severity.Success);

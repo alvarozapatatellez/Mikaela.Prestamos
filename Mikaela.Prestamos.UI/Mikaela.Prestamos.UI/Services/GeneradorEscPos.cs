@@ -1,11 +1,14 @@
 using System.Text;
 using Mikaela.Prestamos.UI.Shared.Models.DTOs;
+using Mikaela.Prestamos.UI.Shared.Services;
 
 namespace Mikaela.Prestamos.UI.Services
 {
     /// <summary>
     /// Genera los bytes ESC/POS de un recibo de pago para impresoras térmicas de 80 mm.
-    /// Codificación ASCII para máxima compatibilidad con impresoras ESC/POS.
+    /// Usa la estructura común de <see cref="ReciboTicketLayout"/> para emitir exactamente el
+    /// mismo contenido que las vistas de texto y de imagen. Codificación ASCII con
+    /// normalización de acentos para máxima compatibilidad con impresoras ESC/POS.
     /// </summary>
     public static class GeneradorEscPos
     {
@@ -15,12 +18,8 @@ namespace Mikaela.Prestamos.UI.Services
         private static readonly byte[] Init = { 0x1B, 0x40 };
         private static readonly byte[] AlinearCentro = { 0x1B, 0x61, 0x01 };
         private static readonly byte[] AlinearIzquierda = { 0x1B, 0x61, 0x00 };
-        private static readonly byte[] AlinearDerecha = { 0x1B, 0x61, 0x02 };
         private static readonly byte[] NegritaOn = { 0x1B, 0x45, 0x01 };
         private static readonly byte[] NegritaOff = { 0x1B, 0x45, 0x00 };
-        private static readonly byte[] FuenteNormal = { 0x1B, 0x4D, 0x00 };
-        private static readonly byte[] FuenteGrande = { 0x1D, 0x21, 0x11 };
-        private static readonly byte[] FuenteReset = { 0x1D, 0x21, 0x00 };
         private static readonly byte[] LineasSaltar = { 0x1B, 0x64, 0x02 };
         private static readonly byte[] Corte = { 0x1D, 0x56, 0x42, 0x00 };
 
@@ -31,66 +30,35 @@ namespace Mikaela.Prestamos.UI.Services
             using var ms = new MemoryStream();
             ms.Write(Init, 0, Init.Length);
 
-            // Cabecera: empresa centrada
-            Centro(ms, r.Empresa, negrita: true, grande: true);
-            Linea(ms, r.Titulo, negrita: true);
-            Linea(ms, new string('-', AnchoColumnas - 6));
-
-            // Número de recibo
-            Centro(ms, $"Recibo N. {r.NumeroRecibo}", negrita: true);
-            Linea(ms, $"Fecha: {r.Fecha:dd/MM/yyyy HH:mm}");
-            Linea(ms, new string('-', AnchoColumnas - 6));
-
-            // Cliente
-            if (!string.IsNullOrWhiteSpace(r.ClienteNombre))
-                Linea(ms, $"Cliente: {r.ClienteNombre}");
-            if (!string.IsNullOrWhiteSpace(r.DocumentoCliente))
-                Linea(ms, $"Documento: {r.DocumentoCliente}");
-            if (!string.IsNullOrWhiteSpace(r.NumeroCuota))
-                Linea(ms, $"Cuota: {r.NumeroCuota}");
-            Linea(ms, new string('-', AnchoColumnas - 6));
-
-            // Monto (destacado)
-            string monto = $"{r.MontoPagado:N2} {r.MonedaSimbolo}";
-            var (izqM, derM) = DividirLinea("Monto pagado:", monto);
-            AlinearIzquierdaBytes(ms);
-            Texto(ms, izqM, negrita: true);
-            FuenteGrandeBytes(ms);
-            Texto(ms, derM, negrita: true);
-            FuenteResetBytes(ms);
-            Linea(ms, "");
-
-            if (r.SaldoPendiente.HasValue)
-                Linea(ms, FormatoFila("Saldo pendiente:", $"{r.SaldoPendiente.Value:N2} {r.MonedaSimbolo}"));
-            if (!string.IsNullOrWhiteSpace(r.MetodoPago))
-                Linea(ms, $"Método de pago: {r.MetodoPago}");
-            if (!string.IsNullOrWhiteSpace(r.NumeroTransaccion))
-                Linea(ms, $"Transacción: {r.NumeroTransaccion}");
-            if (!string.IsNullOrWhiteSpace(r.Banco))
-                Linea(ms, $"Banco: {r.Banco}");
-            Linea(ms, new string('-', AnchoColumnas - 6));
-
-            // Cierre
-            if (!string.IsNullOrWhiteSpace(r.GestorNombre))
-                Linea(ms, $"Atendido por: {r.GestorNombre}");
-            Linea(ms, "");
-            Centro(ms, "¡Gracias por su pago!", negrita: false);
-            Linea(ms, "");
+            foreach (var linea in ReciboTicketLayout.Compilar(r))
+            {
+                if (linea.EsSeparador)
+                {
+                    Linea(ms, new string(linea.Caracter, AnchoColumnas));
+                }
+                else if (linea.EsBlanco)
+                {
+                    ms.WriteByte(0x0A);
+                }
+                else if (linea.Centrado)
+                {
+                    Centro(ms, linea.Texto, linea.Negrita);
+                }
+                else
+                {
+                    Linea(ms, linea.Texto, linea.Negrita);
+                }
+            }
 
             ms.Write(LineasSaltar, 0, LineasSaltar.Length);
             ms.Write(Corte, 0, Corte.Length);
             return ms.ToArray();
         }
 
-        private static void Centro(Stream ms, string texto, bool negrita = false, bool grande = false)
+        private static void Centro(Stream ms, string texto, bool negrita)
         {
             ms.Write(AlinearCentro, 0, AlinearCentro.Length);
-            if (grande) ms.Write(FuenteGrande, 0, FuenteGrande.Length);
-            if (negrita) ms.Write(NegritaOn, 0, NegritaOn.Length);
-            var bytes = Codificacion.GetBytes(texto);
-            ms.Write(bytes, 0, bytes.Length);
-            ms.Write(NegritaOff, 0, NegritaOff.Length);
-            if (grande) ms.Write(FuenteReset, 0, FuenteReset.Length);
+            Texto(ms, texto, negrita);
             ms.WriteByte(0x0A);
         }
 
@@ -101,27 +69,33 @@ namespace Mikaela.Prestamos.UI.Services
             ms.WriteByte(0x0A);
         }
 
-        private static void Texto(Stream ms, string texto, bool negrita = false)
+        private static void Texto(Stream ms, string texto, bool negrita)
         {
             if (negrita) ms.Write(NegritaOn, 0, NegritaOn.Length);
-            var bytes = Codificacion.GetBytes(texto);
+            var bytes = Codificacion.GetBytes(NormalizarAscii(texto));
             ms.Write(bytes, 0, bytes.Length);
             if (negrita) ms.Write(NegritaOff, 0, NegritaOff.Length);
         }
 
         private static void AlinearIzquierdaBytes(Stream ms) => ms.Write(AlinearIzquierda, 0, AlinearIzquierda.Length);
-        private static void FuenteGrandeBytes(Stream ms) => ms.Write(FuenteGrande, 0, FuenteGrande.Length);
-        private static void FuenteResetBytes(Stream ms) => ms.Write(FuenteReset, 0, FuenteReset.Length);
 
-        /// <summary>Reparte dos columnas en una línea respetando el ancho de impresión.</summary>
-        private static (string izquierda, string derecha) DividirLinea(string izq, string der)
+        /// <summary>Reemplaza acentos y caracteres no ASCII para no depender de la página de códigos de la impresora.</summary>
+        private static string NormalizarAscii(string texto)
         {
-            var espacio = AnchoColumnas - izq.Length - der.Length;
-            if (espacio < 1) espacio = 1;
-            return (izq, izq + new string(' ', espacio) + der);
+            if (string.IsNullOrEmpty(texto)) return texto;
+            var sb = new StringBuilder(texto.Length);
+            foreach (var c in texto)
+            {
+                sb.Append(c switch
+                {
+                    'á' => 'a', 'é' => 'e', 'í' => 'i', 'ó' => 'o', 'ú' => 'u',
+                    'Á' => 'A', 'É' => 'E', 'Í' => 'I', 'Ó' => 'O', 'Ú' => 'U',
+                    'ñ' => 'n', 'Ñ' => 'N', 'ü' => 'u', 'Ü' => 'U',
+                    _ when c > 127 => '?',
+                    _ => c,
+                });
+            }
+            return sb.ToString();
         }
-
-        private static string FormatoFila(string etiqueta, string valor) =>
-            DividirLinea(etiqueta, valor).izquierda;
     }
 }

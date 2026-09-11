@@ -160,7 +160,7 @@
                                             @if (!string.IsNullOrEmpty(pago.Banco)) { <span>· @pago.Banco</span> }
                                             @if (!string.IsNullOrEmpty(pago.NumeroTransaccion)) { <span>· @pago.NumeroTransaccion</span> }
                                         </MudText>
-                                        @if (!string.IsNullOrEmpty(pago.UsuarioRegistra))
+                                        @if (!string.IsNullOrEmpty(pago.UsuarioRegistra) && !EsGuidRegistrador(pago.UsuarioRegistra))
                                         {
                                             <MudText Typo="Typo.caption" Class="mud-text-secondary">Registró: @pago.UsuarioRegistra</MudText>
                                         }
@@ -298,6 +298,8 @@
             new DialogParameters { ["PagoId"] = pago.Id, ["AgendaId"] = (Guid?)null },
             options);
     }
+
+    private static bool EsGuidRegistrador(string valor) => Guid.TryParse(valor, out _);
 
     private static Color EstadoChipColor(CarteraEstadoCliente estado) => estado switch
     {
