@@ -17,6 +17,7 @@ namespace Mikaela.Prestamos.UI.Services
         private readonly ILocalRutaVisitaService _localRuta;
         private readonly IDbContextFactory<LocalDbContext> _dbFactory;
         private readonly IConnectivityMonitor _connectivity;
+        private readonly ICatalogSyncService _catalogSync;
         private readonly ILogger<OperacionSyncService> _logger;
 
         public OperacionSyncService(
@@ -26,6 +27,7 @@ namespace Mikaela.Prestamos.UI.Services
             ILocalRutaVisitaService localRuta,
             IDbContextFactory<LocalDbContext> dbFactory,
             IConnectivityMonitor connectivity,
+            ICatalogSyncService catalogSync,
             ILogger<OperacionSyncService> logger)
         {
             _rutaApi = rutaApi;
@@ -34,6 +36,7 @@ namespace Mikaela.Prestamos.UI.Services
             _localRuta = localRuta;
             _dbFactory = dbFactory;
             _connectivity = connectivity;
+            _catalogSync = catalogSync;
             _logger = logger;
         }
 
@@ -48,6 +51,18 @@ namespace Mikaela.Prestamos.UI.Services
 
             try
             {
+                // Asegurar que la empresa/teléfono (ReciboTicket.*) y los gestores estén disponibles
+                // en el dispositivo para construir el ticket del recibo offline después de la jornada.
+                try
+                {
+                    await _catalogSync.SyncParametrosAsync(ct);
+                    await _catalogSync.SyncGestoresAsync(ct);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(ex, "No se pudieron refrescar parámetros/gestores en la descarga de rutas del día");
+                }
+
                 var rutas = await _rutaApi.GetByGestorAsync(gestorId);
                 foreach (var ruta in rutas)
                 {

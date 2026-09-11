@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Mikaela.Prestamos.UI.Data;
+using Mikaela.Prestamos.UI.Data.Entities;
 using Mikaela.Prestamos.UI.Shared.Models.DTOs;
 using Mikaela.Prestamos.UI.Shared.Services;
 
@@ -39,7 +40,10 @@ namespace Mikaela.Prestamos.UI.Services
 
             try
             {
-                return await _online.GetByClaveAsync(clave);
+                var online = await _online.GetByClaveAsync(clave);
+                if (online is not null)
+                    await GuardarEnSqliteAsync(new[] { online });
+                return online;
             }
             catch
             {
@@ -59,7 +63,10 @@ namespace Mikaela.Prestamos.UI.Services
 
             try
             {
-                return await _online.GetAllAsync();
+                var online = await _online.GetAllAsync();
+                if (online.Count != 0)
+                    await GuardarEnSqliteAsync(online);
+                return online;
             }
             catch
             {
@@ -106,6 +113,43 @@ namespace Mikaela.Prestamos.UI.Services
             catch
             {
                 return new List<ParametroGeneralDto>();
+            }
+        }
+
+        private async Task GuardarEnSqliteAsync(IEnumerable<ParametroGeneralDto> parametros)
+        {
+            try
+            {
+                await using var db = await _dbFactory.CreateDbContextAsync();
+                foreach (var p in parametros)
+                {
+                    if (string.IsNullOrWhiteSpace(p.Clave)) continue;
+
+                    var existing = await db.Configs
+                        .FirstOrDefaultAsync(c => c.Key == p.Clave);
+                    if (existing is null)
+                    {
+                        db.Configs.Add(new ConfigLocal
+                        {
+                            Key = p.Clave,
+                            Value = p.Valor,
+                            Description = p.Descripcion,
+                            UpdatedAt = DateTime.UtcNow
+                        });
+                    }
+                    else
+                    {
+                        existing.Value = p.Valor;
+                        existing.Description = p.Descripcion;
+                        existing.UpdatedAt = DateTime.UtcNow;
+                    }
+                }
+
+                await db.SaveChangesAsync();
+            }
+            catch
+            {
+                // El caché local es un extra; si falla, el servicio sigue funcionando con HTTP.
             }
         }
 

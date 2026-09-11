@@ -61,60 +61,61 @@
         }
     </DialogContent>
     <DialogActions>
-        @if (EsMaui)
-        {
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Print"
-                       Size="Size.Small" Style="font-size: 11px; white-space: nowrap;"
-                       Disabled="@(_recibo is null || _imprimiendo || _verificandoPermiso)" OnClick="ImprimirRecibo">
-                Imprimir
-            </MudButton>
-        }
-        @if (EsMaui)
-        {
-            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1" Class="mr-auto">
-                <MudText Typo="Typo.caption" Class="mud-text-secondary" Style="font-size: 10px; white-space: nowrap;">
-                    @(_impresoraNombreGuardada is not null
-                        ? $"Impresora: {_impresoraNombreGuardada}"
-                        : "Sin impresora seleccionada")
-                </MudText>
+        <div class="d-flex" style="width:100%; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:6px;">
+            @if (EsMaui)
+            {
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Print"
+                           Size="Size.Small" Style="flex-shrink:0; font-size:11px; white-space:nowrap;"
+                           Disabled="@(_recibo is null || _imprimiendo || _verificandoPermiso)" OnClick="ImprimirRecibo">
+                    Imprimir
+                </MudButton>
+            }
+            @if (EsMaui)
+            {
+                <MudTooltip Text="@(_impresoraNombreGuardada is not null ? $"Impresora: {_impresoraNombreGuardada}" : "Sin impresora seleccionada")">
+                    <MudIconButton Icon="@Icons.Material.Filled.Info" Size="Size.Small"
+                                   Title="Impresora" Style="flex-shrink:0;"
+                                   OnClick="MostrarNombreImpresora" />
+                </MudTooltip>
                 <MudButton Variant="Variant.Text" Color="Color.Default" Size="Size.Small"
-                           Style="font-size: 11px; white-space: nowrap;"
+                           Style="flex-shrink:0; font-size:11px; white-space:nowrap;"
                            Disabled="@(_imprimiendo || _verificandoPermiso)"
                            OnClick="CambiarImpresora">
                     Cambiar
                 </MudButton>
-            </MudStack>
-        }
-        @if (EsMaui)
-        {
-            <MudMenu Label="Compartir" Variant="Variant.Filled" Color="Color.Tertiary"
-                     Icon="@Icons.Material.Filled.Share" Size="Size.Small" Style="font-size: 11px; white-space: nowrap;"
-                     Disabled="@(_recibo is null)">
-                <MudMenuItem Icon="@Icons.Material.Filled.Image" OnClick="@(() => CompartirTicketAsync(false))">
-                    Enviar como imagen (PNG)
-                </MudMenuItem>
-                <MudMenuItem Icon="@Icons.Material.Filled.Description" OnClick="@(() => CompartirTicketAsync(true))">
-                    Enviar como PDF
-                </MudMenuItem>
-                <MudMenuItem Icon="@Icons.Material.Filled.TextFields" OnClick="CompartirTextoAsync">
-                    Compartir como texto
-                </MudMenuItem>
-            </MudMenu>
-        }
-        else
-        {
-            <MudButton Variant="Variant.Filled" Color="Color.Tertiary"
-                       Disabled="@(_recibo is null)"
-                       OnClick="ShareRecibo">
-                <MudIcon Icon="@Icons.Material.Filled.Share" Class="mr-1" />
-                Compartir
+                <div style="flex-grow:1; min-width:8px;"></div>
+            }
+            @if (EsMaui)
+            {
+                <MudMenu Label="Compartir" Variant="Variant.Filled" Color="Color.Tertiary"
+                         Icon="@Icons.Material.Filled.Share" Size="Size.Small" Style="flex-shrink:0; font-size:11px; white-space:nowrap;"
+                         Disabled="@(_recibo is null)">
+                    <MudMenuItem Icon="@Icons.Material.Filled.Image" OnClick="@(() => CompartirTicketAsync(false))">
+                        Enviar como imagen (PNG)
+                    </MudMenuItem>
+                    <MudMenuItem Icon="@Icons.Material.Filled.Description" OnClick="@(() => CompartirTicketAsync(true))">
+                        Enviar como PDF
+                    </MudMenuItem>
+                    <MudMenuItem Icon="@Icons.Material.Filled.TextFields" OnClick="CompartirTextoAsync">
+                        Compartir como texto
+                    </MudMenuItem>
+                </MudMenu>
+            }
+            else
+            {
+                <MudButton Variant="Variant.Filled" Color="Color.Tertiary"
+                           Disabled="@(_recibo is null)"
+                           OnClick="ShareRecibo">
+                    <MudIcon Icon="@Icons.Material.Filled.Share" Class="mr-1" />
+                    Compartir
+                </MudButton>
+            }
+            <MudButton Variant="Variant.Text" Color="Color.Default" OnClick="Close"
+                       Size="@(EsMaui ? Size.Small : Size.Medium)"
+                       Style="flex-shrink:0; font-size:11px; white-space:nowrap;">
+                Cerrar
             </MudButton>
-        }
-        <MudButton Variant="Variant.Text" Color="Color.Default" OnClick="Close"
-                   Size="@(EsMaui ? Size.Small : Size.Medium)"
-                   Style="font-size: 11px; white-space: nowrap;">
-            Cerrar
-        </MudButton>
+        </div>
     </DialogActions>
 </MudDialog>
 
@@ -350,6 +351,14 @@
         var seleccionada = await SeleccionarImpresoraAsync(dispositivos);
         if (seleccionada is not null)
             await GuardarImpresoraAsync(seleccionada.Mac);
+    }
+
+    private void MostrarNombreImpresora()
+    {
+        if (!string.IsNullOrWhiteSpace(_impresoraNombreGuardada))
+            Snackbar.Add($"Impresora: {_impresoraNombreGuardada}", Severity.Info);
+        else
+            Snackbar.Add("Sin impresora seleccionada. Toca Cambiar para elegir una.", Severity.Info);
     }
 
     private async Task<ImpresoraOpcion?> SeleccionarImpresoraAsync(List<DispositivoBluetoothDto> dispositivos)
