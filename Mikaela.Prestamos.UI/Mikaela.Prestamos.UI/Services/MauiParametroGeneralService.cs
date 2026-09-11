@@ -1,0 +1,118 @@
+using Microsoft.EntityFrameworkCore;
+using Mikaela.Prestamos.UI.Data;
+using Mikaela.Prestamos.UI.Shared.Models.DTOs;
+using Mikaela.Prestamos.UI.Shared.Services;
+
+namespace Mikaela.Prestamos.UI.Services
+{
+    /// <summary>
+    /// Lectura de parámetros generales en MAUI priorizando la copia sincronizada offline
+    /// (catálogo de parámetros que baja en la sincronización inicial). Order de búsqueda:
+    /// memoria -> SQLite (Configs) -> HTTP. Los writes van directo al servicio HTTP.
+    /// </summary>
+    public class MauiParametroGeneralService : IParametroGeneralService
+    {
+        private readonly IDataServices _data;
+        private readonly IDbContextFactory<LocalDbContext> _dbFactory;
+        private readonly ParametroGeneralService _online;
+
+        public MauiParametroGeneralService(
+            IDataServices data,
+            IDbContextFactory<LocalDbContext> dbFactory,
+            ParametroGeneralService online)
+        {
+            _data = data;
+            _dbFactory = dbFactory;
+            _online = online;
+        }
+
+        public async Task<ParametroGeneralDto?> GetByClaveAsync(string clave)
+        {
+            var local = _data.GetParametros().FirstOrDefault(p =>
+                string.Equals(p.Clave, clave, StringComparison.OrdinalIgnoreCase));
+            if (local is not null)
+                return local;
+
+            var sqlite = await GetFromSqliteAsync(clave);
+            if (sqlite is not null)
+                return sqlite;
+
+            try
+            {
+                return await _online.GetByClaveAsync(clave);
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        public async Task<List<ParametroGeneralDto>> GetAllAsync()
+        {
+            var local = _data.GetParametros().ToList();
+            if (local.Count != 0)
+                return local;
+
+            var sqlite = await GetAllFromSqliteAsync();
+            if (sqlite.Count != 0)
+                return sqlite;
+
+            try
+            {
+                return await _online.GetAllAsync();
+            }
+            catch
+            {
+                return sqlite;
+            }
+        }
+
+        private async Task<ParametroGeneralDto?> GetFromSqliteAsync(string clave)
+        {
+            try
+            {
+                await using var db = await _dbFactory.CreateDbContextAsync();
+                var config = await db.Configs
+                    .AsNoTracking()
+                    .FirstOrDefaultAsync(c => string.Equals(c.Key, clave, StringComparison.OrdinalIgnoreCase));
+                return config is null ? null : new ParametroGeneralDto
+                {
+                    Id = Guid.Empty,
+                    Clave = config.Key,
+                    Valor = config.Value,
+                    Descripcion = config.Description
+                };
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        private async Task<List<ParametroGeneralDto>> GetAllFromSqliteAsync()
+        {
+            try
+            {
+                await using var db = await _dbFactory.CreateDbContextAsync();
+                var configs = await db.Configs.AsNoTracking().ToListAsync();
+                return configs.Select(c => new ParametroGeneralDto
+                {
+                    Id = Guid.Empty,
+                    Clave = c.Key,
+                    Valor = c.Value,
+                    Descripcion = c.Description
+                }).ToList();
+            }
+            catch
+            {
+                return new List<ParametroGeneralDto>();
+            }
+        }
+
+        public Task<ParametroGeneralDto?> CreateAsync(CreateParametroRequest request) =>
+            _online.CreateAsync(request);
+
+        public Task<ParametroGeneralDto?> UpdateAsync(string clave, UpdateParametroRequest request) =>
+            _online.UpdateAsync(clave, request);
+    }
+}

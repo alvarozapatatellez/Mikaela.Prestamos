@@ -297,21 +297,10 @@ namespace Mikaela.Prestamos.UI.Services
                 var result = await _api.RegistrarPagoVisitaAsync(serverId, request);
                 if (result?.Pago is not null && localVisita is not null)
                 {
-                    await _local.GuardarPagoAsync(localVisita.Id, new PagoLocal
-                    {
-                        Id = Guid.NewGuid(),
-                        ServerPagoId = result.Pago.Id,
-                        PrestamoId = request.PrestamoId,
-                        MontoPagado = request.MontoPagado,
-                        MonedaId = request.MonedaId,
-                        FechaPago = request.FechaPago,
-                        MetodoPagoId = request.MetodoPagoId,
-                        NumeroTransaccion = request.NumeroTransaccion,
-                        Banco = request.Banco,
-                        Notas = request.Notas,
-                        IdempotencyKey = Guid.NewGuid().ToString("N"),
-                        IsSynced = true
-                    });
+                    // Copia local YA sincronizada (el pago existe en el servidor): vincularla a la
+                    // visita, guardar el recibo real y NO reencolarla pendiente (evita duplicados).
+                    try { await _local.GuardarPagoSincronizadoAsync(localVisita.Id, result.Pago); }
+                    catch { }
                 }
                 return result;
             }
@@ -362,11 +351,11 @@ namespace Mikaela.Prestamos.UI.Services
             };
         }
 
-        public Task<ReciboPagoResultDto?> GetReciboDeVisitaAsync(Guid agendaId, Guid pagoId)
+        public async Task<ReciboPagoResultDto?> GetReciboDeVisitaAsync(Guid agendaId, Guid pagoId)
         {
             if (!_connectivity.IsOnline)
-                throw new InvalidOperationException("Ver el recibo de pago requiere conexión en este momento.");
-            return _api.GetReciboDeVisitaAsync(agendaId, pagoId);
+                return null;
+            return await _api.GetReciboDeVisitaAsync(agendaId, pagoId);
         }
 
         public async Task<List<RutaCobroSugeridaDto>> ObtenerPendientesCobroAsync(DateOnly fecha)
@@ -386,7 +375,17 @@ namespace Mikaela.Prestamos.UI.Services
                 var serverId = localVisita?.ServerVisitaId ?? agendaId;
                 var dto = await _api.GetPrestamoDeVisitaAsync(serverId);
                 if (dto is not null && dto.PlanPagos is { Count: > 0 })
-                    await _local.GuardarPrestamoAsync(PrestamoLocalMapper.FromDto(dto));
+                {
+                    // Refrescar el caché local nunca debe impedir devolver el detalle
+                    // (puede chocar con la sincronización de fondo sobre las mismas filas).
+                    try
+                    {
+                        await _local.GuardarPrestamoAsync(PrestamoLocalMapper.FromDto(dto));
+                    }
+                    catch
+                    {
+                    }
+                }
                 return dto;
             }
 

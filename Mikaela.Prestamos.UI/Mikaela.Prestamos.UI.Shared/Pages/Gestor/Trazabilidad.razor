@@ -134,7 +134,7 @@ else
     {
         await Cargar();
         if (Sync.IsOnline)
-            await Sync.RunSyncAsync(new Progress<string>(_ => { }));
+            await Task.Run(() => Sync.RunSyncAsync(new Progress<string>(_ => { })));
         await Cargar();
         Snackbar.Add("Actividades actualizadas", Severity.Success);
     }

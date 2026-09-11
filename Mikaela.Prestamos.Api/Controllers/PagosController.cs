@@ -46,7 +46,7 @@ namespace Mikaela.Prestamos.Api.Controllers
         {
             try
             {
-                var resultado = await _pagoService.RegistrarPagoAsync(request, _currentUser.UserId, cancellationToken);
+                var resultado = await _pagoService.RegistrarPagoAsync(request, _currentUser.Email ?? _currentUser.UserId, cancellationToken);
                 return Ok(ApiResponse<PagoResultDto>.Ok(resultado, "Pago registrado exitosamente"));
             }
             catch (InvalidOperationException ex)
@@ -76,7 +76,7 @@ namespace Mikaela.Prestamos.Api.Controllers
         {
             try
             {
-                var resultado = await _pagoService.AnularPagoAsync(id, request, _currentUser.UserId, cancellationToken);
+                var resultado = await _pagoService.AnularPagoAsync(id, request, _currentUser.Email ?? _currentUser.UserId, cancellationToken);
                 return Ok(ApiResponse<AnularPagoResultDto>.Ok(resultado, "Pago anulado exitosamente"));
             }
             catch (InvalidOperationException ex)

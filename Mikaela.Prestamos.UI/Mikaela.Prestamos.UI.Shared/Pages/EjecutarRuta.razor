@@ -13,6 +13,8 @@
 @inject IConexionService Conexion
 @inject IFormFactor FormFactor
 @inject IParametroGeneralService ParametroService
+@inject IGestorCobranzaService GestorService
+@inject IAuthService AuthService
 @using System.Net
     @using System.Threading
     @using System.Text.Json
@@ -1701,6 +1703,15 @@ else
             parametros["NumeroTransaccion"] = pago.NumeroTransaccion;
             parametros["Banco"] = pago.Banco;
             parametros["SaldoPendiente"] = saldoPendiente;
+
+            try
+            {
+                parametros["ReciboTicket"] = await ConstruirTicketImpresionAsync(visita, pago, saldoPendiente);
+            }
+            catch
+            {
+                // Si falla la configuración del ticket, el recibo se imprime con la cabecera mínima.
+            }
         }
 
         var dialog = await DialogService.ShowAsync<ReciboPagoDialog>(
@@ -1708,6 +1719,27 @@ else
             parametros,
             options);
         await dialog.Result;
+    }
+
+    private async Task<ReciboImpresionDto> ConstruirTicketImpresionAsync(AgendaGestionDto? visita, PagoDto pago, decimal? saldoPendiente)
+    {
+        // En modo sin conexión la visita local no trae el préstamo adjunto: se resuelve desde el
+        // caché local (GetPrestamoDeVisitaAsync ya tiene decorador offline-first).
+        var prestamo = visita?.Prestamo;
+        if (prestamo is null && visita is not null)
+        {
+            try
+            {
+                prestamo = await RutaService.GetPrestamoDeVisitaAsync(visita.Id);
+            }
+            catch
+            {
+                prestamo = null;
+            }
+        }
+
+        return await ReciboTicketProvider.CrearAsync(
+            ParametroService, AuthService, GestorService, prestamo, pago, saldoPendiente ?? prestamo?.SaldoPendiente);
     }
 
     private async Task NavegarAVisita(AgendaGestionDto visita)

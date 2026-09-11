@@ -38,6 +38,7 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence
             SeedReglasSolicitud(db, tenantId);
             SeedParametrosRutaCobro(db, tenantId);
             SeedParametrosCartera(db, tenantId);
+            SeedParametrosReciboTicket(db, tenantId);
             SeedParametrosReglaNegocio(db, tenantId);
             SeedParametrosSistema(db, tenantId);
             SeedContratoTemplate(db, tenantId);
@@ -403,6 +404,23 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence
                 new ParametroGeneral { TenantId = tenantId, Clave = "Cartera.ModeloAmortizacion", Valor = "informal", Descripcion = "Modelo de amortización para la carga de cartera: informal (interés simple: cuota = (capital + interés total) / nº pagos) o sistema", Modulo = "Cartera", CreatedBy = "seed" },
                 new ParametroGeneral { TenantId = tenantId, Clave = "Cartera.MetodoInteres", Valor = "1", Descripcion = "Método de interés del plan 'sistema': 1=Francés, 2=Alemán, 3=Americano, 4=Flat, 5=Solo Interés", Modulo = "Cartera", CreatedBy = "seed" },
                 new ParametroGeneral { TenantId = tenantId, Clave = "Cartera.TipoTasa", Valor = "1", Descripcion = "Tipo de tasa de interés: 1=Nominal anual (se divide por periodos), 2=Periódica directa", Modulo = "Cartera", CreatedBy = "seed" },
+            };
+
+            foreach (var p in parametros)
+            {
+                if (!db.ParametrosGenerales.IgnoreQueryFilters().Any(x => x.TenantId == tenantId && x.Clave == p.Clave))
+                    db.ParametrosGenerales.Add(p);
+            }
+        }
+
+        private static void SeedParametrosReciboTicket(PrestamosDbContext db, Guid tenantId)
+        {
+            var parametros = new[]
+            {
+                new ParametroGeneral { TenantId = tenantId, Clave = "ReciboTicket.EmpresaNombre", Valor = "Alinstante", Descripcion = "Nombre de la empresa que se imprime en el encabezado del ticket de recibo de pago", Modulo = "ReciboTicket", CreatedBy = "seed" },
+                new ParametroGeneral { TenantId = tenantId, Clave = "ReciboTicket.EmpresaTelefono", Valor = "8255-4318", Descripcion = "Teléfono de la empresa que se imprime en el encabezado del ticket de recibo de pago", Modulo = "ReciboTicket", CreatedBy = "seed" },
+                new ParametroGeneral { TenantId = tenantId, Clave = "ReciboTicket.ConceptoAbono", Valor = "Abono de crédito", Descripcion = "Concepto por defecto en el ticket cuando el pago es un abono", Modulo = "ReciboTicket", CreatedBy = "seed" },
+                new ParametroGeneral { TenantId = tenantId, Clave = "ReciboTicket.ConceptoCancelacion", Valor = "Cancelación total", Descripcion = "Concepto en el ticket cuando el pago cancela el saldo completo del préstamo", Modulo = "ReciboTicket", CreatedBy = "seed" },
             };
 
             foreach (var p in parametros)

@@ -4,7 +4,9 @@ using Mikaela.Prestamos.Core.Application.Interfaces;
 using Mikaela.Prestamos.Core.Domain.Catalogos;
 using Mikaela.Prestamos.Core.Domain.Entities;
 using Mikaela.Prestamos.Core.Infrastructure.Interfaces;
+using Mikaela.Prestamos.Core.Infrastructure.Persistence;
 using Mikaela.Prestamos.Core.Infrastructure.Repository;
+using Microsoft.EntityFrameworkCore;
 
 namespace Mikaela.Prestamos.Core.Application.Services
 {
@@ -20,6 +22,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
         private readonly IContratoTemplateRepository _contratoTemplateRepo;
         private readonly IConsecutivoService _consecutivoService;
         private readonly INotificacionService _notificacionService;
+        private readonly PrestamosDbContext _context;
 
         public PagoService(
             IPagoRepository pagoRepo,
@@ -31,7 +34,8 @@ namespace Mikaela.Prestamos.Core.Application.Services
             IUserSupervisionAssignmentRepository supervisorRepo,
             IContratoTemplateRepository contratoTemplateRepo,
             IConsecutivoService consecutivoService,
-            INotificacionService notificacionService)
+            INotificacionService notificacionService,
+            PrestamosDbContext context)
         {
             _pagoRepo = pagoRepo;
             _prestamoRepo = prestamoRepo;
@@ -43,6 +47,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
             _contratoTemplateRepo = contratoTemplateRepo;
             _consecutivoService = consecutivoService;
             _notificacionService = notificacionService;
+            _context = context;
         }
 
         public async Task<PagoResultDto> RegistrarPagoAsync(CreatePagoRequest request, string usuario, CancellationToken cancellationToken = default)
@@ -83,7 +88,10 @@ namespace Mikaela.Prestamos.Core.Application.Services
                     PrestamoId = request.PrestamoId,
                     MontoPagado = request.MontoPagado,
                     MonedaId = request.MonedaId,
-                    FechaPago = request.FechaPago.ToUniversalTime(),
+                    // El dispositivo envía la fecha del pago en hora local (reloj de pared).
+                    // No convertir a UTC: cualquier conversión por zona horaria puede correr
+                    // la fecha a "ayer" (hay un corte de día a las 6:00 am del gestor).
+                    FechaPago = DateTime.SpecifyKind(request.FechaPago, DateTimeKind.Utc),
                     MetodoPagoId = request.MetodoPagoId,
                     NumeroTransaccion = request.NumeroTransaccion,
                     Banco = request.Banco,
@@ -409,10 +417,12 @@ namespace Mikaela.Prestamos.Core.Application.Services
             var pago = await _pagoRepo.GetForReciboAsync(pagoId, cancellationToken)
                 ?? throw new InvalidOperationException("Pago no encontrado");
 
+            var (empresaNombre, empresaTelefono) = await ObtenerDatosEmpresaReciboAsync(cancellationToken);
+
             var modelo = new ReciboPagoModeloDto
             {
-                EmpresaNombre = "MerakodeSoft",
-                EmpresaSlogan = "Soluciones Financieras",
+                EmpresaNombre = empresaNombre,
+                EmpresaSlogan = empresaTelefono,
                 NumeroRecibo = pago.NumeroRecibo,
                 NumeroContrato = pago.Prestamo?.Contrato?.NumeroContrato ?? string.Empty,
                 CodigoPrestamo = pago.Prestamo?.Codigo ?? string.Empty,
@@ -484,6 +494,27 @@ namespace Mikaela.Prestamos.Core.Application.Services
         {
             var pago = await _pagoRepo.GetWithDetailsAsync(id, cancellationToken);
             return pago is null ? null : MapToDto(pago);
+        }
+
+        private async Task<(string nombre, string telefono)> ObtenerDatosEmpresaReciboAsync(CancellationToken cancellationToken)
+        {
+            var tenantId = _tenantContext.TenantId;
+            string nombre = string.Empty;
+            string telefono = string.Empty;
+
+            if (tenantId.HasValue)
+            {
+                var parametros = await _context.ParametrosGenerales
+                    .AsNoTracking()
+                    .Where(p => p.TenantId == tenantId &&
+                                (p.Clave == "ReciboTicket.EmpresaNombre" || p.Clave == "ReciboTicket.EmpresaTelefono"))
+                    .ToListAsync(cancellationToken);
+
+                nombre = parametros.FirstOrDefault(p => p.Clave == "ReciboTicket.EmpresaNombre")?.Valor ?? string.Empty;
+                telefono = parametros.FirstOrDefault(p => p.Clave == "ReciboTicket.EmpresaTelefono")?.Valor ?? string.Empty;
+            }
+
+            return (nombre, telefono);
         }
 
         private static PagoDto MapToDto(Pago pago)

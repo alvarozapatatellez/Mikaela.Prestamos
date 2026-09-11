@@ -357,7 +357,7 @@ namespace Mikaela.Prestamos.Api.Controllers
         {
             try
             {
-                var resultado = await _visitaPagoService.RegistrarPagoVisitaAsync(agendaId, request, _currentUser.UserId, cancellationToken);
+                var resultado = await _visitaPagoService.RegistrarPagoVisitaAsync(agendaId, request, _currentUser.Email ?? _currentUser.UserId, cancellationToken);
                 return Ok(ApiResponse<PagoResultDto>.Ok(resultado, "Pago registrado en la visita exitosamente"));
             }
             catch (InvalidOperationException ex)

@@ -1,0 +1,54 @@
+@using Mikaela.Prestamos.UI.Shared.Services
+
+<div class="rcticket">
+    @foreach (var linea in ReciboTicketLayout.Compilar(Recibo))
+    {
+        if (linea.EsSeparador)
+        {
+            <div class="rcticket-line rcticket-sep">@(new string(linea.Caracter, 36))</div>
+        }
+        else if (linea.EsBlanco)
+        {
+            <div class="rcticket-line">&nbsp;</div>
+        }
+        else
+        {
+            var clase = linea.Centrado ? "rcticket-center" : string.Empty;
+            if (linea.Negrita) clase += " rcticket-bold";
+            <div class="rcticket-line @clase">@linea.Texto</div>
+        }
+    }
+</div>
+
+<style>
+    .rcticket {
+        background: #ffffff;
+        color: #222222;
+        font-family: Consolas, 'Courier New', monospace;
+        font-size: 13px;
+        line-height: 1.45;
+        padding: 14px 16px;
+        border-radius: 8px;
+        border: 1px solid #d9d9d9;
+        max-width: 340px;
+        margin: 0 auto;
+    }
+    .rcticket-line {
+        white-space: pre-wrap;
+        word-break: break-word;
+    }
+    .rcticket-center {
+        text-align: center;
+    }
+    .rcticket-bold {
+        font-weight: 700;
+    }
+    .rcticket-sep {
+        color: #444444;
+        letter-spacing: 0;
+    }
+</style>
+
+@code {
+    [Parameter] public ReciboImpresionDto Recibo { get; set; } = null!;
+}

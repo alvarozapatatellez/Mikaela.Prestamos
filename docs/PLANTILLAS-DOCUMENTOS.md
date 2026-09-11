@@ -197,6 +197,20 @@ Se implementó un **RichTextEditor WYSIWYG** basado en Quill.js v1.3.7 integrado
 - [ ] Plantillas para Recibo de Desembolso y Solicitud de Crédito
 - [ ] Inserción de logo de la empresa y firma como imágenes en el documento
 
+### Pendientes acordados (sesión 2026-09-10) — sin implementar aún
+
+Análisis acordado para el tema de plantillas; se deja registrado y **no se implementa todavía**.
+
+- [ ] **Cambiar la etiqueta "Tipo de contrato"** en el formulario de plantilla: hoy es texto libre y es la llave de selección (`GetActivaByTipoAsync`). Rediseño propuesto:
+  - `TipoPlantilla` (Contrato/Recibo/Reporte/Carta/General) pasa a ser la **llave de selección** del renderizado.
+  - `TipoContrato` queda como **subtipo opcional solo para plantillas de tipo Contrato** (ej. Personal/Comercial); el campo debe ocultarse/ignorarse cuando la plantilla no es contrato.
+- [ ] **Catálogo de campos desde el servidor**: endpoint por tipo de plantilla (p. ej. `GET /api/plantillas/campos?tipoPlantilla=Recibo&modulo=Prestamos`) derivado de los modelos reales de renderizado (`ReciboPagoModeloDto`, `ContratoModeloDto`) + campos calculados (`tabla_bienes`, `tabla_distribucion`, `sello_anulado`, `notas`, `renovacion_nota`). El panel lateral de "campos disponibles" consume ese catálogo y muestra **solo lo que la API realmente devuelve**.
+- [ ] **Validación de placeholders**: marcar en el editor los tokens desconocidos (los que el motor de reemplazo no puede llenar); dejar de mostrar `{{...}}` literales sin aviso.
+- [ ] **Empresa real del tenant**: conectar `nombre_empresa`/`slogan_empresa` al tenant autenticado (hoy hardcodeado como "MerakodeSoft" en `ContratoInfoHelper`, `PagoService` y ticket); definir qué datos de empresa queremos (logo, RUC, teléfono, dirección, acreedor).
+- [ ] **`monto_letras` / `cuota_letras`**: implementar conversión a letras real (hoy es un stub que devuelve el número formateado).
+- [ ] Reescribir el catálogo actual de `PlaceholderHelper` para que salga del catálogo del servidor (fuente única de verdad), con fallback embebido para MAUI offline.
+- [ ] **Formato Ticket/Web quedaría fuera (decisión)**: nada de formatos para MAUI por ahora; el ticket térmico 80 mm mantiene su formato fijo (`GeneradorEscPos`/`GeneradorTicketImagen`), ignorando plantillas. La personalización para clientes se evalúa luego.
+
 ### Completados en FASE 5.6
 - [x] Entidad `ContratoTemplate` con CRUD y editor RichText (Quill.js)
 - [x] Generador de contrato lee plantilla activa desde DB (`GetActivaByTipoAsync`) con fallback a HTML por defecto

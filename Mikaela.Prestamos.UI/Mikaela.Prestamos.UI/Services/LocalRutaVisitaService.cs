@@ -121,13 +121,94 @@ namespace Mikaela.Prestamos.UI.Services
             else
                 db.Entry(existing).CurrentValues.SetValues(ruta);
 
-            foreach (var visita in ruta.Visitas)
+            var idsServidor = ruta.Visitas
+                .Select(v => v.ServerVisitaId)
+                .Where(v => v.HasValue)
+                .Select(v => v!.Value)
+                .Distinct()
+                .ToList();
+
+            var existentes = idsServidor.Count > 0
+                ? await db.Visitas
+                    .Include(v => v.Pago)
+                    .Where(v => v.ServerVisitaId.HasValue && idsServidor.Contains(v.ServerVisitaId!.Value))
+                    .ToListAsync(ct)
+                : new List<VisitaLocal>();
+
+            foreach (var visitaDto in ruta.Visitas)
             {
-                var existingVisita = await db.Visitas.FirstOrDefaultAsync(v => v.Id == visita.Id, ct);
-                if (existingVisita is null)
-                    db.Visitas.Add(visita);
-                else
-                    db.Entry(existingVisita).CurrentValues.SetValues(visita);
+                if (!visitaDto.ServerVisitaId.HasValue)
+                {
+                    db.Visitas.Add(visitaDto);
+                    continue;
+                }
+
+                var servidorId = visitaDto.ServerVisitaId.Value;
+                var grupo = existentes.Where(v => v.ServerVisitaId == servidorId).ToList();
+
+                // Conservar la copia más valiosa: con pago local, con cambios locales pendientes,
+                // o la más reciente. Las demás copias (triplicadas por descargas repetidas) se eliminan.
+                var conservar = grupo.FirstOrDefault(v => v.Pago is not null)
+                            ?? grupo.FirstOrDefault(v => !v.IsSynced)
+                            ?? grupo.OrderByDescending(v => v.UpdatedAt).FirstOrDefault();
+
+                if (conservar is null)
+                {
+                    db.Visitas.Add(visitaDto);
+                    continue;
+                }
+
+                foreach (var dup in grupo.Where(v => v.Id != conservar.Id))
+                {
+                    if (dup.Pago is null && dup.IsSynced)
+                        db.Visitas.Remove(dup);
+                }
+
+                // Mantener la clave local de la copia conservada para no romper el vínculo con su pago.
+                visitaDto.Id = conservar.Id;
+                visitaDto.RutaLocalId = conservar.RutaLocalId;
+
+                var estLocal = conservar.EstadoAgendaNombre;
+                var fechaInicioLocal = conservar.FechaInicio;
+                var fechaFinLocal = conservar.FechaFin;
+                var fechaRealizadaLocal = conservar.FechaRealizada;
+                var latInicioLocal = conservar.LatitudInicio;
+                var lonInicioLocal = conservar.LongitudInicio;
+                var latFinLocal = conservar.LatitudFin;
+                var lonFinLocal = conservar.LongitudFin;
+                var notasLocal = conservar.Notas;
+                var resultadoLocal = conservar.Resultado;
+                var personaLocal = conservar.PersonaContacto;
+                var firmaLocal = conservar.FirmaBase64;
+                var evidenciaLocal = conservar.EvidenciaFotografica;
+                var dentroGeocercaLocal = conservar.DentroGeocerca;
+                var distanciaLocal = conservar.DistanciaGeocercaMts;
+                var duracionLocal = conservar.DuracionMinutos;
+
+                db.Entry(conservar).CurrentValues.SetValues(visitaDto);
+
+                // No pisar lo que el gestor tiene registrado localmente y aún no se subió.
+                if (!conservar.IsSynced && estLocal is not null)
+                {
+                    conservar.EstadoAgendaNombre = estLocal;
+                    conservar.FechaInicio = fechaInicioLocal;
+                    conservar.FechaFin = fechaFinLocal;
+                    conservar.FechaRealizada = fechaRealizadaLocal;
+                    conservar.LatitudInicio = latInicioLocal;
+                    conservar.LongitudInicio = lonInicioLocal;
+                    conservar.LatitudFin = latFinLocal;
+                    conservar.LongitudFin = lonFinLocal;
+                    conservar.Notas = notasLocal;
+                    conservar.Resultado = resultadoLocal;
+                    conservar.PersonaContacto = personaLocal;
+                    conservar.FirmaBase64 = firmaLocal;
+                    conservar.EvidenciaFotografica = evidenciaLocal;
+                    conservar.DentroGeocerca = dentroGeocercaLocal;
+                    conservar.DistanciaGeocercaMts = distanciaLocal;
+                    conservar.DuracionMinutos = duracionLocal;
+                    conservar.IsSynced = false;
+                    conservar.UpdatedAt = DateTime.UtcNow;
+                }
             }
 
             await db.SaveChangesAsync(ct);
@@ -372,6 +453,39 @@ namespace Mikaela.Prestamos.UI.Services
             await EnqueueAsync(db, "Pago", pago.Id, "Create", priority: 5);
         }
 
+        public async Task GuardarPagoSincronizadoAsync(Guid visitaLocalId, PagoDto pago, CancellationToken ct = default)
+        {
+            await using var db = await _dbFactory.CreateDbContextAsync(ct);
+            var visita = await db.Visitas.FindAsync(new object[] { visitaLocalId }, ct);
+            if (visita is null)
+                throw new InvalidOperationException("Visita no encontrada");
+
+            var pagoLocal = await db.Pagos.FirstOrDefaultAsync(p => p.ServerPagoId == pago.Id, ct);
+            if (pagoLocal is null)
+            {
+                pagoLocal = new PagoLocal { Id = Guid.NewGuid(), ServerPagoId = pago.Id };
+                db.Pagos.Add(pagoLocal);
+            }
+
+            pagoLocal.VisitaLocalId = visitaLocalId;
+            pagoLocal.PrestamoId = pago.PrestamoId;
+            pagoLocal.MontoPagado = pago.MontoPagado;
+            pagoLocal.MonedaId = pago.MonedaId;
+            pagoLocal.MonedaCodigo = pago.MonedaCodigo;
+            pagoLocal.FechaPago = pago.FechaPago;
+            pagoLocal.MetodoPagoId = pago.MetodoPagoId;
+            pagoLocal.MetodoPagoNombre = pago.MetodoPagoNombre;
+            pagoLocal.NumeroRecibo = pago.NumeroRecibo;
+            pagoLocal.NumeroTransaccion = pago.NumeroTransaccion;
+            pagoLocal.Banco = pago.Banco;
+            pagoLocal.Notas = pago.Notas;
+            pagoLocal.IsSynced = true;
+            pagoLocal.SyncHash = null;
+            pagoLocal.UpdatedAt = DateTime.UtcNow;
+
+            await db.SaveChangesAsync(ct);
+        }
+
         public async Task<List<VisitaLocal>> GetVisitasPendientesSyncAsync(CancellationToken ct = default)
         {
             await using var db = await _dbFactory.CreateDbContextAsync(ct);
@@ -379,6 +493,75 @@ namespace Mikaela.Prestamos.UI.Services
                 .AsNoTracking()
                 .Where(v => !v.IsSynced)
                 .ToListAsync(ct);
+        }
+
+        public async Task<PagoLocal?> GetPagoByIdAsync(Guid id, CancellationToken ct = default)
+        {
+            await using var db = await _dbFactory.CreateDbContextAsync(ct);
+            return await db.Pagos
+                .AsNoTracking()
+                .FirstOrDefaultAsync(p => p.Id == id || p.ServerPagoId == id, ct);
+        }
+
+        public async Task GuardarPagoDtoAsync(PagoDto pago, CancellationToken ct = default)
+        {
+            await using var db = await _dbFactory.CreateDbContextAsync(ct);
+            var pagoLocal = await db.Pagos.FirstOrDefaultAsync(p => p.ServerPagoId == pago.Id, ct);
+            if (pagoLocal is null)
+            {
+                pagoLocal = new PagoLocal { Id = Guid.NewGuid(), ServerPagoId = pago.Id };
+                db.Pagos.Add(pagoLocal);
+            }
+
+            pagoLocal.PrestamoId = pago.PrestamoId;
+            pagoLocal.MontoPagado = pago.MontoPagado;
+            pagoLocal.MonedaId = pago.MonedaId;
+            pagoLocal.MonedaCodigo = pago.MonedaCodigo;
+            pagoLocal.FechaPago = pago.FechaPago;
+            pagoLocal.MetodoPagoId = pago.MetodoPagoId;
+            pagoLocal.MetodoPagoNombre = pago.MetodoPagoNombre;
+            pagoLocal.NumeroRecibo = pago.NumeroRecibo;
+            pagoLocal.NumeroTransaccion = pago.NumeroTransaccion;
+            pagoLocal.Banco = pago.Banco;
+            pagoLocal.Notas = pago.Notas;
+            pagoLocal.IsSynced = true;
+            pagoLocal.SyncHash = null;
+            pagoLocal.UpdatedAt = DateTime.UtcNow;
+
+            await db.SaveChangesAsync(ct);
+        }
+
+        /// <summary>
+        /// Limpia rutas, visitas, pagos y préstamos de jornadas anteriores que ya están en el
+        /// servidor, dejando intacto todo lo que tenga cambios pendientes. Garantiza que el
+        /// dispositivo no acumule jornadas viejas y que el recibo de hoy sea reproducible.
+        /// </summary>
+        public async Task LimpiarJornadasAnterioresAsync(CancellationToken ct = default)
+        {
+            await using var db = await _dbFactory.CreateDbContextAsync(ct);
+            var hoy = DateOnly.FromDateTime(DateTime.Now);
+
+            var rutasViejas = await db.Rutas
+                .Include(r => r.Visitas)
+                    .ThenInclude(v => v.Pago)
+                .Where(r => r.Fecha < hoy)
+                .ToListAsync(ct);
+
+            foreach (var ruta in rutasViejas)
+            {
+                var conPendiente = ruta.Visitas.Any(v => !v.IsSynced);
+                var conPagoLocal = ruta.Visitas.Any(v => v.Pago is not null && !v.Pago!.IsSynced);
+                if (conPendiente || conPagoLocal)
+                    continue;
+
+                var pagos = ruta.Visitas.Where(v => v.Pago is not null).Select(v => v.Pago).ToList();
+                if (pagos.Count != 0)
+                    db.Pagos.RemoveRange(pagos);
+
+                db.Rutas.Remove(ruta);
+            }
+
+            await db.SaveChangesAsync(ct);
         }
 
         public async Task<List<PagoLocal>> GetPagosPendientesSyncAsync(CancellationToken ct = default)
