@@ -88,21 +88,20 @@ namespace Mikaela.Prestamos.UI.Services
             await using var db = await _dbFactory.CreateDbContextAsync();
             foreach (var item in items)
             {
-                if (Guid.TryParse(item.AuthUserId, out _))
-                {
-                    var existing = await db.Gestores.FirstOrDefaultAsync(g => g.AuthUserId == item.AuthUserId);
-                    if (existing is null)
-                    {
-                        existing = new GestorLocal { Id = Guid.NewGuid(), AuthUserId = item.AuthUserId };
-                        db.Gestores.Add(existing);
-                    }
+                if (string.IsNullOrWhiteSpace(item.AuthUserId)) continue;
 
-                    existing.NombreCompleto = item.NombreCompleto;
-                    existing.Telefono = item.Telefono;
-                    existing.Email = item.Email;
-                    existing.IsActive = item.IsActive;
-                    existing.UpdatedAt = DateTime.UtcNow;
+                var existing = await db.Gestores.FirstOrDefaultAsync(g => g.AuthUserId == item.AuthUserId);
+                if (existing is null)
+                {
+                    existing = new GestorLocal { Id = Guid.NewGuid(), AuthUserId = item.AuthUserId };
+                    db.Gestores.Add(existing);
                 }
+
+                existing.NombreCompleto = item.NombreCompleto;
+                existing.Telefono = item.Telefono;
+                existing.Email = item.Email;
+                existing.IsActive = item.IsActive;
+                existing.UpdatedAt = DateTime.UtcNow;
             }
 
             await db.SaveChangesAsync();

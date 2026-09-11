@@ -1,3 +1,4 @@
+using Mikaela.Prestamos.UI.Shared.Models;
 using Mikaela.Prestamos.UI.Shared.Models.DTOs;
 
 namespace Mikaela.Prestamos.UI.Shared.Services
@@ -59,8 +60,9 @@ namespace Mikaela.Prestamos.UI.Shared.Services
                 try
                 {
                     var items = await gestores.GetAllAsync();
+                    var usuarioIdTexto = usuario.UserId.ToString();
                     nombreGestor = items
-                        .FirstOrDefault(g => Guid.TryParse(g.AuthUserId, out var authUserId) && authUserId == usuario.UserId)
+                        .FirstOrDefault(g => CoincideConUsuario(g, usuario, usuarioIdTexto))
                         ?.NombreCompleto;
                 }
                 catch
@@ -80,6 +82,15 @@ namespace Mikaela.Prestamos.UI.Shared.Services
                 pago,
                 nuevoSaldoPendiente,
                 nombreGestor ?? string.Empty);
+        }
+
+        private static bool CoincideConUsuario(GestorCobranzaDto gestor, UserInfo usuario, string usuarioIdTexto)
+        {
+            if (Guid.TryParse(gestor.AuthUserId, out var authId) && authId == usuario.UserId)
+                return true;
+
+            return string.Equals(gestor.AuthUserId?.Trim(), usuarioIdTexto, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(gestor.AuthUserId?.Trim(), usuario.Email.Trim(), StringComparison.OrdinalIgnoreCase);
         }
     }
 }
