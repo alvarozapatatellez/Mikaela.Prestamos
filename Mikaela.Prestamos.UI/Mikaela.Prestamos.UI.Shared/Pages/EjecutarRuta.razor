@@ -466,9 +466,10 @@ else
                         }
                         @if (visita.PagoId.HasValue)
                         {
-                            <MudButton Variant="Variant.Text" Color="Color.Tertiary" StartIcon="@Icons.Material.Filled.ReceiptLong"
+                            <MudButton Variant="Variant.Outlined" Color="Color.Tertiary" Size="Size.Small"
+                                       StartIcon="@Icons.Material.Filled.Print"
                                        Class="mt-1" OnClick="() => VerRecibo(visita)">
-                                Ver recibo de pago
+                                Imprimir recibo
                             </MudButton>
                         }
                     </div>

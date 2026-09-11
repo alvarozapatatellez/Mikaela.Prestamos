@@ -40,7 +40,11 @@ namespace Mikaela.Prestamos.Api.Services
                         var hoy = DateOnly.FromDateTime(ahoraLocal);
                         if (ultimaGeneracion.TryGetValue(tenantId, out var ultima) && ultima == hoy) continue;
 
-                        var fecha = ahoraLocal.TimeOfDay >= horaGeneracion ? hoy.AddDays(1) : hoy;
+                        // Esperar a la hora de generación del día (configurable, por defecto 01:00) para crear
+                        // la ruta de cobro del MISMO día: así el gestor ve la jornada actual desde la madrugada.
+                        if (ahoraLocal.TimeOfDay < horaGeneracion) continue;
+
+                        var fecha = hoy;
                         try
                         {
                             var cerradas = await generador.CerrarRutasVencidasAsync(tenantId, fecha, "system-rutacobro", stoppingToken);

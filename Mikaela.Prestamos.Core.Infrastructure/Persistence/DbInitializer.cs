@@ -387,7 +387,7 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence
                 new ParametroGeneral { TenantId = tenantId, Clave = "RutaCobro.RadioGeocercaMts", Valor = "100", Descripcion = "Radio de geocerca por defecto (metros) para validar visitas de cobro", Modulo = "RutaCobro", CreatedBy = "seed" },
                 new ParametroGeneral { TenantId = tenantId, Clave = "RutaCobro.TiempoMinimoVisitaMinutos", Valor = "3", Descripcion = "Duración mínima (minutos) para considerar una visita efectiva", Modulo = "RutaCobro", CreatedBy = "seed" },
                 new ParametroGeneral { TenantId = tenantId, Clave = "RutaCobro.ResultadosVisita", Valor = "[\"Atendido\",\"No atendido\",\"Pago acordado\",\"Dirección errónea\"]", Descripcion = "Resultados posibles al completar una visita de cobro (JSON array)", Modulo = "RutaCobro", CreatedBy = "seed" },
-                new ParametroGeneral { TenantId = tenantId, Clave = "RutaCobro.HoraGeneracion", Valor = "22:00", Descripcion = "Hora diaria en que se generan automáticamente las rutas de cobro para el día siguiente", Modulo = "RutaCobro", CreatedBy = "seed" },
+                new ParametroGeneral { TenantId = tenantId, Clave = "RutaCobro.HoraGeneracion", Valor = "01:00", Descripcion = "Hora diaria (madrugada) en que se generan automáticamente las rutas de cobro para el mismo día", Modulo = "RutaCobro", CreatedBy = "seed" },
             };
 
             foreach (var p in parametros)
@@ -395,6 +395,13 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence
                 if (!db.ParametrosGenerales.IgnoreQueryFilters().Any(x => x.TenantId == tenantId && x.Clave == p.Clave))
                     db.ParametrosGenerales.Add(p);
             }
+
+            // Migración del valor por defecto anterior: las rutas ya no se generan para el día siguiente,
+            // sino para el mismo día en la madrugada (01:00).
+            var horaExistente = db.ParametrosGenerales.IgnoreQueryFilters()
+                .FirstOrDefault(x => x.TenantId == tenantId && x.Clave == "RutaCobro.HoraGeneracion");
+            if (horaExistente is not null && horaExistente.Valor == "22:00")
+                horaExistente.Valor = "01:00";
         }
 
         private static void SeedParametrosCartera(PrestamosDbContext db, Guid tenantId)
