@@ -25,7 +25,8 @@ namespace Mikaela.Prestamos.UI.Shared.Services
             IGestorCobranzaService? gestores,
             PrestamoDetalleDto? prestamo,
             PagoDto pago,
-            decimal? nuevoSaldoPendiente)
+            decimal? nuevoSaldoPendiente,
+            string? gestorNombreSugerido = null)
         {
             string? empresa = null;
             string? telefono = null;
@@ -54,13 +55,12 @@ namespace Mikaela.Prestamos.UI.Shared.Services
             var nombreGestor = usuario?.FullName;
             if (string.IsNullOrWhiteSpace(nombreGestor)
                 && usuario is not null
-                && usuario.UserId != Guid.Empty
                 && gestores is not null)
             {
                 try
                 {
                     var items = await gestores.GetAllAsync();
-                    var usuarioIdTexto = usuario.UserId.ToString();
+                    var usuarioIdTexto = usuario.UserId == Guid.Empty ? null : usuario.UserId.ToString();
                     nombreGestor = items
                         .FirstOrDefault(g => CoincideConUsuario(g, usuario, usuarioIdTexto))
                         ?.NombreCompleto;
@@ -69,6 +69,11 @@ namespace Mikaela.Prestamos.UI.Shared.Services
                 {
                 }
             }
+
+            // La ruta trae el nombre del gestor resuelto por el servidor; no depende de la
+            // lista Gestores_Read (que el rol gestor puede no tener). Último recurso antes del email.
+            if (string.IsNullOrWhiteSpace(nombreGestor))
+                nombreGestor = gestorNombreSugerido;
 
             if (string.IsNullOrWhiteSpace(nombreGestor))
                 nombreGestor = usuario?.Email;
@@ -84,13 +89,19 @@ namespace Mikaela.Prestamos.UI.Shared.Services
                 nombreGestor ?? string.Empty);
         }
 
-        private static bool CoincideConUsuario(GestorCobranzaDto gestor, UserInfo usuario, string usuarioIdTexto)
+        private static bool CoincideConUsuario(GestorCobranzaDto gestor, UserInfo usuario, string? usuarioIdTexto)
         {
-            if (Guid.TryParse(gestor.AuthUserId, out var authId) && authId == usuario.UserId)
+            if (Guid.TryParse(gestor.AuthUserId, out var authId)
+                && usuario.UserId != Guid.Empty
+                && authId == usuario.UserId)
                 return true;
 
-            return string.Equals(gestor.AuthUserId?.Trim(), usuarioIdTexto, StringComparison.OrdinalIgnoreCase)
-                || string.Equals(gestor.AuthUserId?.Trim(), usuario.Email.Trim(), StringComparison.OrdinalIgnoreCase);
+            if (usuarioIdTexto is not null
+                && string.Equals(gestor.AuthUserId?.Trim(), usuarioIdTexto, StringComparison.OrdinalIgnoreCase))
+                return true;
+
+            return !string.IsNullOrWhiteSpace(usuario.Email)
+                && string.Equals(gestor.AuthUserId?.Trim(), usuario.Email.Trim(), StringComparison.OrdinalIgnoreCase);
         }
     }
 }

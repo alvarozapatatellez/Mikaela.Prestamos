@@ -43,6 +43,7 @@ namespace Mikaela.Prestamos.UI.Services
             await using var db = await _dbFactory.CreateDbContextAsync(ct);
             return await db.Rutas
                 .Include(r => r.Visitas)
+                .ThenInclude(v => v.Pago)
                 .FirstOrDefaultAsync(r => r.ServerRutaId == serverId, ct);
         }
 

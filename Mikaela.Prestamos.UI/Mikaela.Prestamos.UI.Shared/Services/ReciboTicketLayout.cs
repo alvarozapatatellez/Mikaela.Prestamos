@@ -16,9 +16,9 @@ namespace Mikaela.Prestamos.UI.Shared.Services
         {
             var lineas = new List<Linea>();
 
-            Agregar(true, r.Empresa, negrita: true, centrado: true);
+            Agregar(false, r.Empresa, negrita: true, centrado: true);
             if (!string.IsNullOrWhiteSpace(r.TelefonoEmpresa))
-                Agregar(true, r.TelefonoEmpresa!, centrado: true);
+                Agregar(false, r.TelefonoEmpresa!, centrado: true);
             Agregar(true, string.Empty);
             Agregar(false, $"Recibo {r.NumeroRecibo}", negrita: true);
             Agregar(false, $"Fecha y hora: {FechaHora(r.Fecha)}");

@@ -448,7 +448,7 @@
             prestamo = await PrestamoService.GetByIdAsync(pago.PrestamoId);
         if (prestamo is null) return null;
 
-        return await ReciboTicketProvider.CrearAsync(ParametroService, AuthService, GestorService, prestamo, pago, prestamo.SaldoPendiente);
+        return await ReciboTicketProvider.CrearAsync(ParametroService, AuthService, GestorService, prestamo, pago, prestamo.SaldoPendiente, GestorNombre);
     }
 
     private ReciboImpresionDto ConstruirRecibo()
