@@ -1,12 +1,11 @@
 @page "/dashboard"
 @attribute [Authorize]
 @using System.Globalization
-@using System.Text.Json
+@using Mikaela.Prestamos.UI.Shared.Components
 @using Mikaela.Prestamos.UI.Shared.Models.DTOs
 @inject IAdminDashboardService DashboardService
+@inject IDialogService DialogService
 @inject NavigationManager Navigation
-@inject IJSRuntime Js
-@inject IGestorCobranzaService GestorService
 @inject ICierreDiarioService CierreService
 
 <MudContainer MaxWidth="MaxWidth.Large" Class="py-4">
@@ -281,172 +280,53 @@
                         </MudItem>
                     </MudGrid>
 
-                    <MudPaper Class="pa-4 mb-4" Elevation="1">
-                        <MudText Typo="Typo.subtitle1" Class="mb-3">Cierre Mensual por Gestor</MudText>
-                        <div class="d-flex flex-wrap align-center gap-3 mb-2">
-                            <MudSelect T="int" @bind-Value="_mesNum" Label="Mes" Variant="Variant.Outlined" Style="min-width:150px">
-                                @for (var i = 1; i <= 12; i++)
-                                {
-                                    var mes = i;
-                                    <MudSelectItem T="int" Value="mes">@mes</MudSelectItem>
-                                }
-                            </MudSelect>
-                            <MudSelect T="int" @bind-Value="_anioNum" Label="Año" Variant="Variant.Outlined" Style="min-width:120px">
-                                @for (var y = DateTime.Today.Year; y >= DateTime.Today.Year - 5; y--)
-                                {
-                                    var anio = y;
-                                    <MudSelectItem T="int" Value="anio">@anio</MudSelectItem>
-                                }
-                            </MudSelect>
-                            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="CargarResumenMensualAsync"
-                                       Loading="_loadingResumenMensual" StartIcon="@Icons.Material.Filled.Refresh">Cargar</MudButton>
-                        </div>
-                        @if (_resumenMensual is { Count: > 0 })
-                        {
-                            <div style="overflow-x:auto;">
-                                <table class="mud-table-root" style="width:100%;border-collapse:collapse;">
-                                    <thead>
-                                        <tr>
-                                            <th style="text-align:left;padding:8px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">Gestor</th>
-                                            <th style="text-align:right;padding:8px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">Días</th>
-                                            <th style="text-align:right;padding:8px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">Recaudado</th>
-                                            <th style="text-align:right;padding:8px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">Prestado</th>
-                                            <th style="text-align:right;padding:8px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">Diferencia</th>
-                                            <th style="text-align:right;padding:8px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">Cobros</th>
-                                            <th style="text-align:right;padding:8px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">Gestiones</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        @foreach (var r in _resumenMensual)
-                                        {
-                                            <tr>
-                                                <td style="font-weight:500;padding:6px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">@r.GestorNombre</td>
-                                                <td style="text-align:right;padding:6px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">@r.DiasConCierre</td>
-                                                <td style="text-align:right;padding:6px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">@FormatMoney(r.MontoRecaudado)</td>
-                                                <td style="text-align:right;padding:6px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">@FormatMoney(r.MontoPrestado)</td>
-                                                <td style="text-align:right;padding:6px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">@FormatMoney(r.Diferencia)</td>
-                                                <td style="text-align:right;padding:6px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">@r.CantidadCobros</td>
-                                                <td style="text-align:right;padding:6px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">@r.CantidadGestiones</td>
-                                            </tr>
-                                        }
-                                    </tbody>
-                                </table>
-                            </div>
-                        }
-                        else
-                        {
-                            <MudText Typo="Typo.body2" Class="text-medium-emphasis pa-4">Selecciona un mes y haz clic en "Cargar" para ver el resumen mensual.</MudText>
-                        }
-                    </MudPaper>
-
-                    <MudPaper Class="pa-4 mb-4" Elevation="1">
-                        <MudText Typo="Typo.subtitle1" Class="mb-3">Cierre Diario por Gestor</MudText>
-                        <div class="d-flex flex-wrap align-center gap-3 mb-2">
-                            <MudSelect T="string" @bind-Value="_gestorSel" Label="Gestor (todos)" Variant="Variant.Outlined" Style="min-width:220px">
-                                @foreach (var g in _gestores)
-                                {
-                                    <MudSelectItem Value="g.AuthUserId">@g.NombreCompleto</MudSelectItem>
-                                }
-                            </MudSelect>
-                            <MudDatePicker @bind-Date="_desdeCierre" Label="Desde"
-                                           Dense="true" Margin="Margin.Dense" Variant="Variant.Outlined"
-                                           Style="width:180px;flex:0 0 auto" />
-                            <MudDatePicker @bind-Date="_hastaCierre" Label="Hasta"
-                                           Dense="true" Margin="Margin.Dense" Variant="Variant.Outlined"
-                                           Style="width:180px;flex:0 0 auto" />
-                            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="CargarCierresDiariosAsync"
-                                       Loading="_loadingCierres" StartIcon="@Icons.Material.Filled.Search">Consultar</MudButton>
-                        </div>
-                        @if (_cierresDiarios is { Count: > 0 })
-                        {
-                            <div style="overflow-x:auto;">
-                                <table class="mud-table-root" style="width:100%;border-collapse:collapse;">
-                                    <thead>
-                                        <tr>
-                                            <th style="text-align:left;padding:8px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">Gestor</th>
-                                            <th style="text-align:left;padding:8px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">Fecha</th>
-                                            <th style="text-align:right;padding:8px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">Recaudado</th>
-                                            <th style="text-align:right;padding:8px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">Diferencia</th>
-                                            <th style="text-align:right;padding:8px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">Cobros</th>
-                                            <th style="text-align:right;padding:8px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">Gestiones</th>
-                                            <th style="text-align:right;padding:8px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">Captaciones</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        @foreach (var c in _cierresDiarios)
-                                        {
-                                            <tr>
-                                                <td style="font-weight:500;padding:6px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">@c.GestorNombre</td>
-                                                <td style="padding:6px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">@c.FechaCierre.ToString("dd/MM/yyyy")</td>
-                                                <td style="text-align:right;padding:6px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">@FormatMoney(c.MontoRecaudado)</td>
-                                                <td style="text-align:right;padding:6px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">@FormatMoney(c.Diferencia)</td>
-                                                <td style="text-align:right;padding:6px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">@c.CantidadCobros</td>
-                                                <td style="text-align:right;padding:6px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">@c.CantidadGestiones</td>
-                                                <td style="text-align:right;padding:6px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">@c.CantidadCaptaciones</td>
-                                            </tr>
-                                        }
-                                    </tbody>
-                                </table>
-                            </div>
-                        }
-                        else
-                        {
-                            <MudText Typo="Typo.body2" Class="text-medium-emphasis pa-4">No hay cierres en el rango. Ajusta la fecha y/o el gestor.</MudText>
-                        }
-                    </MudPaper>
-
-        <MudPaper Class="pa-4 mb-4" Elevation="1">
-            <div class="d-flex align-center justify-space-between mb-4">
-                <div class="d-flex align-center gap-4">
-                    <MudText Typo="Typo.subtitle1">Indicadores por Gestor</MudText>
-                    <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="CargarIndicadoresAsync"
-                        Loading="_loadingIndicadores" StartIcon="@Icons.Material.Filled.Refresh">
-                        Cargar
-                    </MudButton>
-                </div>
-                <MudButton Variant="Variant.Outlined" Color="Color.Secondary" OnClick="ExportarIndicadoresExcel"
-                    StartIcon="@Icons.Material.Filled.TableChart">Exportar Excel</MudButton>
-            </div>
-
-            @if (_indicadores is { Filas.Count: > 0 })
-            {
-                <div style="overflow-x:auto;">
-                    <table class="mud-table-root" style="width:100%;border-collapse:collapse;">
-                        <thead>
-                            <tr>
-                                <th style="position:sticky;left:0;background:var(--mud-palette-background-grey);z-index:2;min-width:200px;padding:8px 12px;text-align:left;border-bottom:1px solid var(--mud-palette-lines-default);">Indicador / Gestor</th>
-                                @foreach (var g in _indicadores.Gestores)
-                                {
-                                    <th style="text-align:right;white-space:nowrap;min-width:100px;padding:8px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">@g.NombreCompleto</th>
-                                }
-                                <th style="text-align:right;font-weight:bold;min-width:80px;padding:8px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">Total</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach (var fila in _indicadores.Filas)
-                            {
-                                <tr>
-                                    <td style="position:sticky;left:0;background:var(--mud-palette-background);z-index:1;font-weight:500;white-space:nowrap;padding:6px 12px;border-bottom:1px solid var(--mud-palette-lines-default);min-width:200px;">@fila.Nombre</td>
-                                    @foreach (var g in _indicadores.Gestores)
-                                    {
-                                        var val = fila.Valores.TryGetValue(g.AuthUserId, out var v) ? v : 0;
-                                        <td style="text-align:right;white-space:nowrap;padding:6px 12px;border-bottom:1px solid var(--mud-palette-lines-default);min-width:100px;">@FormatearIndicador(val, fila.Formato)</td>
-                                    }
-                                    <td style="text-align:right;font-weight:bold;white-space:nowrap;padding:6px 12px;border-bottom:1px solid var(--mud-palette-lines-default);min-width:80px;">@FormatearIndicador(fila.Total, fila.Formato)</td>
-                                </tr>
-                            }
-                        </tbody>
-                    </table>
-                </div>
-            }
-            else
-            {
-                <MudText Typo="Typo.body2" Class="text-medium-emphasis pa-4">
-                    Haz clic en "Cargar" para ver los indicadores por gestor.
-                </MudText>
-            }
-        </MudPaper>
-
+                    <MudGrid Spacing="3">
+                        <MudItem xs="12" sm="6" lg="4">
+                            <MudPaper Class="pa-4 d-flex flex-column" Elevation="1" Style="height:100%">
+                                <div class="d-flex align-center gap-3 mb-2">
+                                    <MudIcon Icon="@Icons.Material.Filled.CalendarMonth" Size="Size.Large" Color="Color.Primary" />
+                                    <MudText Typo="Typo.h6">Cierre Mensual por Gestor</MudText>
+                                </div>
+                                <MudText Typo="Typo.body2" Color="Color.Secondary" Class="flex-grow-1 mb-4">
+                                    Resumen de recaudación, desembolsos y gestiones por gestor en un mes y año seleccionados.
+                                </MudText>
+                                <MudButton Variant="Variant.Text" Color="Color.Primary" Class="align-self-start"
+                                           OnClick="AbrirReporteMensual" EndIcon="@Icons.Material.Filled.OpenInNew">
+                                    Ver reporte
+                                </MudButton>
+                            </MudPaper>
+                        </MudItem>
+                        <MudItem xs="12" sm="6" lg="4">
+                            <MudPaper Class="pa-4 d-flex flex-column" Elevation="1" Style="height:100%">
+                                <div class="d-flex align-center gap-3 mb-2">
+                                    <MudIcon Icon="@Icons.Material.Filled.CalendarToday" Size="Size.Large" Color="Color.Success" />
+                                    <MudText Typo="Typo.h6">Cierre Diario por Gestor</MudText>
+                                </div>
+                                <MudText Typo="Typo.body2" Color="Color.Secondary" Class="flex-grow-1 mb-4">
+                                    Cierres diarios por gestor en un rango de fechas, con filtro opcional de gestor.
+                                </MudText>
+                                <MudButton Variant="Variant.Text" Color="Color.Primary" Class="align-self-start"
+                                           OnClick="AbrirReporteDiario" EndIcon="@Icons.Material.Filled.OpenInNew">
+                                    Ver reporte
+                                </MudButton>
+                            </MudPaper>
+                        </MudItem>
+                        <MudItem xs="12" sm="6" lg="4">
+                            <MudPaper Class="pa-4 d-flex flex-column" Elevation="1" Style="height:100%">
+                                <div class="d-flex align-center gap-3 mb-2">
+                                    <MudIcon Icon="@Icons.Material.Filled.Assessment" Size="Size.Large" Color="Color.Info" />
+                                    <MudText Typo="Typo.h6">Indicadores por Gestor</MudText>
+                                </div>
+                                <MudText Typo="Typo.body2" Color="Color.Secondary" Class="flex-grow-1 mb-4">
+                                    Comparativa de indicadores de cartera por gestor en un rango de fechas, con exportación a Excel.
+                                </MudText>
+                                <MudButton Variant="Variant.Text" Color="Color.Primary" Class="align-self-start"
+                                           OnClick="AbrirReporteIndicadores" EndIcon="@Icons.Material.Filled.OpenInNew">
+                                    Ver reporte
+                                </MudButton>
+                            </MudPaper>
+                        </MudItem>
+                    </MudGrid>
                 </MudTabPanel>
             </TabPanels>
         </MudTabs>
@@ -480,19 +360,8 @@
 
     private int _tabIndex;
 
-    private List<GestorCobranzaDto> _gestores = [];
-    private bool _gestoresCargados;
-
-    private string _gestorSel = string.Empty;
-    private DateTime? _desdeCierre;
-    private DateTime? _hastaCierre;
     private List<CierreDiarioDto> _cierresDiarios = [];
-    private bool _loadingCierres;
-
-    private int _mesNum;
-    private int _anioNum;
     private List<ResumenCierreMensualDto> _resumenMensual = [];
-    private bool _loadingResumenMensual;
 
     private (int Dias, decimal Monto) _totalesCierres => (
         _cierresDiarios.Count,
@@ -537,64 +406,53 @@
 
         _loading = false;
 
-        _mesNum = DateTime.Today.Month;
-        _anioNum = DateTime.Today.Year;
-
-        if (!_gestoresCargados)
-            _ = CargarGestoresAsync();
-
-        _desdeCierre = DateTime.Today;
-        _hastaCierre = DateTime.Today;
-        _ = CargarResumenMensualAsync();
-        _ = CargarCierresDiariosAsync();
+        var hoy = DateTime.Today;
+        _ = CargarCierresDiariosAsync(hoy, hoy);
+        _ = CargarResumenMensualAsync(hoy.Year, hoy.Month);
     }
 
-    private async Task CargarGestoresAsync()
+    private async Task CargarCierresDiariosAsync(DateTime desde, DateTime hasta)
     {
         try
         {
-            _gestores = await GestorService.GetAllAsync();
-            _gestoresCargados = true;
-        }
-        catch
-        {
-            // Lista de gestores no disponible: el reporte de cierres funciona sin filtro.
-        }
-    }
-
-    private async Task CargarCierresDiariosAsync()
-    {
-        _loadingCierres = true;
-        try
-        {
-            var desde = (_desdeCierre ?? DateTime.Today).Date;
-            var hasta = (_hastaCierre ?? desde).Date;
-            if (hasta < desde)
-                (hasta, desde) = (desde, hasta);
-
-            _cierresDiarios = string.IsNullOrWhiteSpace(_gestorSel)
-                ? await CierreService.GetByRangoAsync(desde, hasta)
-                : await CierreService.GetByGestorAsync(_gestorSel.Trim(), desde, hasta);
+            _cierresDiarios = await CierreService.GetByRangoAsync(desde.Date, hasta.Date);
         }
         catch
         {
             _cierresDiarios = [];
         }
-        _loadingCierres = false;
+        await InvokeAsync(StateHasChanged);
     }
 
-    private async Task CargarResumenMensualAsync()
+    private async Task CargarResumenMensualAsync(int anio, int mes)
     {
-        _loadingResumenMensual = true;
         try
         {
-            _resumenMensual = await CierreService.ResumenMensualAsync(_anioNum, _mesNum);
+            _resumenMensual = await CierreService.ResumenMensualAsync(anio, mes);
         }
         catch
         {
             _resumenMensual = [];
         }
-        _loadingResumenMensual = false;
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task AbrirReporteMensual()
+    {
+        var options = new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true };
+        await DialogService.ShowAsync<ReporteMensualDialog>("Cierre Mensual por Gestor", options);
+    }
+
+    private async Task AbrirReporteDiario()
+    {
+        var options = new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true };
+        await DialogService.ShowAsync<ReporteDiarioDialog>("Cierre Diario por Gestor", options);
+    }
+
+    private async Task AbrirReporteIndicadores()
+    {
+        var options = new DialogOptions { MaxWidth = MaxWidth.Large, FullWidth = true };
+        await DialogService.ShowAsync<ReporteIndicadoresDialog>("Indicadores por Gestor", options);
     }
 
     private void GoToSolicitudes()
@@ -618,72 +476,4 @@
         if (dias > 30) return Color.Warning;
         return Color.Default;
     }
-
-    private IndicadoresPorGestorDto? _indicadores;
-    private bool _loadingIndicadores;
-    private bool _loadingExcel;
-
-    private async Task CargarIndicadoresAsync()
-    {
-        _loadingIndicadores = true;
-        try
-        {
-            _indicadores = await DashboardService.GetIndicadoresPorGestorAsync(null, null);
-        }
-        catch { }
-        _loadingIndicadores = false;
-    }
-
-    private async Task ExportarIndicadoresExcel()
-    {
-        _loadingExcel = true;
-        try
-        {
-            var csv = GenerarCsvIndicadores();
-            var bom = System.Text.Encoding.UTF8.GetPreamble();
-            var csvBytes = System.Text.Encoding.UTF8.GetBytes(csv);
-            var fullBytes = new byte[bom.Length + csvBytes.Length];
-            Buffer.BlockCopy(bom, 0, fullBytes, 0, bom.Length);
-            Buffer.BlockCopy(csvBytes, 0, fullBytes, bom.Length, csvBytes.Length);
-            var base64 = Convert.ToBase64String(fullBytes);
-            await Js.InvokeVoidAsync("downloadFile", "indicadores_gestor.csv", base64);
-        }
-        catch { }
-        _loadingExcel = false;
-    }
-
-    private string GenerarCsvIndicadores()
-    {
-        var sb = new System.Text.StringBuilder();
-        sb.Append("Indicador / Gestor");
-        foreach (var g in _indicadores?.Gestores ?? [])
-            sb.Append($";\"{g.NombreCompleto}\"");
-        sb.AppendLine(";\"Total\"");
-
-        foreach (var fila in _indicadores?.Filas ?? [])
-        {
-            sb.Append($"\"{fila.Nombre}\"");
-            foreach (var g in _indicadores?.Gestores ?? [])
-            {
-                var val = fila.Valores.TryGetValue(g.AuthUserId, out var v) ? v : 0;
-                sb.Append($";{FormatearCsvIndicador(val, fila.Formato)}");
-            }
-            sb.AppendLine($";{FormatearCsvIndicador(fila.Total, fila.Formato)}");
-        }
-        return sb.ToString();
-    }
-
-    private static string FormatearIndicador(decimal valor, string formato) => formato switch
-    {
-        "entero" => ((int)valor).ToString("N0"),
-        "porcentaje" => $"{valor:N2}%",
-        _ => valor.ToString("N2"),
-    };
-
-    private static string FormatearCsvIndicador(decimal valor, string formato) => formato switch
-    {
-        "entero" => ((int)valor).ToString(),
-        "porcentaje" => $"{valor:N2}".Replace(',', '.'),
-        _ => valor.ToString("N2", System.Globalization.CultureInfo.InvariantCulture),
-    };
 }

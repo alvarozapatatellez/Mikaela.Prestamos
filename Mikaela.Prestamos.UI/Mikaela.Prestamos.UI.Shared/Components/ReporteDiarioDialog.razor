@@ -1,0 +1,126 @@
+@using Mikaela.Prestamos.UI.Shared.Models.DTOs
+@inject ICierreDiarioService CierreService
+@inject IGestorCobranzaService GestorService
+
+<MudDialog>
+    <TitleContent>
+        <MudText Typo="Typo.h5">
+            <MudIcon Icon="@Icons.Material.Filled.CalendarToday" Class="mr-2" />
+            Cierre Diario por Gestor
+        </MudText>
+    </TitleContent>
+    <DialogContent>
+        <div class="d-flex flex-wrap align-center gap-3 mb-3">
+            <MudSelect T="string" @bind-Value="_gestorSel" Label="Gestor (todos)" Variant="Variant.Outlined" Style="min-width:220px">
+                @foreach (var g in _gestores)
+                {
+                    <MudSelectItem Value="g.AuthUserId">@g.NombreCompleto</MudSelectItem>
+                }
+            </MudSelect>
+            <MudDatePicker @bind-Date="_desde" Label="Desde"
+                           Dense="true" Margin="Margin.Dense" Variant="Variant.Outlined"
+                           Style="width:180px;flex:0 0 auto" />
+            <MudDatePicker @bind-Date="_hasta" Label="Hasta"
+                           Dense="true" Margin="Margin.Dense" Variant="Variant.Outlined"
+                           Style="width:180px;flex:0 0 auto" />
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="CargarCierresDiariosAsync"
+                       Loading="_loading" StartIcon="@Icons.Material.Filled.Search">Consultar</MudButton>
+        </div>
+
+        @if (_cierresDiarios is { Count: > 0 })
+        {
+            <div style="overflow-x:auto;">
+                <table class="mud-table-root" style="width:100%;border-collapse:collapse;">
+                    <thead>
+                        <tr>
+                            <th style="text-align:left;padding:8px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">Gestor</th>
+                            <th style="text-align:left;padding:8px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">Fecha</th>
+                            <th style="text-align:right;padding:8px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">Recaudado</th>
+                            <th style="text-align:right;padding:8px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">Diferencia</th>
+                            <th style="text-align:right;padding:8px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">Cobros</th>
+                            <th style="text-align:right;padding:8px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">Gestiones</th>
+                            <th style="text-align:right;padding:8px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">Captaciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var c in _cierresDiarios)
+                        {
+                            <tr>
+                                <td style="font-weight:500;padding:6px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">@c.GestorNombre</td>
+                                <td style="padding:6px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">@c.FechaCierre.ToString("dd/MM/yyyy")</td>
+                                <td style="text-align:right;padding:6px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">@FormatMoney(c.MontoRecaudado)</td>
+                                <td style="text-align:right;padding:6px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">@FormatMoney(c.Diferencia)</td>
+                                <td style="text-align:right;padding:6px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">@c.CantidadCobros</td>
+                                <td style="text-align:right;padding:6px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">@c.CantidadGestiones</td>
+                                <td style="text-align:right;padding:6px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">@c.CantidadCaptaciones</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+        else
+        {
+            <MudText Typo="Typo.body2" Class="text-medium-emphasis pa-4">No hay cierres en el rango. Ajusta la fecha y/o el gestor.</MudText>
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton Variant="Variant.Text" Color="Color.Primary" OnClick="() => MudDialog.Close()">Cerrar</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    private List<GestorCobranzaDto> _gestores = [];
+    private bool _gestoresCargados;
+
+    private string _gestorSel = string.Empty;
+    private DateTime? _desde = DateTime.Today;
+    private DateTime? _hasta = DateTime.Today;
+    private List<CierreDiarioDto> _cierresDiarios = [];
+    private bool _loading;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!_gestoresCargados)
+            _ = CargarGestoresAsync();
+        await CargarCierresDiariosAsync();
+    }
+
+    private async Task CargarGestoresAsync()
+    {
+        try
+        {
+            _gestores = await GestorService.GetAllAsync();
+            _gestoresCargados = true;
+            await InvokeAsync(StateHasChanged);
+        }
+        catch
+        {
+        }
+    }
+
+    private async Task CargarCierresDiariosAsync()
+    {
+        _loading = true;
+        try
+        {
+            var desde = (_desde ?? DateTime.Today).Date;
+            var hasta = (_hasta ?? desde).Date;
+            if (hasta < desde)
+                (hasta, desde) = (desde, hasta);
+
+            _cierresDiarios = string.IsNullOrWhiteSpace(_gestorSel)
+                ? await CierreService.GetByRangoAsync(desde, hasta)
+                : await CierreService.GetByGestorAsync(_gestorSel.Trim(), desde, hasta);
+        }
+        catch
+        {
+            _cierresDiarios = [];
+        }
+        _loading = false;
+    }
+
+    private static string FormatMoney(decimal amount) => $"{amount:N2}";
+}
