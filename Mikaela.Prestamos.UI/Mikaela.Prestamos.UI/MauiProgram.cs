@@ -93,6 +93,7 @@ namespace Mikaela.Prestamos.UI
             builder.Services.AddScoped<ITorreControlService, TorreControlService>();
             builder.Services.AddScoped<ITorreControlTokenProvider, MauiTorreControlTokenProvider>();
             builder.Services.AddScoped<INotificacionService, NotificacionService>();
+            builder.Services.AddScoped<ICarteraReportesService, CarteraReportesService>();
 
             // Authentication & authorization
             builder.Services.AddScoped<CookieAuthenticationStateProvider>();

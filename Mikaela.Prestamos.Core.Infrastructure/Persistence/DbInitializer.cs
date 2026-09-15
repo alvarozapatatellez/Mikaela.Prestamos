@@ -39,6 +39,7 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence
             SeedParametrosRutaCobro(db, tenantId);
             SeedParametrosCartera(db, tenantId);
             SeedParametrosReciboTicket(db, tenantId);
+            SeedParametrosReportes(db, tenantId);
             SeedParametrosReglaNegocio(db, tenantId);
             SeedParametrosSistema(db, tenantId);
             SeedContratoTemplate(db, tenantId);
@@ -411,6 +412,20 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence
                 new ParametroGeneral { TenantId = tenantId, Clave = "Cartera.ModeloAmortizacion", Valor = "informal", Descripcion = "Modelo de amortización para la carga de cartera: informal (interés simple: cuota = (capital + interés total) / nº pagos) o sistema", Modulo = "Cartera", CreatedBy = "seed" },
                 new ParametroGeneral { TenantId = tenantId, Clave = "Cartera.MetodoInteres", Valor = "1", Descripcion = "Método de interés del plan 'sistema': 1=Francés, 2=Alemán, 3=Americano, 4=Flat, 5=Solo Interés", Modulo = "Cartera", CreatedBy = "seed" },
                 new ParametroGeneral { TenantId = tenantId, Clave = "Cartera.TipoTasa", Valor = "1", Descripcion = "Tipo de tasa de interés: 1=Nominal anual (se divide por periodos), 2=Periódica directa", Modulo = "Cartera", CreatedBy = "seed" },
+            };
+
+            foreach (var p in parametros)
+            {
+                if (!db.ParametrosGenerales.IgnoreQueryFilters().Any(x => x.TenantId == tenantId && x.Clave == p.Clave))
+                    db.ParametrosGenerales.Add(p);
+            }
+        }
+
+        private static void SeedParametrosReportes(PrestamosDbContext db, Guid tenantId)
+        {
+            var parametros = new[]
+            {
+                new ParametroGeneral { TenantId = tenantId, Clave = "Reporte.VencimientoRangoDias", Valor = "7,15,30,90", Descripcion = "Rangos (en días) del reporte de vencimiento de cartera por clientes separados por coma. Ej: 7,15,30,90 genera Al día, 1-7, 8-15, 16-30, 31-90 y +90", Modulo = "Reportes", CreatedBy = "seed" },
             };
 
             foreach (var p in parametros)

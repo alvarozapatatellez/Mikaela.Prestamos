@@ -1,0 +1,152 @@
+@using System.Globalization
+@using Mikaela.Prestamos.UI.Shared.Models.DTOs
+@inject IJSRuntime Js
+@inject ICarteraReportesService ReportesService
+
+<MudDialog>
+    <TitleContent>
+        <MudText Typo="Typo.h5">
+            <MudIcon Icon="@Icons.Material.Filled.EventBusy" Class="mr-2" />
+            Vencimiento de Cartera por Clientes
+        </MudText>
+    </TitleContent>
+    <DialogContent>
+        <div class="d-flex flex-wrap align-center gap-3 mb-2">
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="CargarAsync"
+                       Loading="_loading" StartIcon="@Icons.Material.Filled.Refresh">Actualizar</MudButton>
+            <MudButton Variant="Variant.Outlined" Color="Color.Secondary" OnClick="ExportarExcelAsync"
+                       Loading="_loadingExcel" StartIcon="@Icons.Material.Filled.TableChart"
+                       Disabled="@(_datos?.Clientes is not { Count: > 0 })">Exportar Excel</MudButton>
+            <MudButton Variant="Variant.Outlined" Color="Color.Info" OnClick="ExportarPdfAsync"
+                       Loading="_loadingPdf" StartIcon="@Icons.Material.Filled.PictureAsPdf"
+                       Disabled="@(_datos?.Clientes is not { Count: > 0 })">Exportar PDF</MudButton>
+        </div>
+        @if (_datos?.DefinicionRangos is { Count: > 0 })
+        {
+            <MudText Typo="Typo.caption" Class="mb-3 text-medium-emphasis">
+                Rangos configurados: @string.Join(" • ", _datos.DefinicionRangos.Select(r => r.Nombre))
+            </MudText>
+        }
+
+        @if (_loading)
+        {
+            <MudProgressLinear Color="Color.Primary" Indeterminate="true" />
+        }
+        else if (_datos?.Clientes is { Count: > 0 })
+        {
+            <div style="overflow-x:auto;">
+                <table class="mud-table-root" style="width:100%;border-collapse:collapse;">
+                    <thead>
+                        <tr>
+                            <th style="position:sticky;left:0;background:var(--mud-palette-background-grey);z-index:2;min-width:200px;padding:8px 12px;text-align:left;border-bottom:1px solid var(--mud-palette-lines-default);">Cliente</th>
+                            @foreach (var r in _datos.DefinicionRangos)
+                            {
+                                <th style="text-align:right;white-space:nowrap;min-width:90px;padding:8px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">@r.Nombre</th>
+                            }
+                            <th style="text-align:right;font-weight:bold;min-width:100px;padding:8px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">Saldo</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var c in _datos.Clientes)
+                        {
+                            <tr>
+                                <td style="position:sticky;left:0;background:var(--mud-palette-background);z-index:1;font-weight:500;white-space:nowrap;padding:6px 12px;border-bottom:1px solid var(--mud-palette-lines-default);min-width:200px;">@c.Cliente</td>
+                                @foreach (var r in _datos.DefinicionRangos)
+                                {
+                                    var item = c.Rangos.FirstOrDefault(x => x.Clave == r.Clave);
+                                    <td style="text-align:right;white-space:nowrap;padding:6px 12px;border-bottom:1px solid var(--mud-palette-lines-default);min-width:90px;">@((item?.Monto ?? 0).ToString("N2"))</td>
+                                }
+                                <td style="text-align:right;font-weight:bold;white-space:nowrap;padding:6px 12px;border-bottom:1px solid var(--mud-palette-lines-default);min-width:100px;">@c.SaldoPendiente.ToString("N2")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+        else
+        {
+            <MudText Typo="Typo.body2" Class="text-medium-emphasis pa-4">No hay cartera registrada.</MudText>
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton Variant="Variant.Text" Color="Color.Primary" OnClick="() => MudDialog.Close()">Cerrar</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    private VencimientoCarteraReporteDto? _datos;
+    private bool _loading;
+    private bool _loadingExcel;
+    private bool _loadingPdf;
+
+    protected override async Task OnInitializedAsync() => await CargarAsync();
+
+    private async Task CargarAsync()
+    {
+        _loading = true;
+        await InvokeAsync(StateHasChanged);
+        try
+        {
+            _datos = await ReportesService.GetVencimientoPorClientesAsync();
+        }
+        catch { }
+        _loading = false;
+    }
+
+    private async Task ExportarExcelAsync()
+    {
+        _loadingExcel = true;
+        try
+        {
+            var sb = new System.Text.StringBuilder();
+            sb.Append("Cliente");
+            foreach (var r in _datos?.DefinicionRangos ?? [])
+                sb.Append($";\"{r.Nombre}\"");
+            sb.AppendLine(";\"Saldo\"");
+
+            foreach (var c in _datos?.Clientes ?? [])
+            {
+                sb.Append($"\"{c.Cliente.Replace("\"", "\"\"")}\"");
+                foreach (var r in _datos?.DefinicionRangos ?? [])
+                {
+                    var item = c.Rangos.FirstOrDefault(x => x.Clave == r.Clave);
+                    sb.Append($";{ReporteExportHelper.TextoMoneda(item?.Monto ?? 0)}");
+                }
+                sb.AppendLine($";{ReporteExportHelper.TextoMoneda(c.SaldoPendiente)}");
+            }
+            await ReporteExportHelper.ExportarCsvAsync(Js, "vencimiento_cartera_por_clientes.csv", sb.ToString());
+        }
+        catch { }
+        _loadingExcel = false;
+    }
+
+    private async Task ExportarPdfAsync()
+    {
+        _loadingPdf = true;
+        try
+        {
+            var sb = new System.Text.StringBuilder();
+            sb.AppendLine("<h2>Vencimiento de Cartera por Clientes</h2>");
+            sb.AppendLine("<table><thead><tr><th>Cliente</th>");
+            foreach (var r in _datos?.DefinicionRangos ?? [])
+                sb.Append($"<th>{ReporteExportHelper.EscapeHtml(r.Nombre)}</th>");
+            sb.AppendLine("<th>Saldo</th></tr></thead><tbody>");
+            foreach (var c in _datos?.Clientes ?? [])
+            {
+                sb.Append($"<tr><td>{ReporteExportHelper.EscapeHtml(c.Cliente)}</td>");
+                foreach (var r in _datos?.DefinicionRangos ?? [])
+                {
+                    var item = c.Rangos.FirstOrDefault(x => x.Clave == r.Clave);
+                    sb.Append($"<td>{ReporteExportHelper.TextoMoneda(item?.Monto ?? 0)}</td>");
+                }
+                sb.AppendLine($"<td>{ReporteExportHelper.TextoMoneda(c.SaldoPendiente)}</td></tr>");
+            }
+            sb.AppendLine("</tbody></table>");
+            await ReporteExportHelper.ExportarPdfAsync(Js, "Vencimiento de Cartera por Clientes", sb.ToString());
+        }
+        catch { }
+        _loadingPdf = false;
+    }
+}
