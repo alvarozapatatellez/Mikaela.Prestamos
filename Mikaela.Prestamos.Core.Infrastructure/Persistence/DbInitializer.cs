@@ -146,6 +146,7 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence
                 new() { Nombre = "Transferencia", Descripcion = "Transferencia bancaria" },
                 new() { Nombre = "Minuta", Descripcion = "Depósito por minuta" },
                 new() { Nombre = "Depósito", Descripcion = "Depósito en cuenta" },
+                new() { Nombre = "Refinanciamiento", Descripcion = "Liquidación automática del préstamo anterior al desembolsar una renovación" },
             ]);
 
             SeedCatalog(db.EstadosGestionCobranza, tenantId, [
@@ -335,6 +336,7 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence
                 new ParametroGeneral { TenantId = tenantId, Clave = "Renovacion.PorcentajeMinimoPagado", Valor = "0.50", Descripcion = "Porcentaje mínimo del préstamo anterior que debe estar pagado", Modulo = "Renovacion", CreatedBy = "seed" },
                 new ParametroGeneral { TenantId = tenantId, Clave = "Renovacion.MontoDebeCubrirSaldo", Valor = "true", Descripcion = "El monto de la renovación debe cubrir el saldo pendiente", Modulo = "Renovacion", CreatedBy = "seed" },
                 new ParametroGeneral { TenantId = tenantId, Clave = "Renovacion.FactorMaximoMonto", Valor = "1.5", Descripcion = "Factor máximo del saldo pendiente para el monto de renovación", Modulo = "Renovacion", CreatedBy = "seed" },
+                new ParametroGeneral { TenantId = tenantId, Clave = "Renovacion.CierreAnterior", Valor = "SinCierre", Descripcion = "Acción sobre el préstamo anterior al desembolsar una renovación: PagoEnDesembolso liquida su saldo con un pago automático; SinCierre deja el saldo como está", Modulo = "Renovacion", CreatedBy = "seed" },
             };
 
             foreach (var r in reglasGlobales)
@@ -353,6 +355,7 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence
                 SeedReglaSiNoExiste(db, tenantId, clasificacion.Id, "Renovacion", "PorcentajeMinimoPagado", "0.50", "Porcentaje mínimo del préstamo anterior que debe estar pagado");
                 SeedReglaSiNoExiste(db, tenantId, clasificacion.Id, "Renovacion", "MontoDebeCubrirSaldo", "true", "El monto de la renovación debe cubrir el saldo pendiente");
                 SeedReglaSiNoExiste(db, tenantId, clasificacion.Id, "Renovacion", "FactorMaximoMonto", "1.5", "Factor máximo del saldo pendiente para el monto de renovación");
+                SeedReglaSiNoExiste(db, tenantId, clasificacion.Id, "Renovacion", "CierreAnterior", "SinCierre", "Acción sobre el préstamo anterior al desembolsar una renovación: PagoEnDesembolso o SinCierre");
             }
         }
 
@@ -461,7 +464,7 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence
 
                 // Claves por categoría.
                 new ParametroGeneral { TenantId = tenantId, Clave = "ReglaNegocio.Claves.Solicitud", Valor = "[\"MontoMaximo\",\"MontoMinimo\",\"DiasVencimiento\",\"TasasDisponibles\"]", Descripcion = "Claves válidas para categoría Solicitud", Modulo = "ReglaNegocio", EsSistema = true, CreatedBy = "seed" },
-                new ParametroGeneral { TenantId = tenantId, Clave = "ReglaNegocio.Claves.Renovacion", Valor = "[\"PorcentajeMinimoPagado\",\"PermitirEnMora\",\"DiasMoraMaximo\",\"MontoDebeCubrirSaldo\",\"FactorMaximoMonto\"]", Descripcion = "Claves válidas para categoría Renovación", Modulo = "ReglaNegocio", EsSistema = true, CreatedBy = "seed" },
+                new ParametroGeneral { TenantId = tenantId, Clave = "ReglaNegocio.Claves.Renovacion", Valor = "[\"PorcentajeMinimoPagado\",\"PermitirEnMora\",\"DiasMoraMaximo\",\"MontoDebeCubrirSaldo\",\"FactorMaximoMonto\",\"CierreAnterior\"]", Descripcion = "Claves válidas para categoría Renovación", Modulo = "ReglaNegocio", EsSistema = true, CreatedBy = "seed" },
                 new ParametroGeneral { TenantId = tenantId, Clave = "ReglaNegocio.Claves.Prestamo", Valor = "[\"TasaMoraDefault\",\"DiasGraciaMora\"]", Descripcion = "Claves válidas para categoría Préstamo", Modulo = "ReglaNegocio", EsSistema = true, CreatedBy = "seed" },
 
                 // Descripciones de cada clave (para mostrar help text en UI).
@@ -474,6 +477,7 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence
                 new ParametroGeneral { TenantId = tenantId, Clave = "ReglaNegocio.Descripciones.DiasMoraMaximo", Valor = "Días máximos de mora permitidos para renovar", Modulo = "ReglaNegocio", EsSistema = true, CreatedBy = "seed" },
                 new ParametroGeneral { TenantId = tenantId, Clave = "ReglaNegocio.Descripciones.MontoDebeCubrirSaldo", Valor = "El monto de la renovación debe cubrir el saldo pendiente (true/false)", Modulo = "ReglaNegocio", EsSistema = true, CreatedBy = "seed" },
                 new ParametroGeneral { TenantId = tenantId, Clave = "ReglaNegocio.Descripciones.FactorMaximoMonto", Valor = "Factor máximo del saldo pendiente para el monto de renovación", Modulo = "ReglaNegocio", EsSistema = true, CreatedBy = "seed" },
+                new ParametroGeneral { TenantId = tenantId, Clave = "ReglaNegocio.Descripciones.CierreAnterior", Valor = "Acción sobre el préstamo anterior al desembolsar una renovación (PagoEnDesembolso liquida el saldo con un pago automático; SinCierre lo deja como está)", Modulo = "ReglaNegocio", EsSistema = true, CreatedBy = "seed" },
                 new ParametroGeneral { TenantId = tenantId, Clave = "ReglaNegocio.Descripciones.TasaMoraDefault", Valor = "Tasa moratoria mensual por defecto (%)", Modulo = "ReglaNegocio", EsSistema = true, CreatedBy = "seed" },
                 new ParametroGeneral { TenantId = tenantId, Clave = "ReglaNegocio.Descripciones.DiasGraciaMora", Valor = "Días de gracia antes de marcar cuota vencida como mora", Modulo = "ReglaNegocio", EsSistema = true, CreatedBy = "seed" },
             };
