@@ -1,0 +1,79 @@
+@using Mikaela.Prestamos.UI.Shared.Services
+@inject IAppInfoService AppInfo
+@inject IFormFactor FormFactor
+@inject IAuthService AuthService
+
+<MudDialog>
+    <TitleContent>
+        <MudText Typo="Typo.h5">
+            <MudIcon Icon="@Icons.Material.Filled.Info" Class="mr-2" />
+            Acerca de
+        </MudText>
+    </TitleContent>
+    <DialogContent>
+        <MudStack Spacing="3">
+            <div class="d-flex align-center gap-3">
+                <MudIcon Icon="@Icons.Material.Filled.AccountBalanceWallet" Size="Size.Large" Color="Color.Primary" />
+                <div>
+                    <MudText Typo="Typo.h6" Class="m-0">@AppInfo.Nombre</MudText>
+                    <MudText Typo="Typo.body2" Color="Color.Secondary">Versión @AppInfo.Version (build @AppInfo.Build)</MudText>
+                </div>
+            </div>
+
+            <MudDivider />
+
+            <MudStack row Spacing="0">
+                <MudText Typo="Typo.body2" Color="Color.Secondary">Plataforma : </MudText>
+                <MudText Typo="Typo.body2" Color="Color.Warning">@FormFactor.GetFormFactor()</MudText>
+            </MudStack>
+
+            @if (_usuario is not null)
+            {
+                <MudStack Spacing="0">
+                    <MudText Typo="Typo.body2" Color="Color.Secondary">Conectado como</MudText>
+                    <MudText Typo="Typo.body1">
+                        @_usuario.FullName
+                        <MudText Component="span" Typo="Typo.body2" Color="Color.Secondary" Class="ml-1">(@_usuario.Email)</MudText>
+                    </MudText>
+                </MudStack>
+
+                @if (_usuario.TenantName is not null)
+                {
+                    <MudStack Spacing="0">
+                        <MudText Typo="Typo.body2" Color="Color.Secondary">Tenant</MudText>
+                        <MudText Typo="Typo.body1">@_usuario.TenantName</MudText>
+                    </MudStack>
+                }
+            }
+
+            <MudDivider />
+
+            <MudText Typo="Typo.body2" Color="Color.Secondary" Align="Align.Center">
+                &copy; @DateTime.Now.Year @AppInfo.Copyright
+            </MudText>
+            <MudText Typo="Typo.caption" Color="Color.Secondary" Align="Align.Center">
+                Sistema de gestión de créditos y cobranza
+            </MudText>
+        </MudStack>
+    </DialogContent>
+    <DialogActions>
+        <MudButton Variant="Variant.Text" Color="Color.Primary" OnClick="() => MudDialog.Close()">Cerrar</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+    private UserInfo? _usuario;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _usuario = await AuthService.GetCurrentUserAsync();
+        }
+        catch
+        {
+            // Sin usuario: el diálogo aún es útil.
+        }
+    }
+}

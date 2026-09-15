@@ -25,6 +25,7 @@ builder.Services.AddScoped(sp =>
 });
 
 builder.Services.AddSingleton<IFormFactor, FormFactor>();
+builder.Services.AddSingleton<IAppInfoService, WebAppInfoService>();
 builder.Services.AddSingleton<ISesionExpiradaNotifier, SesionExpiradaNotifier>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IMenuService, MenuService>();
@@ -38,6 +39,7 @@ builder.Services.AddScoped<ITipoCambioService, TipoCambioService>();
 builder.Services.AddScoped<IParametroGeneralService, ParametroGeneralService>();
 builder.Services.AddScoped<IGestorCobranzaService, GestorCobranzaService>();
 builder.Services.AddScoped<ICarteraImportService, CarteraImportService>();
+            builder.Services.AddScoped<ICarteraReportesService, CarteraReportesService>();
 builder.Services.AddScoped<IGestionCobranzaService, GestionCobranzaService>();
 builder.Services.AddScoped<IGestionClienteService, GestionClienteService>();
 builder.Services.AddScoped<IRutaVisitaService, RutaVisitaService>();

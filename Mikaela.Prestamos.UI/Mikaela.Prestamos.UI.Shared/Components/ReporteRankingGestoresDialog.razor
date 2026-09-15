@@ -1,0 +1,152 @@
+@using System.Globalization
+@using Mikaela.Prestamos.UI.Shared.Models.DTOs
+@inject IJSRuntime Js
+@inject ICarteraReportesService ReportesService
+
+<MudDialog>
+    <TitleContent>
+        <MudText Typo="Typo.h5">
+            <MudIcon Icon="@Icons.Material.Filled.Leaderboard" Class="mr-2" />
+            Ranking de Gestores
+        </MudText>
+    </TitleContent>
+    <DialogContent>
+        <div class="d-flex flex-wrap align-center gap-3 mb-3">
+            <MudDatePicker @bind-Date="_desde" Label="Desde" Dense="true" Margin="Margin.Dense"
+                           Variant="Variant.Outlined" Style="width:180px;flex:0 0 auto" />
+            <MudDatePicker @bind-Date="_hasta" Label="Hasta" Dense="true" Margin="Margin.Dense"
+                           Variant="Variant.Outlined" Style="width:180px;flex:0 0 auto" />
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="CargarAsync"
+                       Loading="_loading" StartIcon="@Icons.Material.Filled.Refresh">Cargar</MudButton>
+            <MudButton Variant="Variant.Outlined" Color="Color.Secondary" OnClick="ExportarExcelAsync"
+                       Loading="_loadingExcel" StartIcon="@Icons.Material.Filled.TableChart"
+                       Disabled="@(_datos.Count == 0)">Exportar Excel</MudButton>
+            <MudButton Variant="Variant.Outlined" Color="Color.Info" OnClick="ExportarPdfAsync"
+                       Loading="_loadingPdf" StartIcon="@Icons.Material.Filled.PictureAsPdf"
+                       Disabled="@(_datos.Count == 0)">Exportar PDF</MudButton>
+        </div>
+
+        @if (_loading)
+        {
+            <MudProgressLinear Color="Color.Primary" Indeterminate="true" />
+        }
+        else if (_datos.Count > 0)
+        {
+            <div style="overflow-x:auto;">
+                <table class="mud-table-root" style="width:100%;border-collapse:collapse;">
+                    <thead>
+                        <tr>
+                            <th style="text-align:left;padding:8px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">#</th>
+                            <th style="text-align:left;padding:8px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">Gestor</th>
+                            <th style="text-align:right;padding:8px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">Recaudado</th>
+                            <th style="text-align:right;padding:8px 12px;border-bottom:1px solid var(--mud-palette-lines-default);"># Cobros</th>
+                            <th style="text-align:right;padding:8px 12px;border-bottom:1px solid var(--mud-palette-lines-default);"># Gestiones</th>
+                            <th style="text-align:right;padding:8px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">Cartera</th>
+                            <th style="text-align:right;padding:8px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">% Mora</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @{
+                            var i = 1;
+                        }
+                        @foreach (var item in _datos)
+                        {
+                            <tr>
+                                <td style="padding:6px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">@i</td>
+                                <td style="padding:6px 12px;border-bottom:1px solid var(--mud-palette-lines-default);font-weight:500;">@item.GestorNombre</td>
+                                <td style="text-align:right;padding:6px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">@item.Recaudado.ToString("N2")</td>
+                                <td style="text-align:right;padding:6px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">@item.CantidadCobros.ToString("N0")</td>
+                                <td style="text-align:right;padding:6px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">@item.CantidadGestiones.ToString("N0")</td>
+                                <td style="text-align:right;padding:6px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">@item.CarteraAsignada.ToString("N2")</td>
+                                <td style="text-align:right;padding:6px 12px;border-bottom:1px solid var(--mud-palette-lines-default);font-weight:600;color:@(item.PorcentajeMora > 30 ? "var(--mud-palette-error)" : item.PorcentajeMora > 10 ? "var(--mud-palette-warning)" : "inherit")">@item.PorcentajeMora.ToString("N2")%</td>
+                            </tr>
+                            i++;
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+        else
+        {
+            <MudText Typo="Typo.body2" Class="text-medium-emphasis pa-4">
+                Selecciona un rango de fechas y haz clic en "Cargar" para ver el reporte.
+            </MudText>
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton Variant="Variant.Text" Color="Color.Primary" OnClick="() => MudDialog.Close()">Cerrar</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    private DateTime? _desde;
+    private DateTime? _hasta;
+    private readonly List<RankingGestorDto> _datos = [];
+    private bool _loading;
+    private bool _loadingExcel;
+    private bool _loadingPdf;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _desde = new DateTime(DateTime.Today.Year, 1, 1);
+        _hasta = DateTime.Today;
+        await CargarAsync();
+    }
+
+    private async Task CargarAsync()
+    {
+        _loading = true;
+        await InvokeAsync(StateHasChanged);
+        try
+        {
+            _datos.Clear();
+            _datos.AddRange(await ReportesService.GetRankingGestoresAsync(
+                _desde.HasValue ? DateOnly.FromDateTime(_desde.Value) : null,
+                _hasta.HasValue ? DateOnly.FromDateTime(_hasta.Value) : null));
+        }
+        catch { }
+        _loading = false;
+    }
+
+    private async Task ExportarExcelAsync()
+    {
+        _loadingExcel = true;
+        try
+        {
+            var sb = new System.Text.StringBuilder();
+            sb.AppendLine("#;Gestor;Recaudado;# Cobros;# Gestiones;Cartera;% Mora");
+            var i = 1;
+            foreach (var item in _datos)
+            {
+                sb.AppendLine($"{i};{ReporteExportHelper.EscapeCsv(item.GestorNombre)};{ReporteExportHelper.TextoMoneda(item.Recaudado)};{item.CantidadCobros};{item.CantidadGestiones};{ReporteExportHelper.TextoMoneda(item.CarteraAsignada)};{item.PorcentajeMora.ToString("N2", CultureInfo.InvariantCulture)}%");
+                i++;
+            }
+            await ReporteExportHelper.ExportarCsvAsync(Js, "ranking_gestores.csv", sb.ToString());
+        }
+        catch { }
+        _loadingExcel = false;
+    }
+
+    private async Task ExportarPdfAsync()
+    {
+        _loadingPdf = true;
+        try
+        {
+            var sb = new System.Text.StringBuilder();
+            sb.AppendLine("<h2>Ranking de Gestores</h2>");
+            sb.AppendLine("<table><thead><tr><th>#</th><th>Gestor</th><th>Recaudado</th><th># Cobros</th><th># Gestiones</th><th>Cartera</th><th>% Mora</th></tr></thead><tbody>");
+            var i = 1;
+            foreach (var item in _datos)
+            {
+                sb.AppendLine($"<tr><td>{i}</td><td>{ReporteExportHelper.EscapeHtml(item.GestorNombre)}</td><td>{ReporteExportHelper.TextoMoneda(item.Recaudado)}</td><td>{item.CantidadCobros}</td><td>{item.CantidadGestiones}</td><td>{ReporteExportHelper.TextoMoneda(item.CarteraAsignada)}</td><td>{item.PorcentajeMora.ToString("N2", CultureInfo.InvariantCulture)}%</td></tr>");
+                i++;
+            }
+            sb.AppendLine("</tbody></table>");
+            await ReporteExportHelper.ExportarPdfAsync(Js, "Ranking de Gestores", sb.ToString());
+        }
+        catch { }
+        _loadingPdf = false;
+    }
+}

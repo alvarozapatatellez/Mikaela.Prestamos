@@ -1,6 +1,8 @@
 @inherits LayoutComponentBase
 @using System.Globalization
+@using Mikaela.Prestamos.UI.Shared.Components
 @inject IAuthService AuthService
+@inject IDialogService DialogService
 @inject NavigationManager Navigation
 @inject IFormFactor FormFactor
 @inject IOfflineSyncService Sync
@@ -21,6 +23,10 @@
         <MudSpacer />
         <SyncStatus />
         <MudMenu Icon="@Icons.Material.Filled.MoreVert" Color="Color.Inherit" AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight">
+            <MudMenuItem Icon="@Icons.Material.Filled.Info" OnClick="AbrirAcercaDe">
+                Acerca de
+            </MudMenuItem>
+            <MudDivider />
             <MudMenuItem Icon="@(_isDarkMode ? Icons.Material.Filled.LightMode : Icons.Material.Filled.DarkMode)"
                          OnClick="ToggleTheme">
                 @(_isDarkMode ? "Modo claro" : "Modo oscuro")
@@ -324,6 +330,12 @@
     private async Task ToggleTheme()
     {
         _isDarkMode = !_isDarkMode;
+    }
+
+    private async Task AbrirAcercaDe()
+    {
+        var options = new DialogOptions { MaxWidth = MaxWidth.ExtraSmall, FullWidth = true };
+        await DialogService.ShowAsync<AcercaDeDialog>("Acerca de", options);
     }
 
     private async Task Logout()

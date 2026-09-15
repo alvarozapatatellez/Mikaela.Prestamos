@@ -30,9 +30,16 @@ namespace Mikaela.Prestamos.UI.Services
         {
             if (_connectivity.IsOnline)
             {
-                var items = await _api.GetAllAsync();
-                await GuardarAsync(items);
-                return items;
+                try
+                {
+                    var items = await _api.GetAllAsync();
+                    await GuardarAsync(items);
+                    return items;
+                }
+                catch
+                {
+                    // Degrada al caché local: el request puede fallar por permisos o red.
+                }
             }
 
             await using var db = await _dbFactory.CreateDbContextAsync();

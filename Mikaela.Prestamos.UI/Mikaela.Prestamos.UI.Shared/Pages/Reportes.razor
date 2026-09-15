@@ -1,0 +1,141 @@
+@page "/reportes"
+@attribute [Authorize]
+@using System.Globalization
+@using Mikaela.Prestamos.UI.Shared.Components
+@inject IDialogService DialogService
+
+<MudContainer MaxWidth="MaxWidth.Large" Class="py-4">
+    <MudText Typo="Typo.h4">Reportes</MudText>
+    <MudText Typo="Typo.body2" Class="mb-6 text-medium-emphasis">Reportes generales de la cartera</MudText>
+
+    <MudGrid Spacing="3">
+        <MudItem xs="12" sm="6" lg="4">
+            <MudPaper Class="pa-4 d-flex flex-column" Elevation="1" Style="height:100%">
+                <div class="d-flex align-center gap-3 mb-2">
+                    <MudIcon Icon="@Icons.Material.Filled.DonutSmall" Size="Size.Large" Color="Color.Primary" />
+                    <MudText Typo="Typo.h6">Cartera por Estado</MudText>
+                </div>
+                <MudText Typo="Typo.body2" Color="Color.Secondary" Class="flex-grow-1 mb-4">
+                    Distribución de préstamos por estado: cantidad, capital y saldo pendiente.
+                </MudText>
+                <MudButton Variant="Variant.Text" Color="Color.Primary" Class="align-self-start"
+                           OnClick="AbrirCarteraEstado" EndIcon="@Icons.Material.Filled.OpenInNew">
+                    Ver reporte
+                </MudButton>
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="12" sm="6" lg="4">
+            <MudPaper Class="pa-4 d-flex flex-column" Elevation="1" Style="height:100%">
+                <div class="d-flex align-center gap-3 mb-2">
+                    <MudIcon Icon="@Icons.Material.Filled.WarningAmber" Size="Size.Large" Color="Color.Error" />
+                    <MudText Typo="Typo.h6">Mora por Rangos</MudText>
+                </div>
+                <MudText Typo="Typo.body2" Color="Color.Secondary" Class="flex-grow-1 mb-4">
+                    Cuotas vencidas clasificadas en rangos de 1-30, 31-60, 61-90 y más de 90 días.
+                </MudText>
+                <MudButton Variant="Variant.Text" Color="Color.Primary" Class="align-self-start"
+                           OnClick="AbrirMoraRangos" EndIcon="@Icons.Material.Filled.OpenInNew">
+                    Ver reporte
+                </MudButton>
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="12" sm="6" lg="4">
+            <MudPaper Class="pa-4 d-flex flex-column" Elevation="1" Style="height:100%">
+                <div class="d-flex align-center gap-3 mb-2">
+                    <MudIcon Icon="@Icons.Material.Filled.SwapHoriz" Size="Size.Large" Color="Color.Success" />
+                    <MudText Typo="Typo.h6">Desembolsos vs Pagos</MudText>
+                </div>
+                <MudText Typo="Typo.body2" Color="Color.Secondary" Class="flex-grow-1 mb-4">
+                    Comparación mensual de desembolsos y recaudación por rango de fechas.
+                </MudText>
+                <MudButton Variant="Variant.Text" Color="Color.Primary" Class="align-self-start"
+                           OnClick="AbrirDesembolsosPagos" EndIcon="@Icons.Material.Filled.OpenInNew">
+                    Ver reporte
+                </MudButton>
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="12" sm="6" lg="4">
+            <MudPaper Class="pa-4 d-flex flex-column" Elevation="1" Style="height:100%">
+                <div class="d-flex align-center gap-3 mb-2">
+                    <MudIcon Icon="@Icons.Material.Filled.EventBusy" Size="Size.Large" Color="Color.Info" />
+                    <MudText Typo="Typo.h6">Vencimiento por Clientes</MudText>
+                </div>
+                <MudText Typo="Typo.body2" Color="Color.Secondary" Class="flex-grow-1 mb-4">
+                    Cuotas al día y vencidas por cliente con rangos configurables por parámetro.
+                </MudText>
+                <MudButton Variant="Variant.Text" Color="Color.Primary" Class="align-self-start"
+                           OnClick="AbrirVencimientoClientes" EndIcon="@Icons.Material.Filled.OpenInNew">
+                    Ver reporte
+                </MudButton>
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="12" sm="6" lg="4">
+            <MudPaper Class="pa-4 d-flex flex-column" Elevation="1" Style="height:100%">
+                <div class="d-flex align-center gap-3 mb-2">
+                    <MudIcon Icon="@Icons.Material.Filled.Leaderboard" Size="Size.Large" Color="Color.Warning" />
+                    <MudText Typo="Typo.h6">Ranking de Gestores</MudText>
+                </div>
+                <MudText Typo="Typo.body2" Color="Color.Secondary" Class="flex-grow-1 mb-4">
+                    Recaudación, cobros, gestiones y porcentaje de mora por gestor en un rango.
+                </MudText>
+                <MudButton Variant="Variant.Text" Color="Color.Primary" Class="align-self-start"
+                           OnClick="AbrirRankingGestores" EndIcon="@Icons.Material.Filled.OpenInNew">
+                    Ver reporte
+                </MudButton>
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="12" sm="6" lg="4">
+            <MudPaper Class="pa-4 d-flex flex-column" Elevation="1" Style="height:100%">
+                <div class="d-flex align-center gap-3 mb-2">
+                    <MudIcon Icon="@Icons.Material.Filled.Groups" Size="Size.Large" Color="Color.Secondary" />
+                    <MudText Typo="Typo.h6">Cartera por Gestor</MudText>
+                </div>
+                <MudText Typo="Typo.body2" Color="Color.Secondary" Class="flex-grow-1 mb-4">
+                    Clientes, préstamos, capital, saldo y cuotas vencidas asignados a cada gestor.
+                </MudText>
+                <MudButton Variant="Variant.Text" Color="Color.Primary" Class="align-self-start"
+                           OnClick="AbrirCarteraGestor" EndIcon="@Icons.Material.Filled.OpenInNew">
+                    Ver reporte
+                </MudButton>
+            </MudPaper>
+        </MudItem>
+    </MudGrid>
+</MudContainer>
+
+@code {
+    private async Task AbrirCarteraEstado()
+    {
+        var options = new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true };
+        await DialogService.ShowAsync<ReporteCarteraEstadoDialog>("Cartera por Estado", options);
+    }
+
+    private async Task AbrirMoraRangos()
+    {
+        var options = new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true };
+        await DialogService.ShowAsync<ReporteMoraRangosDialog>("Mora por Rangos", options);
+    }
+
+    private async Task AbrirDesembolsosPagos()
+    {
+        var options = new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true };
+        await DialogService.ShowAsync<ReporteDesembolsosPagosDialog>("Desembolsos vs Pagos", options);
+    }
+
+    private async Task AbrirVencimientoClientes()
+    {
+        var options = new DialogOptions { MaxWidth = MaxWidth.Large, FullWidth = true };
+        await DialogService.ShowAsync<ReporteVencimientoClientesDialog>("Vencimiento de Cartera por Clientes", options);
+    }
+
+    private async Task AbrirRankingGestores()
+    {
+        var options = new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true };
+        await DialogService.ShowAsync<ReporteRankingGestoresDialog>("Ranking de Gestores", options);
+    }
+
+    private async Task AbrirCarteraGestor()
+    {
+        var options = new DialogOptions { MaxWidth = MaxWidth.Large, FullWidth = true };
+        await DialogService.ShowAsync<ReporteCarteraGestorDialog>("Cartera por Gestor", options);
+    }
+}

@@ -16,9 +16,9 @@ namespace Mikaela.Prestamos.UI.Shared.Services
         {
             var lineas = new List<Linea>();
 
-            Agregar(true, r.Empresa, negrita: true, centrado: true);
+            Agregar(false, r.Empresa, negrita: true, centrado: true);
             if (!string.IsNullOrWhiteSpace(r.TelefonoEmpresa))
-                Agregar(true, r.TelefonoEmpresa!, centrado: true);
+                Agregar(false, r.TelefonoEmpresa!, centrado: true);
             Agregar(true, string.Empty);
             Agregar(false, $"Recibo {r.NumeroRecibo}", negrita: true);
             Agregar(false, $"Fecha y hora: {FechaHora(r.Fecha)}");
@@ -26,6 +26,10 @@ namespace Mikaela.Prestamos.UI.Shared.Services
                 Agregar(false, $"Cliente: {r.ClienteNombre}");
             if (!string.IsNullOrWhiteSpace(r.NumeroPrestamo))
                 Agregar(false, $"Préstamo: {r.NumeroPrestamo}");
+            if (r.FechaDesembolsoPrestamo.HasValue)
+                Agregar(false, $"Fecha préstamo: {r.FechaDesembolsoPrestamo:dd/MM/yyyy}");
+            if (r.FechaVencimientoPrestamo.HasValue)
+                Agregar(false, $"Vence el: {r.FechaVencimientoPrestamo:dd/MM/yyyy}");
             if (r.CuotaDelDia.HasValue)
                 Agregar(false, $"Cuota del día: {Moneda(r.CuotaDelDia)}");
             Agregar(false, $"Monto atrasado: {Moneda(r.MontoAtrasado)}");

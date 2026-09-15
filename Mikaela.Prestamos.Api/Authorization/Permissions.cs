@@ -80,5 +80,7 @@ namespace Mikaela.Prestamos.Api.Authorization
         public const string Contratos_Delete = "Contratos.Delete";
 
         public const string Cartera_Import = "Cartera.Import";
+
+        public const string PrestamosReportes_Read = "PrestamosReportes.Read";
     }
 }

@@ -368,3 +368,10 @@ FASE 11 ✅  Cookie fix: access_token JWT (~5KB) movido de cookie a memoria serv
 
 - ✅ **Completado**: el menú superior se renombró a "Gestión de Cartera" y el ítem de navegación interno se mantuvo como "Cobranza" (`/cobranza`), cubriendo todo el ciclo post-aprobación (desembolso, gestión diaria, mora, refinanciación).
 - **Plantillas**: las plantillas usan `{{placeholders}}` que se reemplazan en tiempo de renderizado. El usuario edita visualmente con Quill.js (RichTextEditor) y puede insertar campos dinámicos desde un dropdown categorizado.
+
+## Pendientes a Futuro
+
+| # | Tarea | Estado |
+|---|-------|--------|
+| 1 | Menú "Acerca de" (versión, build, copyright, usuario/tenant) | ✅ Implementado en MAUI y Web |
+| 2 | Modal "Acerca de": enlaces "contactar" / "reportar problema" | 🚀 A futuro |

@@ -1,0 +1,155 @@
+@using System.Globalization
+@using Mikaela.Prestamos.UI.Shared.Models.DTOs
+@inject IJSRuntime Js
+@inject ICarteraReportesService ReportesService
+
+<MudDialog>
+    <TitleContent>
+        <MudText Typo="Typo.h5">
+            <MudIcon Icon="@Icons.Material.Filled.SwapHoriz" Class="mr-2" />
+            Desembolsos vs Pagos
+        </MudText>
+    </TitleContent>
+    <DialogContent>
+        <div class="d-flex flex-wrap align-center gap-3 mb-3">
+            <MudDatePicker @bind-Date="_desde" Label="Desde" Dense="true" Margin="Margin.Dense"
+                           Variant="Variant.Outlined" Style="width:180px;flex:0 0 auto" />
+            <MudDatePicker @bind-Date="_hasta" Label="Hasta" Dense="true" Margin="Margin.Dense"
+                           Variant="Variant.Outlined" Style="width:180px;flex:0 0 auto" />
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="CargarAsync"
+                       Loading="_loading" StartIcon="@Icons.Material.Filled.Refresh">Cargar</MudButton>
+            <MudButton Variant="Variant.Outlined" Color="Color.Secondary" OnClick="ExportarExcelAsync"
+                       Loading="_loadingExcel" StartIcon="@Icons.Material.Filled.TableChart"
+                       Disabled="@(_datos.Count == 0)">Exportar Excel</MudButton>
+            <MudButton Variant="Variant.Outlined" Color="Color.Info" OnClick="ExportarPdfAsync"
+                       Loading="_loadingPdf" StartIcon="@Icons.Material.Filled.PictureAsPdf"
+                       Disabled="@(_datos.Count == 0)">Exportar PDF</MudButton>
+        </div>
+
+        @if (_loading)
+        {
+            <MudProgressLinear Color="Color.Primary" Indeterminate="true" />
+        }
+        else if (_datos.Count > 0)
+        {
+            <div style="overflow-x:auto;">
+                <table class="mud-table-root" style="width:100%;border-collapse:collapse;">
+                    <thead>
+                        <tr>
+                            <th style="text-align:left;padding:8px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">Periodo</th>
+                            <th style="text-align:right;padding:8px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">Desembolsado</th>
+                            <th style="text-align:right;padding:8px 12px;border-bottom:1px solid var(--mud-palette-lines-default);"># Desembolsos</th>
+                            <th style="text-align:right;padding:8px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">Recaudado</th>
+                            <th style="text-align:right;padding:8px 12px;border-bottom:1px solid var(--mud-palette-lines-default);"># Pagos</th>
+                            <th style="text-align:right;padding:8px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">Neto</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in _datos)
+                        {
+                            <tr>
+                                <td style="padding:6px 12px;border-bottom:1px solid var(--mud-palette-lines-default);font-weight:500;">@FormatearMes(item.Anio, item.Mes)</td>
+                                <td style="text-align:right;padding:6px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">@item.Desembolsado.ToString("N2")</td>
+                                <td style="text-align:right;padding:6px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">@item.CantidadDesembolsos.ToString("N0")</td>
+                                <td style="text-align:right;padding:6px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">@item.Recaudado.ToString("N2")</td>
+                                <td style="text-align:right;padding:6px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">@item.CantidadPagos.ToString("N0")</td>
+                                <td style="text-align:right;padding:6px 12px;border-bottom:1px solid var(--mud-palette-lines-default);font-weight:600;color:@(item.Recaudado - item.Desembolsado >= 0 ? "inherit" : "var(--mud-palette-error)")">@((item.Recaudado - item.Desembolsado).ToString("N2"))</td>
+                            </tr>
+                        }
+                        <tr>
+                            <td style="padding:6px 12px;font-weight:700;">Total</td>
+                            <td style="text-align:right;padding:6px 12px;font-weight:700;">@_datos.Sum(x => x.Desembolsado).ToString("N2")</td>
+                            <td style="text-align:right;padding:6px 12px;font-weight:700;">@_datos.Sum(x => x.CantidadDesembolsos).ToString("N0")</td>
+                            <td style="text-align:right;padding:6px 12px;font-weight:700;">@_datos.Sum(x => x.Recaudado).ToString("N2")</td>
+                            <td style="text-align:right;padding:6px 12px;font-weight:700;">@_datos.Sum(x => x.CantidadPagos).ToString("N0")</td>
+                            <td style="text-align:right;padding:6px 12px;font-weight:700;">@_datos.Sum(x => x.Recaudado - x.Desembolsado).ToString("N2")</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        }
+        else
+        {
+            <MudText Typo="Typo.body2" Class="text-medium-emphasis pa-4">
+                Selecciona un rango de fechas y haz clic en "Cargar" para ver el reporte.
+            </MudText>
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton Variant="Variant.Text" Color="Color.Primary" OnClick="() => MudDialog.Close()">Cerrar</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    private DateTime? _desde;
+    private DateTime? _hasta;
+    private readonly List<DesembolsoPagoPeriodoDto> _datos = [];
+    private bool _loading;
+    private bool _loadingExcel;
+    private bool _loadingPdf;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _desde = DateTime.Today.AddMonths(-5);
+        _hasta = DateTime.Today;
+        await CargarAsync();
+    }
+
+    private async Task CargarAsync()
+    {
+        _loading = true;
+        await InvokeAsync(StateHasChanged);
+        try
+        {
+            _datos.Clear();
+            _datos.AddRange(await ReportesService.GetDesembolsosVsPagosAsync(
+                _desde.HasValue ? DateOnly.FromDateTime(_desde.Value) : null,
+                _hasta.HasValue ? DateOnly.FromDateTime(_hasta.Value) : null));
+        }
+        catch { }
+        _loading = false;
+    }
+
+    private async Task ExportarExcelAsync()
+    {
+        _loadingExcel = true;
+        try
+        {
+            var sb = new System.Text.StringBuilder();
+            sb.AppendLine("Periodo;Desembolsado;# Desembolsos;Recaudado;# Pagos;Neto");
+            foreach (var item in _datos)
+            {
+                sb.AppendLine($"{item.Periodo};{ReporteExportHelper.TextoMoneda(item.Desembolsado)};{item.CantidadDesembolsos};{ReporteExportHelper.TextoMoneda(item.Recaudado)};{item.CantidadPagos};{ReporteExportHelper.TextoMoneda(item.Recaudado - item.Desembolsado)}");
+            }
+            await ReporteExportHelper.ExportarCsvAsync(Js, "desembolsos_vs_pagos.csv", sb.ToString());
+        }
+        catch { }
+        _loadingExcel = false;
+    }
+
+    private async Task ExportarPdfAsync()
+    {
+        _loadingPdf = true;
+        try
+        {
+            var sb = new System.Text.StringBuilder();
+            sb.AppendLine("<h2>Desembolsos vs Pagos</h2>");
+            sb.AppendLine("<table><thead><tr><th>Periodo</th><th>Desembolsado</th><th># Desembolsos</th><th>Recaudado</th><th># Pagos</th><th>Neto</th></tr></thead><tbody>");
+            foreach (var item in _datos)
+            {
+                sb.AppendLine($"<tr><td>{ReporteExportHelper.EscapeHtml(FormatearMes(item.Anio, item.Mes))}</td><td>{ReporteExportHelper.TextoMoneda(item.Desembolsado)}</td><td>{item.CantidadDesembolsos}</td><td>{ReporteExportHelper.TextoMoneda(item.Recaudado)}</td><td>{item.CantidadPagos}</td><td>{ReporteExportHelper.TextoMoneda(item.Recaudado - item.Desembolsado)}</td></tr>");
+            }
+            sb.AppendLine("</tbody><tfoot><tr class=\"total\"><td>Total</td><td>" + ReporteExportHelper.TextoMoneda(_datos.Sum(x => x.Desembolsado)) + "</td><td>" + _datos.Sum(x => x.CantidadDesembolsos) + "</td><td>" + ReporteExportHelper.TextoMoneda(_datos.Sum(x => x.Recaudado)) + "</td><td>" + _datos.Sum(x => x.CantidadPagos) + "</td><td>" + ReporteExportHelper.TextoMoneda(_datos.Sum(x => x.Recaudado - x.Desembolsado)) + "</td></tr></tfoot></table>");
+            await ReporteExportHelper.ExportarPdfAsync(Js, "Desembolsos vs Pagos", sb.ToString());
+        }
+        catch { }
+        _loadingPdf = false;
+    }
+
+    private static string FormatearMes(int anio, int mes) => $"{NombreMes(mes)} {anio}";
+
+    private static string NombreMes(int mes) => CultureInfo.CurrentCulture.TextInfo.ToTitleCase(
+        CultureInfo.GetCultureInfo("es-ES").DateTimeFormat.GetMonthName(mes));
+}

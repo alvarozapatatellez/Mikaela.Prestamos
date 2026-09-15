@@ -1,0 +1,101 @@
+@using Mikaela.Prestamos.UI.Shared.Models.DTOs
+@inject ICierreDiarioService CierreService
+
+<MudDialog>
+    <TitleContent>
+        <MudText Typo="Typo.h5">
+            <MudIcon Icon="@Icons.Material.Filled.CalendarMonth" Class="mr-2" />
+            Cierre Mensual por Gestor
+        </MudText>
+    </TitleContent>
+    <DialogContent>
+        <div class="d-flex flex-wrap align-center gap-3 mb-3">
+            <MudSelect T="int" @bind-Value="_mesNum" Label="Mes" Variant="Variant.Outlined" Style="min-width:150px">
+                @for (var i = 1; i <= 12; i++)
+                {
+                    var mes = i;
+                    <MudSelectItem T="int" Value="mes">@mes</MudSelectItem>
+                }
+            </MudSelect>
+            <MudSelect T="int" @bind-Value="_anioNum" Label="Año" Variant="Variant.Outlined" Style="min-width:120px">
+                @for (var y = DateTime.Today.Year; y >= DateTime.Today.Year - 5; y--)
+                {
+                    var anio = y;
+                    <MudSelectItem T="int" Value="anio">@anio</MudSelectItem>
+                }
+            </MudSelect>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="CargarResumenMensualAsync"
+                       Loading="_loading" StartIcon="@Icons.Material.Filled.Refresh">Cargar</MudButton>
+        </div>
+
+        @if (_resumenMensual is { Count: > 0 })
+        {
+            <div style="overflow-x:auto;">
+                <table class="mud-table-root" style="width:100%;border-collapse:collapse;">
+                    <thead>
+                        <tr>
+                            <th style="text-align:left;padding:8px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">Gestor</th>
+                            <th style="text-align:right;padding:8px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">Días</th>
+                            <th style="text-align:right;padding:8px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">Recaudado</th>
+                            <th style="text-align:right;padding:8px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">Prestado</th>
+                            <th style="text-align:right;padding:8px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">Diferencia</th>
+                            <th style="text-align:right;padding:8px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">Cobros</th>
+                            <th style="text-align:right;padding:8px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">Gestiones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var r in _resumenMensual)
+                        {
+                            <tr>
+                                <td style="font-weight:500;padding:6px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">@r.GestorNombre</td>
+                                <td style="text-align:right;padding:6px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">@r.DiasConCierre</td>
+                                <td style="text-align:right;padding:6px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">@FormatMoney(r.MontoRecaudado)</td>
+                                <td style="text-align:right;padding:6px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">@FormatMoney(r.MontoPrestado)</td>
+                                <td style="text-align:right;padding:6px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">@FormatMoney(r.Diferencia)</td>
+                                <td style="text-align:right;padding:6px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">@r.CantidadCobros</td>
+                                <td style="text-align:right;padding:6px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">@r.CantidadGestiones</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+        else
+        {
+            <MudText Typo="Typo.body2" Class="text-medium-emphasis pa-4">Selecciona un mes y haz clic en "Cargar" para ver el resumen mensual.</MudText>
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton Variant="Variant.Text" Color="Color.Primary" OnClick="() => MudDialog.Close()">Cerrar</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    private int _mesNum = DateTime.Today.Month;
+    private int _anioNum = DateTime.Today.Year;
+    private List<ResumenCierreMensualDto> _resumenMensual = [];
+    private bool _loading;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await CargarResumenMensualAsync();
+    }
+
+    private async Task CargarResumenMensualAsync()
+    {
+        _loading = true;
+        try
+        {
+            _resumenMensual = await CierreService.ResumenMensualAsync(_anioNum, _mesNum);
+        }
+        catch
+        {
+            _resumenMensual = [];
+        }
+        _loading = false;
+    }
+
+    private static string FormatMoney(decimal amount) => $"{amount:N2}";
+}

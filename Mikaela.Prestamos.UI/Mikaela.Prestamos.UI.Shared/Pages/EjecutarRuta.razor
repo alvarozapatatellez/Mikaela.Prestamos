@@ -1694,6 +1694,7 @@ else
         {
             ["PagoId"] = pagoId,
             ["AgendaId"] = agendaId,
+            ["GestorNombre"] = _ruta?.GestorNombre,
         };
 
         if (pago is not null)
@@ -1740,7 +1741,8 @@ else
         }
 
         return await ReciboTicketProvider.CrearAsync(
-            ParametroService, AuthService, GestorService, prestamo, pago, saldoPendiente ?? prestamo?.SaldoPendiente);
+            ParametroService, AuthService, GestorService, prestamo, pago, saldoPendiente ?? prestamo?.SaldoPendiente,
+            _ruta?.GestorNombre);
     }
 
     private async Task NavegarAVisita(AgendaGestionDto visita)
