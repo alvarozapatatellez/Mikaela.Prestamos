@@ -8,6 +8,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
     public interface IPagoService
     {
         Task<PagoResultDto> RegistrarPagoAsync(CreatePagoRequest request, string usuario, CancellationToken cancellationToken = default);
+        Task<PagoResultDto?> CerrarPrestamoAnteriorAsync(Guid prestamoNuevoId, string usuario, CancellationToken cancellationToken = default);
         Task<AnularPagoResultDto> AnularPagoAsync(Guid id, AnularPagoRequest request, string usuario, CancellationToken cancellationToken = default);
         Task<ReciboPagoResultDto> GenerarReciboHtmlAsync(Guid pagoId, CancellationToken cancellationToken = default);
         Task<List<PagoDto>> GetByPrestamoAsync(Guid prestamoId, CancellationToken cancellationToken = default);

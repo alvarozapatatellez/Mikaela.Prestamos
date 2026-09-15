@@ -22,6 +22,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
         private readonly IContratoTemplateRepository _contratoTemplateRepo;
         private readonly IConsecutivoService _consecutivoService;
         private readonly INotificacionService _notificacionService;
+        private readonly IReglaNegocioService _reglaNegocioService;
         private readonly PrestamosDbContext _context;
 
         public PagoService(
@@ -35,6 +36,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
             IContratoTemplateRepository contratoTemplateRepo,
             IConsecutivoService consecutivoService,
             INotificacionService notificacionService,
+            IReglaNegocioService reglaNegocioService,
             PrestamosDbContext context)
         {
             _pagoRepo = pagoRepo;
@@ -47,6 +49,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
             _contratoTemplateRepo = contratoTemplateRepo;
             _consecutivoService = consecutivoService;
             _notificacionService = notificacionService;
+            _reglaNegocioService = reglaNegocioService;
             _context = context;
         }
 
@@ -263,6 +266,61 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 await _unitOfWork.RollbackAsync(transaction, cancellationToken);
                 throw;
             }
+        }
+
+        public async Task<PagoResultDto?> CerrarPrestamoAnteriorAsync(Guid prestamoNuevoId, string usuario, CancellationToken cancellationToken = default)
+        {
+            if (prestamoNuevoId == Guid.Empty) return null;
+
+            var prestamoNuevo = await _prestamoRepo.GetByIdAsync(prestamoNuevoId, cancellationToken);
+            if (prestamoNuevo is null
+                || prestamoNuevo.PrestamoAnteriorId is null
+                || prestamoNuevo.PrestamoAnteriorId == Guid.Empty) return null;
+
+            var prestamoAnterior = await _prestamoRepo.GetWithPlanPagosAsync(prestamoNuevo.PrestamoAnteriorId.Value, cancellationToken);
+            if (prestamoAnterior is null) return null;
+
+            if (prestamoAnterior.Estado?.Nombre is "Pagado" or "Castigado") return null;
+
+            var cuotasPendientes = prestamoAnterior.PlanPagos
+                .Where(c => c.EstadoCuota.Nombre is "Pendiente" or "Vencida" or "Parcial")
+                .ToList();
+
+            if (cuotasPendientes.Count == 0) return null;
+
+            var montoPendiente = cuotasPendientes.Sum(c =>
+                c.EstadoCuota.Nombre == "Parcial" ? (c.SaldoRestante ?? c.MontoCuota) : c.MontoCuota);
+
+            if (montoPendiente <= 0) return null;
+
+            var cierreAnterior = await _reglaNegocioService.ObtenerValorAsync(
+                prestamoAnterior.Cliente?.ClasificacionId,
+                "Renovacion",
+                "CierreAnterior",
+                "SinCierre",
+                cancellationToken);
+
+            if (!string.Equals(cierreAnterior, "PagoEnDesembolso", StringComparison.OrdinalIgnoreCase)) return null;
+
+            MetodoPago metodoRefinanciamiento;
+            try
+            {
+                metodoRefinanciamiento = await _catalogoLookup.GetByNameAsync<MetodoPago>("Refinanciamiento", cancellationToken);
+            }
+            catch (InvalidOperationException)
+            {
+                throw new InvalidOperationException("No existe el método de pago 'Refinanciamiento' en el catálogo. Verifique el seeding del tenant (MetodosPago).");
+            }
+
+            return await RegistrarPagoAsync(new CreatePagoRequest
+            {
+                PrestamoId = prestamoAnterior.Id,
+                MontoPagado = montoPendiente,
+                MonedaId = prestamoAnterior.MonedaId,
+                FechaPago = DateTime.UtcNow,
+                MetodoPagoId = metodoRefinanciamiento.Id,
+                Notas = "Liquidación automática del préstamo anterior por refinanciamiento (Renovacion.CierreAnterior = PagoEnDesembolso)",
+            }, usuario, cancellationToken);
         }
 
         public async Task<AnularPagoResultDto> AnularPagoAsync(Guid id, AnularPagoRequest request, string usuario, CancellationToken cancellationToken = default)

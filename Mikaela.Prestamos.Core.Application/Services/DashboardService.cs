@@ -69,11 +69,17 @@ namespace Mikaela.Prestamos.Core.Application.Services
             var pendienteDesembolsoId = estadosGestion.GetValueOrDefault("PendienteDesembolso");
 
             dto.PrestamosActivos = await _db.Prestamos
-                .Where(p => p.EstadoId == activoId && (seeAllPrestamos || p.GestorId == userId || (p.GestorId != null && subordinateIds.Contains(p.GestorId))))
+                .Where(p => (p.EstadoId == activoId || p.EstadoId == moraId) && (seeAllPrestamos || p.GestorId == userId || (p.GestorId != null && subordinateIds.Contains(p.GestorId))))
                 .CountAsync(cancellationToken);
             dto.PrestamosEnMora = await _db.Prestamos
                 .Where(p => p.EstadoId == moraId && (seeAllPrestamos || p.GestorId == userId || (p.GestorId != null && subordinateIds.Contains(p.GestorId))))
                 .CountAsync(cancellationToken);
+            dto.PrestamosFinalizadosConSaldo = await _db.Prestamos
+                .Where(p => p.FechaVencimiento < hoyInicioUtc && p.SaldoPendiente > 0 && (seeAllPrestamos || p.GestorId == userId || (p.GestorId != null && subordinateIds.Contains(p.GestorId))))
+                .CountAsync(cancellationToken);
+            dto.CarteraFinalizadosConSaldo = await _db.Prestamos
+                .Where(p => p.FechaVencimiento < hoyInicioUtc && p.SaldoPendiente > 0 && (seeAllPrestamos || p.GestorId == userId || (p.GestorId != null && subordinateIds.Contains(p.GestorId))))
+                .SumAsync(p => p.SaldoPendiente, cancellationToken);
             dto.SolicitudesPendientes = await _db.SolicitudesCredito
                 .Where(s => s.EstadoId == enRevisionId && (seeAllSolicitudes || s.GestorId == userId || (s.GestorId != null && subordinateIds.Contains(s.GestorId))))
                 .CountAsync(cancellationToken);

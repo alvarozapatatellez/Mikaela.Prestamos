@@ -25,6 +25,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
         private readonly ISolicitudCreditoService _solicitudCreditoService;
         private readonly IPrestamoService _prestamoService;
         private readonly INotificacionService _notificacionService;
+        private readonly IPagoService _pagoService;
 
         public RutaVisitaService(
             IRutaVisitaRepository rutaRepo,
@@ -40,7 +41,8 @@ namespace Mikaela.Prestamos.Core.Application.Services
             IGestionCobranzaRepository gestionRepo,
             ISolicitudCreditoService solicitudCreditoService,
             IPrestamoService prestamoService,
-            INotificacionService notificacionService)
+            INotificacionService notificacionService,
+            IPagoService pagoService)
         {
             _rutaRepo = rutaRepo;
             _gestorRepo = gestorRepo;
@@ -56,6 +58,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
             _solicitudCreditoService = solicitudCreditoService;
             _prestamoService = prestamoService;
             _notificacionService = notificacionService;
+            _pagoService = pagoService;
         }
 
         public async Task<List<RutaVisitaDto>> GetByGestorAsync(string gestorId, CancellationToken cancellationToken = default)
@@ -501,6 +504,11 @@ namespace Mikaela.Prestamos.Core.Application.Services
             }
 
             await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+            if (gestion.Prestamo is not null)
+            {
+                await _pagoService.CerrarPrestamoAnteriorAsync(gestion.Prestamo.Id, userId, cancellationToken);
+            }
 
             if (!string.IsNullOrEmpty(gestion.GestorId))
             {

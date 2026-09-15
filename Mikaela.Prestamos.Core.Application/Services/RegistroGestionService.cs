@@ -16,6 +16,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
         private readonly IUnitOfWork _unitOfWork;
         private readonly ITenantContext _tenantContext;
         private readonly ICurrentUserContext _currentUser;
+        private readonly IPagoService _pagoService;
 
         public RegistroGestionService(
             IRegistroGestionRepository registroRepo,
@@ -23,7 +24,8 @@ namespace Mikaela.Prestamos.Core.Application.Services
             ICatalogoLookup catalogoLookup,
             IUnitOfWork unitOfWork,
             ITenantContext tenantContext,
-            ICurrentUserContext currentUser)
+            ICurrentUserContext currentUser,
+            IPagoService pagoService)
         {
             _registroRepo = registroRepo;
             _gestionRepo = gestionRepo;
@@ -31,6 +33,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
             _unitOfWork = unitOfWork;
             _tenantContext = tenantContext;
             _currentUser = currentUser;
+            _pagoService = pagoService;
         }
 
         public async Task<RegistroGestionDto> CreateAsync(CreateRegistroGestionRequest request, CancellationToken cancellationToken = default)
@@ -76,6 +79,13 @@ namespace Mikaela.Prestamos.Core.Application.Services
             }
 
             await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+            if (gestion is not null
+                && tipoGestion.Nombre == "Desembolso"
+                && gestion.Prestamo is not null)
+            {
+                await _pagoService.CerrarPrestamoAnteriorAsync(gestion.Prestamo.Id, _currentUser.UserId, cancellationToken);
+            }
 
             return MapToDto(registro);
         }
