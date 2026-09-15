@@ -52,6 +52,8 @@ namespace Mikaela.Prestamos.UI.Shared.Services
                 TelefonoEmpresa = empresaTelefono,
                 NumeroRecibo = pago?.NumeroRecibo ?? string.Empty,
                 NumeroPrestamo = prestamo?.Codigo,
+                FechaDesembolsoPrestamo = prestamo?.FechaDesembolso,
+                FechaVencimientoPrestamo = prestamo?.FechaVencimiento,
                 Fecha = pago?.FechaPago ?? DateTime.Now,
                 ClienteNombre = prestamo?.ClienteNombre ?? string.Empty,
                 DocumentoCliente = prestamo?.ClienteDocumento,

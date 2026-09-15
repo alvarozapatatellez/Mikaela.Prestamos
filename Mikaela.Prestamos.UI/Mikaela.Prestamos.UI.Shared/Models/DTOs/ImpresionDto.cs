@@ -8,6 +8,8 @@ namespace Mikaela.Prestamos.UI.Shared.Models.DTOs
         public string Titulo { get; set; } = "RECIBO DE PAGO";
         public string NumeroRecibo { get; set; } = string.Empty;
         public string? NumeroPrestamo { get; set; }
+        public DateTime? FechaDesembolsoPrestamo { get; set; }
+        public DateTime? FechaVencimientoPrestamo { get; set; }
         public DateTime Fecha { get; set; } = DateTime.Now;
         public string? ClienteNombre { get; set; }
         public string? DocumentoCliente { get; set; }

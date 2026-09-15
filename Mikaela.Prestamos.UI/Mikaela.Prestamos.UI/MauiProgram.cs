@@ -29,6 +29,7 @@ namespace Mikaela.Prestamos.UI
 
             // Device-specific services
             builder.Services.AddSingleton<IFormFactor, FormFactor>();
+            builder.Services.AddSingleton<IAppInfoService, MauiAppInfoService>();
             builder.Services.AddSingleton<ISesionExpiradaNotifier, SesionExpiradaNotifier>();
 
             // MAUI usa JWT Bearer contra el API de Prestamos directamente (sin proxy de cookie).

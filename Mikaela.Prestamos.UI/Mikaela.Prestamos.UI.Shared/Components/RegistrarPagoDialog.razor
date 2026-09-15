@@ -128,7 +128,7 @@ else
     private List<CatalogoItemDto>? _monedas;
     private CreatePagoRequest _model = new()
     {
-        FechaPago = DateTime.Today,
+        FechaPago = DateTime.Now,
     };
 
     private bool EsMaui => FormFactor.GetFormFactor() == "Maui";
