@@ -91,11 +91,11 @@
                         <MudButton Variant="Variant.Text" StartIcon="@Icons.Material.Filled.ClearAll" OnClick="LimpiarFiltroVisitas">Limpiar</MudButton>
                         @if (_visitasMapa.Count > 0)
                         {
-                            <MudChip T="string" Size="Size.Small" Color="Color.Info">@_visitasMapa.Count visitas</MudChip>
+                            <MudChip T="string" Size="Size.Small" Color="Color.Info">@VisitasHistoricasConUbicacion.Count/@_visitasMapa.Count visitas</MudChip>
                         }
                     </MudStack>
                     <MudText Typo="Typo.caption" Class="text-medium-emphasis mt-2">
-                        Filtra visitas por rango de fechas y gestor. El color del punto indica el estado.
+                        Filtra visitas por rango de fechas y gestor. El color del punto indica el estado. Las visitas sin GPS propio usan la ubicación del cliente.
                     </MudText>
                 </MudPaper>
             </MudTabPanel>
@@ -790,7 +790,9 @@
             await RenderVisitasHistoricasAsync();
             Snackbar.Add(_visitasMapa.Count == 0
                 ? "No hay visitas en el rango seleccionado"
-                : $"Se mostraron {_visitasMapa.Count} visitas en el mapa", Severity.Info);
+                : VisitasHistoricasConUbicacion.Count < _visitasMapa.Count
+                    ? $"Se mostraron {VisitasHistoricasConUbicacion.Count} de {_visitasMapa.Count} visitas (la ubicación restante usa el cliente)"
+                    : $"Se mostraron {VisitasHistoricasConUbicacion.Count} visitas en el mapa", Severity.Info);
         }
         catch (Exception ex)
         {

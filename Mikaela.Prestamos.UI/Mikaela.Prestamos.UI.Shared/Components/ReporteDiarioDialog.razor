@@ -19,10 +19,10 @@
             </MudSelect>
             <MudDatePicker @bind-Date="_desde" Label="Desde"
                            Dense="true" Margin="Margin.Dense" Variant="Variant.Outlined"
-                           Style="width:180px;flex:0 0 auto" />
+                           Class="reporte-picker-ancho" />
             <MudDatePicker @bind-Date="_hasta" Label="Hasta"
                            Dense="true" Margin="Margin.Dense" Variant="Variant.Outlined"
-                           Style="width:180px;flex:0 0 auto" />
+                           Class="reporte-picker-ancho" />
             <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="CargarCierresDiariosAsync"
                        Loading="_loading" StartIcon="@Icons.Material.Filled.Search">Consultar</MudButton>
         </div>

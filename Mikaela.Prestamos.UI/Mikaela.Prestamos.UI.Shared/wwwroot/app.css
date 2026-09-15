@@ -120,6 +120,15 @@ h1:focus {
     overflow-y: auto;
 }
 
+/* Ancho de los datepickers de reportes: se aplica por clase, no por Style inline,
+   porque en MudBlazor 9 el Style inline del picker se replica en el calendario
+   (paper) y lo recorta al ancho del campo (MudBlazor issue #9314). */
+.reporte-picker-ancho {
+    width: 180px !important;
+    min-width: 180px !important;
+    flex: 0 0 auto;
+}
+
 /* Fullscreen dialogs (MAUI y modales a pantalla completa): el contenido llena
    todo el alto restante y las acciones quedan compactas al final, sin huecos. */
 .mud-dialog-fullscreen .mud-dialog-content {

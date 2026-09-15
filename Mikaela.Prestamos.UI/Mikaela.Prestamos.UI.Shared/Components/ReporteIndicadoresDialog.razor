@@ -14,10 +14,10 @@
         <div class="d-flex flex-wrap align-center gap-3 mb-3">
             <MudDatePicker @bind-Date="_desde" Label="Desde"
                            Dense="true" Margin="Margin.Dense" Variant="Variant.Outlined"
-                           Style="width:180px;flex:0 0 auto" />
+                           Class="reporte-picker-ancho" />
             <MudDatePicker @bind-Date="_hasta" Label="Hasta"
                            Dense="true" Margin="Margin.Dense" Variant="Variant.Outlined"
-                           Style="width:180px;flex:0 0 auto" />
+                           Class="reporte-picker-ancho" />
             <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="CargarIndicadoresAsync"
                        Loading="_loading" StartIcon="@Icons.Material.Filled.Refresh">Cargar</MudButton>
             <MudButton Variant="Variant.Outlined" Color="Color.Secondary" OnClick="ExportarIndicadoresExcel"
