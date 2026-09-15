@@ -6,6 +6,8 @@ namespace Mikaela.Prestamos.Core.Application.DTOs
         public int ClientesActivos { get; set; }
         public int PrestamosActivos { get; set; }
         public int PrestamosEnMora { get; set; }
+        public int PrestamosFinalizadosConSaldo { get; set; }
+        public decimal CarteraFinalizadosConSaldo { get; set; }
         public int SolicitudesPendientes { get; set; }
         public decimal TotalCartera { get; set; }
         public decimal CarteraEnMora { get; set; }
