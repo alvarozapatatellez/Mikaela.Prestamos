@@ -427,93 +427,84 @@
 
             @if (_plan is not null)
             {
-                <MudDivider Class="my-4" />
-                <MudText Typo="Typo.subtitle2" Class="mb-2">
+                <MudDivider Class="my-3" />
+                <MudText Typo="Typo.caption" Class="mb-1">
                     <MudIcon Icon="@Icons.Material.Filled.Assessment" Size="Size.Small" Class="mr-1" />
                     Plan de pagos estimado
                 </MudText>
                 <MudGrid Spacing="1">
                     <MudItem xs="6" sm="3">
-                        <MudPaper Class="pa-2" Elevation="1">
+                        <MudPaper Class="pa-1" Elevation="1">
                             <MudText Typo="Typo.caption" Color="Color.Secondary">Cuota</MudText>
                             <MudText Typo="Typo.body2" Color="Color.Primary"><strong>@_simboloMoneda @_plan.CuotaMensual.ToString("N2")</strong></MudText>
                         </MudPaper>
                     </MudItem>
                     <MudItem xs="6" sm="3">
-                        <MudPaper Class="pa-2" Elevation="1">
+                        <MudPaper Class="pa-1" Elevation="1">
                             <MudText Typo="Typo.caption" Color="Color.Secondary">Método</MudText>
                             <MudText Typo="Typo.body2"><strong>@GetMetodoDisplay(_plan.Metodo)</strong></MudText>
                         </MudPaper>
                     </MudItem>
                     <MudItem xs="6" sm="3">
-                        <MudPaper Class="pa-2" Elevation="1">
+                        <MudPaper Class="pa-1" Elevation="1">
                             <MudText Typo="Typo.caption" Color="Color.Secondary">Plazo</MudText>
                             <MudText Typo="Typo.body2"><strong>@_plan.CantidadCuotas cuotas</strong></MudText>
                         </MudPaper>
                     </MudItem>
                     <MudItem xs="6" sm="3">
-                        <MudPaper Class="pa-2" Elevation="1">
+                        <MudPaper Class="pa-1" Elevation="1">
                             <MudText Typo="Typo.caption" Color="Color.Secondary">Frecuencia</MudText>
                             <MudText Typo="Typo.body2"><strong>@_plan.Frecuencia</strong></MudText>
                         </MudPaper>
                     </MudItem>
                     <MudItem xs="6" sm="3">
-                        <MudPaper Class="pa-2" Elevation="1">
+                        <MudPaper Class="pa-1" Elevation="1">
                             <MudText Typo="Typo.caption" Color="Color.Secondary">Total intereses</MudText>
                             <MudText Typo="Typo.body2" Color="Color.Warning"><strong>@_simboloMoneda @_plan.TotalIntereses.ToString("N2")</strong></MudText>
                         </MudPaper>
                     </MudItem>
                     <MudItem xs="6" sm="3">
-                        <MudPaper Class="pa-2" Elevation="1">
+                        <MudPaper Class="pa-1" Elevation="1">
                             <MudText Typo="Typo.caption" Color="Color.Secondary">Total a pagar</MudText>
                             <MudText Typo="Typo.body2" Color="Color.Error"><strong>@_simboloMoneda @_plan.TotalPagar.ToString("N2")</strong></MudText>
                         </MudPaper>
                     </MudItem>
                     <MudItem xs="6" sm="3">
-                        <MudPaper Class="pa-2" Elevation="1">
+                        <MudPaper Class="pa-1" Elevation="1">
                             <MudText Typo="Typo.caption" Color="Color.Secondary">Inicio</MudText>
                             <MudText Typo="Typo.body2">@_plan.FechaInicio.ToString("dd/MM/yyyy")</MudText>
                         </MudPaper>
                     </MudItem>
                     <MudItem xs="6" sm="3">
-                        <MudPaper Class="pa-2" Elevation="1">
+                        <MudPaper Class="pa-1" Elevation="1">
                             <MudText Typo="Typo.caption" Color="Color.Secondary">Fin</MudText>
                             <MudText Typo="Typo.body2">@_plan.FechaFin.ToString("dd/MM/yyyy")</MudText>
                         </MudPaper>
                     </MudItem>
                 </MudGrid>
 
-                    @if (_plan.TablaAmortizacion.Count > 0)
-                    {
-                        <MudText Typo="Typo.subtitle2" Class="mt-4 mb-2">Detalle de cuotas</MudText>
-                        <div style="overflow-x:auto;max-height:300px;overflow-y:auto;">
-                            <table class="mud-table-root" style="font-size:12px;width:100%;">
-                                <thead>
-                                    <tr class="mud-table-head">
-                                        <th style="text-align:center;">#</th>
-                                        <th style="text-align:right;">Fecha</th>
-                                        <th style="text-align:right;">Capital</th>
-                                        <th style="text-align:right;">Interés</th>
-                                        <th style="text-align:right;">Cuota</th>
-                                        <th style="text-align:right;">Saldo</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    @foreach (var cuota in _plan.TablaAmortizacion)
-                                    {
-                                        <tr class="mud-table-row">
-                                            <td style="text-align:center;">@cuota.Numero</td>
-                                            <td style="text-align:right;">@cuota.Fecha.ToString("dd/MM/yyyy")</td>
-                                            <td style="text-align:right;">@_simboloMoneda @cuota.Capital.ToString("N2")</td>
-                                            <td style="text-align:right;">@_simboloMoneda @cuota.Interes.ToString("N2")</td>
-                                            <td style="text-align:right;font-weight:500;">@_simboloMoneda @cuota.TotalCuota.ToString("N2")</td>
-                                            <td style="text-align:right;">@_simboloMoneda @cuota.SaldoRestante.ToString("N2")</td>
-                                        </tr>
-                                    }
-                                </tbody>
-                            </table>
-                        </div>
-                    }
+                @if (_plan.TablaAmortizacion.Count > 0)
+                {
+                    <MudText Typo="Typo.caption" Class="mt-3 mb-1">Detalle de cuotas</MudText>
+                    <MudTable Items="@_plan.TablaAmortizacion" Breakpoint="Breakpoint.Sm" Dense="true" Elevation="0" Hover="true" Class="plan-cuotas-table">
+                        <HeaderContent>
+                            <MudTh>#</MudTh>
+                            <MudTh>Fecha</MudTh>
+                            <MudTh>Capital</MudTh>
+                            <MudTh>Interés</MudTh>
+                            <MudTh>Cuota</MudTh>
+                            <MudTh>Saldo</MudTh>
+                        </HeaderContent>
+                        <RowTemplate>
+                            <MudTd DataLabel="#">@context.Numero</MudTd>
+                            <MudTd DataLabel="Fecha">@context.Fecha.ToString("dd/MM/yyyy")</MudTd>
+                            <MudTd DataLabel="Capital">@_simboloMoneda @context.Capital.ToString("N2")</MudTd>
+                            <MudTd DataLabel="Interés">@_simboloMoneda @context.Interes.ToString("N2")</MudTd>
+                            <MudTd DataLabel="Cuota"><strong>@_simboloMoneda @context.TotalCuota.ToString("N2")</strong></MudTd>
+                            <MudTd DataLabel="Saldo">@_simboloMoneda @context.SaldoRestante.ToString("N2")</MudTd>
+                        </RowTemplate>
+                    </MudTable>
+                }
             }
         </MudTabPanel>
 
