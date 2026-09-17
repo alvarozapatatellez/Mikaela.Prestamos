@@ -65,6 +65,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
 
             var activoId = estadosPrestamo.GetValueOrDefault("Activo");
             var moraId = estadosPrestamo.GetValueOrDefault("Mora");
+            var borradorId = estadosSolicitud.GetValueOrDefault("Borrador");
             var enRevisionId = estadosSolicitud.GetValueOrDefault("EnRevisión");
             var pendienteDesembolsoId = estadosGestion.GetValueOrDefault("PendienteDesembolso");
 
@@ -80,8 +81,9 @@ namespace Mikaela.Prestamos.Core.Application.Services
             dto.CarteraFinalizadosConSaldo = await _db.Prestamos
                 .Where(p => p.FechaVencimiento < hoyInicioUtc && p.SaldoPendiente > 0 && (seeAllPrestamos || p.GestorId == userId || (p.GestorId != null && subordinateIds.Contains(p.GestorId))))
                 .SumAsync(p => p.SaldoPendiente, cancellationToken);
+            var solicitudesPendientesIds = new[] { borradorId, enRevisionId }.Where(id => id != Guid.Empty).ToList();
             dto.SolicitudesPendientes = await _db.SolicitudesCredito
-                .Where(s => s.EstadoId == enRevisionId && (seeAllSolicitudes || s.GestorId == userId || (s.GestorId != null && subordinateIds.Contains(s.GestorId))))
+                .Where(s => solicitudesPendientesIds.Contains(s.EstadoId) && (seeAllSolicitudes || s.GestorId == userId || (s.GestorId != null && subordinateIds.Contains(s.GestorId))))
                 .CountAsync(cancellationToken);
 
             dto.TotalCartera = await _db.Prestamos
@@ -142,7 +144,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 .ToList();
 
             dto.UltimasSolicitudes = await _db.SolicitudesCredito
-                .Where(s => s.EstadoId == enRevisionId && (seeAllSolicitudes || s.GestorId == userId || (s.GestorId != null && subordinateIds.Contains(s.GestorId))))
+                .Where(s => solicitudesPendientesIds.Contains(s.EstadoId) && (seeAllSolicitudes || s.GestorId == userId || (s.GestorId != null && subordinateIds.Contains(s.GestorId))))
                 .OrderByDescending(s => s.CreatedAt)
                 .Take(5)
                 .Select(s => new SolicitudRecienteDto
