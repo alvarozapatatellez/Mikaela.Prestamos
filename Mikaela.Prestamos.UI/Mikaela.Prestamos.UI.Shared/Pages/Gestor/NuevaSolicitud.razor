@@ -782,6 +782,7 @@
         }
 
         OnFrecuenciaChanged(_frecuencia);
+        await CargarDefaultsCalculoAsync();
 
         if (_isOnline)
         {
@@ -920,6 +921,32 @@
 
         if (_tasasDisponibles.Count > 0 && _tipoPrestamoId.HasValue)
             _model.TasaInteres = _tasasDisponibles.First();
+    }
+
+    private async Task CargarDefaultsCalculoAsync()
+    {
+        try
+        {
+            var tipoTasaParam = await ParametroService.GetByClaveAsync("Cartera.TipoTasa");
+            if (tipoTasaParam is not null && int.TryParse(tipoTasaParam.Valor, out var tt) && Enum.IsDefined(typeof(TipoTasa), tt))
+            {
+                _tipoTasa = tt;
+                OnTipoTasaChanged(_tipoTasa);
+            }
+        }
+        catch { }
+
+        try
+        {
+            var metodoParam = await ParametroService.GetByClaveAsync("Cartera.MetodoInteres");
+            if (metodoParam is not null && int.TryParse(metodoParam.Valor, out var m) && Enum.IsDefined(typeof(MetodoInteres), m))
+            {
+                var permitidos = CalculadoraAvanzadaHelper.MetodosPorTipoTasa((TipoTasa)_tipoTasa);
+                if (permitidos.Contains((MetodoInteres)m))
+                    _metodo = m;
+            }
+        }
+        catch { }
     }
 
     private void OnTipoPrestamoChanged(Guid? tipoPrestamoId)
