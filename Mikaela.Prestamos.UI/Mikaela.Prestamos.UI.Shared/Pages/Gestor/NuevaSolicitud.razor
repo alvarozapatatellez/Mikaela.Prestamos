@@ -20,9 +20,9 @@
 
 <PageTitle>Nueva Solicitud · Gestor</PageTitle>
 
-<MudText Typo="Typo.h5" Class="mb-1">Nueva Solicitud</MudText>
-<MudText Typo="Typo.body2" Class="text-medium-emphasis mb-4">
-    Captura la solicitud completa. Si no hay conexión se guarda en el dispositivo y se sincroniza después.
+<MudText Typo="Typo.h6" Class="mb-1">Nueva Solicitud</MudText>
+<MudText Typo="Typo.caption" Class="text-medium-emphasis mb-3">
+    Captura la solicitud completa. Sin conexión se guarda en el dispositivo.
 </MudText>
 
 @if (!_isOnline)
@@ -43,8 +43,8 @@
 }
 
 <MudForm @ref="_form" @bind-IsValid="_formValid">
-    <MudPaper Elevation="1" Class="pa-4 mb-3">
-        <MudText Typo="Typo.subtitle2" Class="mb-3">
+    <MudPaper Elevation="1" Class="pa-3 mb-2">
+        <MudText Typo="Typo.body2" Class="mb-2">
             <MudIcon Icon="@Icons.Material.Filled.SwapHoriz" Size="Size.Small" Class="mr-1" />
             Tipo de operación
         </MudText>
@@ -52,7 +52,7 @@
         <MudGrid Spacing="1">
             <MudItem xs="6">
                 <MudButton Variant="@(_tipoOperacion == "Nuevo" ? Variant.Filled : Variant.Outlined)"
-                           Color="Color.Primary" FullWidth="true" Size="Size.Medium"
+                           Color="Color.Primary" FullWidth="true" Size="Size.Small"
                            StartIcon="@Icons.Material.Filled.PersonAdd"
                            OnClick='() => CambiarTipoOperacion("Nuevo")'>
                     Nuevo
@@ -60,7 +60,7 @@
             </MudItem>
             <MudItem xs="6">
                 <MudButton Variant="@(_tipoOperacion == "Renovacion" ? Variant.Filled : Variant.Outlined)"
-                           Color="Color.Primary" FullWidth="true" Size="Size.Medium"
+                           Color="Color.Primary" FullWidth="true" Size="Size.Small"
                            StartIcon="@Icons.Material.Filled.Replay"
                            OnClick='() => CambiarTipoOperacion("Renovacion")'>
                     Renovación
@@ -70,38 +70,27 @@
 
         @if (_tipoOperacion == "Renovacion")
         {
-            <MudDivider Class="my-3" />
-            <MudText Typo="Typo.subtitle2" Class="mb-3">
-                <MudIcon Icon="@Icons.Material.Filled.PersonSearch" Size="Size.Small" Class="mr-1" />
-                Cliente a renovar
-            </MudText>
-            <MudTextField @bind-Value="_busqueda"
-                          Label="Buscar por documento o nombre"
-                          Variant="Variant.Outlined"
-                          Class="mb-3"
-                          Clearable="true"
-                          KeyUp="OnBuscarKeyUp"
-                          Adornment="Adornment.End"
-                          AdornmentIcon="@Icons.Material.Filled.Search"
-                          AdornmentClick="BuscarCliente" />
-            <MudSelect T="Guid?" Value="_model.ClienteId"
-                       ValueChanged="OnClienteChanged"
-                       Label="Cliente *"
-                       Variant="Variant.Outlined"
-                       Required="true"
-                       RequiredError="Debe seleccionar el cliente"
-                       Placeholder="Seleccione el cliente"
-                       FullWidth="true"
-                       ToStringFunc="@(c => _clientesFiltrados?.FirstOrDefault(x => x.Id == c)?.NombreCompleto ?? "")">
-                @foreach (var cli in _clientesFiltrados ?? new())
-                {
-                    <MudSelectItem T="Guid?" Value="(Guid?)cli.Id">@cli.NombreCompleto — @cli.NumeroDocumento</MudSelectItem>
-                }
-            </MudSelect>
+            <MudDivider Class="my-2" />
+            <MudAutocomplete T="ClienteDto"
+                             Value="_clienteSeleccionado"
+                             ValueChanged="OnClienteSeleccionado"
+                             SearchFunc="@BuscarClientesAsync"
+                             ToStringFunc="@(c => c is null ? "" : $"{c.NombreCompleto} — {c.NumeroDocumento}")"
+                             Label="Cliente a renovar *"
+                             Placeholder="Escribe nombre o documento..."
+                             Required="true"
+                             RequiredError="Debe seleccionar el cliente"
+                             Dense="true"
+                             Margin="Margin.Dense"
+                             Variant="Variant.Outlined"
+                             FullWidth="true"
+                             Class="mb-2"
+                             Clearable="true"
+                             MaxItems="null" />
 
             @if (_clienteSeleccionado is not null)
             {
-                <ResumenCliente Cliente="_clienteSeleccionado" Class="mt-3" />
+                <ResumenCliente Cliente="_clienteSeleccionado" Class="mt-2" />
             }
 
             @if (_prestamos is not null)
@@ -113,70 +102,67 @@
                            RequiredError="Debe seleccionar el préstamo"
                            Placeholder="Seleccione el préstamo"
                            FullWidth="true"
-                           Class="mt-3"
-                           ToStringFunc="@(p => _prestamos?.FirstOrDefault(x => x.Id == p)?.NumeroContrato ?? "")">
+                           Dense="true"
+                           Margin="Margin.Dense"
+                           Class="mt-2"
+                            ToStringFunc="@(p => _prestamos?.FirstOrDefault(x => x.Id == p) is { } pr ? (string.IsNullOrWhiteSpace(pr.NumeroContrato) ? pr.Codigo : pr.NumeroContrato) : "")">
                     @foreach (var pres in _prestamos)
                     {
-                        <MudSelectItem T="Guid?" Value="(Guid?)pres.Id">@pres.NumeroContrato — Saldo: @pres.SaldoPendiente.ToString("N2")</MudSelectItem>
+                        var texto = string.IsNullOrWhiteSpace(pres.NumeroContrato) ? pres.Codigo : pres.NumeroContrato;
+                        <MudSelectItem T="Guid?" Value="(Guid?)pres.Id">@texto — Saldo: @pres.SaldoPendiente.ToString("N2")</MudSelectItem>
                     }
                 </MudSelect>
             }
         }
         else
         {
-            <MudDivider Class="my-3" />
+            <MudDivider Class="my-2" />
             <MudSwitch @bind-Value="_esClienteExistente"
                        Color="Color.Primary"
-                       Label="El cliente ya está registrado" />
+                       Label="El cliente ya está registrado"
+                       Dense="true" />
 
             @if (_esClienteExistente)
             {
-                <MudTextField @bind-Value="_busqueda"
-                              Label="Buscar por documento o nombre"
-                              Variant="Variant.Outlined"
-                              Class="mt-3 mb-3"
-                              Clearable="true"
-                              KeyUp="OnBuscarKeyUp"
-                              Adornment="Adornment.End"
-                              AdornmentIcon="@Icons.Material.Filled.Search"
-                              AdornmentClick="BuscarCliente" />
-                <MudSelect T="Guid?" Value="_model.ClienteId"
-                           ValueChanged="OnClienteChanged"
-                           Label="Cliente *"
-                           Variant="Variant.Outlined"
-                           Required="true"
-                           RequiredError="Debe seleccionar el cliente"
-                           Placeholder="Seleccione el cliente"
-                           FullWidth="true"
-                           ToStringFunc="@(c => _clientesFiltrados?.FirstOrDefault(x => x.Id == c)?.NombreCompleto ?? "")">
-                    @foreach (var cli in _clientesFiltrados ?? new())
-                    {
-                        <MudSelectItem T="Guid?" Value="(Guid?)cli.Id">@cli.NombreCompleto — @cli.NumeroDocumento</MudSelectItem>
-                    }
-                </MudSelect>
+                <MudAutocomplete T="ClienteDto"
+                                 Value="_clienteSeleccionado"
+                                 ValueChanged="OnClienteSeleccionado"
+                                 SearchFunc="@BuscarClientesAsync"
+                                 ToStringFunc="@(c => c is null ? "" : $"{c.NombreCompleto} — {c.NumeroDocumento}")"
+                                 Label="Cliente *"
+                                 Placeholder="Escribe nombre o documento..."
+                                 Required="true"
+                                 RequiredError="Debe seleccionar el cliente"
+                                 Dense="true"
+                                 Margin="Margin.Dense"
+                                 Variant="Variant.Outlined"
+                                 FullWidth="true"
+                                 Class="mt-2 mb-2"
+                                 Clearable="true"
+                                 MaxItems="null" />
 
                 @if (_clienteSeleccionado is not null)
                 {
-                    <ResumenCliente Cliente="_clienteSeleccionado" Class="mt-3" />
+                    <ResumenCliente Cliente="_clienteSeleccionado" Class="mt-2" />
                 }
             }
         }
     </MudPaper>
 
-    <MudTabs Elevation="1" Rounded="true" Swipeable="true" ApplyEffectsToContainer="true" PanelClass="pa-4">
+    <MudTabs Elevation="1" Rounded="true" Swipeable="true" Scrollable="true" ApplyEffectsToContainer="true" PanelClass="pa-2">
         @if (RequiereDatosPersona)
         {
             <MudTabPanel Text="Persona" Icon="@Icons.Material.Filled.Person">
-                <MudGrid Spacing="2">
+                <MudGrid Spacing="1">
                     <MudItem xs="12">
-                        <MudTextField @bind-Value="_model.NombreSolicitante"
+                        <MudTextField Dense="true" Margin="Margin.Dense" @bind-Value="_model.NombreSolicitante"
                                       Label="Nombre completo *"
                                       Variant="Variant.Outlined"
                                       Required="true"
                                       RequiredError="El nombre es requerido" />
                     </MudItem>
                     <MudItem xs="12" sm="6">
-                        <MudSelect T="Guid?" @bind-Value="_model.TipoDocumentoId"
+                        <MudSelect Dense="true" Margin="Margin.Dense" T="Guid?" @bind-Value="_model.TipoDocumentoId"
                                    Label="Tipo de documento *"
                                    Variant="Variant.Outlined"
                                    Required="true"
@@ -190,27 +176,27 @@
                         </MudSelect>
                     </MudItem>
                     <MudItem xs="12" sm="6">
-                        <MudTextField @bind-Value="_model.NumeroDocumento"
+                        <MudTextField Dense="true" Margin="Margin.Dense" @bind-Value="_model.NumeroDocumento"
                                       Label="Número de documento *"
                                       Variant="Variant.Outlined"
                                       Required="true"
                                       RequiredError="El número de documento es requerido" />
                     </MudItem>
                     <MudItem xs="12" sm="6">
-                        <MudTextField @bind-Value="_model.Telefono"
+                        <MudTextField Dense="true" Margin="Margin.Dense" @bind-Value="_model.Telefono"
                                       Label="Teléfono"
                                       Variant="Variant.Outlined"
                                       InputType="InputType.Telephone" />
                     </MudItem>
                     <MudItem xs="12" sm="6">
-                        <MudTextField @bind-Value="_model.Email"
+                        <MudTextField Dense="true" Margin="Margin.Dense" @bind-Value="_model.Email"
                                       Label="Correo electrónico"
                                       Variant="Variant.Outlined"
                                       InputType="InputType.Email"
                                       Validation="@(new Func<string?, string?>(ValidateEmail))" />
                     </MudItem>
                     <MudItem xs="12" sm="6">
-                        <MudSelect T="string" @bind-Value="_model.EstadoCivil"
+                        <MudSelect Dense="true" Margin="Margin.Dense" T="string" @bind-Value="_model.EstadoCivil"
                                    Label="Estado civil"
                                    Variant="Variant.Outlined"
                                    Placeholder="Seleccione el estado civil"
@@ -220,13 +206,13 @@
                         </MudSelect>
                     </MudItem>
                     <MudItem xs="12">
-                        <MudTextField @bind-Value="_model.Direccion"
+                        <MudTextField Dense="true" Margin="Margin.Dense" @bind-Value="_model.Direccion"
                                       Label="Dirección de vivienda"
                                       Variant="Variant.Outlined"
                                       Lines="2" />
                     </MudItem>
                     <MudItem xs="12" sm="6">
-                        <MudTextField @bind-Value="_model.TiempoResidencia"
+                        <MudTextField Dense="true" Margin="Margin.Dense" @bind-Value="_model.TiempoResidencia"
                                       Label="Tiempo de residir en la vivienda"
                                       Variant="Variant.Outlined"
                                       Placeholder="Ej: 5 años" />
@@ -254,14 +240,14 @@
         @if (_model.EstadoCivil == "Casado")
         {
             <MudTabPanel Text="Cónyuge" Icon="@Icons.Material.Filled.People">
-                <MudGrid Spacing="2">
+                <MudGrid Spacing="1">
                     <MudItem xs="12">
-                        <MudTextField @bind-Value="_model.NombreConyugue"
+                        <MudTextField Dense="true" Margin="Margin.Dense" @bind-Value="_model.NombreConyugue"
                                       Label="Nombre del cónyuge"
                                       Variant="Variant.Outlined" />
                     </MudItem>
                     <MudItem xs="12">
-                        <MudTextField @bind-Value="_model.TelefonoConyugue"
+                        <MudTextField Dense="true" Margin="Margin.Dense" @bind-Value="_model.TelefonoConyugue"
                                       Label="Teléfono del cónyuge"
                                       Variant="Variant.Outlined"
                                       InputType="InputType.Telephone" />
@@ -276,26 +262,26 @@
                        Label="¿Tiene negocio?" />
             @if (_model.TieneNegocio)
             {
-                <MudGrid Spacing="2" Class="mt-2">
+                <MudGrid Spacing="1" Class="mt-2">
                     <MudItem xs="12">
-                        <MudTextField @bind-Value="_model.NombreNegocio"
+                        <MudTextField Dense="true" Margin="Margin.Dense" @bind-Value="_model.NombreNegocio"
                                       Label="Nombre del negocio"
                                       Variant="Variant.Outlined" />
                     </MudItem>
                     <MudItem xs="12" sm="6">
-                        <MudNumericField @bind-Value="_model.AntiguedadNegocioMeses"
+                        <MudNumericField Dense="true" Margin="Margin.Dense" @bind-Value="_model.AntiguedadNegocioMeses"
                                          Label="Antiguedad (meses)"
                                          Variant="Variant.Outlined"
                                          Min="0" />
                     </MudItem>
                     <MudItem xs="12" sm="6">
-                        <MudTextField @bind-Value="_model.TelefonoNegocio"
+                        <MudTextField Dense="true" Margin="Margin.Dense" @bind-Value="_model.TelefonoNegocio"
                                       Label="Teléfono del negocio"
                                       Variant="Variant.Outlined"
                                       InputType="InputType.Telephone" />
                     </MudItem>
                     <MudItem xs="12">
-                        <MudTextField @bind-Value="_model.DireccionNegocio"
+                        <MudTextField Dense="true" Margin="Margin.Dense" @bind-Value="_model.DireccionNegocio"
                                       Label="Dirección del negocio"
                                       Variant="Variant.Outlined"
                                       Lines="2" />
@@ -305,9 +291,9 @@
         </MudTabPanel>
 
         <MudTabPanel Text="Crédito" Icon="@Icons.Material.Filled.AttachMoney">
-            <MudGrid Spacing="2">
+            <MudGrid Spacing="1">
                 <MudItem xs="12" sm="6">
-                    <MudNumericField @bind-Value="_model.MontoSolicitado"
+                    <MudNumericField Dense="true" Margin="Margin.Dense" @bind-Value="_model.MontoSolicitado"
                                      Label="Monto solicitado *"
                                      Variant="Variant.Outlined"
                                      Required="true"
@@ -317,7 +303,7 @@
                                      AdornmentText="@_simboloMoneda" />
                 </MudItem>
                 <MudItem xs="12" sm="6">
-                    <MudSelect T="Guid" Value="_monedaId"
+                    <MudSelect Dense="true" Margin="Margin.Dense" T="Guid" Value="_monedaId"
                                ValueChanged="OnMonedaChanged"
                                Label="Moneda *"
                                Variant="Variant.Outlined"
@@ -332,7 +318,7 @@
                     </MudSelect>
                 </MudItem>
                 <MudItem xs="12">
-                    <MudSelect T="Guid?" Value="_tipoPrestamoId"
+                    <MudSelect Dense="true" Margin="Margin.Dense" T="Guid?" Value="_tipoPrestamoId"
                                ValueChanged="OnTipoPrestamoChanged"
                                Label="Tipo de préstamo *"
                                Variant="Variant.Outlined"
@@ -350,7 +336,7 @@
                 <MudItem xs="12">
                     @if (_tasasDisponibles.Count > 0)
                     {
-                        <MudSelect T="decimal" @bind-Value="_model.TasaInteres"
+                        <MudSelect Dense="true" Margin="Margin.Dense" T="decimal" @bind-Value="_model.TasaInteres"
                                    Label="Tasa de interés *"
                                    Variant="Variant.Outlined"
                                    Required="true"
@@ -365,7 +351,7 @@
                     }
                     else
                     {
-                        <MudNumericField @bind-Value="_model.TasaInteres"
+                        <MudNumericField Dense="true" Margin="Margin.Dense" @bind-Value="_model.TasaInteres"
                                          Label="Tasa de interés (%) *"
                                          Variant="Variant.Outlined"
                                          Required="true"
@@ -376,7 +362,7 @@
                 </MudItem>
 
                 <MudItem xs="12">
-                    <MudSelect T="int" Value="_tipoTasa"
+                    <MudSelect Dense="true" Margin="Margin.Dense" T="int" Value="_tipoTasa"
                                ValueChanged="OnTipoTasaChanged"
                                Label="Tipo de tasa"
                                Variant="Variant.Outlined"
@@ -388,7 +374,7 @@
                 </MudItem>
 
                 <MudItem xs="12" sm="6">
-                    <MudSelect T="int" @bind-Value="_metodo"
+                    <MudSelect Dense="true" Margin="Margin.Dense" T="int" @bind-Value="_metodo"
                                Label="Método de interés"
                                Variant="Variant.Outlined"
                                FullWidth="true">
@@ -400,7 +386,7 @@
                 </MudItem>
 
                 <MudItem xs="12" sm="6">
-                    <MudSelect T="int" Value="_frecuencia"
+                    <MudSelect Dense="true" Margin="Margin.Dense" T="int" Value="_frecuencia"
                                ValueChanged="OnFrecuenciaChanged"
                                Label="Frecuencia de pago"
                                Variant="Variant.Outlined"
@@ -413,7 +399,7 @@
                 </MudItem>
 
                 <MudItem xs="12" sm="6">
-                    <MudNumericField @bind-Value="_model.Plazo"
+                    <MudNumericField Dense="true" Margin="Margin.Dense" @bind-Value="_model.Plazo"
                                      Label="Plazo (cuotas) *"
                                      Variant="Variant.Outlined"
                                      Required="true"
@@ -422,7 +408,7 @@
                                      Max="@(_tipoPrestamo?.PlazoMaximoMeses ?? 60)" />
                 </MudItem>
                 <MudItem xs="12" sm="6">
-                    <MudTextField Value="@(_tipoCuotaId is null ? "" : _tipoCuotaNombre)"
+                    <MudTextField Dense="true" Margin="Margin.Dense" Value="@(_tipoCuotaId is null ? "" : _tipoCuotaNombre)"
                                   Label="Tipo de cuota (automático)"
                                   Variant="Variant.Outlined"
                                   ReadOnly="true"
@@ -532,41 +518,41 @@
         </MudTabPanel>
 
         <MudTabPanel Text="Garantías" Icon="@Icons.Material.Filled.Security">
-            <MudText Typo="Typo.body2" Class="mb-2">Bienes en garantía mobiliaria</MudText>
-            <MudSelect T="string" @bind-Value="_ubicacionGarantiaActual"
+            <MudText Typo="Typo.caption" Class="mb-1">Bienes en garantía mobiliaria</MudText>
+            <MudSelect Dense="true" Margin="Margin.Dense" T="string" @bind-Value="_ubicacionGarantiaActual"
                        Label="Ubicación de las garantías"
                        Variant="Variant.Outlined"
                        FullWidth="true"
-                       Class="mb-3">
+                       Class="mb-2">
                 <MudSelectItem T="string" Value="@("Casa")">Casa</MudSelectItem>
                 <MudSelectItem T="string" Value="@("Negocio")">Negocio</MudSelectItem>
             </MudSelect>
 
             @foreach (var bien in _model.BienesGarantia)
             {
-                <MudPaper Elevation="1" Class="pa-3 mb-2">
-                    <div class="d-flex align-center justify-space-between mb-2">
-                        <MudText Typo="Typo.subtitle2">Bien #@bien.Item</MudText>
+                <MudPaper Elevation="1" Class="pa-2 mb-1">
+                    <div class="d-flex align-center justify-space-between mb-1">
+                        <MudText Typo="Typo.body2"><strong>Bien #@bien.Item</strong></MudText>
                         <MudIconButton Icon="@Icons.Material.Filled.Delete"
                                        Color="Color.Error"
                                        Size="Size.Small"
                                        OnClick="() => EliminarBienGarantia(bien)" />
                     </div>
-                    <MudGrid Spacing="2">
+                    <MudGrid Spacing="1">
                         <MudItem xs="12">
-                            <MudTextField Value="bien.Descripcion"
+                            <MudTextField Dense="true" Margin="Margin.Dense" Value="bien.Descripcion"
                                           ValueChanged="@((string v) => bien.Descripcion = v)"
                                           Label="Descripción"
                                           Variant="Variant.Outlined" />
                         </MudItem>
                         <MudItem xs="12" sm="6">
-                            <MudTextField Value="bien.MarcaModelo"
+                            <MudTextField Dense="true" Margin="Margin.Dense" Value="bien.MarcaModelo"
                                           ValueChanged="@((string v) => bien.MarcaModelo = v)"
                                           Label="Marca / Modelo"
                                           Variant="Variant.Outlined" />
                         </MudItem>
                         <MudItem xs="12" sm="6">
-                            <MudNumericField Value="bien.ValorEstimado"
+                            <MudNumericField Dense="true" Margin="Margin.Dense" Value="bien.ValorEstimado"
                                              ValueChanged="@((decimal v) => bien.ValorEstimado = v)"
                                              Label="Valor estimado"
                                              Variant="Variant.Outlined"
@@ -575,7 +561,7 @@
                                              AdornmentText="@_simboloMoneda" />
                         </MudItem>
                         <MudItem xs="12" sm="6">
-                            <MudSelect T="string" Value="bien.Condicion"
+                            <MudSelect Dense="true" Margin="Margin.Dense" T="string" Value="bien.Condicion"
                                        ValueChanged="@((string v) => bien.Condicion = v)"
                                        Label="Condición"
                                        Variant="Variant.Outlined"
@@ -590,7 +576,7 @@
 
             @if (_model.BienesGarantia.Count > 0)
             {
-                <MudText Typo="Typo.body2" Color="Color.Primary" Class="mb-3">
+                <MudText Typo="Typo.caption" Color="Color.Primary" Class="mb-2">
                     <strong>Total garantizado: @_simboloMoneda @_model.BienesGarantia.Sum(b => b.ValorEstimado).ToString("N2")</strong>
                 </MudText>
             }
@@ -599,32 +585,33 @@
                        Color="Color.Primary"
                        StartIcon="@Icons.Material.Filled.Add"
                        OnClick="AgregarBienGarantia"
-                       FullWidth="true">
+                       FullWidth="true"
+                       Size="Size.Small">
                 Agregar bien
             </MudButton>
         </MudTabPanel>
 
         <MudTabPanel Text="Firma" Icon="@Icons.Material.Filled.Draw">
-            <MudText Typo="Typo.body2" Class="mb-2">Firma del solicitante</MudText>
+            <MudText Typo="Typo.caption" Class="mb-1">Firma del solicitante</MudText>
             <SignaturePad @bind-Base64Value="_model.FirmaBase64" />
         </MudTabPanel>
 
         <MudTabPanel Text="Ubicación" Icon="@Icons.Material.Filled.MyLocation">
-            <MudAlert Severity="Severity.Info" Dense="true" Class="mb-3">
+            <MudAlert Severity="Severity.Info" Dense="true" Class="mb-2">
                 La ubicación queda vinculada al cliente cuando la solicitud se aprueba.
             </MudAlert>
 
-            <MudText Typo="Typo.subtitle2" Class="mb-2">Ubicación del solicitante</MudText>
-            <MudGrid Spacing="2" Class="mb-2">
+            <MudText Typo="Typo.body2" Class="mb-1">Ubicación del solicitante</MudText>
+            <MudGrid Spacing="1" Class="mb-2">
                 <MudItem xs="12" sm="6">
-                    <MudTextField @bind-Value="_latitud"
+                    <MudTextField Dense="true" Margin="Margin.Dense" @bind-Value="_latitud"
                                   Label="Latitud"
                                   Variant="Variant.Outlined"
                                   HelperText="Ej: 12.114993"
                                   InputType="InputType.Number" />
                 </MudItem>
                 <MudItem xs="12" sm="6">
-                    <MudTextField @bind-Value="_longitud"
+                    <MudTextField Dense="true" Margin="Margin.Dense" @bind-Value="_longitud"
                                   Label="Longitud"
                                   Variant="Variant.Outlined"
                                   HelperText="Ej: -86.236174"
@@ -641,18 +628,18 @@
 
             @if (_model.TieneNegocio)
             {
-                <MudDivider Class="my-4" />
-                <MudText Typo="Typo.subtitle2" Class="mb-2">Ubicación del negocio</MudText>
-                <MudGrid Spacing="2" Class="mb-2">
+                <MudDivider Class="my-3" />
+                <MudText Typo="Typo.body2" Class="mb-1">Ubicación del negocio</MudText>
+                <MudGrid Spacing="1" Class="mb-2">
                     <MudItem xs="12" sm="6">
-                        <MudTextField @bind-Value="_latitudNegocio"
+                        <MudTextField Dense="true" Margin="Margin.Dense" @bind-Value="_latitudNegocio"
                                       Label="Latitud del negocio"
                                       Variant="Variant.Outlined"
                                       HelperText="Ej: 12.114993"
                                       InputType="InputType.Number" />
                     </MudItem>
                     <MudItem xs="12" sm="6">
-                        <MudTextField @bind-Value="_longitudNegocio"
+                        <MudTextField Dense="true" Margin="Margin.Dense" @bind-Value="_longitudNegocio"
                                       Label="Longitud del negocio"
                                       Variant="Variant.Outlined"
                                       HelperText="Ej: -86.236174"
@@ -670,11 +657,11 @@
         </MudTabPanel>
     </MudTabs>
 
-    <div style="height: 96px"></div>
+    <div style="height: 72px"></div>
 </MudForm>
 
-<MudPaper Elevation="4" Class="gestor-solicitud-acciones d-flex align-center gap-2 px-3 py-2">
-    <MudButton Variant="Variant.Text" Color="Color.Default" StartIcon="@Icons.Material.Filled.ArrowBack" OnClick="Volver">
+<MudPaper Elevation="4" Class="gestor-solicitud-acciones d-flex align-center gap-2 px-2 py-1">
+    <MudButton Variant="Variant.Text" Color="Color.Default" StartIcon="@Icons.Material.Filled.ArrowBack" OnClick="Volver" Size="Size.Small">
         Volver
     </MudButton>
     <MudSpacer />
@@ -683,8 +670,8 @@
         <MudProgressCircular Indeterminate="true" Size="Size.Small" Color="Color.Primary" />
     }
     <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save"
-               Disabled="@(!_formValid || _guardando)" OnClick="GuardarAsync">
-        Guardar solicitud
+               Disabled="@(!_formValid || _guardando)" OnClick="GuardarAsync" Size="Size.Small">
+        Guardar
     </MudButton>
 </MudPaper>
 
@@ -711,11 +698,9 @@
 
     private string _tipoOperacion = "Nuevo";
     private bool _esClienteExistente;
-    private string _busqueda = "";
     private ClienteDto? _clienteSeleccionado;
 
     private List<ClienteDto>? _clientes;
-    private List<ClienteDto> _clientesFiltrados = new();
     private List<PrestamoListDto>? _prestamos;
     private List<CatalogoItemDto>? _tiposDocumento;
     private List<TipoPrestamoDto>? _tiposPrestamo;
@@ -774,7 +759,9 @@
             if (user is not null)
             {
                 var gestorIdStr = user.UserId.ToString();
-                _clientes = _clientes.Where(c => c.GestorId == gestorIdStr).ToList();
+                _clientes = _clientes
+                    .Where(c => string.Equals(c.GestorId, gestorIdStr, StringComparison.OrdinalIgnoreCase))
+                    .ToList();
             }
         }
         catch
@@ -782,7 +769,6 @@
             // Si no se puede obtener el usuario, mostramos todos (fallback).
         }
 
-        _clientesFiltrados = _clientes;
         _tiposDocumento = tiposDocTask.IsCompletedSuccessfully ? tiposDocTask.Result : new();
         _tiposCuota = tiposCuotaTask.IsCompletedSuccessfully ? tiposCuotaTask.Result : new();
         _tiposPrestamo = tiposPrestamoTask.IsCompletedSuccessfully ? tiposPrestamoTask.Result : new();
@@ -796,6 +782,7 @@
         }
 
         OnFrecuenciaChanged(_frecuencia);
+        await CargarDefaultsCalculoAsync();
 
         if (_isOnline)
         {
@@ -818,46 +805,27 @@
         _prestamos = null;
         _clienteSeleccionado = null;
         _solicitudPendiente = null;
-        _busqueda = "";
-        _clientesFiltrados = _clientes ?? new();
         _ = _form?.ValidateAsync();
     }
 
-    private async Task OnBuscarKeyUp(KeyboardEventArgs e)
+    private async Task OnClienteSeleccionado(ClienteDto? cliente)
     {
-        if (e.Key == "Enter")
-            await BuscarCliente();
+        await OnClienteChanged(cliente?.Id);
     }
 
-    private async Task BuscarCliente()
+    private Task<IEnumerable<ClienteDto>> BuscarClientesAsync(string value, CancellationToken cancellationToken = default)
     {
-        var q = _busqueda?.Trim();
-        if (string.IsNullOrWhiteSpace(q))
-        {
-            _clientesFiltrados = _clientes ?? new();
-            return;
-        }
+        var q = value?.Trim() ?? "";
+        if (string.IsNullOrWhiteSpace(q) || _clientes is null)
+            return Task.FromResult<IEnumerable<ClienteDto>>(_clientes ?? new List<ClienteDto>());
 
-        _clientesFiltrados = (_clientes ?? new())
-            .Where(c => c.NumeroDocumento.Contains(q, StringComparison.OrdinalIgnoreCase)
-                     || c.NombreCompleto.Contains(q, StringComparison.OrdinalIgnoreCase))
-            .ToList();
+        var result = _clientes
+            .Where(c => c.NombreCompleto.Contains(q, StringComparison.OrdinalIgnoreCase)
+                     || c.NumeroDocumento.Contains(q, StringComparison.OrdinalIgnoreCase))
+            .OrderBy(c => c.NombreCompleto)
+            .Take(20);
 
-        if (_clientesFiltrados.Count == 1)
-        {
-            await OnClienteChanged(_clientesFiltrados[0].Id);
-            Snackbar.Add($"Cliente encontrado: {_clientesFiltrados[0].NombreCompleto}", Severity.Success);
-        }
-        else if (_clientesFiltrados.Count == 0)
-        {
-            Snackbar.Add("No se encontró ningún cliente con ese documento o nombre", Severity.Warning);
-        }
-        else
-        {
-            Snackbar.Add($"Se encontraron {_clientesFiltrados.Count} coincidencias. Selecciónalo en la lista.", Severity.Info);
-        }
-
-        await InvokeAsync(StateHasChanged);
+        return Task.FromResult<IEnumerable<ClienteDto>>(result);
     }
 
     private async Task OnClienteChanged(Guid? clienteId)
@@ -953,6 +921,32 @@
 
         if (_tasasDisponibles.Count > 0 && _tipoPrestamoId.HasValue)
             _model.TasaInteres = _tasasDisponibles.First();
+    }
+
+    private async Task CargarDefaultsCalculoAsync()
+    {
+        try
+        {
+            var tipoTasaParam = await ParametroService.GetByClaveAsync("Cartera.TipoTasa");
+            if (tipoTasaParam is not null && int.TryParse(tipoTasaParam.Valor, out var tt) && Enum.IsDefined(typeof(TipoTasa), tt))
+            {
+                _tipoTasa = tt;
+                OnTipoTasaChanged(_tipoTasa);
+            }
+        }
+        catch { }
+
+        try
+        {
+            var metodoParam = await ParametroService.GetByClaveAsync("Cartera.MetodoInteres");
+            if (metodoParam is not null && int.TryParse(metodoParam.Valor, out var m) && Enum.IsDefined(typeof(MetodoInteres), m))
+            {
+                var permitidos = CalculadoraAvanzadaHelper.MetodosPorTipoTasa((TipoTasa)_tipoTasa);
+                if (permitidos.Contains((MetodoInteres)m))
+                    _metodo = m;
+            }
+        }
+        catch { }
     }
 
     private void OnTipoPrestamoChanged(Guid? tipoPrestamoId)
