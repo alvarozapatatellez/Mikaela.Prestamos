@@ -518,7 +518,13 @@
         </MudTabPanel>
 
         <MudTabPanel Text="Garantías" Icon="@Icons.Material.Filled.Security">
-            <MudText Typo="Typo.caption" Class="mb-1">Bienes en garantía mobiliaria</MudText>
+            <MudText Typo="Typo.caption" Class="mb-1">
+                Bienes en garantía mobiliaria
+                @if (_garantiaObligatoria)
+                {
+                    <span class="mud-error-text">(@(_garantiasMinimas == 1 ? "requerida al menos 1" : $"requeridas al menos {_garantiasMinimas}"))</span>
+                }
+            </MudText>
             <MudSelect Dense="true" Margin="Margin.Dense" T="string" @bind-Value="_ubicacionGarantiaActual"
                        Label="Ubicación de las garantías"
                        Variant="Variant.Outlined"
@@ -717,6 +723,8 @@
     private int _frecuencia = (int)FrecuenciaPago.Mensual;
 
     private string _ubicacionGarantiaActual = "Casa";
+    private bool _garantiaObligatoria = true;
+    private int _garantiasMinimas = 1;
     private string? _latitud;
     private string? _longitud;
     private string? _latitudNegocio;
@@ -783,6 +791,7 @@
 
         OnFrecuenciaChanged(_frecuencia);
         await CargarDefaultsCalculoAsync();
+        await CargarConfiguracionGarantiasAsync();
 
         if (_isOnline)
         {
@@ -945,6 +954,25 @@
                 if (permitidos.Contains((MetodoInteres)m))
                     _metodo = m;
             }
+        }
+        catch { }
+    }
+
+    private async Task CargarConfiguracionGarantiasAsync()
+    {
+        try
+        {
+            var obligatoriaParam = await ParametroService.GetByClaveAsync("Solicitud.GarantiaObligatoria");
+            if (obligatoriaParam is not null && bool.TryParse(obligatoriaParam.Valor, out var obligatoria))
+                _garantiaObligatoria = obligatoria;
+        }
+        catch { }
+
+        try
+        {
+            var minimasParam = await ParametroService.GetByClaveAsync("Solicitud.GarantiasMinimas");
+            if (minimasParam is not null && int.TryParse(minimasParam.Valor, out var minimas) && minimas > 0)
+                _garantiasMinimas = minimas;
         }
         catch { }
     }
@@ -1131,6 +1159,15 @@
         if (_tipoOperacion == "Renovacion" && (!_model.ClienteId.HasValue || !_model.PrestamoId.HasValue))
         {
             Snackbar.Add("Seleccione el cliente y el préstamo a renovar", Severity.Warning);
+            return;
+        }
+
+        if (_garantiaObligatoria && _model.BienesGarantia.Count < _garantiasMinimas)
+        {
+            var mensaje = _garantiasMinimas == 1
+                ? "Debe registrar al menos una garantía para guardar la solicitud"
+                : $"Debe registrar al menos {_garantiasMinimas} garantías para guardar la solicitud";
+            Snackbar.Add(mensaje, Severity.Warning);
             return;
         }
 
