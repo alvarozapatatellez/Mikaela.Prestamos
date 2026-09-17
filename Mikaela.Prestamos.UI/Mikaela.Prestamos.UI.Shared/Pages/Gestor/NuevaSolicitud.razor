@@ -105,10 +105,11 @@
                            Dense="true"
                            Margin="Margin.Dense"
                            Class="mt-2"
-                           ToStringFunc="@(p => _prestamos?.FirstOrDefault(x => x.Id == p)?.NumeroContrato ?? "")">
+                            ToStringFunc="@(p => _prestamos?.FirstOrDefault(x => x.Id == p) is { } pr ? (string.IsNullOrWhiteSpace(pr.NumeroContrato) ? pr.Codigo : pr.NumeroContrato) : "")">
                     @foreach (var pres in _prestamos)
                     {
-                        <MudSelectItem T="Guid?" Value="(Guid?)pres.Id">@pres.NumeroContrato — Saldo: @pres.SaldoPendiente.ToString("N2")</MudSelectItem>
+                        var texto = string.IsNullOrWhiteSpace(pres.NumeroContrato) ? pres.Codigo : pres.NumeroContrato;
+                        <MudSelectItem T="Guid?" Value="(Guid?)pres.Id">@texto — Saldo: @pres.SaldoPendiente.ToString("N2")</MudSelectItem>
                     }
                 </MudSelect>
             }
