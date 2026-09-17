@@ -74,6 +74,12 @@ namespace Mikaela.Prestamos.Core.Application.Services
             return items.Select(MapToDto).ToList();
         }
 
+        public async Task<List<SolicitudCreditoDto>> GetMisSolicitudesAsync(string gestorId, CancellationToken cancellationToken = default)
+        {
+            var items = await _solicitudRepo.GetAllWithDetailsAsync(s => s.GestorId == gestorId, cancellationToken);
+            return items.Select(MapToDto).OrderByDescending(s => s.CreatedAt).ToList();
+        }
+
         public async Task<SolicitudCreditoDto?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
         {
             var item = await _solicitudRepo.GetWithDetailsAsync(id, cancellationToken);
@@ -171,6 +177,30 @@ namespace Mikaela.Prestamos.Core.Application.Services
         public async Task<SolicitudCreditoDto?> UpdateAsync(Guid id, UpdateSolicitudCreditoRequest request, CancellationToken cancellationToken = default)
         {
             var solicitud = await _solicitudRepo.GetWithDetailsAsync(id, cancellationToken);
+            if (solicitud is null) return null;
+
+            if (solicitud.Estado.Nombre != "Borrador" && solicitud.Estado.Nombre != "EnRevisión")
+                throw new InvalidOperationException("Solo se puede editar solicitudes en estado Borrador o EnRevisión");
+
+            return await ApplyUpdateAsync(solicitud, request, cancellationToken);
+        }
+
+        public async Task<SolicitudCreditoDto?> UpdateOwnAsync(Guid id, UpdateSolicitudCreditoRequest request, CancellationToken cancellationToken = default)
+        {
+            var solicitud = await _solicitudRepo.GetWithDetailsAsync(id, cancellationToken);
+            if (solicitud is null) return null;
+
+            if (solicitud.GestorId != _currentUser.UserId)
+                throw new InvalidOperationException("No puede editar solicitudes de otro gestor");
+
+            if (solicitud.Estado.Nombre != "Borrador" && solicitud.Estado.Nombre != "EnRevisión")
+                throw new InvalidOperationException("Solo se puede editar solicitudes en estado Borrador o EnRevisión");
+
+            return await ApplyUpdateAsync(solicitud, request, cancellationToken);
+        }
+
+        private async Task<SolicitudCreditoDto?> ApplyUpdateAsync(SolicitudCredito solicitud, UpdateSolicitudCreditoRequest request, CancellationToken cancellationToken)
+        {
             if (solicitud is null) return null;
 
             if (solicitud.Estado.Nombre != "Borrador" && solicitud.Estado.Nombre != "EnRevisión")
@@ -283,6 +313,25 @@ namespace Mikaela.Prestamos.Core.Application.Services
             if (solicitud.Estado.Nombre != "Borrador")
                 throw new InvalidOperationException("Solo se puede enviar a revisión solicitudes en estado Borrador");
 
+            return await ApplySubmitAsync(solicitud, cancellationToken);
+        }
+
+        public async Task<SolicitudCreditoDto?> SubmitOwnAsync(Guid id, CancellationToken cancellationToken = default)
+        {
+            var solicitud = await _solicitudRepo.GetWithDetailsAsync(id, cancellationToken);
+            if (solicitud is null) return null;
+
+            if (solicitud.GestorId != _currentUser.UserId)
+                throw new InvalidOperationException("No puede enviar a revisión solicitudes de otro gestor");
+
+            if (solicitud.Estado.Nombre != "Borrador")
+                throw new InvalidOperationException("Solo se puede enviar a revisión solicitudes en estado Borrador");
+
+            return await ApplySubmitAsync(solicitud, cancellationToken);
+        }
+
+        private async Task<SolicitudCreditoDto?> ApplySubmitAsync(SolicitudCredito solicitud, CancellationToken cancellationToken)
+        {
             string? advertencia = null;
             if (await VincularClienteExistentePorDocumentoAsync(solicitud, cancellationToken))
             {

@@ -42,6 +42,14 @@ namespace Mikaela.Prestamos.Api.Controllers
             return Ok(ApiResponse<SolicitudCreditoDto>.Ok(solicitud));
         }
 
+        [HttpGet("mis-solicitudes")]
+        [Authorize]
+        public async Task<IActionResult> GetMisSolicitudes(CancellationToken cancellationToken)
+        {
+            var solicitudes = await _solicitudService.GetMisSolicitudesAsync(_currentUser.UserId, cancellationToken);
+            return Ok(ApiResponse<List<SolicitudCreditoDto>>.Ok(solicitudes));
+        }
+
         [HttpPost]
         [Authorize(Policy = Permissions.Solicitudes_Create)]
         public async Task<IActionResult> Create([FromBody] CreateSolicitudCreditoRequest request, CancellationToken cancellationToken)
@@ -82,6 +90,40 @@ namespace Mikaela.Prestamos.Api.Controllers
             try
             {
                 var solicitud = await _solicitudService.SubmitAsync(id, cancellationToken);
+                if (solicitud is null)
+                    return NotFound(ApiResponse.Failure("Solicitud no encontrada", HttpContext.TraceIdentifier));
+                return Ok(ApiResponse<SolicitudCreditoDto>.Ok(solicitud, "Solicitud enviada a revisión exitosamente"));
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(ApiResponse.Failure(ex.Message, HttpContext.TraceIdentifier));
+            }
+        }
+
+        [HttpPut("mis-solicitudes/{id:guid}")]
+        [Authorize]
+        public async Task<IActionResult> UpdateOwn(Guid id, [FromBody] UpdateSolicitudCreditoRequest request, CancellationToken cancellationToken)
+        {
+            try
+            {
+                var solicitud = await _solicitudService.UpdateOwnAsync(id, request, cancellationToken);
+                if (solicitud is null)
+                    return NotFound(ApiResponse.Failure("Solicitud no encontrada", HttpContext.TraceIdentifier));
+                return Ok(ApiResponse<SolicitudCreditoDto>.Ok(solicitud, "Solicitud actualizada exitosamente"));
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(ApiResponse.Failure(ex.Message, HttpContext.TraceIdentifier));
+            }
+        }
+
+        [HttpPost("mis-solicitudes/{id:guid}/submit")]
+        [Authorize]
+        public async Task<IActionResult> SubmitOwn(Guid id, CancellationToken cancellationToken)
+        {
+            try
+            {
+                var solicitud = await _solicitudService.SubmitOwnAsync(id, cancellationToken);
                 if (solicitud is null)
                     return NotFound(ApiResponse.Failure("Solicitud no encontrada", HttpContext.TraceIdentifier));
                 return Ok(ApiResponse<SolicitudCreditoDto>.Ok(solicitud, "Solicitud enviada a revisión exitosamente"));

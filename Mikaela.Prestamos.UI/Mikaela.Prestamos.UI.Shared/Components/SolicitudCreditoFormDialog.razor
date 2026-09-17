@@ -556,6 +556,7 @@
 @code {
     [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
     [Parameter] public bool SoloLectura { get; set; }
+    [Parameter] public bool EsEdicionGestor { get; set; }
     [Parameter] public SolicitudCreditoDto? SolicitudExistente { get; set; }
 
     private MudForm? _form;
@@ -1104,7 +1105,9 @@
             try
             {
                 _isLoading = true;
-                var updated = await SolicitudService.UpdateAsync(SolicitudExistente.Id, updateRequest);
+                var updated = EsEdicionGestor
+                    ? await SolicitudService.UpdateOwnAsync(SolicitudExistente.Id, updateRequest)
+                    : await SolicitudService.UpdateAsync(SolicitudExistente.Id, updateRequest);
                 if (updated is not null)
                 {
                     Snackbar.Add("Solicitud actualizada exitosamente", Severity.Success);

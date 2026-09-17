@@ -1,0 +1,217 @@
+@page "/gestor/mis-solicitudes"
+@attribute [Authorize(Roles = "Gestor")]
+@using Mikaela.Prestamos.UI.Shared.Components
+@using Mikaela.Prestamos.UI.Shared.Models.DTOs
+@using Mikaela.Prestamos.UI.Shared.Services
+@inject ISolicitudCreditoService SolicitudService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+@inject NavigationManager Navigation
+
+<MudContainer MaxWidth="MaxWidth.Large" Class="pa-2">
+    <MudText Typo="Typo.h5" Class="mb-2">
+        <MudIcon Icon="@Icons.Material.Filled.Description" Class="mr-2" />
+        Mis Solicitudes
+    </MudText>
+
+    <MudTextField T="string"
+                  @bind-Value="_busqueda"
+                  Placeholder="Buscar por código, cliente o documento..."
+                  Adornment="Adornment.Start"
+                  AdornmentIcon="@Icons.Material.Filled.Search"
+                  Immediate="true"
+                  Class="mb-3"
+                  Variant="Variant.Outlined"
+                  Margin="Margin.Dense"
+                  Clearable="true" />
+
+    @if (_cargando)
+    {
+        <MudProgressLinear Indeterminate="true" Color="Color.Primary" Class="my-4" />
+    }
+    else if (_solicitudes.Count == 0)
+    {
+        <MudAlert Severity="Severity.Info" Class="mt-4">
+            No tenés solicitudes registradas. Podés crear una desde <strong>Nueva Solicitud</strong>.
+        </MudAlert>
+    }
+    else
+    {
+        <MudTable Items="_solicitudesFiltradas"
+                  Breakpoint="Breakpoint.Sm"
+                  Dense="true"
+                  Hover="true"
+                  Elevation="0"
+                  Class="mis-solicitudes-table">
+            <HeaderContent>
+                <MudTh>Código</MudTh>
+                <MudTh>Cliente</MudTh>
+                <MudTh>Monto</MudTh>
+                <MudTh>Estado</MudTh>
+                <MudTh>Fecha</MudTh>
+                <MudTh Style="text-align:right;">Acciones</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd DataLabel="Código">
+                    <MudText Typo="Typo.body2"><strong>@context.CodigoSolicitud</strong></MudText>
+                    <MudText Typo="Typo.caption" Color="Color.Secondary">@context.TipoOperacion</MudText>
+                </MudTd>
+                <MudTd DataLabel="Cliente">
+                    <MudText Typo="Typo.body2">@(context.ClienteNombre ?? context.NombreSolicitante ?? "N/D")</MudText>
+                    <MudText Typo="Typo.caption" Color="Color.Secondary">@(context.ClienteDocumento ?? context.NumeroDocumento)</MudText>
+                </MudTd>
+                <MudTd DataLabel="Monto">
+                    <MudText Typo="Typo.body2">@context.MonedaSimbolo @context.MontoSolicitado.ToString("N2")</MudText>
+                </MudTd>
+                <MudTd DataLabel="Estado">
+                    <MudChip T="string" Size="Size.Small" Color="@GetEstadoColor(context.EstadoNombre)" Variant="Variant.Outlined">
+                        @context.EstadoNombre
+                    </MudChip>
+                </MudTd>
+                <MudTd DataLabel="Fecha">
+                    <MudText Typo="Typo.body2">@context.CreatedAt.ToString("dd/MM/yyyy")</MudText>
+                </MudTd>
+                <MudTd DataLabel="Acciones" Style="text-align:right;">
+                    @if (PuedeEditar(context))
+                    {
+                        <MudIconButton Icon="@Icons.Material.Filled.Edit"
+                                       Size="Size.Small"
+                                       Color="Color.Primary"
+                                       OnClick="() => EditarAsync(context)"
+                                       Title="Editar" />
+                    }
+                    @if (PuedeEnviar(context))
+                    {
+                        <MudIconButton Icon="@Icons.Material.Filled.Send"
+                                       Size="Size.Small"
+                                       Color="Color.Success"
+                                       OnClick="() => EnviarARevisionAsync(context)"
+                                       Title="Enviar a revisión" />
+                    }
+                    <MudIconButton Icon="@Icons.Material.Filled.Visibility"
+                                   Size="Size.Small"
+                                   Color="Color.Default"
+                                   OnClick="() => VerAsync(context)"
+                                   Title="Ver" />
+                </MudTd>
+            </RowTemplate>
+            <PagerContent>
+                <MudTablePager PageSizeOptions="new[] { 10, 25, 50 }" />
+            </PagerContent>
+        </MudTable>
+    }
+</MudContainer>
+
+@code {
+    private List<SolicitudCreditoDto> _solicitudes = new();
+    private string? _busqueda;
+    private bool _cargando;
+
+    private IEnumerable<SolicitudCreditoDto> _solicitudesFiltradas =>
+        string.IsNullOrWhiteSpace(_busqueda)
+            ? _solicitudes
+            : _solicitudes.Where(s =>
+                s.CodigoSolicitud.Contains(_busqueda, StringComparison.OrdinalIgnoreCase)
+                || (s.ClienteNombre ?? s.NombreSolicitante ?? string.Empty).Contains(_busqueda, StringComparison.OrdinalIgnoreCase)
+                || (s.ClienteDocumento ?? s.NumeroDocumento ?? string.Empty).Contains(_busqueda, StringComparison.OrdinalIgnoreCase));
+
+    protected override async Task OnInitializedAsync()
+    {
+        await CargarAsync();
+    }
+
+    private async Task CargarAsync()
+    {
+        _cargando = true;
+        try
+        {
+            _solicitudes = await SolicitudService.GetMisSolicitudesAsync() ?? new List<SolicitudCreditoDto>();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error cargando solicitudes: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _cargando = false;
+        }
+    }
+
+    private static bool PuedeEditar(SolicitudCreditoDto s) =>
+        s.EstadoNombre is "Borrador" or "EnRevisión";
+
+    private static bool PuedeEnviar(SolicitudCreditoDto s) =>
+        s.EstadoNombre == "Borrador";
+
+    private async Task VerAsync(SolicitudCreditoDto solicitud)
+    {
+        var parameters = new DialogParameters
+        {
+            ["SolicitudExistente"] = solicitud,
+            ["SoloLectura"] = true,
+            ["EsEdicionGestor"] = false
+        };
+        var options = new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true };
+        await DialogService.ShowAsync<SolicitudCreditoFormDialog>("Ver solicitud", parameters, options);
+    }
+
+    private async Task EditarAsync(SolicitudCreditoDto solicitud)
+    {
+        var parameters = new DialogParameters
+        {
+            ["SolicitudExistente"] = solicitud,
+            ["SoloLectura"] = false,
+            ["EsEdicionGestor"] = true
+        };
+        var options = new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true };
+        var dialog = await DialogService.ShowAsync<SolicitudCreditoFormDialog>("Editar solicitud", parameters, options);
+        var result = await dialog.Result;
+        if (result is not null && !result.Canceled)
+        {
+            await CargarAsync();
+        }
+    }
+
+    private async Task EnviarARevisionAsync(SolicitudCreditoDto solicitud)
+    {
+        var parameters = new DialogParameters
+        {
+            ["Title"] = "Enviar a revisión",
+            ["Message"] = $"¿Está seguro de enviar la solicitud {solicitud.CodigoSolicitud} a revisión?",
+            ["ConfirmText"] = "Enviar",
+            ["ConfirmColor"] = Color.Success
+        };
+        var options = new DialogOptions { MaxWidth = MaxWidth.ExtraSmall, FullWidth = true };
+        var dialog = await DialogService.ShowAsync<ConfirmDialog>("Enviar a revisión", parameters, options);
+        var result = await dialog.Result;
+        if (result is null || result.Canceled) return;
+
+        try
+        {
+            var resultado = await SolicitudService.SubmitOwnAsync(solicitud.Id);
+            if (resultado is not null)
+            {
+                Snackbar.Add("Solicitud enviada a revisión exitosamente", Severity.Success);
+                await CargarAsync();
+            }
+            else
+            {
+                Snackbar.Add("No se pudo enviar la solicitud", Severity.Error);
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error al enviar: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private static Color GetEstadoColor(string estado) => estado switch
+    {
+        "Borrador" => Color.Default,
+        "EnRevisión" => Color.Info,
+        "Aprobado" => Color.Success,
+        "Rechazado" => Color.Error,
+        "Cancelado" => Color.Warning,
+        _ => Color.Default
+    };
+}
