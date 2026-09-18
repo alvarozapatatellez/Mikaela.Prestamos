@@ -3,6 +3,7 @@
 @inject IRutaVisitaService RutaService
 @inject IAuthService AuthService
 @inject IFormFactor FormFactor
+@inject IOfflineSyncService Sync
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 @inject NavigationManager Navigation
@@ -203,10 +204,13 @@ else
                 <MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="ReloadGrid" Title="Refrescar" />
                 <AuthorizeView Policy="Rutas.Manage">
                     <Authorized>
-                        <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small"
-                                   StartIcon="@Icons.Material.Filled.Add" OnClick="OpenCreateDialog">Nueva</MudButton>
-                        <MudButton Variant="Variant.Filled" Color="Color.Tertiary" Size="Size.Small"
-                                   StartIcon="@Icons.Material.Filled.AutoAwesome" OnClick="OpenGenerarCobroDialog">Generar</MudButton>
+                        @if (Sync.IsOnline)
+                        {
+                            <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small"
+                                       StartIcon="@Icons.Material.Filled.Add" OnClick="OpenCreateDialog">Nueva</MudButton>
+                            <MudButton Variant="Variant.Filled" Color="Color.Tertiary" Size="Size.Small"
+                                       StartIcon="@Icons.Material.Filled.AutoAwesome" OnClick="OpenGenerarCobroDialog">Generar</MudButton>
+                        }
                     </Authorized>
                 </AuthorizeView>
             </MudStack>
@@ -235,10 +239,13 @@ else
                 <MudText Typo="Typo.h6">No tienes rutas asignadas</MudText>
                 <MudText Typo="Typo.body2" Class="text-medium-emphasis mb-4">
                     @(_puedeGestionar
-                        ? "No se encontraron rutas para los filtros actuales."
-                        : "Cuando un supervisor te asigne rutas de cobro aparecerán aquí. Si ya te las asignó, sincroniza la app.")
+                        ? (!Sync.IsOnline ? "No hay conexión. No se pueden crear ni generar rutas hasta sincronizar." : "No se encontraron rutas para los filtros actuales.")
+                        : (!Sync.IsOnline ? "Sin conexión y sin rutas descargadas. Conectate y sincronizá para ver tus rutas." : "Cuando un supervisor te asigne rutas de cobro aparecerán aquí. Si ya te las asignó, sincroniza la app."))
                 </MudText>
-                <MudButton Variant="Variant.Filled" Color="Color.Primary" Href="/sync">Sincronizar</MudButton>
+                @if (Sync.IsOnline)
+                {
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" Href="/sync">Sincronizar</MudButton>
+                }
             </MudPaper>
         }
     };
