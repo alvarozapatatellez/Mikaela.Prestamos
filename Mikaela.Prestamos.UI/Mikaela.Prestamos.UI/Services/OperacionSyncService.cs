@@ -425,7 +425,7 @@ namespace Mikaela.Prestamos.UI.Services
             var solicitud = await db.SolicitudesCreditoLocal.FindAsync(new object[] { item.EntityId }, ct);
             if (solicitud is null) return;
 
-            var creado = await _api.PostAsync<SolicitudCreditoDto>("solicitudescredito", new CreateSolicitudCreditoRequest
+            var request = new CreateSolicitudCreditoRequest
             {
                 TipoOperacion = solicitud.TipoOperacion,
                 ClienteId = solicitud.ClienteId,
@@ -462,7 +462,29 @@ namespace Mikaela.Prestamos.UI.Services
                 TipoPrestamoId = solicitud.TipoPrestamoId,
                 GestorId = solicitud.GestorId,
                 FirmaBase64 = solicitud.FirmaBase64,
-            });
+            };
+
+            try
+            {
+                if (!string.IsNullOrWhiteSpace(solicitud.BienesGarantiaJson))
+                    request.BienesGarantia = JsonSerializer.Deserialize<List<BienGarantiaDto>>(solicitud.BienesGarantiaJson) ?? new();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "No se pudieron deserializar los bienes de garantía de la solicitud local {SolicitudId}", solicitud.Id);
+            }
+
+            try
+            {
+                if (!string.IsNullOrWhiteSpace(solicitud.DocumentosJson))
+                    request.Documentos = JsonSerializer.Deserialize<List<SolicitudDocumentoDto>>(solicitud.DocumentosJson) ?? new();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "No se pudieron deserializar los documentos de la solicitud local {SolicitudId}", solicitud.Id);
+            }
+
+            var creado = await _api.PostAsync<SolicitudCreditoDto>("solicitudescredito", request);
 
             if (creado is null)
                 throw new InvalidOperationException("El servidor no confirmó la creación de la solicitud");

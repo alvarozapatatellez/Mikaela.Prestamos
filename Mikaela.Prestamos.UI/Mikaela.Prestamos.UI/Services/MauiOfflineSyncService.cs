@@ -62,6 +62,7 @@ namespace Mikaela.Prestamos.UI.Services
             var dbFactory = scope.ServiceProvider.GetRequiredService<IDbContextFactory<LocalDbContext>>();
             await using var db = await dbFactory.CreateDbContextAsync(ct);
             await db.Database.EnsureCreatedAsync(ct);
+            await LocalDbMigrationHelper.ApplyAsync(db, _logger, ct);
 
             var tieneClientes = await db.Clientes.AnyAsync(ct);
             var tieneRutas = await db.Rutas.AnyAsync(ct);
@@ -80,6 +81,7 @@ namespace Mikaela.Prestamos.UI.Services
                 var dbFactory = scope.ServiceProvider.GetRequiredService<IDbContextFactory<LocalDbContext>>();
                 await using var db = await dbFactory.CreateDbContextAsync(ct);
                 await db.Database.EnsureCreatedAsync(ct);
+                await LocalDbMigrationHelper.ApplyAsync(db, _logger, ct);
 
                 await RunCatalogSyncAsync(scope, progress, ct);
                 await PullRoutesAsync(scope, progress, ct);

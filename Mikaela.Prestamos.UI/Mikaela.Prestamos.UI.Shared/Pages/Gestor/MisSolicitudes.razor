@@ -9,13 +9,27 @@
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 @inject NavigationManager Navigation
+@inject IFormFactor FormFactor
 
 <PageTitle>Mis Solicitudes · Gestor</PageTitle>
 
-<MudText Typo="Typo.h6" Class="mb-1">Mis Solicitudes</MudText>
-<MudText Typo="Typo.caption" Class="text-medium-emphasis mb-3">
-    Solicitudes creadas por vos. Las que están offline se sincronizan automáticamente.
-</MudText>
+<MudStack Row="true" AlignItems="AlignItems.Start" Justify="Justify.SpaceBetween" Class="mb-2">
+    <div>
+        <MudText Typo="Typo.h6" Class="mb-1">Mis Solicitudes</MudText>
+        <MudText Typo="Typo.caption" Class="text-medium-emphasis">
+            Solicitudes creadas por vos. Las que están offline se sincronizan automáticamente.
+        </MudText>
+    </div>
+    @if (FormFactor.GetFormFactor() != "Web")
+    {
+        <MudStack Row="true" Spacing="0">
+            <MudIconButton Icon="@Icons.Material.Filled.UploadFile" Size="Size.Small" Color="Color.Primary"
+                           Title="Importar backup" OnClick="ImportarBackupAsync" />
+            <MudIconButton Icon="@Icons.Material.Filled.FileDownload" Size="Size.Small" Color="Color.Secondary"
+                           Title="Exportar backup" OnClick="ExportarBackupAsync" />
+        </MudStack>
+    }
+</MudStack>
 
 <MudTextField T="string"
               @bind-Value="_busqueda"
@@ -244,6 +258,40 @@ else
         catch (Exception ex)
         {
             Snackbar.Add($"Error al enviar: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private async Task ExportarBackupAsync()
+    {
+        try
+        {
+            var mensaje = await SolicitudGestorService.ExportarLocalesAsync();
+            Snackbar.Add(mensaje, Severity.Info);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error al exportar: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private async Task ImportarBackupAsync()
+    {
+        try
+        {
+            var importadas = await SolicitudGestorService.ImportarLocalesAsync();
+            if (importadas > 0)
+            {
+                Snackbar.Add($"Se importaron {importadas} solicitudes. Sincronizalas cuando tengas conexión.", Severity.Success);
+                await CargarAsync();
+            }
+            else
+            {
+                Snackbar.Add("No se importó ninguna solicitud (posiblemente ya existen o se canceló).", Severity.Warning);
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error al importar: {ex.Message}", Severity.Error);
         }
     }
 

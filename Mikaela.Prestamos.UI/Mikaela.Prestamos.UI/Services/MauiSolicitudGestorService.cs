@@ -1,4 +1,6 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Maui.ApplicationModel.DataTransfer;
+using Microsoft.Maui.Storage;
 using Mikaela.Prestamos.UI.Data;
 using Mikaela.Prestamos.UI.Data.Entities;
 using Mikaela.Prestamos.UI.Shared.Models.DTOs;
@@ -267,6 +269,93 @@ namespace Mikaela.Prestamos.UI.Services
             catch { }
 
             return dto;
+        }
+
+        public async Task<string> ExportarLocalesAsync()
+        {
+            var user = await _auth.GetCurrentUserAsync();
+            var gestorId = user?.UserId.ToString() ?? string.Empty;
+
+            await using var db = await _dbFactory.CreateDbContextAsync();
+            var solicitudes = await db.SolicitudesCreditoLocal
+                .AsNoTracking()
+                .Where(s => s.GestorId == gestorId)
+                .OrderByDescending(s => s.UpdatedAt)
+                .ToListAsync();
+
+            if (solicitudes.Count == 0)
+                return "No hay solicitudes locales para exportar.";
+
+            var json = JsonSerializer.Serialize(solicitudes, new JsonSerializerOptions { WriteIndented = false });
+            var backupDir = Path.Combine(FileSystem.AppDataDirectory, "backups");
+            Directory.CreateDirectory(backupDir);
+            var fileName = $"solicitudes_backup_{DateTime.Now:yyyyMMdd_HHmmss}.json";
+            var path = Path.Combine(backupDir, fileName);
+            await File.WriteAllTextAsync(path, json);
+
+            await Share.RequestAsync(new ShareFileRequest
+            {
+                Title = "Backup de solicitudes",
+                File = new ShareFile(path),
+            });
+
+            return $"Backup de {solicitudes.Count} solicitudes generado. Compartilo por WhatsApp, correo o Drive para no perderlo.";
+        }
+
+        public async Task<int> ImportarLocalesAsync()
+        {
+            var customFileType = new FilePickerFileType(new Dictionary<DevicePlatform, IEnumerable<string>>
+            {
+                { DevicePlatform.iOS, new[] { "public.json" } },
+                { DevicePlatform.Android, new[] { "application/json" } },
+                { DevicePlatform.WinUI, new[] { ".json" } },
+                { DevicePlatform.MacCatalyst, new[] { "public.json" } },
+            });
+
+            var result = await FilePicker.PickAsync(new PickOptions
+            {
+                PickerTitle = "Seleccionar backup de solicitudes",
+                FileTypes = customFileType,
+            });
+
+            if (result is null)
+                return 0;
+
+            await using var stream = await result.OpenReadAsync();
+            using var reader = new StreamReader(stream);
+            var json = await reader.ReadToEndAsync();
+            var solicitudes = JsonSerializer.Deserialize<List<SolicitudCreditoLocal>>(json);
+
+            if (solicitudes is null || solicitudes.Count == 0)
+                return 0;
+
+            await using var db = await _dbFactory.CreateDbContextAsync();
+            var existingIds = await db.SolicitudesCreditoLocal.Select(s => s.Id).ToListAsync();
+            var nuevas = solicitudes.Where(s => !existingIds.Contains(s.Id)).ToList();
+
+            foreach (var s in nuevas)
+            {
+                s.UpdatedAt = DateTime.UtcNow;
+            }
+
+            await db.SolicitudesCreditoLocal.AddRangeAsync(nuevas);
+
+            foreach (var s in nuevas.Where(s => !s.IsSynced))
+            {
+                db.SyncQueue.Add(new SyncQueueItem
+                {
+                    Id = Guid.NewGuid(),
+                    EntityType = "SolicitudCredito",
+                    EntityId = s.Id,
+                    Operation = "Create",
+                    PayloadJson = string.Empty,
+                    Priority = 2,
+                    CreatedAt = DateTime.UtcNow,
+                });
+            }
+
+            await db.SaveChangesAsync();
+            return nuevas.Count;
         }
     }
 }
