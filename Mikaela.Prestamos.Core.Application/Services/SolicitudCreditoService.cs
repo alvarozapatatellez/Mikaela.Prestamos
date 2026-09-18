@@ -92,6 +92,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
             var tipoOperacion = request.TipoOperacion ?? SolicitudCreditoTipoOperacion.Nuevo;
 
             await ValidarDatosCreacionAsync(request, tipoOperacion, cancellationToken);
+            await ValidarDocumentosRequeridosAsync(request.Documentos?.Select(d => d.Tipo), cancellationToken);
             ValidarDocumentos(request.Documentos);
 
             var estadoBorrador = await _catalogoLookup.GetByNameAsync<EstadoSolicitud>("Borrador", cancellationToken);
@@ -208,6 +209,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
 
             var tipoOperacion = request.TipoOperacion ?? solicitud.TipoOperacion;
             await ValidarDatosActualizacionAsync(request, solicitud, tipoOperacion, cancellationToken);
+            await ValidarDocumentosRequeridosAsync(request.Documentos?.Select(d => d.Tipo), cancellationToken);
             ValidarDocumentos(request.Documentos);
 
             if (request.TipoOperacion is not null) solicitud.TipoOperacion = request.TipoOperacion;
@@ -332,6 +334,8 @@ namespace Mikaela.Prestamos.Core.Application.Services
 
         private async Task<SolicitudCreditoDto?> ApplySubmitAsync(SolicitudCredito solicitud, CancellationToken cancellationToken)
         {
+            await ValidarDocumentosRequeridosAsync(solicitud.Documentos.Select(d => d.Tipo), cancellationToken);
+
             string? advertencia = null;
             if (await VincularClienteExistentePorDocumentoAsync(solicitud, cancellationToken))
             {
@@ -1011,6 +1015,24 @@ namespace Mikaela.Prestamos.Core.Application.Services
 
             var padding = payload.EndsWith("==") ? 2 : payload.EndsWith("=") ? 1 : 0;
             return (payload.Length * 3 / 4) - padding;
+        }
+
+        private async Task ValidarDocumentosRequeridosAsync(IEnumerable<string>? tipos, CancellationToken cancellationToken)
+        {
+            var cedulaObligatoria = await _reglaNegocioService.ObtenerValorAsync<bool?>(null, "Solicitud", "CedulaObligatoria", true, cancellationToken);
+            if (cedulaObligatoria != true) return;
+
+            var presentes = tipos?.ToHashSet(StringComparer.OrdinalIgnoreCase) ?? new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var faltantes = new List<string>();
+            if (!presentes.Contains("CedulaFrontal")) faltantes.Add("cédula frontal");
+            if (!presentes.Contains("CedulaPosterior")) faltantes.Add("cédula posterior");
+
+            if (faltantes.Count == 0) return;
+
+            var mensaje = faltantes.Count == 1
+                ? $"Debe adjuntar la foto de la {faltantes[0]}"
+                : $"Debe adjuntar las fotos de la {string.Join(" y la ", faltantes)}";
+            throw new InvalidOperationException(mensaje);
         }
 
         private static void ValidarDocumentos(List<SolicitudDocumentoDto>? documentos)

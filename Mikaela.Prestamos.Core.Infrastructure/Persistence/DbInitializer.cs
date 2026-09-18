@@ -289,6 +289,7 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence
                 new ParametroGeneral { TenantId = tenantId, Clave = "Solicitud.DiasVencimiento", Valor = "7", Descripcion = "Días antes de vencer la solicitud si no se atiende (default global)", Modulo = "Solicitud", CreatedBy = "seed" },
                 new ParametroGeneral { TenantId = tenantId, Clave = "Solicitud.GarantiaObligatoria", Valor = "true", Descripcion = "Indica si es obligatorio registrar al menos una garantía en la solicitud de crédito (true/false)", Modulo = "Solicitud", CreatedBy = "seed" },
                 new ParametroGeneral { TenantId = tenantId, Clave = "Solicitud.GarantiasMinimas", Valor = "1", Descripcion = "Cantidad mínima de garantías que debe registrar el gestor para guardar la solicitud", Modulo = "Solicitud", CreatedBy = "seed" },
+                new ParametroGeneral { TenantId = tenantId, Clave = "Solicitud.CedulaObligatoria", Valor = "true", Descripcion = "Indica si es obligatorio adjuntar fotos de la cédula (frontal y posterior) en la solicitud de crédito (true/false)", Modulo = "Solicitud", CreatedBy = "seed" },
             };
 
             foreach (var p in parametros)

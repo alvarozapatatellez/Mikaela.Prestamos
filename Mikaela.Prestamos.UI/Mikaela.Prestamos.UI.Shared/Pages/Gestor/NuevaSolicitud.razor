@@ -3,6 +3,7 @@
 @layout GestorLayout
 @using Mikaela.Prestamos.UI.Shared.Helpers
 @using System.Globalization
+@using Microsoft.AspNetCore.Components.Forms
 @inject ISolicitudGestorService SolicitudGestor
 @inject IClienteService ClienteService
 @inject IPrestamoService PrestamoService
@@ -16,6 +17,8 @@
 @inject IFormFactor FormFactor
 @inject IOfflineSyncService Sync
 @inject IAuthService AuthService
+@inject IJSRuntime JSRuntime
+@inject IDialogService DialogService
 @implements IDisposable
 
 <PageTitle>Nueva Solicitud · Gestor</PageTitle>
@@ -588,6 +591,30 @@
             </MudButton>
         </MudTabPanel>
 
+        <MudTabPanel Text="Documentos" Icon="@Icons.Material.Filled.PhotoCamera">
+            <MudText Typo="Typo.caption" Class="mb-2">
+                Fotos de documentos de identidad
+                @if (_cedulaObligatoria)
+                {
+                    <span class="mud-error-text">(cédula frontal y posterior requeridas)</span>
+                }
+            </MudText>
+            <MudGrid Spacing="1">
+                <MudItem xs="12">
+                    <EvidenciaFotograficaUpload Label="@($"Cédula frontal {(_cedulaObligatoria ? "*" : "")}")"
+                                                @bind-Value="_fotoCedulaFrontal" />
+                </MudItem>
+                <MudItem xs="12">
+                    <EvidenciaFotograficaUpload Label="@($"Cédula posterior {(_cedulaObligatoria ? "*" : "")}")"
+                                                @bind-Value="_fotoCedulaPosterior" />
+                </MudItem>
+                <MudItem xs="12">
+                    <EvidenciaFotograficaUpload Label="Selfie con cédula"
+                                                @bind-Value="_fotoSelfie" />
+                </MudItem>
+            </MudGrid>
+        </MudTabPanel>
+
         <MudTabPanel Text="Firma" Icon="@Icons.Material.Filled.Draw">
             <MudText Typo="Typo.caption" Class="mb-1">Firma del solicitante</MudText>
             <SignaturePad @bind-Base64Value="_model.FirmaBase64" />
@@ -716,6 +743,11 @@
     private string _ubicacionGarantiaActual = "Casa";
     private bool _garantiaObligatoria = true;
     private int _garantiasMinimas = 1;
+    private bool _cedulaObligatoria = true;
+
+    private string? _fotoCedulaFrontal;
+    private string? _fotoCedulaPosterior;
+    private string? _fotoSelfie;
     private string? _latitud;
     private string? _longitud;
     private string? _latitudNegocio;
@@ -783,6 +815,7 @@
         OnFrecuenciaChanged(_frecuencia);
         await CargarDefaultsCalculoAsync();
         await CargarConfiguracionGarantiasAsync();
+        await CargarConfiguracionDocumentosAsync();
 
         if (_isOnline)
         {
@@ -964,6 +997,17 @@
             var minimasParam = await ParametroService.GetByClaveAsync("Solicitud.GarantiasMinimas");
             if (minimasParam is not null && int.TryParse(minimasParam.Valor, out var minimas) && minimas > 0)
                 _garantiasMinimas = minimas;
+        }
+        catch { }
+    }
+
+    private async Task CargarConfiguracionDocumentosAsync()
+    {
+        try
+        {
+            var cedulaParam = await ParametroService.GetByClaveAsync("Solicitud.CedulaObligatoria");
+            if (cedulaParam is not null && bool.TryParse(cedulaParam.Valor, out var obligatoria))
+                _cedulaObligatoria = obligatoria;
         }
         catch { }
     }
@@ -1162,6 +1206,29 @@
             return;
         }
 
+        _model.Documentos.Clear();
+        AgregarDocumentoSiExiste("CedulaFrontal", "Cédula frontal", _fotoCedulaFrontal);
+        AgregarDocumentoSiExiste("CedulaPosterior", "Cédula posterior", _fotoCedulaPosterior);
+        AgregarDocumentoSiExiste("Selfie", "Selfie con cédula", _fotoSelfie);
+
+        if (_cedulaObligatoria)
+        {
+            var faltantes = new List<string>();
+            if (!_model.Documentos.Any(d => string.Equals(d.Tipo, "CedulaFrontal", StringComparison.OrdinalIgnoreCase)))
+                faltantes.Add("cédula frontal");
+            if (!_model.Documentos.Any(d => string.Equals(d.Tipo, "CedulaPosterior", StringComparison.OrdinalIgnoreCase)))
+                faltantes.Add("cédula posterior");
+
+            if (faltantes.Count > 0)
+            {
+                var mensaje = faltantes.Count == 1
+                    ? $"Debe adjuntar la foto de la {faltantes[0]}"
+                    : $"Debe adjuntar las fotos de la {string.Join(" y la ", faltantes)}";
+                Snackbar.Add(mensaje, Severity.Warning);
+                return;
+            }
+        }
+
         _guardando = true;
         try
         {
@@ -1209,6 +1276,30 @@
         {
             _guardando = false;
         }
+    }
+
+    private void AgregarDocumentoSiExiste(string tipo, string nombre, string? base64)
+    {
+        if (string.IsNullOrWhiteSpace(base64)) return;
+
+        _model.Documentos.Add(new SolicitudDocumentoDto
+        {
+            Tipo = tipo,
+            NombreArchivo = $"{tipo}.jpg",
+            ContentType = "image/jpeg",
+            Base64Contenido = base64,
+            TamanioBytes = CalcularTamanioBase64(base64),
+        });
+    }
+
+    private static long CalcularTamanioBase64(string base64)
+    {
+        var payload = base64;
+        if (payload.Contains(','))
+            payload = payload.Split(',')[1];
+
+        var padding = payload.EndsWith("==") ? 2 : payload.EndsWith("=") ? 1 : 0;
+        return (payload.Length * 3 / 4) - padding;
     }
 
     private static double? ParseCoord(string? value) =>

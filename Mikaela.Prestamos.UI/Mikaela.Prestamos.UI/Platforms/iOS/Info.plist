@@ -33,5 +33,7 @@
         <key>NSAllowsArbitraryLoads</key>
         <true/>
     </dict>
+    <key>NSCameraUsageDescription</key>
+    <string>La aplicación necesita acceso a la cámara para capturar fotos de documentos y evidencias de gestión.</string>
 </dict>
 </plist>
