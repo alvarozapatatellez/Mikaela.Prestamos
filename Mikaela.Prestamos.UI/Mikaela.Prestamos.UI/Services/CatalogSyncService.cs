@@ -4,6 +4,7 @@ using Mikaela.Prestamos.UI.Data;
 using Mikaela.Prestamos.UI.Data.Entities;
 using Mikaela.Prestamos.UI.Shared.Models.DTOs;
 using Mikaela.Prestamos.UI.Shared.Services;
+using System.Net;
 
 namespace Mikaela.Prestamos.UI.Services
 {
@@ -12,6 +13,7 @@ namespace Mikaela.Prestamos.UI.Services
         private readonly IApiService _api;
         private readonly IDbContextFactory<LocalDbContext> _dbFactory;
         private readonly IDataServices _data;
+        private readonly IAuthService _auth;
         private readonly ILogger<CatalogSyncService> _logger;
         private static readonly SemaphoreSlim _dbLock = new(1, 1);
 
@@ -19,11 +21,13 @@ namespace Mikaela.Prestamos.UI.Services
             IApiService api,
             IDbContextFactory<LocalDbContext> dbFactory,
             IDataServices data,
+            IAuthService auth,
             ILogger<CatalogSyncService> logger)
         {
             _api = api;
             _dbFactory = dbFactory;
             _data = data;
+            _auth = auth;
             _logger = logger;
         }
 
@@ -79,7 +83,33 @@ namespace Mikaela.Prestamos.UI.Services
             return await SyncCatalogAsync("gestores-cobranza", "Gestores",
                 async () =>
                 {
-                    var dtos = await _api.GetListAsync<GestorCobranzaDto>("gestores-cobranza");
+                    List<GestorCobranzaDto> dtos;
+                    try
+                    {
+                        dtos = await _api.GetListAsync<GestorCobranzaDto>("gestores-cobranza");
+                    }
+                    catch (ApiStatusException ex) when (ex.StatusCode == HttpStatusCode.Forbidden || ex.StatusCode == HttpStatusCode.Unauthorized)
+                    {
+                        // El rol gestor no suele tener permiso Gestores.Read. Creamos un registro local
+                        // con los datos del usuario autenticado para que el modo gestor funcione offline.
+                        var user = await _auth.GetCurrentUserAsync();
+                        if (user is null)
+                            return new List<object>();
+
+                        dtos = new List<GestorCobranzaDto>
+                        {
+                            new()
+                            {
+                                Id = user.UserId,
+                                AuthUserId = user.UserId.ToString(),
+                                NombreCompleto = !string.IsNullOrWhiteSpace(user.FullName) ? user.FullName : user.Email,
+                                Email = user.Email,
+                                Telefono = null,
+                                IsActive = true,
+                            }
+                        };
+                    }
+
                     return dtos.Select(d => new GestorLocal
                     {
                         Id = d.Id,
