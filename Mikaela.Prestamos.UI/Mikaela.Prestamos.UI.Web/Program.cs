@@ -32,6 +32,7 @@ builder.Services.AddRazorComponents()
     .AddInteractiveWebAssemblyComponents();
 
 builder.Services.AddSingleton<IFormFactor, FormFactor>();
+builder.Services.AddSingleton<IThemeService, WebThemeService>();
 builder.Services.AddSingleton<IAppInfoService, WebAppInfoService>();
 
 // 2. Configuración de autenticación por Cookie

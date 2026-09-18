@@ -30,6 +30,7 @@ namespace Mikaela.Prestamos.UI
 
             // Device-specific services
             builder.Services.AddSingleton<IFormFactor, FormFactor>();
+            builder.Services.AddSingleton<IThemeService, MauiThemeService>();
             builder.Services.AddSingleton<IAppInfoService, MauiAppInfoService>();
             builder.Services.AddSingleton<ISesionExpiradaNotifier, SesionExpiradaNotifier>();
 
