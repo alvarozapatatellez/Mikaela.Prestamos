@@ -1,0 +1,198 @@
+@using Mikaela.Prestamos.UI.Shared.Models.DTOs
+
+@if (Solicitud is null)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" Class="my-4" />
+}
+else
+{
+    <MudStack Spacing="2">
+        <MudPaper Elevation="1" Class="pa-3">
+            <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
+                <MudText Typo="Typo.subtitle1" Style="word-break:break-word;">
+                    <strong>@(string.IsNullOrWhiteSpace(Solicitud.CodigoSolicitud) ? "Sin código" : Solicitud.CodigoSolicitud)</strong>
+                </MudText>
+                <MudChip T="string" Size="Size.Small" Color="@GetEstadoColor(Solicitud.EstadoNombre)" Variant="Variant.Outlined">
+                    @Solicitud.EstadoNombre
+                </MudChip>
+            </MudStack>
+            @if (EsLocal)
+            {
+                <MudText Typo="Typo.caption" Class="text-medium-emphasis d-block mt-1">
+                    @EstadoLocalTexto()
+                </MudText>
+            }
+        </MudPaper>
+
+        <MudPaper Elevation="1" Class="pa-3">
+            <MudText Typo="Typo.subtitle2" Class="mb-2">
+                <MudIcon Icon="@Icons.Material.Filled.Person" Size="Size.Small" Class="mr-1" />
+                Cliente / Solicitante
+            </MudText>
+            <MudGrid Spacing="1">
+                <MudItem xs="12">
+                    <MudText Typo="Typo.body2"><strong>Nombre:</strong> @(Solicitud.ClienteNombre ?? Solicitud.NombreSolicitante ?? "N/D")</MudText>
+                </MudItem>
+                <MudItem xs="12">
+                    <MudText Typo="Typo.body2"><strong>Documento:</strong> @(Solicitud.ClienteDocumento ?? Solicitud.NumeroDocumento ?? "N/D")</MudText>
+                </MudItem>
+                @if (!string.IsNullOrWhiteSpace(Solicitud.Telefono))
+                {
+                    <MudItem xs="12">
+                        <MudText Typo="Typo.body2"><strong>Teléfono:</strong> @Solicitud.Telefono</MudText>
+                    </MudItem>
+                }
+                @if (!string.IsNullOrWhiteSpace(Solicitud.Direccion))
+                {
+                    <MudItem xs="12">
+                        <MudText Typo="Typo.body2"><strong>Dirección:</strong> @Solicitud.Direccion</MudText>
+                    </MudItem>
+                }
+                @if (!string.IsNullOrWhiteSpace(Solicitud.Email))
+                {
+                    <MudItem xs="12">
+                        <MudText Typo="Typo.body2"><strong>Correo:</strong> @Solicitud.Email</MudText>
+                    </MudItem>
+                }
+            </MudGrid>
+        </MudPaper>
+
+        <MudPaper Elevation="1" Class="pa-3">
+            <MudText Typo="Typo.subtitle2" Class="mb-2">
+                <MudIcon Icon="@Icons.Material.Filled.AttachMoney" Size="Size.Small" Class="mr-1" />
+                Crédito solicitado
+            </MudText>
+            <MudGrid Spacing="1">
+                <MudItem xs="6">
+                    <MudText Typo="Typo.body2"><strong>Monto:</strong></MudText>
+                    <MudText Typo="Typo.body2" Color="Color.Primary">@Solicitud.MonedaSimbolo @Solicitud.MontoSolicitado.ToString("N2")</MudText>
+                </MudItem>
+                <MudItem xs="6">
+                    <MudText Typo="Typo.body2"><strong>Plazo:</strong></MudText>
+                    <MudText Typo="Typo.body2">@Solicitud.Plazo cuotas</MudText>
+                </MudItem>
+                <MudItem xs="6">
+                    <MudText Typo="Typo.body2"><strong>Tasa:</strong></MudText>
+                    <MudText Typo="Typo.body2">@Solicitud.TasaInteres.ToString("N2")%</MudText>
+                </MudItem>
+                <MudItem xs="6">
+                    <MudText Typo="Typo.body2"><strong>Tipo de préstamo:</strong></MudText>
+                    <MudText Typo="Typo.body2">@Solicitud.TipoPrestamoNombre</MudText>
+                </MudItem>
+            </MudGrid>
+        </MudPaper>
+
+        @if (Solicitud.BienesGarantia.Count > 0)
+        {
+            <MudPaper Elevation="1" Class="pa-3">
+                <MudText Typo="Typo.subtitle2" Class="mb-2">
+                    <MudIcon Icon="@Icons.Material.Filled.Security" Size="Size.Small" Class="mr-1" />
+                    Garantías (@Solicitud.BienesGarantia.Count)
+                </MudText>
+                @foreach (var bien in Solicitud.BienesGarantia)
+                {
+                    <MudPaper Elevation="0" Class="pa-2 mb-1" Style="border:1px solid var(--mud-palette-lines-default);border-radius:8px;">
+                        <MudGrid Spacing="1">
+                            <MudItem xs="12">
+                                <MudText Typo="Typo.body2"><strong>@bien.Descripcion</strong></MudText>
+                            </MudItem>
+                            <MudItem xs="6">
+                                <MudText Typo="Typo.caption" Color="Color.Secondary">Ubicación</MudText>
+                                <MudText Typo="Typo.body2">@bien.UbicacionGarantia</MudText>
+                            </MudItem>
+                            <MudItem xs="6">
+                                <MudText Typo="Typo.caption" Color="Color.Secondary">Condición</MudText>
+                                <MudText Typo="Typo.body2">@bien.Condicion</MudText>
+                            </MudItem>
+                            @if (!string.IsNullOrWhiteSpace(bien.MarcaModelo))
+                            {
+                                <MudItem xs="6">
+                                    <MudText Typo="Typo.caption" Color="Color.Secondary">Marca/Modelo</MudText>
+                                    <MudText Typo="Typo.body2">@bien.MarcaModelo</MudText>
+                                </MudItem>
+                            }
+                            <MudItem xs="6">
+                                <MudText Typo="Typo.caption" Color="Color.Secondary">Valor estimado</MudText>
+                                <MudText Typo="Typo.body2">@Solicitud.MonedaSimbolo @bien.ValorEstimado.ToString("N2")</MudText>
+                            </MudItem>
+                        </MudGrid>
+                    </MudPaper>
+                }
+            </MudPaper>
+        }
+
+        @if (Solicitud.Documentos.Count > 0)
+        {
+            <MudPaper Elevation="1" Class="pa-3">
+                <MudText Typo="Typo.subtitle2" Class="mb-2">
+                    <MudIcon Icon="@Icons.Material.Filled.PhotoCamera" Size="Size.Small" Class="mr-1" />
+                    Documentos (@Solicitud.Documentos.Count)
+                </MudText>
+                <MudGrid Spacing="1">
+                    @foreach (var doc in Solicitud.Documentos)
+                    {
+                        <MudItem xs="12" sm="6">
+                            <MudText Typo="Typo.caption" Color="Color.Secondary">@doc.Tipo</MudText>
+                            <div style="border:1px solid var(--mud-palette-lines-default);border-radius:8px;overflow:hidden;background:white;">
+                                <img src="@doc.Base64Contenido" alt="@doc.Tipo" style="width:100%;display:block;" />
+                            </div>
+                        </MudItem>
+                    }
+                </MudGrid>
+            </MudPaper>
+        }
+
+        @if (!string.IsNullOrWhiteSpace(Solicitud.FirmaBase64))
+        {
+            <MudPaper Elevation="1" Class="pa-3">
+                <MudText Typo="Typo.subtitle2" Class="mb-2">
+                    <MudIcon Icon="@Icons.Material.Filled.Draw" Size="Size.Small" Class="mr-1" />
+                    Firma del solicitante
+                </MudText>
+                <div style="border:1px solid var(--mud-palette-lines-default);border-radius:8px;overflow:hidden;background:white;max-width:400px;">
+                    <img src="@Solicitud.FirmaBase64" alt="Firma" style="width:100%;display:block;" />
+                </div>
+            </MudPaper>
+        }
+
+        @if (Solicitud.Latitud.HasValue && Solicitud.Longitud.HasValue)
+        {
+            <MudPaper Elevation="1" Class="pa-3">
+                <MudText Typo="Typo.subtitle2" Class="mb-2">
+                    <MudIcon Icon="@Icons.Material.Filled.MyLocation" Size="Size.Small" Class="mr-1" />
+                    Ubicación
+                </MudText>
+                <MudText Typo="Typo.body2">Lat: @Solicitud.Latitud.Value.ToString("F6")</MudText>
+                <MudText Typo="Typo.body2">Lng: @Solicitud.Longitud.Value.ToString("F6")</MudText>
+            </MudPaper>
+        }
+    </MudStack>
+}
+
+@code {
+    [Parameter] public SolicitudCreditoDto? Solicitud { get; set; }
+    [Parameter] public bool EsLocal { get; set; }
+    [Parameter] public string? EstadoLocal { get; set; }
+    [Parameter] public bool? IsSynced { get; set; }
+    [Parameter] public string? ErrorSync { get; set; }
+
+    private string EstadoLocalTexto()
+    {
+        if (EsLocal && IsSynced == true) return "Sincronizado con el servidor";
+        if (EsLocal && !string.IsNullOrWhiteSpace(ErrorSync)) return $"Error: {ErrorSync}";
+        if (EsLocal) return "Pendiente de sincronizar";
+        return string.Empty;
+    }
+
+    private static Color GetEstadoColor(string estado) => estado switch
+    {
+        "Borrador" => Color.Default,
+        "EnRevisión" => Color.Info,
+        "Aprobado" => Color.Success,
+        "Rechazado" => Color.Error,
+        "Cancelado" => Color.Warning,
+        "Pendiente" => Color.Warning,
+        "Sincronizado" => Color.Success,
+        _ => Color.Default
+    };
+}

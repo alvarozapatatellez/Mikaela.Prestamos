@@ -2,6 +2,7 @@
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Mikaela.Prestamos.UI.Data;
 using Mikaela.Prestamos.UI.Services;
@@ -145,7 +146,24 @@ namespace Mikaela.Prestamos.UI
             builder.Logging.AddDebug();
 #endif
 
-            return builder.Build();
+            var app = builder.Build();
+
+            // Asegurar que el esquema local esté al día antes de que cualquier página lo use.
+            try
+            {
+                using var scope = app.Services.CreateScope();
+                var dbFactory = scope.ServiceProvider.GetRequiredService<IDbContextFactory<LocalDbContext>>();
+                using var db = dbFactory.CreateDbContext();
+                db.Database.EnsureCreated();
+                Task.Run(() => LocalDbMigrationHelper.ApplyAsync(db)).GetAwaiter().GetResult();
+            }
+            catch (Exception ex)
+            {
+                var logger = app.Services.GetService<ILogger<object>>();
+                logger?.LogError(ex, "Error aplicando migraciones locales al inicio");
+            }
+
+            return app;
         }
 
         private static void LoadAppSettings(MauiAppBuilder builder)

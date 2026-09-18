@@ -196,4 +196,28 @@ namespace Mikaela.Prestamos.UI.Shared.Models.DTOs
         public decimal ValorEstimado { get; set; }
         public string Condicion { get; set; } = "Nuevo";
     }
+
+    public class SolicitudCreditoLocalResumenDto
+    {
+        public Guid Id { get; set; }
+        public Guid? ServerSolicitudId { get; set; }
+        public string? CodigoSolicitud { get; set; }
+        public string? ClienteNombre { get; set; }
+        public string? ClienteDocumento { get; set; }
+        public decimal MontoSolicitado { get; set; }
+        public string MonedaCodigo { get; set; } = string.Empty;
+        public string MonedaSimbolo { get; set; } = "C$";
+        public int Plazo { get; set; }
+        public string Estado { get; set; } = "Pendiente";
+        public bool IsSynced { get; set; }
+        public string? ErrorSync { get; set; }
+        public DateTime CreatedAt { get; set; }
+    }
+
+    public class SolicitudCreditoLocalDetalleDto : SolicitudCreditoDto
+    {
+        public string EstadoLocal { get; set; } = "Pendiente";
+        public bool IsSynced { get; set; }
+        public string? ErrorSync { get; set; }
+    }
 }

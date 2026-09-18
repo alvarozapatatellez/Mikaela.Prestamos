@@ -1,8 +1,11 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Maui.ApplicationModel.DataTransfer;
+using Microsoft.Maui.Storage;
 using Mikaela.Prestamos.UI.Data;
 using Mikaela.Prestamos.UI.Data.Entities;
 using Mikaela.Prestamos.UI.Shared.Models.DTOs;
 using Mikaela.Prestamos.UI.Shared.Services;
+using System.Text.Json;
 
 namespace Mikaela.Prestamos.UI.Services
 {
@@ -101,6 +104,8 @@ namespace Mikaela.Prestamos.UI.Services
                 TipoPrestamoId = request.TipoPrestamoId,
                 GestorId = request.GestorId ?? user?.UserId.ToString(),
                 FirmaBase64 = request.FirmaBase64,
+                BienesGarantiaJson = request.BienesGarantia.Count > 0 ? JsonSerializer.Serialize(request.BienesGarantia) : null,
+                DocumentosJson = request.Documentos.Count > 0 ? JsonSerializer.Serialize(request.Documentos) : null,
                 Estado = "Pendiente",
                 UpdatedAt = DateTime.UtcNow,
             };
@@ -144,12 +149,213 @@ namespace Mikaela.Prestamos.UI.Services
                 FechaGestion = DateTime.Now,
                 Resultado = "Registrada",
                 Notas = notas,
-                PersonaContacto = request.NombreSolicitante,
+                PersonaContacto = request.NombreSolicitante ?? request.NumeroDocumento,
                 FirmaBase64 = request.FirmaBase64,
                 Latitud = request.Latitud,
                 Longitud = request.Longitud,
                 Monto = request.MontoSolicitado,
             });
+        }
+
+        public async Task<List<SolicitudCreditoLocalResumenDto>> ObtenerLocalesAsync()
+        {
+            var user = await _auth.GetCurrentUserAsync();
+            var gestorId = user?.UserId.ToString() ?? string.Empty;
+
+            await using var db = await _dbFactory.CreateDbContextAsync();
+            var items = await db.SolicitudesCreditoLocal
+                .AsNoTracking()
+                .Where(s => s.GestorId == gestorId)
+                .OrderByDescending(s => s.UpdatedAt)
+                .ToListAsync();
+
+            return items.Select(MapToResumenDto).ToList();
+        }
+
+        public async Task<SolicitudCreditoLocalDetalleDto?> ObtenerLocalPorIdAsync(Guid id)
+        {
+            await using var db = await _dbFactory.CreateDbContextAsync();
+            var item = await db.SolicitudesCreditoLocal
+                .AsNoTracking()
+                .FirstOrDefaultAsync(s => s.Id == id);
+
+            return item is null ? null : MapToDetalleDto(item);
+        }
+
+        private static SolicitudCreditoLocalResumenDto MapToResumenDto(SolicitudCreditoLocal s)
+        {
+            return new SolicitudCreditoLocalResumenDto
+            {
+                Id = s.Id,
+                ServerSolicitudId = s.ServerSolicitudId,
+                CodigoSolicitud = s.CodigoSolicitud,
+                ClienteNombre = s.NombreSolicitante,
+                ClienteDocumento = s.NumeroDocumento,
+                MontoSolicitado = s.MontoSolicitado,
+                MonedaCodigo = s.MonedaCodigo ?? string.Empty,
+                MonedaSimbolo = s.MonedaSimbolo ?? "C$",
+                Plazo = s.Plazo,
+                Estado = s.Estado,
+                IsSynced = s.IsSynced,
+                ErrorSync = s.ErrorSync,
+                CreatedAt = s.UpdatedAt,
+            };
+        }
+
+        private static SolicitudCreditoLocalDetalleDto MapToDetalleDto(SolicitudCreditoLocal s)
+        {
+            var dto = new SolicitudCreditoLocalDetalleDto
+            {
+                Id = s.Id,
+                CodigoSolicitud = s.CodigoSolicitud ?? string.Empty,
+                TipoOperacion = s.TipoOperacion,
+                ClienteId = s.ClienteId,
+                ClienteNombre = s.NombreSolicitante,
+                ClienteDocumento = s.NumeroDocumento,
+                PrestamoId = s.PrestamoId,
+                NombreSolicitante = s.NombreSolicitante,
+                TipoDocumentoId = s.TipoDocumentoId,
+                NumeroDocumento = s.NumeroDocumento,
+                Direccion = s.Direccion,
+                Telefono = s.Telefono,
+                Email = s.Email,
+                EstadoCivil = s.EstadoCivil,
+                TiempoResidencia = s.TiempoResidencia,
+                Latitud = s.Latitud,
+                Longitud = s.Longitud,
+                NombreConyugue = s.NombreConyugue,
+                TelefonoConyugue = s.TelefonoConyugue,
+                TieneNegocio = s.TieneNegocio,
+                NombreNegocio = s.NombreNegocio,
+                AntiguedadNegocioMeses = s.AntiguedadNegocioMeses,
+                DireccionNegocio = s.DireccionNegocio,
+                TelefonoNegocio = s.TelefonoNegocio,
+                LatitudNegocio = s.LatitudNegocio,
+                LongitudNegocio = s.LongitudNegocio,
+                MontoSolicitado = s.MontoSolicitado,
+                TipoCuotaId = s.TipoCuotaId,
+                Plazo = s.Plazo,
+                TasaInteres = s.TasaInteres,
+                TipoTasa = s.TipoTasa,
+                MetodoInteres = s.MetodoInteres,
+                FrecuenciaPago = s.FrecuenciaPago,
+                DiasExcluidosJson = s.DiasExcluidosJson,
+                DiasEspecificosJson = s.DiasEspecificosJson,
+                MonedaId = s.MonedaId,
+                MonedaCodigo = s.MonedaCodigo ?? string.Empty,
+                MonedaSimbolo = s.MonedaSimbolo ?? "C$",
+                TipoPrestamoId = s.TipoPrestamoId,
+                EstadoNombre = s.Estado,
+                GestorId = s.GestorId,
+                FirmaBase64 = s.FirmaBase64,
+                EstadoLocal = s.Estado,
+                IsSynced = s.IsSynced,
+                ErrorSync = s.ErrorSync,
+                CreatedAt = s.UpdatedAt,
+            };
+
+            try
+            {
+                if (!string.IsNullOrWhiteSpace(s.BienesGarantiaJson))
+                    dto.BienesGarantia = JsonSerializer.Deserialize<List<BienGarantiaDto>>(s.BienesGarantiaJson) ?? new();
+            }
+            catch { }
+
+            try
+            {
+                if (!string.IsNullOrWhiteSpace(s.DocumentosJson))
+                    dto.Documentos = JsonSerializer.Deserialize<List<SolicitudDocumentoDto>>(s.DocumentosJson) ?? new();
+            }
+            catch { }
+
+            return dto;
+        }
+
+        public async Task<string> ExportarLocalesAsync()
+        {
+            var user = await _auth.GetCurrentUserAsync();
+            var gestorId = user?.UserId.ToString() ?? string.Empty;
+
+            await using var db = await _dbFactory.CreateDbContextAsync();
+            var solicitudes = await db.SolicitudesCreditoLocal
+                .AsNoTracking()
+                .Where(s => s.GestorId == gestorId)
+                .OrderByDescending(s => s.UpdatedAt)
+                .ToListAsync();
+
+            if (solicitudes.Count == 0)
+                return "No hay solicitudes locales para exportar.";
+
+            var json = JsonSerializer.Serialize(solicitudes, new JsonSerializerOptions { WriteIndented = false });
+            var backupDir = Path.Combine(FileSystem.AppDataDirectory, "backups");
+            Directory.CreateDirectory(backupDir);
+            var fileName = $"solicitudes_backup_{DateTime.Now:yyyyMMdd_HHmmss}.json";
+            var path = Path.Combine(backupDir, fileName);
+            await File.WriteAllTextAsync(path, json);
+
+            await Share.RequestAsync(new ShareFileRequest
+            {
+                Title = "Backup de solicitudes",
+                File = new ShareFile(path),
+            });
+
+            return $"Backup de {solicitudes.Count} solicitudes generado. Compartilo por WhatsApp, correo o Drive para no perderlo.";
+        }
+
+        public async Task<int> ImportarLocalesAsync()
+        {
+            var customFileType = new FilePickerFileType(new Dictionary<DevicePlatform, IEnumerable<string>>
+            {
+                { DevicePlatform.iOS, new[] { "public.json" } },
+                { DevicePlatform.Android, new[] { "application/json" } },
+                { DevicePlatform.WinUI, new[] { ".json" } },
+                { DevicePlatform.MacCatalyst, new[] { "public.json" } },
+            });
+
+            var result = await FilePicker.PickAsync(new PickOptions
+            {
+                PickerTitle = "Seleccionar backup de solicitudes",
+                FileTypes = customFileType,
+            });
+
+            if (result is null)
+                return 0;
+
+            await using var stream = await result.OpenReadAsync();
+            using var reader = new StreamReader(stream);
+            var json = await reader.ReadToEndAsync();
+            var solicitudes = JsonSerializer.Deserialize<List<SolicitudCreditoLocal>>(json);
+
+            if (solicitudes is null || solicitudes.Count == 0)
+                return 0;
+
+            await using var db = await _dbFactory.CreateDbContextAsync();
+            var existingIds = await db.SolicitudesCreditoLocal.Select(s => s.Id).ToListAsync();
+            var nuevas = solicitudes.Where(s => !existingIds.Contains(s.Id)).ToList();
+
+            foreach (var s in nuevas)
+            {
+                s.UpdatedAt = DateTime.UtcNow;
+            }
+
+            await db.SolicitudesCreditoLocal.AddRangeAsync(nuevas);
+
+            foreach (var s in nuevas.Where(s => !s.IsSynced))
+            {
+                db.SyncQueue.Add(new SyncQueueItem
+                {
+                    Id = Guid.NewGuid(),
+                    EntityType = "SolicitudCredito",
+                    EntityId = s.Id,
+                    Operation = "Create",
+                    PayloadJson = string.Empty,
+                    Priority = 2,
+                    CreatedAt = DateTime.UtcNow,
+                });
+            }
+
+            await db.SaveChangesAsync();
+            return nuevas.Count;
         }
     }
 }

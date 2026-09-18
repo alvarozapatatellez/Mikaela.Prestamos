@@ -26,5 +26,17 @@ namespace Mikaela.Prestamos.UI.Shared.Services
                 EsOffline = false,
             };
         }
+
+        public Task<List<SolicitudCreditoLocalResumenDto>> ObtenerLocalesAsync()
+            => Task.FromResult(new List<SolicitudCreditoLocalResumenDto>());
+
+        public Task<SolicitudCreditoLocalDetalleDto?> ObtenerLocalPorIdAsync(Guid id)
+            => Task.FromResult<SolicitudCreditoLocalDetalleDto?>(null);
+
+        public Task<string> ExportarLocalesAsync()
+            => Task.FromResult("La exportación de backup solo está disponible en la app móvil.");
+
+        public Task<int> ImportarLocalesAsync()
+            => Task.FromResult(0);
     }
 }

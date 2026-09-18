@@ -67,6 +67,9 @@ namespace Mikaela.Prestamos.UI.Data.Entities
         public string? GestorId { get; set; }
         public string? FirmaBase64 { get; set; }
 
+        public string? BienesGarantiaJson { get; set; }
+        public string? DocumentosJson { get; set; }
+
         /// <summary>Pendiente, Sincronizado, Error.</summary>
         public string Estado { get; set; } = "Pendiente";
 
