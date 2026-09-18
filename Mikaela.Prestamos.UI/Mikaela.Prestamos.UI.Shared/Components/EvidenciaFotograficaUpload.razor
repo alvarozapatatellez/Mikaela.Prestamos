@@ -1,0 +1,74 @@
+@using Microsoft.AspNetCore.Components.Forms
+@inject IFormFactor FormFactor
+@inject ICapturaFotoService CapturaFoto
+@inject ISnackbar Snackbar
+
+<MudStack Spacing="1">
+    <MudText Typo="Typo.subtitle2">@Label</MudText>
+    @if (EsMaui)
+    {
+        <MudButton Variant="Variant.Outlined"
+                   Color="Color.Primary"
+                   StartIcon="@Icons.Material.Filled.CameraAlt"
+                   OnClick="TomarFotoAsync"
+                   FullWidth="true">
+            @(Value is not null ? "Foto tomada" : "Tomar foto")
+        </MudButton>
+    }
+    else
+    {
+        <MudFileUpload T="IBrowserFile" FilesChanged="@OnFileSelected">
+            <CustomContent>
+                <MudButton Variant="Variant.Outlined"
+                           Color="Color.Primary"
+                           StartIcon="@Icons.Material.Filled.CameraAlt"
+                           FullWidth="true">
+                    @(Value is not null ? "Foto seleccionada" : "Seleccionar foto")
+                </MudButton>
+            </CustomContent>
+        </MudFileUpload>
+    }
+
+    @if (Value is not null)
+    {
+        <div style="border:1px solid var(--mud-palette-lines-default);border-radius:4px;overflow:hidden;background:white;max-width:300px;">
+            <img src="@Value" alt="Evidencia" style="width:100%;display:block;" />
+        </div>
+        <MudButton Variant="Variant.Text" Color="Color.Error" Size="Size.Small" OnClick="Limpiar">Quitar foto</MudButton>
+    }
+</MudStack>
+
+@code {
+    [Parameter] public string? Value { get; set; }
+    [Parameter] public EventCallback<string?> ValueChanged { get; set; }
+    [Parameter] public string Label { get; set; } = "Evidencia fotográfica";
+
+    private bool EsMaui => FormFactor.GetFormFactor() == "Maui";
+
+    private async Task TomarFotoAsync()
+    {
+        var foto = await CapturaFoto.CapturarBase64Async();
+        if (foto is null)
+        {
+            Snackbar.Add("No se pudo capturar la foto. Verifique permisos de cámara.", Severity.Warning);
+            return;
+        }
+
+        Value = foto;
+        await ValueChanged.InvokeAsync(Value);
+    }
+
+    private async Task OnFileSelected(IBrowserFile file)
+    {
+        using var ms = new MemoryStream();
+        await file.OpenReadStream(5 * 1024 * 1024).CopyToAsync(ms);
+        Value = $"data:{file.ContentType};base64,{Convert.ToBase64String(ms.ToArray())}";
+        await ValueChanged.InvokeAsync(Value);
+    }
+
+    private async Task Limpiar()
+    {
+        Value = null;
+        await ValueChanged.InvokeAsync(Value);
+    }
+}

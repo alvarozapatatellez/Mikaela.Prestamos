@@ -1,4 +1,5 @@
 @using Mikaela.Prestamos.UI.Shared.Models.DTOs
+@using Mikaela.Prestamos.UI.Shared.Components
 @inject IGpsService Gps
 
 <GpsObteniendoOverlay Visible="_obteniendoGps" />
@@ -62,21 +63,8 @@
                 <MudText Typo="Typo.subtitle2" Class="mt-2">Firma del cliente</MudText>
                 <SignaturePad @bind-Base64Value="_model.FirmaBase64" />
 
-                <MudText Typo="Typo.subtitle2" Class="mt-2">Evidencia fotográfica</MudText>
-                <MudFileUpload T="IBrowserFile" FilesChanged="@(file => OnEvidenciaChanged(file))">
-                    <CustomContent>
-                        <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.CameraAlt">
-                            @(_model.EvidenciaFotografica is not null ? "Foto seleccionada" : "Seleccionar foto")
-                        </MudButton>
-                    </CustomContent>
-                </MudFileUpload>
-                @if (_model.EvidenciaFotografica is not null)
-                {
-                    <div style="border:1px solid var(--mud-palette-lines-default);border-radius:4px;overflow:hidden;background:white;max-width:300px;">
-                        <img src="@_model.EvidenciaFotografica" alt="Evidencia" style="width:100%;display:block;" />
-                    </div>
-                    <MudButton Variant="Variant.Text" Color="Color.Error" Size="Size.Small" OnClick="LimpiarEvidencia">Quitar foto</MudButton>
-                }
+                <EvidenciaFotograficaUpload Label="Evidencia fotográfica"
+                                            @bind-Value="_model.EvidenciaFotografica" />
             </MudStack>
         </MudForm>
     </DialogContent>
@@ -105,18 +93,6 @@
             _ = _form?.ValidateAsync();
             await ObtenerUbicacionActual();
         }
-    }
-
-    private async Task OnEvidenciaChanged(IBrowserFile file)
-    {
-        using var ms = new MemoryStream();
-        await file.OpenReadStream(5 * 1024 * 1024).CopyToAsync(ms);
-        _model.EvidenciaFotografica = $"data:{file.ContentType};base64,{Convert.ToBase64String(ms.ToArray())}";
-    }
-
-    private void LimpiarEvidencia()
-    {
-        _model.EvidenciaFotografica = null;
     }
 
     private async Task ObtenerUbicacionActual()

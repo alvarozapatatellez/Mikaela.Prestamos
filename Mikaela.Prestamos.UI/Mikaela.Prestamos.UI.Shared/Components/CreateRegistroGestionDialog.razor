@@ -1,4 +1,5 @@
 @using Mikaela.Prestamos.UI.Shared.Models.DTOs
+@using Mikaela.Prestamos.UI.Shared.Components
 @inject ICatalogoService CatalogoService
 @inject IJSRuntime JSRuntime
 
@@ -105,24 +106,8 @@
                 </MudText>
                 <SignaturePad @bind-Base64Value="_firmaBase64" />
 
-                <MudText Typo="Typo.subtitle2" Class="mt-4">Evidencia fotográfica</MudText>
-                <MudText Typo="Typo.body2" Class="text-medium-emphasis mb-n2">
-                    Adjunte una foto como evidencia de la gestión (opcional).
-                </MudText>
-                <MudFileUpload T="IBrowserFile" FilesChanged="@(file => OnEvidenciaChanged(file))">
-                    <CustomContent>
-                        <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.CameraAlt">
-                            @(_evidenciaBase64 is not null ? "Foto seleccionada" : "Seleccionar foto")
-                        </MudButton>
-                    </CustomContent>
-                </MudFileUpload>
-                @if (_evidenciaBase64 is not null)
-                {
-                    <div style="border:1px solid var(--mud-palette-lines-default);border-radius:4px;overflow:hidden;background:white;max-width:300px;">
-                        <img src="@_evidenciaBase64" alt="Evidencia" style="width:100%;display:block;" />
-                    </div>
-                    <MudButton Variant="Variant.Text" Color="Color.Error" Size="Size.Small" OnClick="LimpiarEvidencia">Quitar foto</MudButton>
-                }
+                <EvidenciaFotograficaUpload Label="Evidencia fotográfica"
+                                            @bind-Value="_evidenciaBase64" />
             </MudStack>
         </MudForm>
     </DialogContent>
@@ -172,18 +157,6 @@
         {
             _ = _form?.ValidateAsync();
         }
-    }
-
-    private async Task OnEvidenciaChanged(IBrowserFile file)
-    {
-        using var ms = new MemoryStream();
-        await file.OpenReadStream(5 * 1024 * 1024).CopyToAsync(ms);
-        _evidenciaBase64 = $"data:{file.ContentType};base64,{Convert.ToBase64String(ms.ToArray())}";
-    }
-
-    private void LimpiarEvidencia()
-    {
-        _evidenciaBase64 = null;
     }
 
     private async Task ObtenerUbicacionActual()
