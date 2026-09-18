@@ -5,6 +5,7 @@
 @inject ISnackbar Snackbar
 @inject NavigationManager Navigation
 @inject IOfflineSyncService Sync
+@inject IFormFactor FormFactor
 
 <PageTitle>Trazabilidad · Gestor</PageTitle>
 
@@ -41,8 +42,16 @@ else
                         <MudText Typo="Typo.subtitle1">@a.TipoGestionNombre</MudText>
                     </MudStack>
                     <MudText Typo="Typo.caption" Class="text-medium-emphasis">
-                        @a.FechaGestion.ToString("HH:mm")
+                        @a.FechaGestion.ToString("HH:mm") · @EstadoSyncTexto(a)
                     </MudText>
+                    @if (!string.IsNullOrWhiteSpace(a.PersonaContacto))
+                    {
+                        <MudText Typo="Typo.body2" Class="mt-1"><strong>Cliente:</strong> @a.PersonaContacto</MudText>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(a.Resultado))
+                    {
+                        <MudText Typo="Typo.body2" Class="mt-1"><strong>Resultado:</strong> @a.Resultado</MudText>
+                    }
                     @if (!string.IsNullOrWhiteSpace(a.Notas))
                     {
                         <MudText Typo="Typo.body2" Class="mt-1">@a.Notas</MudText>
@@ -63,7 +72,9 @@ else
                 }
                 else
                 {
-                    <MudIcon Icon="@Icons.Material.Filled.CloudUpload" Size="Size.Small" Color="Color.Warning" Title="Pendiente de sincronizar" />
+                    <MudIconButton Icon="@Icons.Material.Filled.CloudUpload" Size="Size.Small" Color="Color.Warning"
+                                   Title="Pendiente de sincronizar - toque para sincronizar"
+                                   OnClick="Sincronizar" />
                 }
             </MudStack>
         </MudPaper>
@@ -130,13 +141,33 @@ else
         }
     }
 
+    private static string EstadoSyncTexto(ActividadGestorDto a) => a switch
+    {
+        { IsSynced: true } => "Sincronizado",
+        { ErrorSync: not null and not "" } => "Error al sincronizar",
+        _ => "Pendiente de sincronizar"
+    };
+
+    private async Task Sincronizar()
+    {
+        if (!Sync.IsOnline)
+        {
+            Snackbar.Add("No hay conexión a internet", Severity.Warning);
+            return;
+        }
+
+        await Task.Run(() => Sync.RunSyncAsync(new Progress<string>(msg => Snackbar.Add(msg, Severity.Info))));
+        await Cargar();
+        Snackbar.Add("Sincronización finalizada", Severity.Success);
+    }
+
     private async Task Recargar()
     {
         await Cargar();
         if (Sync.IsOnline)
-            await Task.Run(() => Sync.RunSyncAsync(new Progress<string>(_ => { })));
-        await Cargar();
-        Snackbar.Add("Actividades actualizadas", Severity.Success);
+            await Sincronizar();
+        else
+            Snackbar.Add("Sin conexión. Se muestran solo las actividades locales.", Severity.Warning);
     }
 
     private void Volver() => Navigation.NavigateTo("/gestor");

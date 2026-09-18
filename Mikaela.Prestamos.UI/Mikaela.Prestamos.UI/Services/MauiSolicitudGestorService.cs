@@ -3,6 +3,7 @@ using Mikaela.Prestamos.UI.Data;
 using Mikaela.Prestamos.UI.Data.Entities;
 using Mikaela.Prestamos.UI.Shared.Models.DTOs;
 using Mikaela.Prestamos.UI.Shared.Services;
+using System.Text.Json;
 
 namespace Mikaela.Prestamos.UI.Services
 {
@@ -101,6 +102,8 @@ namespace Mikaela.Prestamos.UI.Services
                 TipoPrestamoId = request.TipoPrestamoId,
                 GestorId = request.GestorId ?? user?.UserId.ToString(),
                 FirmaBase64 = request.FirmaBase64,
+                BienesGarantiaJson = request.BienesGarantia.Count > 0 ? JsonSerializer.Serialize(request.BienesGarantia) : null,
+                DocumentosJson = request.Documentos.Count > 0 ? JsonSerializer.Serialize(request.Documentos) : null,
                 Estado = "Pendiente",
                 UpdatedAt = DateTime.UtcNow,
             };
@@ -144,12 +147,126 @@ namespace Mikaela.Prestamos.UI.Services
                 FechaGestion = DateTime.Now,
                 Resultado = "Registrada",
                 Notas = notas,
-                PersonaContacto = request.NombreSolicitante,
+                PersonaContacto = request.NombreSolicitante ?? request.NumeroDocumento,
                 FirmaBase64 = request.FirmaBase64,
                 Latitud = request.Latitud,
                 Longitud = request.Longitud,
                 Monto = request.MontoSolicitado,
             });
+        }
+
+        public async Task<List<SolicitudCreditoLocalResumenDto>> ObtenerLocalesAsync()
+        {
+            var user = await _auth.GetCurrentUserAsync();
+            var gestorId = user?.UserId.ToString() ?? string.Empty;
+
+            await using var db = await _dbFactory.CreateDbContextAsync();
+            var items = await db.SolicitudesCreditoLocal
+                .AsNoTracking()
+                .Where(s => s.GestorId == gestorId)
+                .OrderByDescending(s => s.UpdatedAt)
+                .ToListAsync();
+
+            return items.Select(MapToResumenDto).ToList();
+        }
+
+        public async Task<SolicitudCreditoLocalDetalleDto?> ObtenerLocalPorIdAsync(Guid id)
+        {
+            await using var db = await _dbFactory.CreateDbContextAsync();
+            var item = await db.SolicitudesCreditoLocal
+                .AsNoTracking()
+                .FirstOrDefaultAsync(s => s.Id == id);
+
+            return item is null ? null : MapToDetalleDto(item);
+        }
+
+        private static SolicitudCreditoLocalResumenDto MapToResumenDto(SolicitudCreditoLocal s)
+        {
+            return new SolicitudCreditoLocalResumenDto
+            {
+                Id = s.Id,
+                ServerSolicitudId = s.ServerSolicitudId,
+                CodigoSolicitud = s.CodigoSolicitud,
+                ClienteNombre = s.NombreSolicitante,
+                ClienteDocumento = s.NumeroDocumento,
+                MontoSolicitado = s.MontoSolicitado,
+                MonedaCodigo = s.MonedaCodigo ?? string.Empty,
+                MonedaSimbolo = s.MonedaSimbolo ?? "C$",
+                Plazo = s.Plazo,
+                Estado = s.Estado,
+                IsSynced = s.IsSynced,
+                ErrorSync = s.ErrorSync,
+                CreatedAt = s.UpdatedAt,
+            };
+        }
+
+        private static SolicitudCreditoLocalDetalleDto MapToDetalleDto(SolicitudCreditoLocal s)
+        {
+            var dto = new SolicitudCreditoLocalDetalleDto
+            {
+                Id = s.Id,
+                CodigoSolicitud = s.CodigoSolicitud ?? string.Empty,
+                TipoOperacion = s.TipoOperacion,
+                ClienteId = s.ClienteId,
+                ClienteNombre = s.NombreSolicitante,
+                ClienteDocumento = s.NumeroDocumento,
+                PrestamoId = s.PrestamoId,
+                NombreSolicitante = s.NombreSolicitante,
+                TipoDocumentoId = s.TipoDocumentoId,
+                NumeroDocumento = s.NumeroDocumento,
+                Direccion = s.Direccion,
+                Telefono = s.Telefono,
+                Email = s.Email,
+                EstadoCivil = s.EstadoCivil,
+                TiempoResidencia = s.TiempoResidencia,
+                Latitud = s.Latitud,
+                Longitud = s.Longitud,
+                NombreConyugue = s.NombreConyugue,
+                TelefonoConyugue = s.TelefonoConyugue,
+                TieneNegocio = s.TieneNegocio,
+                NombreNegocio = s.NombreNegocio,
+                AntiguedadNegocioMeses = s.AntiguedadNegocioMeses,
+                DireccionNegocio = s.DireccionNegocio,
+                TelefonoNegocio = s.TelefonoNegocio,
+                LatitudNegocio = s.LatitudNegocio,
+                LongitudNegocio = s.LongitudNegocio,
+                MontoSolicitado = s.MontoSolicitado,
+                TipoCuotaId = s.TipoCuotaId,
+                Plazo = s.Plazo,
+                TasaInteres = s.TasaInteres,
+                TipoTasa = s.TipoTasa,
+                MetodoInteres = s.MetodoInteres,
+                FrecuenciaPago = s.FrecuenciaPago,
+                DiasExcluidosJson = s.DiasExcluidosJson,
+                DiasEspecificosJson = s.DiasEspecificosJson,
+                MonedaId = s.MonedaId,
+                MonedaCodigo = s.MonedaCodigo ?? string.Empty,
+                MonedaSimbolo = s.MonedaSimbolo ?? "C$",
+                TipoPrestamoId = s.TipoPrestamoId,
+                EstadoNombre = s.Estado,
+                GestorId = s.GestorId,
+                FirmaBase64 = s.FirmaBase64,
+                EstadoLocal = s.Estado,
+                IsSynced = s.IsSynced,
+                ErrorSync = s.ErrorSync,
+                CreatedAt = s.UpdatedAt,
+            };
+
+            try
+            {
+                if (!string.IsNullOrWhiteSpace(s.BienesGarantiaJson))
+                    dto.BienesGarantia = JsonSerializer.Deserialize<List<BienGarantiaDto>>(s.BienesGarantiaJson) ?? new();
+            }
+            catch { }
+
+            try
+            {
+                if (!string.IsNullOrWhiteSpace(s.DocumentosJson))
+                    dto.Documentos = JsonSerializer.Deserialize<List<SolicitudDocumentoDto>>(s.DocumentosJson) ?? new();
+            }
+            catch { }
+
+            return dto;
         }
     }
 }

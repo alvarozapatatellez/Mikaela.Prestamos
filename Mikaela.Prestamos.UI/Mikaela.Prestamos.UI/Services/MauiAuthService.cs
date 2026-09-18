@@ -17,6 +17,7 @@ namespace Mikaela.Prestamos.UI.Services
         private const string TokenKey = "access_token";
         private const string RefreshTokenKey = "refresh_token";
         private const string TenantNameKey = "tenant_name";
+        private const string UserInfoKey = "prestamos_userinfo";
 
         public MauiAuthService(HttpClient httpClient)
         {
@@ -57,19 +58,27 @@ namespace Mikaela.Prestamos.UI.Services
                 var jwtPermissions = ExtractJwtClaims(data.AccessToken, "permission");
                 var jwtRoles = ExtractJwtClaims(data.AccessToken, ClaimTypes.Role);
 
+                var userInfo = new UserInfo
+                {
+                    UserId = data.User.UserId,
+                    TenantId = data.User.TenantId,
+                    Email = data.User.Email,
+                    FullName = data.User.FullName,
+                    TenantName = data.User.TenantName,
+                    Roles = jwtRoles,
+                    Permissions = jwtPermissions
+                };
+
+                try
+                {
+                    Preferences.Set(UserInfoKey, JsonSerializer.Serialize(userInfo));
+                }
+                catch { }
+
                 return new LoginResult
                 {
                     Success = true,
-                    User = new UserInfo
-                    {
-                        UserId = data.User.UserId,
-                        TenantId = data.User.TenantId,
-                        Email = data.User.Email,
-                        FullName = data.User.FullName,
-                        TenantName = data.User.TenantName,
-                        Roles = jwtRoles,
-                        Permissions = jwtPermissions
-                    }
+                    User = userInfo
                 };
             }
             catch (HttpRequestException)
@@ -89,6 +98,7 @@ namespace Mikaela.Prestamos.UI.Services
             {
                 SecureStorage.Remove(TokenKey);
                 SecureStorage.Remove(RefreshTokenKey);
+                Preferences.Remove(UserInfoKey);
             }
         }
 
@@ -121,6 +131,22 @@ namespace Mikaela.Prestamos.UI.Services
             var token = await SecureStorage.GetAsync(TokenKey);
             if (string.IsNullOrWhiteSpace(token))
                 return null;
+
+            try
+            {
+                var userInfoJson = Preferences.Get(UserInfoKey, null);
+                if (!string.IsNullOrWhiteSpace(userInfoJson))
+                {
+                    var userInfo = JsonSerializer.Deserialize<UserInfo>(userInfoJson, _jsonOptions);
+                    if (userInfo is not null)
+                    {
+                        if (string.IsNullOrWhiteSpace(userInfo.TenantName))
+                            userInfo.TenantName = await SecureStorage.GetAsync(TenantNameKey);
+                        return userInfo;
+                    }
+                }
+            }
+            catch { }
 
             return new UserInfo
             {

@@ -26,5 +26,11 @@ namespace Mikaela.Prestamos.UI.Shared.Services
                 EsOffline = false,
             };
         }
+
+        public Task<List<SolicitudCreditoLocalResumenDto>> ObtenerLocalesAsync()
+            => Task.FromResult(new List<SolicitudCreditoLocalResumenDto>());
+
+        public Task<SolicitudCreditoLocalDetalleDto?> ObtenerLocalPorIdAsync(Guid id)
+            => Task.FromResult<SolicitudCreditoLocalDetalleDto?>(null);
     }
 }

@@ -22,5 +22,7 @@ namespace Mikaela.Prestamos.UI.Shared.Services
     public interface ISolicitudGestorService
     {
         Task<SolicitudGestorResult> CrearAsync(CreateSolicitudCreditoRequest request);
+        Task<List<SolicitudCreditoLocalResumenDto>> ObtenerLocalesAsync();
+        Task<SolicitudCreditoLocalDetalleDto?> ObtenerLocalPorIdAsync(Guid id);
     }
 }

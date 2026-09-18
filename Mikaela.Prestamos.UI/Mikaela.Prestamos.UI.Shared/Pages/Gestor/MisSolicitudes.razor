@@ -1,119 +1,130 @@
 @page "/gestor/mis-solicitudes"
 @attribute [Authorize(Roles = "Gestor")]
+@layout GestorLayout
 @using Mikaela.Prestamos.UI.Shared.Components
 @using Mikaela.Prestamos.UI.Shared.Models.DTOs
 @using Mikaela.Prestamos.UI.Shared.Services
 @inject ISolicitudCreditoService SolicitudService
+@inject ISolicitudGestorService SolicitudGestorService
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 @inject NavigationManager Navigation
 
-<MudContainer MaxWidth="MaxWidth.Large" Class="pa-2">
-    <MudText Typo="Typo.h5" Class="mb-2">
-        <MudIcon Icon="@Icons.Material.Filled.Description" Class="mr-2" />
-        Mis Solicitudes
-    </MudText>
+<PageTitle>Mis Solicitudes · Gestor</PageTitle>
 
-    <MudTextField T="string"
-                  @bind-Value="_busqueda"
-                  Placeholder="Buscar por código, cliente o documento..."
-                  Adornment="Adornment.Start"
-                  AdornmentIcon="@Icons.Material.Filled.Search"
-                  Immediate="true"
-                  Class="mb-3"
-                  Variant="Variant.Outlined"
-                  Margin="Margin.Dense"
-                  Clearable="true" />
+<MudText Typo="Typo.h6" Class="mb-1">Mis Solicitudes</MudText>
+<MudText Typo="Typo.caption" Class="text-medium-emphasis mb-3">
+    Solicitudes creadas por vos. Las que están offline se sincronizan automáticamente.
+</MudText>
 
-    @if (_cargando)
-    {
-        <MudProgressLinear Indeterminate="true" Color="Color.Primary" Class="my-4" />
+<MudTextField T="string"
+              @bind-Value="_busqueda"
+              Placeholder="Buscar por código, cliente o documento..."
+              Adornment="Adornment.Start"
+              AdornmentIcon="@Icons.Material.Filled.Search"
+              Immediate="true"
+              Class="mb-3"
+              Variant="Variant.Outlined"
+              Margin="Margin.Dense"
+              Clearable="true" />
+
+@if (_cargando)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" Class="my-4" />
+}
+else if (_items.Count == 0)
+{
+    <MudAlert Severity="Severity.Info" Class="mt-4">
+        No tenés solicitudes registradas. Podés crear una desde <strong>Nueva Solicitud</strong>.
+    </MudAlert>
+}
+else
+{
+    <MudGrid Spacing="2">
+        @foreach (var item in _itemsFiltradas)
+        {
+            <MudItem xs="12">
+                <MudPaper Elevation="1" Class="pa-3 solicitud-card">
+                    <MudStack Row="true" AlignItems="AlignItems.Start" Justify="Justify.SpaceBetween">
+                        <MudStack Spacing="0" Style="min-width:0;">
+                            <MudText Typo="Typo.subtitle1" Style="word-break:break-word;">
+                                <strong>@(string.IsNullOrWhiteSpace(item.Codigo) ? "Sin código" : item.Codigo)</strong>
+                            </MudText>
+                            <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mt-1">
+                                @(item.Cliente ?? "Sin cliente")
+                            </MudText>
+                            <MudText Typo="Typo.caption" Color="Color.Secondary">
+                                @(item.Documento ?? string.Empty)
+                            </MudText>
+                            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1" Class="mt-2">
+                                <MudChip T="string" Size="Size.Small" Color="@GetEstadoColor(item.Estado)" Variant="Variant.Outlined">
+                                    @item.Estado
+                                </MudChip>
+                                @if (item.EsLocal)
+                                {
+                                    @if (item.IsSynced)
+                                    {
+                                        <MudIcon Icon="@Icons.Material.Filled.CloudDone" Size="Size.Small" Color="Color.Success" Title="Sincronizado" />
+                                    }
+                                    else if (!string.IsNullOrWhiteSpace(item.ErrorSync))
+                                    {
+                                        <MudIcon Icon="@Icons.Material.Filled.CloudOff" Size="Size.Small" Color="Color.Error" Title="@item.ErrorSync" />
+                                    }
+                                    else
+                                    {
+                                        <MudIcon Icon="@Icons.Material.Filled.CloudUpload" Size="Size.Small" Color="Color.Warning" Title="Pendiente de sincronizar" />
+                                    }
+                                }
+                            </MudStack>
+                            <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-1">
+                                @item.Fecha.ToString("dd/MM/yyyy HH:mm")
+                            </MudText>
+                        </MudStack>
+
+                        <MudStack Spacing="0" AlignItems="AlignItems.End">
+                            <MudText Typo="Typo.body2" Color="Color.Primary"><strong>@item.SimboloMoneda @item.Monto.ToString("N2")</strong></MudText>
+                            <MudText Typo="Typo.caption" Color="Color.Secondary">@item.Plazo cuotas</MudText>
+                            <MudStack Row="true" Spacing="0" Class="mt-2">
+                                @if (item.PuedeEditar)
+                                {
+                                    <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" Color="Color.Primary"
+                                                   OnClick="() => EditarAsync(item)" Title="Editar" />
+                                }
+                                @if (item.PuedeEnviar)
+                                {
+                                    <MudIconButton Icon="@Icons.Material.Filled.Send" Size="Size.Small" Color="Color.Success"
+                                                   OnClick="() => EnviarARevisionAsync(item)" Title="Enviar a revisión" />
+                                }
+                                <MudIconButton Icon="@Icons.Material.Filled.Visibility" Size="Size.Small" Color="Color.Default"
+                                               OnClick="() => Ver(item)" Title="Ver" />
+                            </MudStack>
+                        </MudStack>
+                    </MudStack>
+                </MudPaper>
+            </MudItem>
+        }
+    </MudGrid>
+}
+
+<style>
+    .solicitud-card {
+        border-radius: 12px;
+        border-left: 4px solid var(--mud-palette-primary);
     }
-    else if (_solicitudes.Count == 0)
-    {
-        <MudAlert Severity="Severity.Info" Class="mt-4">
-            No tenés solicitudes registradas. Podés crear una desde <strong>Nueva Solicitud</strong>.
-        </MudAlert>
-    }
-    else
-    {
-        <MudTable Items="_solicitudesFiltradas"
-                  Breakpoint="Breakpoint.Sm"
-                  Dense="true"
-                  Hover="true"
-                  Elevation="0"
-                  Class="mis-solicitudes-table">
-            <HeaderContent>
-                <MudTh>Código</MudTh>
-                <MudTh>Cliente</MudTh>
-                <MudTh>Monto</MudTh>
-                <MudTh>Estado</MudTh>
-                <MudTh>Fecha</MudTh>
-                <MudTh Style="text-align:right;">Acciones</MudTh>
-            </HeaderContent>
-            <RowTemplate>
-                <MudTd DataLabel="Código">
-                    <MudText Typo="Typo.body2"><strong>@context.CodigoSolicitud</strong></MudText>
-                    <MudText Typo="Typo.caption" Color="Color.Secondary">@context.TipoOperacion</MudText>
-                </MudTd>
-                <MudTd DataLabel="Cliente">
-                    <MudText Typo="Typo.body2">@(context.ClienteNombre ?? context.NombreSolicitante ?? "N/D")</MudText>
-                    <MudText Typo="Typo.caption" Color="Color.Secondary">@(context.ClienteDocumento ?? context.NumeroDocumento)</MudText>
-                </MudTd>
-                <MudTd DataLabel="Monto">
-                    <MudText Typo="Typo.body2">@context.MonedaSimbolo @context.MontoSolicitado.ToString("N2")</MudText>
-                </MudTd>
-                <MudTd DataLabel="Estado">
-                    <MudChip T="string" Size="Size.Small" Color="@GetEstadoColor(context.EstadoNombre)" Variant="Variant.Outlined">
-                        @context.EstadoNombre
-                    </MudChip>
-                </MudTd>
-                <MudTd DataLabel="Fecha">
-                    <MudText Typo="Typo.body2">@context.CreatedAt.ToString("dd/MM/yyyy")</MudText>
-                </MudTd>
-                <MudTd DataLabel="Acciones" Style="text-align:right;">
-                    @if (PuedeEditar(context))
-                    {
-                        <MudIconButton Icon="@Icons.Material.Filled.Edit"
-                                       Size="Size.Small"
-                                       Color="Color.Primary"
-                                       OnClick="() => EditarAsync(context)"
-                                       Title="Editar" />
-                    }
-                    @if (PuedeEnviar(context))
-                    {
-                        <MudIconButton Icon="@Icons.Material.Filled.Send"
-                                       Size="Size.Small"
-                                       Color="Color.Success"
-                                       OnClick="() => EnviarARevisionAsync(context)"
-                                       Title="Enviar a revisión" />
-                    }
-                    <MudIconButton Icon="@Icons.Material.Filled.Visibility"
-                                   Size="Size.Small"
-                                   Color="Color.Default"
-                                   OnClick="() => VerAsync(context)"
-                                   Title="Ver" />
-                </MudTd>
-            </RowTemplate>
-            <PagerContent>
-                <MudTablePager PageSizeOptions="new[] { 10, 25, 50 }" />
-            </PagerContent>
-        </MudTable>
-    }
-</MudContainer>
+</style>
 
 @code {
-    private List<SolicitudCreditoDto> _solicitudes = new();
+    private List<SolicitudListaItem> _items = new();
     private string? _busqueda;
     private bool _cargando;
 
-    private IEnumerable<SolicitudCreditoDto> _solicitudesFiltradas =>
+    private IEnumerable<SolicitudListaItem> _itemsFiltradas =>
         string.IsNullOrWhiteSpace(_busqueda)
-            ? _solicitudes
-            : _solicitudes.Where(s =>
-                s.CodigoSolicitud.Contains(_busqueda, StringComparison.OrdinalIgnoreCase)
-                || (s.ClienteNombre ?? s.NombreSolicitante ?? string.Empty).Contains(_busqueda, StringComparison.OrdinalIgnoreCase)
-                || (s.ClienteDocumento ?? s.NumeroDocumento ?? string.Empty).Contains(_busqueda, StringComparison.OrdinalIgnoreCase));
+            ? _items
+            : _items.Where(s =>
+                (s.Codigo ?? string.Empty).Contains(_busqueda, StringComparison.OrdinalIgnoreCase)
+                || (s.Cliente ?? string.Empty).Contains(_busqueda, StringComparison.OrdinalIgnoreCase)
+                || (s.Documento ?? string.Empty).Contains(_busqueda, StringComparison.OrdinalIgnoreCase));
 
     protected override async Task OnInitializedAsync()
     {
@@ -125,7 +136,15 @@
         _cargando = true;
         try
         {
-            _solicitudes = await SolicitudService.GetMisSolicitudesAsync() ?? new List<SolicitudCreditoDto>();
+            var serverTask = SolicitudService.GetMisSolicitudesAsync();
+            var localTask = SolicitudGestorService.ObtenerLocalesAsync();
+
+            await Task.WhenAll(serverTask, localTask);
+
+            var server = serverTask.Result ?? new List<SolicitudCreditoDto>();
+            var local = localTask.Result ?? new List<SolicitudCreditoLocalResumenDto>();
+
+            _items = server.Select(MapServer).Concat(local.Select(MapLocal)).OrderByDescending(s => s.Fecha).ToList();
         }
         catch (Exception ex)
         {
@@ -137,26 +156,49 @@
         }
     }
 
-    private static bool PuedeEditar(SolicitudCreditoDto s) =>
-        s.EstadoNombre is "Borrador" or "EnRevisión";
+    private static SolicitudListaItem MapServer(SolicitudCreditoDto s) => new(
+        s.Id,
+        s.CodigoSolicitud,
+        s.ClienteNombre ?? s.NombreSolicitante,
+        s.ClienteDocumento ?? s.NumeroDocumento,
+        s.MontoSolicitado,
+        s.MonedaSimbolo,
+        s.Plazo,
+        s.EstadoNombre,
+        s.CreatedAt,
+        false,
+        false,
+        null);
 
-    private static bool PuedeEnviar(SolicitudCreditoDto s) =>
-        s.EstadoNombre == "Borrador";
+    private static SolicitudListaItem MapLocal(SolicitudCreditoLocalResumenDto s) => new(
+        s.Id,
+        s.CodigoSolicitud,
+        s.ClienteNombre,
+        s.ClienteDocumento,
+        s.MontoSolicitado,
+        s.MonedaSimbolo,
+        s.Plazo,
+        s.Estado,
+        s.CreatedAt,
+        true,
+        s.IsSynced,
+        s.ErrorSync);
 
-    private async Task VerAsync(SolicitudCreditoDto solicitud)
+    private void Ver(SolicitudListaItem item)
     {
-        var parameters = new DialogParameters
-        {
-            ["SolicitudExistente"] = solicitud,
-            ["SoloLectura"] = true,
-            ["EsEdicionGestor"] = false
-        };
-        var options = new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true };
-        await DialogService.ShowAsync<SolicitudCreditoFormDialog>("Ver solicitud", parameters, options);
+        var origen = item.EsLocal ? "local" : "server";
+        Navigation.NavigateTo($"/gestor/ver-solicitud/{item.Id}?origen={origen}");
     }
 
-    private async Task EditarAsync(SolicitudCreditoDto solicitud)
+    private async Task EditarAsync(SolicitudListaItem item)
     {
+        var solicitud = await SolicitudService.GetByIdAsync(item.Id);
+        if (solicitud is null)
+        {
+            Snackbar.Add("No se pudo cargar la solicitud", Severity.Error);
+            return;
+        }
+
         var parameters = new DialogParameters
         {
             ["SolicitudExistente"] = solicitud,
@@ -172,12 +214,12 @@
         }
     }
 
-    private async Task EnviarARevisionAsync(SolicitudCreditoDto solicitud)
+    private async Task EnviarARevisionAsync(SolicitudListaItem item)
     {
         var parameters = new DialogParameters
         {
             ["Title"] = "Enviar a revisión",
-            ["Message"] = $"¿Está seguro de enviar la solicitud {solicitud.CodigoSolicitud} a revisión?",
+            ["Message"] = $"¿Está seguro de enviar la solicitud {item.Codigo ?? item.Id.ToString()[..8]} a revisión?",
             ["ConfirmText"] = "Enviar",
             ["ConfirmColor"] = Color.Success
         };
@@ -188,7 +230,7 @@
 
         try
         {
-            var resultado = await SolicitudService.SubmitOwnAsync(solicitud.Id);
+            var resultado = await SolicitudService.SubmitOwnAsync(item.Id);
             if (resultado is not null)
             {
                 Snackbar.Add("Solicitud enviada a revisión exitosamente", Severity.Success);
@@ -212,6 +254,26 @@
         "Aprobado" => Color.Success,
         "Rechazado" => Color.Error,
         "Cancelado" => Color.Warning,
+        "Pendiente" => Color.Warning,
+        "Sincronizado" => Color.Success,
         _ => Color.Default
     };
+
+    private sealed record SolicitudListaItem(
+        Guid Id,
+        string? Codigo,
+        string? Cliente,
+        string? Documento,
+        decimal Monto,
+        string SimboloMoneda,
+        int Plazo,
+        string Estado,
+        DateTime Fecha,
+        bool EsLocal,
+        bool IsSynced,
+        string? ErrorSync)
+    {
+        public bool PuedeEditar => !EsLocal && Estado is "Borrador" or "EnRevisión";
+        public bool PuedeEnviar => !EsLocal && Estado == "Borrador";
+    }
 }
