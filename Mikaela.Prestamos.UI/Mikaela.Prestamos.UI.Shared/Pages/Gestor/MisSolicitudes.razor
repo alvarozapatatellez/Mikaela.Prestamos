@@ -10,6 +10,7 @@
 @inject ISnackbar Snackbar
 @inject NavigationManager Navigation
 @inject IFormFactor FormFactor
+@inject IOfflineSyncService Sync
 
 <PageTitle>Mis Solicitudes · Gestor</PageTitle>
 
@@ -41,6 +42,13 @@
               Variant="Variant.Outlined"
               Margin="Margin.Dense"
               Clearable="true" />
+
+@if (!Sync.IsOnline)
+{
+    <MudAlert Severity="Severity.Warning" Dense="true" Variant="Variant.Outlined" Class="mb-3">
+        Modo offline. Se muestran solo las solicitudes guardadas en este dispositivo.
+    </MudAlert>
+}
 
 @if (_cargando)
 {
@@ -150,13 +158,20 @@ else
         _cargando = true;
         try
         {
-            var serverTask = SolicitudService.GetMisSolicitudesAsync();
-            var localTask = SolicitudGestorService.ObtenerLocalesAsync();
+            List<SolicitudCreditoDto> server = new();
+            if (Sync.IsOnline)
+            {
+                try
+                {
+                    server = await SolicitudService.GetMisSolicitudesAsync() ?? new List<SolicitudCreditoDto>();
+                }
+                catch
+                {
+                    // Si el servidor no responde, continuamos solo con locales.
+                }
+            }
 
-            await Task.WhenAll(serverTask, localTask);
-
-            var server = serverTask.Result ?? new List<SolicitudCreditoDto>();
-            var local = localTask.Result ?? new List<SolicitudCreditoLocalResumenDto>();
+            var local = await SolicitudGestorService.ObtenerLocalesAsync() ?? new List<SolicitudCreditoLocalResumenDto>();
 
             _items = server.Select(MapServer).Concat(local.Select(MapLocal)).OrderByDescending(s => s.Fecha).ToList();
         }

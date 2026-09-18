@@ -190,6 +190,19 @@ dotnet publish Mikaela.Prestamos.UI/Mikaela.Prestamos.UI/Mikaela.Prestamos.UI.cs
 | 14 | [ROADMAP-MAUI-TORRE-CONTROL.md](./ROADMAP-MAUI-TORRE-CONTROL.md) | **En progreso** | Roadmap técnico histórico MAUI offline-first + Torre de Control. Ver [FASE9-MAUI-OFFLINE.md](./FASE9-MAUI-OFFLINE.md) para el roadmap actual ampliado. |
 | 15 | [ROADMAP-FASE7-RUTAS-COBRO.md](./ROADMAP-FASE7-RUTAS-COBRO.md) | **En ejecución** | Roadmap operativo de Fase 7 (Rutas de Cobro Dinámicas): fases A–E, inventario del código, modelo de datos, endpoints y criterios. **Fases A, B, C, C.2 y D implementadas y verificadas E2E (Torre de Control por pestañas).** |
 
+## Mejoras recientes
+
+Últimos cambios consolidados en la rama `develop-azapata`:
+
+| Tema | Archivos clave | Descripción |
+|------|----------------|-------------|
+| **Solicitudes de crédito offline** | `NuevaSolicitud.razor`, `MisSolicitudes.razor`, `VerSolicitud.razor`, `MauiSolicitudGestorService.cs`, `OperacionSyncService.cs` | El gestor puede crear solicitudes sin conexión, con bienes de garantía y fotos de documentos; se sincronizan al recuperar red. |
+| **Backup de solicitudes locales** | `MauiSolicitudGestorService.cs`, `LocalDbMigrationHelper.cs` | Exportar/importar solicitudes locales a JSON (Share/FilePicker) y migración idempotente del esquema SQLite. |
+| **Persistencia de tema oscuro** | `IThemeService.cs`, `MauiThemeService.cs`, `GestorLayout.razor`, `MainLayout.razor` | El modo oscuro/claro se guarda por usuario en `Preferences` y se restaura al iniciar la app. |
+| **UX offline sin errores** | `Dashboard.razor`, `MisSolicitudes.razor`, `MisRutas.razor`, `Rutas.razor`, `CatalogSyncService.cs` | Pantallas que requieren servidor no muestran errores de conexión cuando no hay red; fallback de gestores cuando falta el permiso `Gestores.Read`. |
+
+Ver detalles en [FASE9-MAUI-OFFLINE.md](./FASE9-MAUI-OFFLINE.md).
+
 ## Leyenda de Estados
 
 | Estado | Significado |

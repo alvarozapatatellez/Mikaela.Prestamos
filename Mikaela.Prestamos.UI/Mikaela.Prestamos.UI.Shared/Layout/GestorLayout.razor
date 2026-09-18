@@ -5,6 +5,7 @@
 @inject IDialogService DialogService
 @inject NavigationManager Navigation
 @inject IFormFactor FormFactor
+@inject IThemeService ThemeService
 @inject IOfflineSyncService Sync
 @inject ISnackbar Snackbar
 @inject AuthenticationStateProvider AuthenticationStateProvider
@@ -223,6 +224,7 @@
         var user = await AuthService.GetCurrentUserAsync();
         _userName = user?.FullName ?? user?.Email;
         _tenantName = user?.TenantName;
+        _isDarkMode = await ThemeService.GetDarkModeAsync();
         _isMaui = FormFactor.GetFormFactor() == "Maui";
         _currentPath = NormalizePath(Navigation.Uri);
         Navigation.LocationChanged += OnLocationChanged;
@@ -331,6 +333,7 @@
     private async Task ToggleTheme()
     {
         _isDarkMode = !_isDarkMode;
+        await ThemeService.SetDarkModeAsync(_isDarkMode);
     }
 
     private async Task AbrirAcercaDe()

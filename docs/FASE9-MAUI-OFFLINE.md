@@ -20,6 +20,10 @@
 | 9.6 | Dashboard del gestor | 🚧 Dashboard `/gestor` (Inicio.razor) con KPIs del día, ruta activa, pendientes de sync y acciones. Se agregaron **visitas canceladas** y **clientes nuevos capturados** (offline-first sobre BD local). */ |
 | 9.7 | Impresión Bluetooth | 🚧 Implementado: `IImpresionService` + `MauiImpresionService` (Bluetooth Classic SPP nativo Android) + `GeneradorEscPos` + botón "Imprimir" en el recibo. Falta probar en dispositivo con impresora real. */ |
 | 9.8 | Validación móvil | 🔜 Pendiente |
+| 9.9 | Solicitudes de crédito offline | ✅ Implementado: creación offline con bienes de garantía y evidencia fotográfica, listado cards con estado de sync, vista detalle y export/import de backup. |
+| 9.10 | Backup/export-import de solicitudes locales | ✅ Implementado: JSON compartible vía Share/FilePicker, migración idempotente del esquema SQLite. |
+| 9.11 | Persistencia de tema oscuro | ✅ Implementado: `IThemeService` + `MauiThemeService` guarda la preferencia por usuario en `Preferences`. |
+| 9.12 | UX offline sin errores | ✅ Implementado: Dashboard, MisSolicitudes, MisRutas y Rutas manejan modo offline sin mensajes de error de conexión; fallback de gestores cuando no hay permiso `Gestores.Read`. |
 
 ---
 
@@ -49,6 +53,10 @@ La meta es que el gestor no dependa de la red móvil para cobrar, visitar client
 | 9.6 | **Dashboard del gestor** | Tarjetas: visitas pendientes/realizadas, cobro del día, clientes nuevos, estado de sync. |
 | 9.7 | **Impresión de recibos Bluetooth** | Impresión térmica de recibos de pago en impresoras portátiles Bluetooth (esc-pos). |
 | 9.8 | **Rendering móvil** | Validar que Cobranza, Rutas y las nuevas pantallas se vean bien en tablet/teléfono. |
+| 9.9 | **Solicitudes de crédito offline** | Crear solicitudes de crédito sin conexión, con bienes de garantía y fotos de documentos; listado, vista detalle y sync push. |
+| 9.10 | **Backup de solicitudes locales** | Exportar/importar solicitudes locales a JSON para no perder datos entre reinstalaciones. |
+| 9.11 | **Persistencia de tema oscuro** | Recordar la preferencia de modo oscuro/claro por usuario en el dispositivo. |
+| 9.12 | **UX offline** | Pantallas que consultan servidor no muestren errores de conexión cuando no hay red; usen datos locales o mensajes informativos. |
 
 > **Fuera de alcance de Fase 9 (ya entregado en Fases 7-8):** Torre de Control web, generación automática de rutas, hub SignalR, mapa Leaflet web, actividades dinámicas de visita y pago en línea.
 
@@ -270,6 +278,29 @@ SyncQueueItem
 - [ ] Probar en Android (teléfono/tablet) y Windows.
 - [ ] Ajustar layouts de Cobranza, Rutas y nuevas páginas para pantallas pequeñas.
 - [ ] Validar scroll, botones táctiles y tamaño de fuente.
+
+### 9.9 Solicitudes de crédito offline
+- [x] `NuevaSolicitud.razor` (`/gestor/nueva-solicitud`): formulario completo con plan de pagos, bienes de garantía y evidencia fotográfica.
+- [x] `MauiSolicitudGestorService.CrearAsync`: online directo; offline guarda `SolicitudCreditoLocal` + encola `SyncQueueItem(EntityType="SolicitudCredito")`.
+- [x] `OperacionSyncService.SubirSolicitudCreditoAsync` envía bienes de garantía y documentos desde `BienesGarantiaJson`/`DocumentosJson`.
+- [x] `MisSolicitudes.razor`: cards responsive con server + locales, filtros y acciones.
+- [x] `SolicitudCreditoView.razor` + `VerSolicitud.razor`: detalle de solicitud server/local.
+- [x] `Trazabilidad.razor`: indica estado de sync y permite sincronizar manualmente.
+
+### 9.10 Backup y migración de datos locales
+- [x] `LocalDbMigrationHelper`: migraciones idempotentes del esquema SQLite (columnas `BienesGarantiaJson`/`DocumentosJson`).
+- [x] Exportar solicitudes locales a JSON vía `Share.RequestAsync`.
+- [x] Importar solicitudes desde JSON vía `FilePicker`; se re-encolan para sync si están pendientes.
+
+### 9.11 Persistencia de tema oscuro
+- [x] `IThemeService` + `MauiThemeService` (Preferences por `UserId`) + `WebThemeService` (no-op).
+- [x] `GestorLayout` y `MainLayout` cargan la preferencia al iniciar y la guardan al togglear.
+
+### 9.12 UX offline sin errores
+- [x] `MisSolicitudes.razor`: no llama al servidor offline; muestra banner informativo.
+- [x] `Dashboard.razor`: mensaje claro cuando está offline y botón a `/gestor`; corrige `TabPanels` inválido.
+- [x] `MisRutas.razor` y `Rutas.razor`: sin errores de conexión offline; ocultan acciones que requieren red.
+- [x] `CatalogSyncService.SyncGestoresAsync`: fallback 403 → crea registro local del gestor autenticado.
 
 ---
 

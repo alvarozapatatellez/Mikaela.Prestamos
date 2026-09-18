@@ -4,6 +4,7 @@
 @implements IDisposable
 @inject IAuthService AuthService
 @inject IRutaVisitaService RutaService
+@inject IOfflineSyncService Sync
 @inject ISnackbar Snackbar
 @inject NavigationManager Navigation
 
@@ -99,7 +100,8 @@ else
         }
         catch (Exception ex)
         {
-            Snackbar.Add($"Error al cargar las rutas: {ex.Message}", Severity.Error);
+            if (Sync.IsOnline)
+                Snackbar.Add($"Error al cargar las rutas: {ex.Message}", Severity.Error);
         }
         finally
         {

@@ -7,6 +7,8 @@
 @inject IDialogService DialogService
 @inject NavigationManager Navigation
 @inject ICierreDiarioService CierreService
+@inject IOfflineSyncService Sync
+@inject IFormFactor FormFactor
 
 <MudContainer MaxWidth="MaxWidth.Large" Class="py-4">
     <MudText Typo="Typo.h4">Dashboard</MudText>
@@ -19,7 +21,6 @@
     else if (_data is not null)
     {
         <MudTabs @bind-ActivePanelIndex="_tabIndex" Elevation="1" Rounded="true" Class="mb-4" ApplyEffectsToContainer="true">
-            <TabPanels>
                 <MudTabPanel Text="Dashboard" Icon="@Icons.Material.Filled.Dashboard">
                     <MudGrid Spacing="3" Class="mb-6">
             <MudItem xs="12" sm="6" md="4" lg="4">
@@ -332,8 +333,22 @@
                         </MudItem>
                     </MudGrid>
                 </MudTabPanel>
-            </TabPanels>
         </MudTabs>
+    }
+    else
+    {
+        <MudAlert Severity="Severity.Warning" Class="mt-4">
+            <MudText Typo="Typo.body1">No se pudo cargar el resumen.</MudText>
+            <MudText Typo="Typo.body2">
+                @(!Sync.IsOnline
+                    ? "Estás offline. El dashboard administrativo necesita conexión o sincronización previa."
+                    : "Ocurrió un error al consultar el servidor. Intentá de nuevo más tarde.")
+            </MudText>
+            @if (!Sync.IsOnline && FormFactor.GetFormFactor() == "Maui")
+            {
+                <MudButton Variant="Variant.Text" Color="Color.Primary" Href="/gestor" Class="mt-2">Ir al inicio del gestor</MudButton>
+            }
+        </MudAlert>
     }
 </MudContainer>
 
