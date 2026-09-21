@@ -26,6 +26,7 @@ builder.Services.AddScoped(sp =>
 
 builder.Services.AddSingleton<IFormFactor, FormFactor>();
 builder.Services.AddSingleton<IAppInfoService, WebAppInfoService>();
+builder.Services.AddSingleton<IThemeService, WebThemeService>();
 builder.Services.AddSingleton<ISesionExpiradaNotifier, SesionExpiradaNotifier>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IMenuService, MenuService>();
