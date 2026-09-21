@@ -59,6 +59,14 @@ jobs:
           # Nombre único de proyecto para no interferir con staging
           export COMPOSE_PROJECT_NAME=mikaela-prestamos-prod
 
+          # Cargar variables de .env para poder limpiar contenedores por nombre
+          set -a
+          [ -f .env ] && source .env
+          set +a
+
+          # Eliminar contenedores anteriores con el mismo nombre (cambio de proyecto u orfandad)
+          docker rm -f "${API_CONTAINER_NAME}" "${UI_CONTAINER_NAME}" 2>/dev/null || true
+
           cat << 'DOCKERCOMPOSE' > docker-compose.yml
           version: '3.8'
 
