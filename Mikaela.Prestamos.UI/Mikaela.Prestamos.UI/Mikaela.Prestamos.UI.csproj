@@ -68,6 +68,11 @@
     <AndroidKeyStore>False</AndroidKeyStore>
     <AndroidCreatePackagePerAbi>False</AndroidCreatePackagePerAbi>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(TargetFramework)|$(Platform)'=='Staging|net10.0-android|AnyCPU'">
+    <AndroidKeyStore>False</AndroidKeyStore>
+    <AndroidCreatePackagePerAbi>False</AndroidCreatePackagePerAbi>
+    <AndroidPackageFormat>apk</AndroidPackageFormat>
+  </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(TargetFramework)|$(Platform)'=='Release|net10.0-android|AnyCPU'">
     <AndroidKeyStore>False</AndroidKeyStore>
     <AndroidCreatePackagePerAbi>False</AndroidCreatePackagePerAbi>
@@ -105,10 +110,13 @@
     <EmbeddedResource Include="appsettings.json" />
     <EmbeddedResource Include="appsettings.Staging.json" />
     <EmbeddedResource Include="appsettings.Production.json" />
-    <!-- URL del API por empresa: Branding\<empresa>\appsettings.Branding.json -->
-    <EmbeddedResource Include="Branding\$(BrandingCompany)\appsettings.Branding.json"
+    <!-- URL del API por empresa y ambiente: Branding\<empresa>\appsettings.Branding.<Staging|Production>.json -->
+    <EmbeddedResource Include="Branding\$(BrandingCompany)\appsettings.Branding.Production.json"
                       LogicalName="Mikaela.Prestamos.UI.appsettings.Branding.json"
-                      Condition="Exists('Branding\$(BrandingCompany)\appsettings.Branding.json')" />
+                      Condition="'$(Configuration)' == 'Release' And Exists('Branding\$(BrandingCompany)\appsettings.Branding.Production.json')" />
+    <EmbeddedResource Include="Branding\$(BrandingCompany)\appsettings.Branding.Staging.json"
+                      LogicalName="Mikaela.Prestamos.UI.appsettings.Branding.json"
+                      Condition="'$(Configuration)' != 'Release' And Exists('Branding\$(BrandingCompany)\appsettings.Branding.Staging.json')" />
   </ItemGroup>
 
   <ItemGroup>

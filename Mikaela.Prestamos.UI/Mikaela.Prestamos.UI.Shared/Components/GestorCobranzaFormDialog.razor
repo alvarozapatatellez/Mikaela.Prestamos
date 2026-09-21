@@ -4,6 +4,7 @@
 @inject IAdminRoleService RoleService
 @inject IAdminUserService UserService
 @inject ISupervisorGestorService SupervisorService
+@inject IGestorCobranzaService GestorService
 @inject IAuthService AuthService
 @inject ISnackbar Snackbar
 
@@ -132,7 +133,7 @@
                         else if (_authUsers.Count == 0)
                         {
                             <MudAlert Severity="Severity.Info" Dense="true">
-                                No hay usuarios de Auth disponibles para vincular. Cree el usuario primero en <strong>Usuarios</strong>.
+                                No hay usuarios con rol <strong>Gestor</strong> disponibles para vincular. Verifique que el usuario tenga ese rol y que no esté ya asignado a otro gestor.
                             </MudAlert>
                             <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small" OnClick="LoadAuthUsersAsync" StartIcon="@Icons.Material.Filled.Refresh">
                                 Reintentar cargar usuarios
@@ -317,7 +318,18 @@
     {
         try
         {
-            _authUsers = await UserService.GetAllAsync();
+            // Solo usuarios con rol Gestor y que aún no estén vinculados a otro gestor.
+            var gestores = await GestorService.GetAllAsync();
+            var authUserIdsAsignados = gestores
+                .Where(g => !string.IsNullOrWhiteSpace(g.AuthUserId))
+                .Select(g => g.AuthUserId)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+            var usuariosGestor = await UserService.GetByRoleNameAsync("Gestor");
+            _authUsers = usuariosGestor
+                .Where(u => !authUserIdsAsignados.Contains(u.UserId.ToString()))
+                .ToList();
+
             _loadUsersError = false;
         }
         catch (Exception ex)
@@ -335,8 +347,10 @@
         return null;
     }
 
-    private string GetUserDisplayText(UserDto user)
+    private string GetUserDisplayText(UserDto? user)
     {
+        if (user is null)
+            return "Seleccione un usuario";
         return $"{user.FullName} ({user.Email})";
     }
 
