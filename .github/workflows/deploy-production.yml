@@ -15,7 +15,7 @@ jobs:
       - name: Checkout del código
         uses: actions/checkout@v4
 
-
+      - name: Sincronizar archivos y preparar .env
         run: |
           TARGET_DIR="/var/www/prod/mikaela-prestamos"
           mkdir -p $TARGET_DIR
