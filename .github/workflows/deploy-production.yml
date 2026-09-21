@@ -15,6 +15,11 @@ jobs:
       - name: Checkout del código
         uses: actions/checkout@v4
 
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
       - name: Sincronizar archivos y preparar .env
         run: |
           TARGET_DIR="/var/www/prod/mikaela-prestamos"
