@@ -49,7 +49,7 @@ jobs:
             -w /src \
             -e DB_CONNECTION="$DB_CONNECTION" \
             mcr.microsoft.com/dotnet/sdk:10.0 \
-            bash -c "dotnet tool install dotnet-ef --tool-path /tmp/ef --version 10.0.* && /tmp/ef/dotnet-ef database update -p Mikaela.Prestamos.Core.Infrastructure/Mikaela.Prestamos.Core.Infrastructure.csproj -s Mikaela.Prestamos.Api/Mikaela.Prestamos.Api.csproj"
+            bash -c "dotnet restore Mikaela.Prestamos.Api/Mikaela.Prestamos.Api.csproj && dotnet tool install dotnet-ef --tool-path /tmp/ef --version 10.0.* && /tmp/ef/dotnet-ef database update -p Mikaela.Prestamos.Core.Infrastructure/Mikaela.Prestamos.Core.Infrastructure.csproj -s Mikaela.Prestamos.Api/Mikaela.Prestamos.Api.csproj"
 
       - name: Generar Docker Compose y Desplegar
         run: |
