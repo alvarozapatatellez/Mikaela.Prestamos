@@ -16,38 +16,43 @@ Este directorio contiene los casos de uso, roadmaps y decisiones técnicas del p
 El entorno de staging y producción corre en un servidor Ubuntu con **Docker + Docker Compose + Traefik**.
 
 ```text
-                         ┌─────────────────────────────────────┐
-                         │         global-traefik-proxy        │
-                         │   (reverse proxy / TLS con Let's    │
-                         │    Encrypt, entrypoints 80/443)     │
-                         └──────────────┬──────────────────────┘
-                                        │
-           ┌────────────────────────────┼────────────────────────────┐
-           │                            │                            │
-    test-merakodecompany.         test-merakodeprestamos.     merakodeprestamos.
-         duckdns.org                 duckdns.org                  duckdns.org
-           │                            │                            │
-   ┌───────┴────────┐          ┌────────┴────────┐          ┌────────┴────────┐
-   │  Auth UI       │          │  Prestamos UI   │          │  Prestamos API  │
-   │  (Blazor)      │          │  (Blazor + BFF) │          │  (SignalR /api) │
-   │  port 80       │          │  port 8080      │          │  port 8080      │
-   └───────┬────────┘          └────────┬────────┘          └─────────────────┘
-           │                            │
-   ┌───────┴────────┐          ┌────────┴────────┐
-   │  Auth API      │          │  Prestamos API  │
-   │  port 80       │          │  port 8080      │
-   └────────────────┘          └─────────────────┘
+                                    Internet
+                                       │
+                              Cloudflare (nube naranja)
+                                       │
+                              ┌────────┴────────┐
+                              │  Ubuntu Server  │
+                              │ Docker + Traefik│
+                              │ (TLS 80/443)    │
+                              └────────┬────────┘
+                                       │
+                              ┌────────┴────────┐
+                              │   traefik-net   │  (red Docker compartida)
+                              └────────┬────────┘
+                                       │
+        ┌──────────────────────────────┼──────────────────────────────┐
+        │                              │                              │
+ app.merakodesoft.com       prestamos.merakodesoft.com    api-prestamos.merakodesoft.com
+        │                              │                              │
+   ┌────┴────┐                  ┌──────┴──────┐                ┌──────┴──────┐
+   │ Auth UI │                  │ Prestamos UI│                │ Prestamos   │
+   │ :80     │                  │ (BFF) :8080 │                │ API :8080   │
+   └────┬────┘                  └──────┬──────┘                └─────────────┘
+        │                              │
+   ┌────┴────┘                  ┌──────┴──────┐
+   │ Auth API│                  │ Prestamos   │
+   │ :80     │                  │ API :8080   │
+   └─────────┘                  └─────────────┘
 
-Red Docker compartida: traefik-net
 Base de datos: global-postgres-postgis (AuthDb / PrestamosDb)
 ```
 
 ### Dominios
 
-| Entorno | Auth (UI + API) | Prestamos (UI BFF) | Prestamos API (MAUI) |
-|---------|-----------------|--------------------|----------------------|
-| **Staging** | `https://test-merakodecompany.duckdns.org` | `https://test-merakodeprestamos.duckdns.org` | `https://test-merakodepresta-api.duckdns.org` |
-| **Producción** | `https://merakodecompany.duckdns.org` | `https://merakodeprestamos.duckdns.org` | `https://merakodepresta-api.duckdns.org` |
+| Entorno | Auth UI | Auth API | Prestamos (UI BFF) | Prestamos API (MAUI) |
+|---------|---------|----------|--------------------|----------------------|
+| **Staging** | `https://test-merakodecompany.duckdns.org` | `https://test-merakodecompany.duckdns.org/api` | `https://test-merakodeprestamos.duckdns.org` | `https://test-merakodepresta-api.duckdns.org` |
+| **Producción** | `https://app.merakodesoft.com` | `https://api-app.merakodesoft.com` | `https://prestamos.merakodesoft.com` | `https://api-prestamos.merakodesoft.com` |
 
 ### Contenedores Docker
 
@@ -60,11 +65,15 @@ Base de datos: global-postgres-postgis (AuthDb / PrestamosDb)
 
 | Servicio | Regla Traefik | Destino |
 |----------|---------------|---------|
-| Auth UI | `Host(auth.duckdns.org)` | `merakodesoft-auth-ui-<env>:80` |
-| Auth API | `Host(auth.duckdns.org) && PathPrefix(/api)` | `merakodesoft-auth-api-<env>:80` |
-| Prestamos UI (BFF) | `Host(prestamos.duckdns.org)` | `merakodesoft-prestamos-ui-<env>:8080` |
-| Prestamos API (hubs web) | `Host(prestamos.duckdns.org) && PathPrefix(/hubs)` | `merakodesoft-prestamos-api-<env>:8080` |
-| Prestamos API (MAUI / API directa) | `Host(api-prestamos.duckdns.org)` | `merakodesoft-prestamos-api-<env>:8080` |
+| Auth UI | `Host(app.merakodesoft.com)` | `merakodesoft-auth-ui-prod:80` |
+| Auth API | `Host(api-app.merakodesoft.com)` | `merakodesoft-auth-api-prod:80` |
+| Prestamos UI (BFF) | `Host(prestamos.merakodesoft.com)` | `merakodesoft-prestamos-ui-prod:8080` |
+| Prestamos API (hubs web) | `Host(prestamos.merakodesoft.com) && PathPrefix(/hubs)` | `merakodesoft-prestamos-api-prod:8080` |
+| Prestamos API (MAUI / API directa) | `Host(api-prestamos.merakodesoft.com)` | `merakodesoft-prestamos-api-prod:8080` |
+
+> **Cloudflare:** en producción los subdominios están proxyados (nube naranja). Se recomienda SSL/TLS `Full (strict)` con un certificado de origen válido en Traefik (Let's Encrypt u Origin CA de Cloudflare).
+>
+> **Migraciones:** en producción las migraciones de EF Core se aplican desde el workflow de GitHub Actions; la API no ejecuta `EnsureCreated` al iniciar.
 
 > **Nota:** En la web, la UI de Prestamos actúa como **BFF (Backend for Frontend)**: el WASM llama a `api/*` en el mismo dominio, y el servidor UI reenvía las peticiones de negocio al contenedor de la API internamente.
 >
@@ -86,18 +95,20 @@ D:\repos\MerakodeSoft\InfraDocker\
 
 Variables clave de Prestamos:
 
-| Variable | Ejemplo staging | Uso |
-|----------|-----------------|-----|
+| Variable | Ejemplo producción | Uso |
+|----------|--------------------|-----|
 | `ASPNETCORE_URLS` | `http://+:8080` | Puerto de escucha de UI y API |
 | `JWT_SECRET` | `Kc1h4QkZlR3h6...` | Clave compartida para validar JWT de Auth Central |
 | `JWT_ISSUER` | `MerakodeSoft.Company` | Issuer del JWT |
 | `JWT_AUDIENCE` | `merakodesoft.prestamos.api` | Audience esperado por la API de Prestamos |
-| `DB_CONNECTION` | `Host=global-postgres-postgis;...` | Cadena de conexión a PostgreSQL |
-| `AUTH_API_URL` | `http://merakodesoft-auth-api-staging:80` | URL interna para que la API de Prestamos llame a Auth |
-| `AuthApi__BaseAddress` | `http://merakodesoft-auth-api-staging:80` | URL interna para que el BFF de Prestamos llame a Auth |
-| `PrestamosApi__BaseAddress` | `http://merakodesoft-prestamos-api-staging:8080` | URL interna para que el BFF llame a la API de negocio |
-| `ApiUrl` | `https://test-merakodeprestamos.duckdns.org` | URL pública usada para construir la URL del hub SignalR |
-| `CORS_ORIGINS` | `https://test-merakodeprestamos.duckdns.org,...` | Orígenes permitidos por la API |
+| `DB_CONNECTION` | `Host=global-postgres-postgis;Port=5432;Database=PrestamosDb;...` | Cadena de conexión a PostgreSQL |
+| `AUTH_API_URL` | `http://merakodesoft-auth-api-prod:80` | URL interna para que la API de Prestamos llame a Auth |
+| `AuthApi__BaseAddress` | `http://merakodesoft-auth-api-prod:80` | URL interna para que el BFF de Prestamos llame a Auth |
+| `PrestamosApi__BaseAddress` | `http://merakodesoft-prestamos-api-prod:8080` | URL interna para que el BFF llame a la API de negocio |
+| `ApiUrl` | `https://prestamos.merakodesoft.com` | URL pública usada para construir la URL del hub SignalR |
+| `CORS_ORIGINS` | `https://prestamos.merakodesoft.com` | Orígenes permitidos por la API |
+| `RUN_SEED` | `false` | No ejecutar seed automático en producción |
+| `DB_RECREATION` | `false` | No recrear la BD en producción |
 
 ### CI/CD
 
@@ -106,7 +117,22 @@ Variables clave de Prestamos:
 | `staging` | `.github/workflows/deploy-staging.yml` | Staging (`/var/www/staging/...`) |
 | `main` | `.github/workflows/deploy-production.yml` | Producción (`/var/www/prod/...`) |
 
-Ambos workflows usan un **runner self-hosted**. En cada push se genera dinámicamente un `docker-compose.yml`, se inyecta el `.env` desde el secreto correspondiente y se levantan los contenedores.
+Ambos workflows usan un **runner self-hosted**. En cada push se genera dinámicamente un `docker-compose.yml`, se inyecta el `.env` desde el secreto correspondiente, se aplican las migraciones de EF Core y se levantan los contenedores.
+
+### Migraciones de base de datos
+
+- Las migraciones de producción viven en `Mikaela.Prestamos.Core.Infrastructure/Persistence/Migrations/`.
+- Producción **no** usa `EnsureCreated` en el arranque.
+- El workflow `.github/workflows/deploy-production.yml` ejecuta `dotnet ef database update` usando la cadena de conexión de `PROD_ENV_FILE` antes de levantar los contenedores.
+- Para generar una nueva migración local:
+
+```bash
+$env:DB_CONNECTION="Host=localhost;Port=5432;Database=PrestamosDb;Username=postgres;Password=tu_password"
+dotnet ef migrations add <NombreMigracion> `
+  -p Mikaela.Prestamos.Core.Infrastructure/Mikaela.Prestamos.Core.Infrastructure.csproj `
+  -s Mikaela.Prestamos.Api/Mikaela.Prestamos.Api.csproj `
+  -o Persistence/Migrations
+```
 
 ### Flujo para actualizar entorno
 
@@ -148,7 +174,7 @@ Por eso en la configuración de MAUI solo se necesita la URL de la **API de Pres
 |-------|----------------------|------------|
 | `Debug` (emulador) | `appsettings.json` | `http://10.0.2.2:3031` (localhost del host) |
 | `Staging` | `appsettings.Staging.json` | `https://test-merakodepresta-api.duckdns.org` |
-| `Release` / Producción | `appsettings.Production.json` | `https://merakodepresta-api.duckdns.org` |
+| `Release` / Producción | `appsettings.Production.json` | `https://api-prestamos.merakodesoft.com` |
 
 #### Generar APK por entorno
 
@@ -168,7 +194,9 @@ dotnet publish Mikaela.Prestamos.UI/Mikaela.Prestamos.UI/Mikaela.Prestamos.UI.cs
   -o ./artifacts/production
 ```
 
-> **Requisito previo:** los subdominios usados (`test-merakodepresta-api.duckdns.org` para staging y `merakodepresta-api.duckdns.org` para producción) deben existir en DuckDNS y apuntar a la IP pública del servidor, para que Traefik pueda solicitar certificados y enrutar el tráfico.
+> **Requisito previo:**
+> - Staging: los subdominios de DuckDNS deben apuntar a la IP del servidor.
+> - Producción: los subdominios `app.merakodesoft.com`, `api-app.merakodesoft.com`, `prestamos.merakodesoft.com` y `api-prestamos.merakodesoft.com` deben existir en Cloudflare, apuntar a la IP del servidor y estar proxyados (nube naranja). Traefik necesita un certificado válido para terminar TLS.
 
 ## Índice de Casos de Uso
 
