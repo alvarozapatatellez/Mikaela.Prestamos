@@ -27,8 +27,8 @@ jobs:
           echo "${{ secrets.PROD_ENV_FILE }}" > $TARGET_DIR/.env
           
           # Agregar variables de enrutamiento y contenedores
-          echo "DOMAIN_NAME=merakodeprestamos.duckdns.org" >> $TARGET_DIR/.env
-          echo "DOMAIN_API=merakodepresta-api.duckdns.org" >> $TARGET_DIR/.env
+          echo "DOMAIN_NAME=prestamo.merakodesoft.com" >> $TARGET_DIR/.env
+          echo "DOMAIN_API=api-prestamo.merakodesoft.com" >> $TARGET_DIR/.env
           echo "ROUTER_PREFIX=prestamos-prod" >> $TARGET_DIR/.env
           echo "API_CONTAINER_NAME=merakodesoft-prestamos-api-prod" >> $TARGET_DIR/.env
           echo "UI_CONTAINER_NAME=merakodesoft-prestamos-ui-prod" >> $TARGET_DIR/.env
