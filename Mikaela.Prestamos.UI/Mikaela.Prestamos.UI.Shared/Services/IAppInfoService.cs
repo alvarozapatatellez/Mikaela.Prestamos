@@ -6,5 +6,6 @@ namespace Mikaela.Prestamos.UI.Shared.Services
         string Version { get; }
         string Build { get; }
         string Copyright { get; }
+        string Environment { get; }
     }
 }
