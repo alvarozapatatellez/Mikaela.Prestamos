@@ -78,9 +78,19 @@
         {
             var isMaui = FormFactor.GetFormFactor() == "Maui";
             if (isMaui && await GestorMode.IsGestorAsync())
+            {
                 Navigation.NavigateTo("/gestor");
-            else
-                Navigation.NavigateTo("/dashboard");
+                return;
+            }
+
+            if (isMaui)
+            {
+                await AuthService.LogoutAsync();
+                _error = "Esta aplicación móvil es exclusiva para gestores. Usa la versión web para acceder como administrador.";
+                return;
+            }
+
+            Navigation.NavigateTo("/dashboard");
         }
     }
 
@@ -128,9 +138,18 @@
 
                 var isMaui = FormFactor.GetFormFactor() == "Maui";
                 if (isMaui && await GestorMode.IsGestorAsync())
+                {
                     Navigation.NavigateTo("/gestor");
+                }
+                else if (isMaui)
+                {
+                    await AuthService.LogoutAsync();
+                    _error = "Esta aplicación móvil es exclusiva para gestores. Usa la versión web para acceder como administrador.";
+                }
                 else
-                    Navigation.NavigateTo(isMaui ? "/sync" : "/dashboard");
+                {
+                    Navigation.NavigateTo("/dashboard");
+                }
             }
             else
                 _error = result.Error ?? "Error al iniciar sesión";

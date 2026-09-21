@@ -111,12 +111,8 @@
     <EmbeddedResource Include="appsettings.Staging.json" />
     <EmbeddedResource Include="appsettings.Production.json" />
     <!-- URL del API por empresa y ambiente: Branding\<empresa>\appsettings.Branding.<Staging|Production>.json -->
-    <EmbeddedResource Include="Branding\$(BrandingCompany)\appsettings.Branding.Production.json"
-                      LogicalName="Mikaela.Prestamos.UI.appsettings.Branding.json"
-                      Condition="'$(Configuration)' == 'Release' And Exists('Branding\$(BrandingCompany)\appsettings.Branding.Production.json')" />
-    <EmbeddedResource Include="Branding\$(BrandingCompany)\appsettings.Branding.Staging.json"
-                      LogicalName="Mikaela.Prestamos.UI.appsettings.Branding.json"
-                      Condition="'$(Configuration)' != 'Release' And Exists('Branding\$(BrandingCompany)\appsettings.Branding.Staging.json')" />
+    <EmbeddedResource Include="Branding\$(BrandingCompany)\appsettings.Branding.Production.json" LogicalName="Mikaela.Prestamos.UI.appsettings.Branding.json" Condition="'$(Configuration)' == 'Release' And Exists('Branding\$(BrandingCompany)\appsettings.Branding.Production.json')" />
+    <EmbeddedResource Include="Branding\$(BrandingCompany)\appsettings.Branding.Staging.json" LogicalName="Mikaela.Prestamos.UI.appsettings.Branding.json" Condition="'$(Configuration)' != 'Release' And Exists('Branding\$(BrandingCompany)\appsettings.Branding.Staging.json')" />
   </ItemGroup>
 
   <ItemGroup>

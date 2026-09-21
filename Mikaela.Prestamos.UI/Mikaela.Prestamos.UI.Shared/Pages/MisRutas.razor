@@ -7,6 +7,7 @@
 @inject IOfflineSyncService Sync
 @inject ISnackbar Snackbar
 @inject NavigationManager Navigation
+@inject IFormFactor FormFactor
 
 <PageTitle>Mis Rutas</PageTitle>
 
@@ -16,7 +17,10 @@
         <MudTooltip Text="Actualizar">
             <MudIconButton Icon="@Icons.Material.Filled.Refresh" Size="Size.Small" OnClick="LoadData" />
         </MudTooltip>
-        <MudLink Href="/rutas" Typo="Typo.body2">Ver todas las rutas</MudLink>
+        @if (!_isMaui)
+        {
+            <MudLink Href="/rutas" Typo="Typo.body2">Ver todas las rutas</MudLink>
+        }
     </MudStack>
 </MudStack>
 
@@ -34,7 +38,10 @@ else if (_rutasActivas.Count == 0 && _rutasHistoricas.Count == 0)
         <MudText Typo="Typo.body2" Class="text-medium-emphasis mb-4">
             Cuando un supervisor te asigne rutas de cobro aparecerán aquí.
         </MudText>
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" Href="/rutas">Ir a Rutas</MudButton>
+        @if (!_isMaui)
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" Href="/rutas">Ir a Rutas</MudButton>
+        }
     </MudPaper>
 }
 else
@@ -73,6 +80,7 @@ else
 @code {
     private List<RutaVisitaDto> _rutas = new();
     private bool _isLoading = true;
+    private bool _isMaui;
     private CancellationTokenSource? _cts;
 
     private List<RutaVisitaDto> _rutasActivas =>
@@ -83,6 +91,7 @@ else
 
     protected override async Task OnInitializedAsync()
     {
+        _isMaui = FormFactor.GetFormFactor() == "Maui";
         await LoadData();
         _cts = new CancellationTokenSource();
         _ = AutoRefreshAsync(_cts.Token);

@@ -203,7 +203,7 @@ else
             _esGestor = await GestorMode.IsGestorAsync();
             if (!_esGestor)
             {
-                Navigation.NavigateTo("/dashboard");
+                Navigation.NavigateTo(_isMaui ? "/login" : "/dashboard");
                 return;
             }
 
