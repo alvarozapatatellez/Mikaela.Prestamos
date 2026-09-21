@@ -31,6 +31,7 @@ else
     private UserInfo? _currentUser;
     private string? _searchString;
     private bool _isLoading;
+    private bool _isSyncing;
     private bool _isMaui;
     private bool _puedeGestionar;
 
@@ -84,6 +85,32 @@ else
     private async Task ReloadGrid()
     {
         await LoadData();
+    }
+
+    private async Task SincronizarRutas()
+    {
+        if (!Sync.IsOnline)
+        {
+            Snackbar.Add("No hay conexión a internet", Severity.Warning);
+            return;
+        }
+
+        _isSyncing = true;
+        try
+        {
+            var progress = new Progress<string>(msg => Snackbar.Add(msg, Severity.Info));
+            await Task.Run(() => Sync.RunSyncAsync(progress));
+            await LoadData();
+            Snackbar.Add("Sincronización finalizada", Severity.Success);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error al sincronizar: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _isSyncing = false;
+        }
     }
 
     private async Task OnSearchChanged(string? value)
@@ -244,7 +271,13 @@ else
                 </MudText>
                 @if (Sync.IsOnline)
                 {
-                    <MudButton Variant="Variant.Filled" Color="Color.Primary" Href="/sync">Sincronizar</MudButton>
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SincronizarRutas" Disabled="_isSyncing">
+                        @if (_isSyncing)
+                        {
+                            <MudProgressCircular Class="mr-2" Size="Size.Small" Indeterminate="true" />
+                        }
+                        Sincronizar
+                    </MudButton>
                 }
             </MudPaper>
         }

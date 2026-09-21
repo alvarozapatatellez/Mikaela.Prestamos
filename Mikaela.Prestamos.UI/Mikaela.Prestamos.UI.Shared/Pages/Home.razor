@@ -17,6 +17,8 @@
         var isMaui = FormFactor.GetFormFactor() == "Maui";
         if (isMaui && await GestorMode.IsGestorAsync())
             Navigation.NavigateTo("/gestor", replace: true);
+        else if (isMaui)
+            Navigation.NavigateTo("/login", replace: true);
         else
             Navigation.NavigateTo("/dashboard", replace: true);
     }
