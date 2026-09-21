@@ -172,11 +172,18 @@ MAUI (WebView)  ──HTTPS──►  test-merakodepresta-api.duckdns.org (stagi
 
 Por eso en la configuración de MAUI solo se necesita la URL de la **API de Prestamos**, no una URL de Auth Central.
 
-| Build | Configuración cargada | URL de API |
-|-------|----------------------|------------|
-| `Debug` (emulador) | `appsettings.json` | `http://10.0.2.2:3031` (localhost del host) |
-| `Staging` | `appsettings.Staging.json` | `https://test-merakodepresta-api.duckdns.org` |
-| `Release` / Producción | `appsettings.Production.json` | `https://api-prestamos.merakodesoft.com` |
+| Build | Configuración cargada | URL de API | Marca en "Acerca de" |
+|-------|----------------------|------------|----------------------|
+| `Debug` (emulador) | `appsettings.json` | `http://10.0.2.2:3031` (localhost del host) | `Staging` |
+| `Staging` | `appsettings.Staging.json` + `appsettings.Branding.Staging.json` | `https://test-merakodepresta-api.duckdns.org` | `Staging` |
+| `Release` / Producción | `appsettings.Production.json` + `appsettings.Branding.Production.json` | `https://api-prestamos.merakodesoft.com` | `Production` |
+
+La selección del branding por ambiente es automática según la configuración de build:
+
+- `Branding\<empresa>\appsettings.Branding.Staging.json` para `Staging`.
+- `Branding\<empresa>\appsettings.Branding.Production.json` para `Release`.
+
+El valor de `AppEnvironment` se lee de los `appsettings` y se muestra como un chip de color en el diálogo **Acerca de** (`Staging` naranja, `Production` verde).
 
 #### Generar APK por entorno
 
@@ -199,6 +206,7 @@ dotnet publish Mikaela.Prestamos.UI/Mikaela.Prestamos.UI/Mikaela.Prestamos.UI.cs
 > **Requisito previo:**
 > - Staging: los subdominios de DuckDNS deben apuntar a la IP del servidor.
 > - Producción: los subdominios `app.merakodesoft.com`, `api-app.merakodesoft.com`, `prestamos.merakodesoft.com` y `api-prestamos.merakodesoft.com` deben existir en Cloudflare, apuntar a la IP del servidor y estar proxyados (nube naranja). Traefik necesita un certificado válido para terminar TLS.
+> - Para cambiar de empresa (branding), usar `-p:BrandingCompany=<carpeta-en-Branding>`.
 
 ## Índice de Casos de Uso
 
@@ -230,6 +238,7 @@ dotnet publish Mikaela.Prestamos.UI/Mikaela.Prestamos.UI/Mikaela.Prestamos.UI.cs
 | **Backup de solicitudes locales** | `MauiSolicitudGestorService.cs`, `LocalDbMigrationHelper.cs` | Exportar/importar solicitudes locales a JSON (Share/FilePicker) y migración idempotente del esquema SQLite. |
 | **Persistencia de tema oscuro** | `IThemeService.cs`, `MauiThemeService.cs`, `GestorLayout.razor`, `MainLayout.razor` | El modo oscuro/claro se guarda por usuario en `Preferences` y se restaura al iniciar la app. |
 | **UX offline sin errores** | `Dashboard.razor`, `MisSolicitudes.razor`, `MisRutas.razor`, `Rutas.razor`, `CatalogSyncService.cs` | Pantallas que requieren servidor no muestran errores de conexión cuando no hay red; fallback de gestores cuando falta el permiso `Gestores.Read`. |
+| **Build MAUI por ambiente** | `MauiProgram.cs`, `Mikaela.Prestamos.UI.csproj`, `appsettings.*.json`, `Branding/al-instante/appsettings.Branding.*.json`, `AcercaDeDialog.razor`, `IAppInfoService` | Selección automática de URL y entorno (`Staging`/`Production`) según configuración de build; badge visible en "Acerca de". |
 
 Ver detalles en [FASE9-MAUI-OFFLINE.md](./FASE9-MAUI-OFFLINE.md).
 

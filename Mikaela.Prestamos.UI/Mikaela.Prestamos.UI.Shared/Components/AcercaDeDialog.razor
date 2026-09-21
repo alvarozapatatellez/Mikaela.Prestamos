@@ -17,6 +17,7 @@
                 <div>
                     <MudText Typo="Typo.h6" Class="m-0">@AppInfo.Nombre</MudText>
                     <MudText Typo="Typo.body2" Color="Color.Secondary">Versión @AppInfo.Version (build @AppInfo.Build)</MudText>
+                    <MudChip T="string" Color="@GetEnvironmentColor()" Size="Size.Small" Class="mt-1">@AppInfo.Environment</MudChip>
                 </div>
             </div>
 
@@ -75,5 +76,15 @@
         {
             // Sin usuario: el diálogo aún es útil.
         }
+    }
+
+    private Color GetEnvironmentColor()
+    {
+        return AppInfo.Environment switch
+        {
+            "Production" => Color.Success,
+            "Staging" => Color.Warning,
+            _ => Color.Default
+        };
     }
 }
