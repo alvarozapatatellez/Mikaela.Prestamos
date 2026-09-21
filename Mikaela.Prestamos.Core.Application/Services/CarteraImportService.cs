@@ -551,6 +551,8 @@ namespace Mikaela.Prestamos.Core.Application.Services
                     preparacion.GestoresNuevos.Add(gestor);
             }
 
+            preparacion.Resultado.GestoresCreados = preparacion.GestoresNuevos.Count;
+
             return preparacion;
         }
 
