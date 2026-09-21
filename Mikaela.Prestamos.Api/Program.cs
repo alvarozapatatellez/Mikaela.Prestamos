@@ -244,7 +244,23 @@ using (var scope = app.Services.CreateScope())
     {
         var loggerFactory = scope.ServiceProvider.GetRequiredService<ILoggerFactory>();
         var logger = loggerFactory.CreateLogger("Program.DBInit");
-        logger.LogInformation("Production environment detected. Skipping EnsureCreated/seed; database migrations are applied by the deployment pipeline.");
+        logger.LogInformation("Production environment detected. Skipping EnsureCreated; database migrations are applied by the deployment pipeline.");
+
+        // En producción el seed solo corre si RUN_SEED=true (útil para el primer despliegue).
+        var runSeed = Environment.GetEnvironmentVariable("RUN_SEED")?.ToLowerInvariant();
+        if (runSeed == "true")
+        {
+            logger.LogInformation("Running seed in production (RUN_SEED=true).");
+            try
+            {
+                DbInitializer.Initialize(db);
+                logger.LogInformation("Seed completed successfully.");
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "Seed failed in production.");
+            }
+        }
     }
     else
     {

@@ -20,8 +20,8 @@ jobs:
           TARGET_DIR="/var/www/prod/mikaela-prestamos"
           mkdir -p $TARGET_DIR
           
-          # Sincronizar repositorio al directorio destino
-          rsync -avz --delete --exclude='.git' ./ $TARGET_DIR/
+          # Sincronizar repositorio al directorio destino (excluir bin/obj para evitar conflictos de permisos con el contenedor de migraciones)
+          rsync -avz --delete --exclude='.git' --exclude='bin' --exclude='obj' ./ $TARGET_DIR/
           
           # Inyectar el secreto PROD_ENV_FILE como archivo .env
           echo "${{ secrets.PROD_ENV_FILE }}" > $TARGET_DIR/.env
@@ -38,17 +38,18 @@ jobs:
           TARGET_DIR="/var/www/prod/mikaela-prestamos"
           cd $TARGET_DIR
 
-          # Cargar variables de entorno del archivo .env (DB_CONNECTION, etc.)
-          set -a
-          source .env
-          set +a
+          # Extraer DB_CONNECTION del .env para el contenedor de migraciones
+          DB_CONNECTION=$(grep '^DB_CONNECTION=' .env | cut -d= -f2-)
 
-          # Asegurar que dotnet-ef esté disponible en el runner
-          dotnet tool install --global dotnet-ef --version 10.0.* 2>/dev/null || true
-
-          dotnet ef database update \
-            -p Mikaela.Prestamos.Core.Infrastructure/Mikaela.Prestamos.Core.Infrastructure.csproj \
-            -s Mikaela.Prestamos.Api/Mikaela.Prestamos.Api.csproj
+          # Ejecutar migraciones dentro de un contenedor con .NET SDK,
+          # conectado a la misma red que Postgres y los demás servicios.
+          docker run --rm \
+            --network traefik-net \
+            -v "$TARGET_DIR:/src" \
+            -w /src \
+            -e DB_CONNECTION="$DB_CONNECTION" \
+            mcr.microsoft.com/dotnet/sdk:10.0 \
+            bash -c "dotnet restore Mikaela.Prestamos.Api/Mikaela.Prestamos.Api.csproj && dotnet tool install dotnet-ef --tool-path /tmp/ef --version 10.0.* && /tmp/ef/dotnet-ef database update -p Mikaela.Prestamos.Core.Infrastructure/Mikaela.Prestamos.Core.Infrastructure.csproj -s Mikaela.Prestamos.Api/Mikaela.Prestamos.Api.csproj"
 
       - name: Generar Docker Compose y Desplegar
         run: |
