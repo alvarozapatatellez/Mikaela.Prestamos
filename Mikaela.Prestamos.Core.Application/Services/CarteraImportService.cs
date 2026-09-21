@@ -403,6 +403,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
                             Email = Nulo(row.Email),
                             Direccion = Nulo(row.Direccion),
                             EsNacional = true,
+                            GestorId = gestorAuthUserId,
                             CreatedBy = usuario,
                         };
                         clientesNuevosPorClave[claveCliente] = cliente;

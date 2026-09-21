@@ -516,12 +516,14 @@ namespace Mikaela.Prestamos.Core.Application.Services
             foreach (var prestamo in prestamosSinGestion)
             {
                 var gestorId = prestamo.GestorId ?? string.Empty;
+                if (string.IsNullOrEmpty(gestorId)) continue;
+
                 _context.GestionesCobranza.Add(new GestionCobranza
                 {
                     TenantId = tenantId,
                     PrestamoId = prestamo.Id,
                     GestorId = gestorId,
-                    GestorNombre = !string.IsNullOrEmpty(gestorId) && gestores.TryGetValue(gestorId, out var nombre) ? nombre : null,
+                    GestorNombre = gestores.TryGetValue(gestorId, out var nombre) ? nombre : null,
                     EstadoId = estadoEnMora.Id,
                     FechaAsignacion = DateTime.UtcNow,
                     CreatedBy = userId,

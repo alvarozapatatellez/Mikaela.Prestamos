@@ -1,4 +1,9 @@
 <Solution>
+  <Configurations>
+    <BuildType Name="Debug" />
+    <BuildType Name="Release" />
+    <BuildType Name="Staging" />
+  </Configurations>
   <Project Path="Mikaela.Prestamos.Api/Mikaela.Prestamos.Api.csproj" />
   <Project Path="Mikaela.Prestamos.Core.Application/Mikaela.Prestamos.Core.Application.csproj" />
   <Project Path="Mikaela.Prestamos.Core.Domain/Mikaela.Prestamos.Core.Domain.csproj" />
@@ -7,6 +12,6 @@
   <Project Path="Mikaela.Prestamos.UI/Mikaela.Prestamos.UI.Web.Client/Mikaela.Prestamos.UI.Web.Client.csproj" />
   <Project Path="Mikaela.Prestamos.UI/Mikaela.Prestamos.UI.Web/Mikaela.Prestamos.UI.Web.csproj" />
   <Project Path="Mikaela.Prestamos.UI/Mikaela.Prestamos.UI/Mikaela.Prestamos.UI.csproj">
-    <Deploy Solution="Debug|*" />
+    <Deploy />
   </Project>
 </Solution>
