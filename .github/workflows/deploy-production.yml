@@ -56,6 +56,9 @@ jobs:
           TARGET_DIR="/var/www/prod/mikaela-prestamos"
           cd $TARGET_DIR
 
+          # Nombre único de proyecto para no interferir con staging
+          export COMPOSE_PROJECT_NAME=mikaela-prestamos-prod
+
           cat << 'DOCKERCOMPOSE' > docker-compose.yml
           version: '3.8'
 
