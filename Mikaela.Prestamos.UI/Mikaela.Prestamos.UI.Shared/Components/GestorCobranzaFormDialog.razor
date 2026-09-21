@@ -125,12 +125,18 @@
                             <MudAlert Severity="Severity.Error" Dense="true">
                                 No se pudieron cargar los usuarios de Auth. Verifique que tenga el permiso <strong>Users.Read</strong>.
                             </MudAlert>
+                            <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small" OnClick="LoadAuthUsersAsync" StartIcon="@Icons.Material.Filled.Refresh">
+                                Reintentar cargar usuarios
+                            </MudButton>
                         }
                         else if (_authUsers.Count == 0)
                         {
                             <MudAlert Severity="Severity.Info" Dense="true">
                                 No hay usuarios de Auth disponibles para vincular. Cree el usuario primero en <strong>Usuarios</strong>.
                             </MudAlert>
+                            <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small" OnClick="LoadAuthUsersAsync" StartIcon="@Icons.Material.Filled.Refresh">
+                                Reintentar cargar usuarios
+                            </MudButton>
                         }
                         else
                         {
@@ -298,15 +304,27 @@
             _roles = new List<RoleDto>();
         }
 
+        await LoadAuthUsersAsync();
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_authUsers.Count == 0 && !_loadUsersError)
+            await LoadAuthUsersAsync();
+    }
+
+    private async Task LoadAuthUsersAsync()
+    {
         try
         {
             _authUsers = await UserService.GetAllAsync();
             _loadUsersError = false;
         }
-        catch
+        catch (Exception ex)
         {
             _authUsers = new List<UserDto>();
             _loadUsersError = true;
+            Console.WriteLine($"[GestorCobranzaFormDialog] Error cargando usuarios: {ex.Message}");
         }
     }
 
