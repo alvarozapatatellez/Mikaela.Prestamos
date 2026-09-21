@@ -187,6 +187,8 @@ El valor de `AppEnvironment` se lee de los `appsettings` y se muestra como un ch
 
 #### Generar APK por entorno
 
+##### Desde línea de comandos
+
 ```bash
 # Staging
 dotnet publish Mikaela.Prestamos.UI/Mikaela.Prestamos.UI/Mikaela.Prestamos.UI.csproj \
@@ -202,6 +204,17 @@ dotnet publish Mikaela.Prestamos.UI/Mikaela.Prestamos.UI/Mikaela.Prestamos.UI.cs
   -p:AndroidPackageFormat=apk \
   -o ./artifacts/production
 ```
+
+##### Desde Visual Studio
+
+1. Abre **Administrador de configuración** (`Build > Configuration Manager`).
+2. En el combo **Configuración de solución activa** elige `<Nueva…>`.
+3. Escribe `Staging` y selecciona **Copiar configuración de:** `Release`.
+4. Marca **Crear nuevas configuraciones de proyecto** y acepta.
+5. Verifica que el proyecto `Mikaela.Prestamos.UI` tenga la configuración `Staging` asignada.
+6. Selecciona `Staging` + `net10.0-android` + `Any CPU` y publica (`Publish` / `Publicar`) o ejecuta `Generar > Generar solución`.
+
+> **Importante:** el nombre debe ser exactamente `Staging` porque el `.csproj` usa la condición `'$(Configuration)' == 'Staging'`. Si usas otro nombre, también debes actualizar esa condición en `Mikaela.Prestamos.UI.csproj`.
 
 > **Requisito previo:**
 > - Staging: los subdominios de DuckDNS deben apuntar a la IP del servidor.
