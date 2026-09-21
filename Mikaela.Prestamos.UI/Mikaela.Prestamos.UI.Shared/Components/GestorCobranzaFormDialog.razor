@@ -335,8 +335,10 @@
         return null;
     }
 
-    private string GetUserDisplayText(UserDto user)
+    private string GetUserDisplayText(UserDto? user)
     {
+        if (user is null)
+            return "Seleccione un usuario";
         return $"{user.FullName} ({user.Email})";
     }
 
