@@ -38,6 +38,7 @@ namespace Mikaela.Prestamos.Api.Authorization
         public const string Rutas_Read = "Rutas.Read";
         public const string Rutas_ReadAll = "Rutas.ReadAll";
         public const string Rutas_Manage = "Rutas.Manage";
+        public const string Rutas_Execute = "Rutas.Execute";
         public const string Rutas_Assign = "Rutas.Assign";
         public const string Rutas_GenerarCobro = "Rutas.GenerarCobro";
 
