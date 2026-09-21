@@ -119,22 +119,38 @@
                         <MudAlert Severity="Severity.Warning" Dense="true">
                             Este gestor no está vinculado a un usuario de Auth, por lo que no se le pueden asignar supervisores.
                         </MudAlert>
-                        <MudSelect T="UserDto"
-                                   @bind-Value="_selectedLinkUser"
-                                   Label="Vincular usuario existente"
-                                   Variant="Variant.Outlined"
-                                   Clearable="true"
-                                   ToStringFunc="@GetUserDisplayText">
-                            @foreach (var user in _authUsers)
-                            {
-                                <MudSelectItem T="UserDto" Value="@user">@GetUserDisplayText(user)</MudSelectItem>
-                            }
-                        </MudSelect>
-                        @if (_selectedLinkUser is not null)
+
+                        @if (_loadUsersError)
+                        {
+                            <MudAlert Severity="Severity.Error" Dense="true">
+                                No se pudieron cargar los usuarios de Auth. Verifique que tenga el permiso <strong>Users.Read</strong>.
+                            </MudAlert>
+                        }
+                        else if (_authUsers.Count == 0)
                         {
                             <MudAlert Severity="Severity.Info" Dense="true">
-                                Se vinculará al gestor el usuario: <strong>@_selectedLinkUser.FullName</strong> (@_selectedLinkUser.Email)
+                                No hay usuarios de Auth disponibles para vincular. Cree el usuario primero en <strong>Usuarios</strong>.
                             </MudAlert>
+                        }
+                        else
+                        {
+                            <MudSelect T="UserDto"
+                                       @bind-Value="_selectedLinkUser"
+                                       Label="Vincular usuario existente"
+                                       Variant="Variant.Outlined"
+                                       Clearable="true"
+                                       ToStringFunc="@GetUserDisplayText">
+                                @foreach (var user in _authUsers)
+                                {
+                                    <MudSelectItem T="UserDto" Value="@user">@GetUserDisplayText(user)</MudSelectItem>
+                                }
+                            </MudSelect>
+                            @if (_selectedLinkUser is not null)
+                            {
+                                <MudAlert Severity="Severity.Info" Dense="true">
+                                    Se vinculará al gestor el usuario: <strong>@_selectedLinkUser.FullName</strong> (@_selectedLinkUser.Email)
+                                </MudAlert>
+                            }
                         }
                     }
                 }
@@ -230,6 +246,7 @@
     private List<RoleDto> _roles = new();
 
     private List<UserDto> _authUsers = new();
+    private bool _loadUsersError;
     private UserDto? _selectedUser;
     private UserDto? _selectedLinkUser;
 
@@ -284,10 +301,12 @@
         try
         {
             _authUsers = await UserService.GetAllAsync();
+            _loadUsersError = false;
         }
         catch
         {
             _authUsers = new List<UserDto>();
+            _loadUsersError = true;
         }
     }
 
