@@ -71,7 +71,7 @@ Base de datos: global-postgres-postgis (AuthDb / PrestamosDb)
 | Prestamos API (hubs web) | `Host(prestamos.merakodesoft.com) && PathPrefix(/hubs)` | `merakodesoft-prestamos-api-prod:8080` |
 | Prestamos API (MAUI / API directa) | `Host(api-prestamos.merakodesoft.com)` | `merakodesoft-prestamos-api-prod:8080` |
 
-> **Cloudflare:** en producción los subdominios están proxyados (nube naranja). Traefik obtiene certificados de Let's Encrypt mediante el **DNS challenge de Cloudflare** (`certresolver=myresolver`), usando el token `CF_DNS_API_TOKEN`. Se recomienda SSL/TLS `Full (strict)`.
+> **Cloudflare:** en producción los subdominios están proxyados (nube naranja). Traefik obtiene certificados de Let's Encrypt mediante el **DNS challenge de Cloudflare** (`certresolver=cloudflare`), usando el token `CF_DNS_API_TOKEN`. Staging sigue usando `certresolver=myresolver` con HTTP-01 para DuckDNS. Se recomienda SSL/TLS `Full (strict)`.
 >
 > Ver configuración completa de Traefik en [`MerakodeSoft/docs/TRAEFIK.md`](https://github.com/alvarozapatatellez/MerakodeSoft/blob/main/docs/TRAEFIK.md).
 >
