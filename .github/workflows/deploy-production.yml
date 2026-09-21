@@ -27,11 +27,28 @@ jobs:
           echo "${{ secrets.PROD_ENV_FILE }}" > $TARGET_DIR/.env
           
           # Agregar variables de enrutamiento y contenedores
-          echo "DOMAIN_NAME=merakodeprestamos.duckdns.org" >> $TARGET_DIR/.env
-          echo "DOMAIN_API=merakodepresta-api.duckdns.org" >> $TARGET_DIR/.env
+          echo "DOMAIN_NAME=prestamos.merakodesoft.com" >> $TARGET_DIR/.env
+          echo "DOMAIN_API=api-prestamos.merakodesoft.com" >> $TARGET_DIR/.env
           echo "ROUTER_PREFIX=prestamos-prod" >> $TARGET_DIR/.env
           echo "API_CONTAINER_NAME=merakodesoft-prestamos-api-prod" >> $TARGET_DIR/.env
           echo "UI_CONTAINER_NAME=merakodesoft-prestamos-ui-prod" >> $TARGET_DIR/.env
+
+      - name: Aplicar migraciones de base de datos
+        run: |
+          TARGET_DIR="/var/www/prod/mikaela-prestamos"
+          cd $TARGET_DIR
+
+          # Cargar variables de entorno del archivo .env (DB_CONNECTION, etc.)
+          set -a
+          source .env
+          set +a
+
+          # Asegurar que dotnet-ef esté disponible en el runner
+          dotnet tool install --global dotnet-ef --version 10.0.* 2>/dev/null || true
+
+          dotnet ef database update \
+            -p Mikaela.Prestamos.Core.Infrastructure/Mikaela.Prestamos.Core.Infrastructure.csproj \
+            -s Mikaela.Prestamos.Api/Mikaela.Prestamos.Api.csproj
 
       - name: Generar Docker Compose y Desplegar
         run: |
@@ -56,12 +73,12 @@ jobs:
                 - "traefik.enable=true"
                 - "traefik.http.routers.${ROUTER_PREFIX}-hubs.rule=Host(`${DOMAIN_NAME}`) && PathPrefix(`/hubs`)"
                 - "traefik.http.routers.${ROUTER_PREFIX}-hubs.entrypoints=websecure"
-                - "traefik.http.routers.${ROUTER_PREFIX}-hubs.tls.certresolver=myresolver"
+                - "traefik.http.routers.${ROUTER_PREFIX}-hubs.tls.certresolver=cloudflare"
                 - "traefik.http.routers.${ROUTER_PREFIX}-hubs.service=${ROUTER_PREFIX}-hubs"
                 - "traefik.http.services.${ROUTER_PREFIX}-hubs.loadbalancer.server.port=8080"
                 - "traefik.http.routers.${ROUTER_PREFIX}-api.rule=Host(`${DOMAIN_API}`)"
                 - "traefik.http.routers.${ROUTER_PREFIX}-api.entrypoints=websecure"
-                - "traefik.http.routers.${ROUTER_PREFIX}-api.tls.certresolver=myresolver"
+                - "traefik.http.routers.${ROUTER_PREFIX}-api.tls.certresolver=cloudflare"
                 - "traefik.http.routers.${ROUTER_PREFIX}-api.service=${ROUTER_PREFIX}-api"
                 - "traefik.http.services.${ROUTER_PREFIX}-api.loadbalancer.server.port=8080"
               networks:
@@ -81,7 +98,7 @@ jobs:
                 - "traefik.enable=true"
                 - "traefik.http.routers.${ROUTER_PREFIX}-ui.rule=Host(`${DOMAIN_NAME}`)"
                 - "traefik.http.routers.${ROUTER_PREFIX}-ui.entrypoints=websecure"
-                - "traefik.http.routers.${ROUTER_PREFIX}-ui.tls.certresolver=myresolver"
+                - "traefik.http.routers.${ROUTER_PREFIX}-ui.tls.certresolver=cloudflare"
                 - "traefik.http.routers.${ROUTER_PREFIX}-ui.service=${ROUTER_PREFIX}-ui"
                 - "traefik.http.services.${ROUTER_PREFIX}-ui.loadbalancer.server.port=8080"
               networks:

@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 using Mikaela.Prestamos.Api.Authorization;
@@ -232,30 +233,41 @@ app.UseAuthorization();
 app.MapControllers();
 app.MapHub<VisitaHub>("/hubs/visitas");
 
+// En producción NO se usa EnsureCreated; las migraciones se aplican desde el pipeline de despliegue.
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<PrestamosDbContext>();
 
     var environment = (Environment.GetEnvironmentVariable("ENVIRONMENT") ?? Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT"))?.ToLowerInvariant();
-    var dbRecreation = Environment.GetEnvironmentVariable("DB_RECREATION")?.ToLowerInvariant();
 
-    if ((environment == "development" || environment == "qa" || environment == "staging") && dbRecreation == "true")
+    if (environment == "production")
     {
-        db.Database.EnsureDeleted();
+        var loggerFactory = scope.ServiceProvider.GetRequiredService<ILoggerFactory>();
+        var logger = loggerFactory.CreateLogger("Program.DBInit");
+        logger.LogInformation("Production environment detected. Skipping EnsureCreated/seed; database migrations are applied by the deployment pipeline.");
     }
-
-    db.Database.EnsureCreated();
-
-    var runSeed = Environment.GetEnvironmentVariable("RUN_SEED")?.ToLowerInvariant();
-    var shouldSeed = runSeed == "true" || ((environment == "development" || environment == "staging") && runSeed != "false");
-    if (shouldSeed)
+    else
     {
-        DbInitializer.Initialize(db);
+        var dbRecreation = Environment.GetEnvironmentVariable("DB_RECREATION")?.ToLowerInvariant();
 
-        // Datos demo del tenant "Prestamos Mikaela" (solo desarrollo).
-        if (environment == "development" || environment == "staging")
+        if ((environment == "development" || environment == "qa" || environment == "staging") && dbRecreation == "true")
         {
-            DemoDataSeeder.Seed(db);
+            db.Database.EnsureDeleted();
+        }
+
+        db.Database.EnsureCreated();
+
+        var runSeed = Environment.GetEnvironmentVariable("RUN_SEED")?.ToLowerInvariant();
+        var shouldSeed = runSeed == "true" || ((environment == "development" || environment == "staging") && runSeed != "false");
+        if (shouldSeed)
+        {
+            DbInitializer.Initialize(db);
+
+            // Datos demo del tenant "Prestamos Mikaela" (solo desarrollo).
+            if (environment == "development" || environment == "staging")
+            {
+                DemoDataSeeder.Seed(db);
+            }
         }
     }
 }
