@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |-------|-------|
-| **Estado** | **Base Fase D implementada y verificada E2E** (hub SignalR + activas/estadísticas/recorrido + página `/torre-control` con mapa, KPIs y feed). **Página rediseñada por pestañas de flujo del usuario** (En vivo, Clientes, Histórico, Ruta por día) con filtros por vista, leyenda, labels permanentes y panel lateral contextual. El dashboard completo (recorridos por gestor con tracking continuo, reportes) queda para la Fase 8. |
+| **Estado** | **Base Fase D implementada y verificada E2E** (hub SignalR + activas/estadísticas/recorrido + página `/torre-control` con mapa, KPIs y feed). **Página rediseñada por pestañas de flujo del usuario** (En vivo, Clientes, Histórico, Ruta por día, Trazabilidad) con filtros por vista, leyenda, labels permanentes y panel lateral contextual. El dashboard completo (recorridos por gestor con tracking continuo, reportes) queda para la Fase 8. |
 | **Módulo** | Cobranza / Supervisión |
 | **Página** | `/torre-control` |
 | **Permisos clave** | `Visitas.ControlTower`, `Visitas.ReadAll` |
@@ -64,6 +64,7 @@ Proporcionar a supervisores y gerentes un dashboard web de supervisión en tiemp
 | GET | `/api/rutasvisita/clientes` | Clientes con ubicación para el mapa (implementado, `Visitas.ControlTower`) |
 | GET | `/api/rutasvisita/visitas?desde=&hasta=&gestorId=` | Histórico de visitas por rango de fechas y gestor para el mapa (implementado, `Visitas.ControlTower`) |
 | GET | `/api/rutasvisita/rutas-dia?fecha=&gestorId=` | Rutas de un día por fecha y gestor con sus visitas con ubicación (implementado, `Visitas.ControlTower`) |
+| GET | `/api/registrosgestion/gestor/{gestorId}?desde=&hasta=` | Trazabilidad completa del gestor (visitas, pagos, captación, cierre…): lista de `RegistroGestionDto` con firma/evidencia (implementado, `Visitas.ControlTower`; el cliente web la consume vía BFF `api/proxy/registrosgestion/...`) |
 | GET | `/api/torre-control/token` | Token SignalR + hubUrl para el hub (Web Server, cookie `access_token`) |
 | GET | `/api/visitas/historial` | Historial de visitas (Fase 8) |
 | GET | `/api/visitas/{id}` | Detalle de visita (Fase 8) |
@@ -106,6 +107,7 @@ Eventos implementados en el cliente (`TorreControl.razor`): `VisitaIniciada`, `V
   - **Clientes**: mapa de la cartera con geocercas (switch para mostrar/ocultar), selector "Centrar en cliente" y lista lateral clickeable con resumen.
   - **Histórico**: filtros desde/hasta/gestor + botones Aplicar/Limpiar; puntos de visitas por estado (color) y lista lateral clickeable con centrado en el punto.
   - **Ruta por día**: fecha/gestor + tarjetas de ruta (gestor, visitas totales/con ubicación) con botón "Ver recorrido" (polyline con puntos numerados y estado/resultado de cada visita).
+  - **Trazabilidad**: gestor + desde/hasta; lista completa de las actividades del gestor (visitas, pagos, captación, cierre…) agrupadas por día con hora, duración, cliente, resultado, notas, GPS y **firma + evidencia fotográfica** (`EvidenciaImagen`; en línea se descargan por el proxy firmado `/api/archivos`, sin conexión se avisa "Disponible al conectarse a internet").
   - Labels permanentes breves en los puntos (nombre del cliente, o índice en el recorrido) + **popup** con el resumen completo al hacer clic. Leyenda y descripción por pestaña.
 - **MAUI**: la Torre de Control es principalmente web; en MAUI se puede ofrecer una vista reducida de "Mi actividad" o notificaciones push.
 
