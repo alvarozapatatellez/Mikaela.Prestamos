@@ -1,6 +1,7 @@
 using Mikaela.Prestamos.Core.Application.DTOs;
 using Mikaela.Prestamos.Core.Application.Interfaces;
 using Mikaela.Prestamos.Core.Domain.Entities;
+using Mikaela.Prestamos.Core.Domain.Interfaces;
 using Mikaela.Prestamos.Core.Infrastructure.Interfaces;
 using Mikaela.Prestamos.Core.Infrastructure.Repository;
 
@@ -13,19 +14,22 @@ namespace Mikaela.Prestamos.Core.Application.Services
         private readonly IUnitOfWork _unitOfWork;
         private readonly ITenantContext _tenantContext;
         private readonly ICurrentUserContext _currentUser;
+        private readonly IFileStorageService _fileStorage;
 
         public SolicitudDocumentoService(
             IBaseRepository<SolicitudDocumento> documentoRepo,
             IBaseRepository<SolicitudCredito> solicitudRepo,
             IUnitOfWork unitOfWork,
             ITenantContext tenantContext,
-            ICurrentUserContext currentUser)
+            ICurrentUserContext currentUser,
+            IFileStorageService fileStorage)
         {
             _documentoRepo = documentoRepo;
             _solicitudRepo = solicitudRepo;
             _unitOfWork = unitOfWork;
             _tenantContext = tenantContext;
             _currentUser = currentUser;
+            _fileStorage = fileStorage;
         }
 
         public async Task<List<SolicitudDocumentoDto>> GetBySolicitudAsync(Guid solicitudCreditoId, CancellationToken cancellationToken = default)
@@ -48,15 +52,25 @@ namespace Mikaela.Prestamos.Core.Application.Services
 
             ValidarDocumento(request);
 
+            var uploadResult = await _fileStorage.UploadAsync(
+                "solicitudes_documentos",
+                solicitudCreditoId.ToString(),
+                request.NombreArchivo,
+                request.Base64Contenido,
+                request.ContentType,
+                cancellationToken);
+
             var documento = new SolicitudDocumento
             {
-                TenantId = tenantId,
+                TenantId = _tenantContext.TenantId!.Value,
                 SolicitudCreditoId = solicitudCreditoId,
                 Tipo = request.Tipo,
                 NombreArchivo = request.NombreArchivo,
                 ContentType = request.ContentType,
-                Base64Contenido = request.Base64Contenido,
-                TamanioBytes = CalcularTamanio(request.Base64Contenido),
+                Base64Contenido = string.Empty,
+                TamanioBytes = uploadResult.ObjectKey != null ? request.Base64Contenido.Length : 0,
+                ObjectKey = uploadResult.ObjectKey,
+                PublicUrl = uploadResult.PublicUrl,
                 CreatedBy = _currentUser.UserId,
             };
 
@@ -72,6 +86,11 @@ namespace Mikaela.Prestamos.Core.Application.Services
             var documento = await _documentoRepo.GetAllAsync(d => d.Id == id && d.TenantId == tenantId, cancellationToken);
             var entity = documento.FirstOrDefault();
             if (entity is null) return false;
+
+            if (!string.IsNullOrWhiteSpace(entity.ObjectKey))
+            {
+                await _fileStorage.DeleteAsync(entity.ObjectKey, cancellationToken);
+            }
 
             entity.IsActive = false;
             entity.UpdatedAt = DateTime.UtcNow;
@@ -100,8 +119,6 @@ namespace Mikaela.Prestamos.Core.Application.Services
 
         private static long CalcularTamanio(string base64)
         {
-            // Base64 ≈ 4/3 del tamaño original, pero es una aproximación.
-            // Para el tamaño real del contenido decodificado:
             var padding = base64.EndsWith("==") ? 2 : base64.EndsWith("=") ? 1 : 0;
             return (base64.Length * 3 / 4) - padding;
         }
@@ -115,7 +132,8 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 Tipo = d.Tipo,
                 NombreArchivo = d.NombreArchivo,
                 ContentType = d.ContentType,
-                Base64Contenido = d.Base64Contenido,
+                ObjectKey = d.ObjectKey,
+                PublicUrl = d.PublicUrl,
                 TamanioBytes = d.TamanioBytes,
                 CreatedAt = d.CreatedAt,
             };

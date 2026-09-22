@@ -4,6 +4,7 @@ using Mikaela.Prestamos.Core.Application.Interfaces;
 using Mikaela.Prestamos.Core.Domain.Catalogos;
 using Mikaela.Prestamos.Core.Domain.Common;
 using Mikaela.Prestamos.Core.Domain.Entities;
+using Mikaela.Prestamos.Core.Domain.Interfaces;
 using Mikaela.Prestamos.Core.Infrastructure.Interfaces;
 using Mikaela.Prestamos.Core.Infrastructure.Repository;
 using Microsoft.EntityFrameworkCore;
@@ -28,6 +29,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
         private readonly IContratoTemplateRepository _contratoTemplateRepo;
         private readonly IZonaHorariaService _zonaHoraria;
         private readonly INotificacionService _notificacionService;
+        private readonly IFileStorageService _fileStorage;
 
         public SolicitudCreditoService(
             ISolicitudCreditoRepository solicitudRepo,
@@ -45,7 +47,8 @@ namespace Mikaela.Prestamos.Core.Application.Services
             IGestionClienteRepository gestionClienteRepo,
             IContratoTemplateRepository contratoTemplateRepo,
             IZonaHorariaService zonaHoraria,
-            INotificacionService notificacionService)
+            INotificacionService notificacionService,
+            IFileStorageService fileStorage)
         {
             _solicitudRepo = solicitudRepo;
             _clienteRepo = clienteRepo;
@@ -63,6 +66,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
             _contratoTemplateRepo = contratoTemplateRepo;
             _zonaHoraria = zonaHoraria;
             _notificacionService = notificacionService;
+            _fileStorage = fileStorage;
         }
 
         public async Task<List<SolicitudCreditoDto>> GetAllAsync(CancellationToken cancellationToken = default)
@@ -136,7 +140,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 TipoPrestamoId = request.TipoPrestamoId,
                 EstadoId = estadoBorrador.Id,
                 GestorId = request.GestorId ?? _currentUser.UserId,
-                FirmaBase64 = request.FirmaBase64,
+                FirmaBase64 = string.Empty,
                 CreatedBy = userId,
                 BienesGarantia = request.BienesGarantia.Select(b => new BienGarantia
                 {
@@ -154,11 +158,57 @@ namespace Mikaela.Prestamos.Core.Application.Services
                     Tipo = d.Tipo,
                     NombreArchivo = d.NombreArchivo,
                     ContentType = d.ContentType,
-                    Base64Contenido = d.Base64Contenido,
-                    TamanioBytes = CalcularTamanioBase64(d.Base64Contenido),
+                    Base64Contenido = string.Empty,
+                    TamanioBytes = 0,
+                    ObjectKey = null,
+                    PublicUrl = null,
                     CreatedBy = userId,
                 }).ToList() ?? new List<SolicitudDocumento>(),
             };
+
+            // Subir firma a Garage si viene en el request
+            if (!string.IsNullOrWhiteSpace(request.FirmaBase64))
+            {
+                var firmaResult = await _fileStorage.UploadAsync(
+                    "solicitudes_credito",
+                    codigo, // usamos el código como ID temporal hasta tener el ID real
+                    "firma.png",
+                    request.FirmaBase64,
+                    "image/png",
+                    cancellationToken);
+                solicitud.FirmaBase64 = string.Empty;
+                solicitud.FirmaObjectKey = firmaResult.ObjectKey;
+                solicitud.FirmaUrl = firmaResult.PublicUrl;
+            }
+
+            // Subir documentos a Garage
+            if (request.Documentos is not null)
+            {
+                solicitud.Documentos = new List<SolicitudDocumento>();
+                foreach (var d in request.Documentos)
+                {
+                    var docResult = await _fileStorage.UploadAsync(
+                        "solicitudes_documentos",
+                        codigo,
+                        d.NombreArchivo,
+                        d.Base64Contenido,
+                        d.ContentType,
+                        cancellationToken);
+
+                    solicitud.Documentos.Add(new SolicitudDocumento
+                    {
+                        TenantId = tenantId,
+                        Tipo = d.Tipo,
+                        NombreArchivo = d.NombreArchivo,
+                        ContentType = d.ContentType,
+                        Base64Contenido = string.Empty,
+                        TamanioBytes = 0,
+                        ObjectKey = docResult.ObjectKey,
+                        PublicUrl = docResult.PublicUrl,
+                        CreatedBy = userId,
+                    });
+                }
+            }
 
             await _solicitudRepo.AddAsync(solicitud, cancellationToken);
 
@@ -249,7 +299,35 @@ namespace Mikaela.Prestamos.Core.Application.Services
             if (request.MonedaId.HasValue) solicitud.MonedaId = request.MonedaId.Value;
             if (request.TipoPrestamoId.HasValue) solicitud.TipoPrestamoId = request.TipoPrestamoId.Value;
             if (request.GestorId is not null) solicitud.GestorId = request.GestorId;
-            if (request.FirmaBase64 is not null) solicitud.FirmaBase64 = request.FirmaBase64;
+
+            // Manejar firma
+            if (request.FirmaBase64 is not null)
+            {
+                if (!string.IsNullOrWhiteSpace(request.FirmaBase64))
+                {
+                    var firmaResult = await _fileStorage.UploadAsync(
+                        "solicitudes_credito",
+                        solicitud.Id.ToString(),
+                        "firma.png",
+                        request.FirmaBase64,
+                        "image/png",
+                        cancellationToken);
+                    solicitud.FirmaBase64 = string.Empty;
+                    solicitud.FirmaObjectKey = firmaResult.ObjectKey;
+                    solicitud.FirmaUrl = firmaResult.PublicUrl;
+                }
+                else
+                {
+                    // Si viene vacío, borrar la firma anterior de Garage
+                    if (!string.IsNullOrWhiteSpace(solicitud.FirmaObjectKey))
+                    {
+                        await _fileStorage.DeleteAsync(solicitud.FirmaObjectKey, cancellationToken);
+                    }
+                    solicitud.FirmaBase64 = string.Empty;
+                    solicitud.FirmaObjectKey = null;
+                    solicitud.FirmaUrl = null;
+                }
+            }
 
             if (request.BienesGarantia is not null)
             {
@@ -276,19 +354,41 @@ namespace Mikaela.Prestamos.Core.Application.Services
 
             if (request.Documentos is not null)
             {
+                // Borrar documentos antiguos de Garage
+                foreach (var doc in solicitud.Documentos)
+                {
+                    if (!string.IsNullOrWhiteSpace(doc.ObjectKey))
+                    {
+                        await _fileStorage.DeleteAsync(doc.ObjectKey, cancellationToken);
+                    }
+                }
                 _unitOfWork.RemoveRange(solicitud.Documentos);
 
-                var nuevosDocs = request.Documentos.Select(d => new SolicitudDocumento
+                var nuevosDocs = new List<SolicitudDocumento>();
+                foreach (var d in request.Documentos)
                 {
-                    SolicitudCreditoId = solicitud.Id,
-                    TenantId = solicitud.TenantId,
-                    Tipo = d.Tipo,
-                    NombreArchivo = d.NombreArchivo,
-                    ContentType = d.ContentType,
-                    Base64Contenido = d.Base64Contenido,
-                    TamanioBytes = CalcularTamanioBase64(d.Base64Contenido),
-                    CreatedBy = _currentUser.UserId ?? "system",
-                }).ToList();
+                    var docResult = await _fileStorage.UploadAsync(
+                        "solicitudes_documentos",
+                        solicitud.Id.ToString(),
+                        d.NombreArchivo,
+                        d.Base64Contenido,
+                        d.ContentType,
+                        cancellationToken);
+
+                    nuevosDocs.Add(new SolicitudDocumento
+                    {
+                        SolicitudCreditoId = solicitud.Id,
+                        TenantId = solicitud.TenantId,
+                        Tipo = d.Tipo,
+                        NombreArchivo = d.NombreArchivo,
+                        ContentType = d.ContentType,
+                        Base64Contenido = string.Empty,
+                        TamanioBytes = 0,
+                        ObjectKey = docResult.ObjectKey,
+                        PublicUrl = docResult.PublicUrl,
+                        CreatedBy = _currentUser.UserId ?? "system",
+                    });
+                }
                 await _unitOfWork.AddRangeAsync(nuevosDocs, cancellationToken);
             }
 
@@ -1111,6 +1211,8 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 EstadoNombre = s.Estado?.Nombre ?? string.Empty,
                 GestorId = s.GestorId,
                 FirmaBase64 = s.FirmaBase64,
+                FirmaObjectKey = s.FirmaObjectKey,
+                FirmaUrl = s.FirmaUrl,
                 BienesGarantia = s.BienesGarantia.Select(b => new BienGarantiaDto
                 {
                     Id = b.Id,
@@ -1128,7 +1230,8 @@ namespace Mikaela.Prestamos.Core.Application.Services
                     Tipo = d.Tipo,
                     NombreArchivo = d.NombreArchivo,
                     ContentType = d.ContentType,
-                    Base64Contenido = d.Base64Contenido,
+                    ObjectKey = d.ObjectKey,
+                    PublicUrl = d.PublicUrl,
                     TamanioBytes = d.TamanioBytes,
                     CreatedAt = d.CreatedAt,
                 }).ToList(),
