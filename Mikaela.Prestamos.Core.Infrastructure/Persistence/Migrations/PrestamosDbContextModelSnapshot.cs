@@ -922,6 +922,14 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("evidencia_fotografica");
 
+                    b.Property<string>("EvidenciaObjectKey")
+                        .HasColumnType("text")
+                        .HasColumnName("evidencia_object_key");
+
+                    b.Property<string>("EvidenciaUrl")
+                        .HasColumnType("text")
+                        .HasColumnName("evidencia_url");
+
                     b.Property<DateTime?>("FechaFin")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("fecha_fin");
@@ -941,6 +949,14 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                     b.Property<string>("FirmaBase64")
                         .HasColumnType("text")
                         .HasColumnName("firma_base64");
+
+                    b.Property<string>("FirmaObjectKey")
+                        .HasColumnType("text")
+                        .HasColumnName("firma_object_key");
+
+                    b.Property<string>("FirmaUrl")
+                        .HasColumnType("text")
+                        .HasColumnName("firma_url");
 
                     b.Property<Guid?>("GestionClienteId")
                         .HasColumnType("uuid")
@@ -1768,6 +1784,14 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("imagen_base64");
 
+                    b.Property<string>("ImagenObjectKey")
+                        .HasColumnType("text")
+                        .HasColumnName("imagen_object_key");
+
+                    b.Property<string>("ImagenUrl")
+                        .HasColumnType("text")
+                        .HasColumnName("imagen_url");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean")
                         .HasColumnName("is_active");
@@ -2241,6 +2265,10 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("created_by");
+
+                    b.Property<string>("EvidenciaObjectKey")
+                        .HasColumnType("text")
+                        .HasColumnName("evidencia_object_key");
 
                     b.Property<string>("EvidenciaUrl")
                         .HasColumnType("text")
@@ -2812,6 +2840,14 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("evidencia_fotografica");
 
+                    b.Property<string>("EvidenciaObjectKey")
+                        .HasColumnType("text")
+                        .HasColumnName("evidencia_object_key");
+
+                    b.Property<string>("EvidenciaUrl")
+                        .HasColumnType("text")
+                        .HasColumnName("evidencia_url");
+
                     b.Property<DateTime>("FechaGestion")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("fecha_gestion");
@@ -2823,6 +2859,14 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                     b.Property<string>("FirmaBase64")
                         .HasColumnType("text")
                         .HasColumnName("firma_base64");
+
+                    b.Property<string>("FirmaObjectKey")
+                        .HasColumnType("text")
+                        .HasColumnName("firma_object_key");
+
+                    b.Property<string>("FirmaUrl")
+                        .HasColumnType("text")
+                        .HasColumnName("firma_url");
 
                     b.Property<Guid?>("GestionClienteId")
                         .HasColumnType("uuid")
@@ -3123,6 +3167,14 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("firma_base64");
 
+                    b.Property<string>("FirmaObjectKey")
+                        .HasColumnType("text")
+                        .HasColumnName("firma_object_key");
+
+                    b.Property<string>("FirmaUrl")
+                        .HasColumnType("text")
+                        .HasColumnName("firma_url");
+
                     b.Property<int?>("FrecuenciaPago")
                         .HasColumnType("integer")
                         .HasColumnName("frecuencia_pago");
@@ -3345,6 +3397,14 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)")
                         .HasColumnName("nombre_archivo");
+
+                    b.Property<string>("ObjectKey")
+                        .HasColumnType("text")
+                        .HasColumnName("object_key");
+
+                    b.Property<string>("PublicUrl")
+                        .HasColumnType("text")
+                        .HasColumnName("public_url");
 
                     b.Property<Guid>("SolicitudCreditoId")
                         .HasColumnType("uuid")

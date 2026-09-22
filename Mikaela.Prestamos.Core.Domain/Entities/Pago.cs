@@ -22,6 +22,7 @@ namespace Mikaela.Prestamos.Core.Domain.Entities
         public string? NumeroTransaccion { get; set; }
         public string? Banco { get; set; }
         public string? EvidenciaUrl { get; set; }
+        public string? EvidenciaObjectKey { get; set; }
         public string? Notas { get; set; }
         public string UsuarioRegistra { get; set; } = string.Empty;
 

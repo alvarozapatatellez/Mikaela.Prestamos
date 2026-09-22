@@ -194,7 +194,7 @@ namespace Mikaela.Prestamos.Api.Controllers
             }
         }
 
-        [Authorize(Policy = Permissions.Rutas_Manage)]
+        [Authorize(Policy = Permissions.Rutas_Execute)]
         [HttpPost("{id:guid}/iniciar")]
         public async Task<IActionResult> IniciarRuta(Guid id, CancellationToken cancellationToken)
         {
@@ -211,7 +211,7 @@ namespace Mikaela.Prestamos.Api.Controllers
             }
         }
 
-        [Authorize(Policy = Permissions.Rutas_Manage)]
+        [Authorize(Policy = Permissions.Rutas_Execute)]
         [HttpPost("{id:guid}/completar")]
         public async Task<IActionResult> CompletarRuta(Guid id, CancellationToken cancellationToken)
         {
@@ -245,7 +245,7 @@ namespace Mikaela.Prestamos.Api.Controllers
             }
         }
 
-        [Authorize(Policy = Permissions.Rutas_Manage)]
+        [Authorize(Policy = Permissions.Rutas_Execute)]
         [HttpPost("visitas/{agendaId:guid}/iniciar")]
         public async Task<IActionResult> IniciarVisita(Guid agendaId, [FromBody] IniciarVisitaRequest request, CancellationToken cancellationToken)
         {
@@ -260,7 +260,7 @@ namespace Mikaela.Prestamos.Api.Controllers
             }
         }
 
-        [Authorize(Policy = Permissions.Rutas_Manage)]
+        [Authorize(Policy = Permissions.Rutas_Execute)]
         [HttpPost("visitas/{agendaId:guid}/completar")]
         public async Task<IActionResult> CompletarVisita(Guid agendaId, [FromBody] CompletarVisitaRequest request, CancellationToken cancellationToken)
         {
@@ -275,7 +275,7 @@ namespace Mikaela.Prestamos.Api.Controllers
             }
         }
 
-        [Authorize(Policy = Permissions.Rutas_Manage)]
+        [Authorize(Policy = Permissions.Rutas_Execute)]
         [HttpPost("visitas/{agendaId:guid}/registrar-actividad")]
         public async Task<IActionResult> RegistrarActividad(Guid agendaId, [FromBody] RegistrarActividadVisitaRequest request, CancellationToken cancellationToken)
         {
@@ -290,7 +290,7 @@ namespace Mikaela.Prestamos.Api.Controllers
             }
         }
 
-        [Authorize(Policy = Permissions.Rutas_Manage)]
+        [Authorize(Policy = Permissions.Rutas_Execute)]
         [HttpPost("visitas/{agendaId:guid}/georreferencia")]
         public async Task<IActionResult> RegistrarGeorreferencia(Guid agendaId, [FromBody] GeorreferenciaVisitaRequest request, CancellationToken cancellationToken)
         {
@@ -305,7 +305,7 @@ namespace Mikaela.Prestamos.Api.Controllers
             }
         }
 
-        [Authorize(Policy = Permissions.Rutas_Manage)]
+        [Authorize(Policy = Permissions.Rutas_Execute)]
         [HttpPost("visitas/{agendaId:guid}/desembolso")]
         public async Task<IActionResult> MaterializarDesembolso(Guid agendaId, [FromBody] DesembolsoVisitaRequest request, CancellationToken cancellationToken)
         {
@@ -320,7 +320,7 @@ namespace Mikaela.Prestamos.Api.Controllers
             }
         }
 
-        [Authorize(Policy = Permissions.Rutas_Manage)]
+        [Authorize(Policy = Permissions.Rutas_Execute)]
         [HttpPost("visitas/{agendaId:guid}/solicitud-credito")]
         public async Task<IActionResult> CrearSolicitudCredito(Guid agendaId, [FromBody] SolicitudCreditoVisitaRequest request, CancellationToken cancellationToken)
         {
@@ -335,7 +335,7 @@ namespace Mikaela.Prestamos.Api.Controllers
             }
         }
 
-        [Authorize(Policy = Permissions.Rutas_Manage)]
+        [Authorize(Policy = Permissions.Rutas_Execute)]
         [HttpPost("visitas/{agendaId:guid}/confirmar")]
         public async Task<IActionResult> ConfirmarVisita(Guid agendaId, CancellationToken cancellationToken)
         {
@@ -351,7 +351,7 @@ namespace Mikaela.Prestamos.Api.Controllers
                 return BadRequest(ApiResponse.Failure(ex.Message, HttpContext.TraceIdentifier));
             }
         }
-        [Authorize(Policy = Permissions.Rutas_Manage)]
+        [Authorize(Policy = Permissions.Rutas_Execute)]
         [HttpPost("visitas/{agendaId:guid}/registrar-pago")]
         public async Task<IActionResult> RegistrarPagoVisita(Guid agendaId, [FromBody] CreatePagoRequest request, CancellationToken cancellationToken)
         {
@@ -366,7 +366,7 @@ namespace Mikaela.Prestamos.Api.Controllers
             }
         }
 
-        [Authorize(Policy = Permissions.Rutas_Manage)]
+        [Authorize(Policy = Permissions.Rutas_Execute)]
         [HttpGet("visitas/{agendaId:guid}/pagos/{pagoId:guid}/recibo")]
         public async Task<IActionResult> GetReciboDeVisita(Guid agendaId, Guid pagoId, CancellationToken cancellationToken)
         {

@@ -3,6 +3,7 @@ using Mikaela.Prestamos.Core.Application.Helpers;
 using Mikaela.Prestamos.Core.Application.Interfaces;
 using Mikaela.Prestamos.Core.Domain.Catalogos;
 using Mikaela.Prestamos.Core.Domain.Entities;
+using Mikaela.Prestamos.Core.Domain.Interfaces;
 using Mikaela.Prestamos.Core.Infrastructure.Interfaces;
 using Mikaela.Prestamos.Core.Infrastructure.Repository;
 
@@ -17,6 +18,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
         private readonly ITenantContext _tenantContext;
         private readonly ICurrentUserContext _currentUser;
         private readonly IPagoService _pagoService;
+        private readonly IFileStorageService _fileStorage;
 
         public RegistroGestionService(
             IRegistroGestionRepository registroRepo,
@@ -25,7 +27,8 @@ namespace Mikaela.Prestamos.Core.Application.Services
             IUnitOfWork unitOfWork,
             ITenantContext tenantContext,
             ICurrentUserContext currentUser,
-            IPagoService pagoService)
+            IPagoService pagoService,
+            IFileStorageService fileStorage)
         {
             _registroRepo = registroRepo;
             _gestionRepo = gestionRepo;
@@ -34,6 +37,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
             _tenantContext = tenantContext;
             _currentUser = currentUser;
             _pagoService = pagoService;
+            _fileStorage = fileStorage;
         }
 
         public async Task<RegistroGestionDto> CreateAsync(CreateRegistroGestionRequest request, CancellationToken cancellationToken = default)
@@ -59,11 +63,41 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 Resultado = request.Resultado,
                 Notas = request.Notas,
                 PersonaContacto = request.PersonaContacto,
-                FirmaBase64 = request.FirmaBase64,
-                EvidenciaFotografica = request.EvidenciaFotografica,
+                FirmaBase64 = string.Empty,
+                EvidenciaFotografica = string.Empty,
                 Ubicacion = request.Latitud.ToPoint(request.Longitud),
                 CreatedBy = _currentUser.UserId,
             };
+
+            // Subir firma a Garage
+            if (!string.IsNullOrWhiteSpace(request.FirmaBase64))
+            {
+                var firmaResult = await _fileStorage.UploadAsync(
+                    "registros_gestion",
+                    registro.Id.ToString(),
+                    "firma.png",
+                    request.FirmaBase64,
+                    "image/png",
+                    cancellationToken);
+                registro.FirmaBase64 = string.Empty;
+                registro.FirmaObjectKey = firmaResult.ObjectKey;
+                registro.FirmaUrl = firmaResult.PublicUrl;
+            }
+
+            // Subir evidencia fotográfica a Garage
+            if (!string.IsNullOrWhiteSpace(request.EvidenciaFotografica))
+            {
+                var evidenciaResult = await _fileStorage.UploadAsync(
+                    "registros_gestion",
+                    registro.Id.ToString(),
+                    "evidencia.jpg",
+                    request.EvidenciaFotografica,
+                    "image/jpeg",
+                    cancellationToken);
+                registro.EvidenciaFotografica = string.Empty;
+                registro.EvidenciaObjectKey = evidenciaResult.ObjectKey;
+                registro.EvidenciaUrl = evidenciaResult.PublicUrl;
+            }
 
             await _registroRepo.AddAsync(registro, cancellationToken);
 
@@ -136,7 +170,11 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 Notas = r.Notas,
                 PersonaContacto = r.PersonaContacto,
                 FirmaBase64 = r.FirmaBase64,
+                FirmaObjectKey = r.FirmaObjectKey,
+                FirmaUrl = r.FirmaUrl,
                 EvidenciaFotografica = r.EvidenciaFotografica,
+                EvidenciaObjectKey = r.EvidenciaObjectKey,
+                EvidenciaUrl = r.EvidenciaUrl,
                 Latitud = r.Ubicacion.GetLatitud(),
                 Longitud = r.Ubicacion.GetLongitud(),
                 CreatedAt = r.CreatedAt,

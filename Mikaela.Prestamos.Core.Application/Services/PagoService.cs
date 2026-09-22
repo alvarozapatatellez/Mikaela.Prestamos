@@ -3,6 +3,7 @@ using Mikaela.Prestamos.Core.Application.Helpers;
 using Mikaela.Prestamos.Core.Application.Interfaces;
 using Mikaela.Prestamos.Core.Domain.Catalogos;
 using Mikaela.Prestamos.Core.Domain.Entities;
+using Mikaela.Prestamos.Core.Domain.Interfaces;
 using Mikaela.Prestamos.Core.Infrastructure.Interfaces;
 using Mikaela.Prestamos.Core.Infrastructure.Persistence;
 using Mikaela.Prestamos.Core.Infrastructure.Repository;
@@ -23,6 +24,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
         private readonly IConsecutivoService _consecutivoService;
         private readonly INotificacionService _notificacionService;
         private readonly IReglaNegocioService _reglaNegocioService;
+        private readonly IFileStorageService _fileStorage;
         private readonly PrestamosDbContext _context;
 
         public PagoService(
@@ -37,6 +39,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
             IConsecutivoService consecutivoService,
             INotificacionService notificacionService,
             IReglaNegocioService reglaNegocioService,
+            IFileStorageService fileStorage,
             PrestamosDbContext context)
         {
             _pagoRepo = pagoRepo;
@@ -50,6 +53,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
             _consecutivoService = consecutivoService;
             _notificacionService = notificacionService;
             _reglaNegocioService = reglaNegocioService;
+            _fileStorage = fileStorage;
             _context = context;
         }
 
@@ -98,12 +102,31 @@ namespace Mikaela.Prestamos.Core.Application.Services
                     MetodoPagoId = request.MetodoPagoId,
                     NumeroTransaccion = request.NumeroTransaccion,
                     Banco = request.Banco,
-                    EvidenciaUrl = request.EvidenciaUrl,
+                    EvidenciaUrl = null,
                     Notas = request.Notas,
                     UsuarioRegistra = usuario,
                     NumeroRecibo = numeroRecibo,
                     AgendaGestionId = request.AgendaGestionId,
                 };
+
+                // Subir evidencia de pago a Garage si viene en Base64
+                if (!string.IsNullOrWhiteSpace(request.EvidenciaBase64))
+                {
+                    var evidenciaResult = await _fileStorage.UploadAsync(
+                        "pagos",
+                        pago.Id.ToString(),
+                        "evidencia.jpg",
+                        request.EvidenciaBase64,
+                        "image/jpeg",
+                        cancellationToken);
+                    pago.EvidenciaObjectKey = evidenciaResult.ObjectKey;
+                    pago.EvidenciaUrl = evidenciaResult.PublicUrl;
+                }
+                else if (!string.IsNullOrWhiteSpace(request.EvidenciaUrl))
+                {
+                    // Retrocompatibilidad: si el cliente ya envía una URL, se conserva
+                    pago.EvidenciaUrl = request.EvidenciaUrl;
+                }
 
                 var montoRestante = request.MontoPagado;
                 var cuotasImpactadas = new List<CuotaImpactadaDto>();
@@ -592,6 +615,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 MetodoPagoNombre = pago.MetodoPago?.Nombre ?? string.Empty,
                 NumeroTransaccion = pago.NumeroTransaccion,
                 Banco = pago.Banco,
+                EvidenciaObjectKey = pago.EvidenciaObjectKey,
                 EvidenciaUrl = pago.EvidenciaUrl,
                 Notas = pago.Notas,
                 UsuarioRegistra = pago.UsuarioRegistra,

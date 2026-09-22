@@ -47,7 +47,11 @@ namespace Mikaela.Prestamos.Core.Application.DTOs
         public string? Notas { get; set; }
         public string? PersonaContacto { get; set; }
         public string? FirmaBase64 { get; set; }
+        public string? FirmaObjectKey { get; set; }
+        public string? FirmaUrl { get; set; }
         public string? EvidenciaFotografica { get; set; }
+        public string? EvidenciaObjectKey { get; set; }
+        public string? EvidenciaUrl { get; set; }
         public double? Latitud { get; set; }
         public double? Longitud { get; set; }
         public DateTime CreatedAt { get; set; }

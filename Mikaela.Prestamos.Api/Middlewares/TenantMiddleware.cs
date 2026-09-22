@@ -22,6 +22,17 @@ namespace Mikaela.Prestamos.Api.Middlewares
                 if (Guid.TryParse(tenantIdClaim, out var tenantId))
                 {
                     tenantContext.SetTenantId(tenantId);
+
+                    var email = context.User.FindFirstValue(ClaimTypes.Email);
+                    if (!string.IsNullOrWhiteSpace(email))
+                    {
+                        var atIndex = email.LastIndexOf('@');
+                        if (atIndex > 0 && atIndex < email.Length - 1)
+                        {
+                            tenantContext.SetTenantDomain(email[(atIndex + 1)..].Trim().ToLowerInvariant());
+                        }
+                    }
+
                     await EnsureTenantDefaultsAsync(db, tenantId, logger);
                 }
                 else

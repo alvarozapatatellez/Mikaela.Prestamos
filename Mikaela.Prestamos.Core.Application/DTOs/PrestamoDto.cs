@@ -77,6 +77,9 @@ namespace Mikaela.Prestamos.Core.Application.DTOs
         public Guid ContratoId { get; set; }
         public string PersonaNombre { get; set; } = string.Empty;
         public string Rol { get; set; } = string.Empty;
+        public string? ImagenBase64 { get; set; }
+        public string? ImagenObjectKey { get; set; }
+        public string? ImagenUrl { get; set; }
         public DateTime FechaFirma { get; set; }
     }
 

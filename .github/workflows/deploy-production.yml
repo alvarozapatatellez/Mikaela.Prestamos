@@ -33,6 +33,13 @@ jobs:
           echo "API_CONTAINER_NAME=merakodesoft-prestamos-api-prod" >> $TARGET_DIR/.env
           echo "UI_CONTAINER_NAME=merakodesoft-prestamos-ui-prod" >> $TARGET_DIR/.env
 
+          # Configuración no secreta de Garage S3
+          echo "Garage__Environment=prod" >> $TARGET_DIR/.env
+          echo "Garage__Endpoint=https://s3.merakodesoft.com" >> $TARGET_DIR/.env
+          echo "Garage__Region=garage" >> $TARGET_DIR/.env
+          echo "Garage__Product=prestamos" >> $TARGET_DIR/.env
+          # Las credenciales (Garage__AccessKey y Garage__SecretKey) deben estar en secrets.PROD_ENV_FILE
+
       - name: Aplicar migraciones de base de datos
         run: |
           TARGET_DIR="/var/www/prod/mikaela-prestamos"
