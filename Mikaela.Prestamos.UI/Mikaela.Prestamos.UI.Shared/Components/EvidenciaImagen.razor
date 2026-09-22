@@ -1,13 +1,18 @@
 @inject IConexionService Conexion
 @inject IArchivoService ArchivoService
+@inject IJSRuntime JS
 
-@if (!string.IsNullOrEmpty(ContenidoLocal))
+@if (_uriVisible is not null)
 {
-    <img src="@ContenidoLocal" alt="@Alt" style="@EstiloImagen()" @onclick="Activar" />
-}
-else if (!string.IsNullOrEmpty(_src))
-{
-    <img src="@_src" alt="@Alt" style="@EstiloImagen()" @onclick="Activar" />
+    <div>
+        <img src="@_uriVisible" alt="@Alt" style="@EstiloImagen()" @onclick="Activar" />
+        @if (PermitirDescarga)
+        {
+            <div class="d-flex justify-center" style="margin-top:2px;">
+                <MudIconButton Icon="@Icons.Material.Filled.Download" Size="Size.Small" Color="Color.Primary" Variant="Variant.Text" Title="Descargar" OnClick="DescargarAsync" />
+            </div>
+        }
+    </div>
 }
 else if (_hayArchivo)
 {
@@ -38,10 +43,18 @@ else if (_hayArchivo)
     [Parameter] public string Alt { get; set; } = "";
     [Parameter] public EventCallback OnActivar { get; set; }
 
+    /// <summary>Muestra un botón de descarga bajo la imagen (funciona en línea y con evidencia local).</summary>
+    [Parameter] public bool PermitirDescarga { get; set; }
+
+    /// <summary>Nombre del archivo al descargar. Se agrega extensión si no la tiene.</summary>
+    [Parameter] public string? ArchivoNombre { get; set; }
+
     private string? _src;
     private bool _hayArchivo;
     private bool _conectado = true;
     private string? _renderedFor;
+
+    private string? _uriVisible => !string.IsNullOrEmpty(ContenidoLocal) ? ContenidoLocal : _src;
 
     protected override async Task OnParametersSetAsync()
     {
@@ -85,5 +98,25 @@ else if (_hayArchivo)
     {
         if (OnActivar.HasDelegate)
             await OnActivar.InvokeAsync();
+    }
+
+    private async Task DescargarAsync()
+    {
+        var uri = _uriVisible;
+        if (uri is null)
+            return;
+
+        var nombre = string.IsNullOrWhiteSpace(ArchivoNombre) ? "evidencia" : ArchivoNombre.Trim();
+        if (!nombre.Contains('.'))
+            nombre += ".png";
+
+        try
+        {
+            await JS.InvokeVoidAsync("downloadDataUri", nombre, uri);
+        }
+        catch
+        {
+            // Híbrido MAUI sin soporte de descarga de archivos: se ignora.
+        }
     }
 }

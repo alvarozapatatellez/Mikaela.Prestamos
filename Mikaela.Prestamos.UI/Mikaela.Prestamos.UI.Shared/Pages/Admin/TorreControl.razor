@@ -124,7 +124,15 @@
                 <MudPaper Elevation="0" Class="pa-3 mt-3" Outlined="true">
                     <MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center" Spacing="2">
                         <MudText Typo="Typo.subtitle1">Actividades del gestor</MudText>
-                        <MudSelect T="string" @bind-Value="_gestorTraza" Label="Gestor" Clearable="true" Dense="true" Margin="Margin.Dense" Style="min-width: 200px;">
+                        <MudSelect T="string"
+                                   SelectedValues="_gestoresSel"
+                                   SelectedValuesChanged="OnGestoresSelChanged"
+                                   MultiSelection="true"
+                                   Label="Gestores"
+                                   Dense="true"
+                                   Margin="Margin.Dense"
+                                   Style="min-width: 240px;"
+                                   MultiSelectionTextFunc="GetGestoresSelText">
                             @foreach (var gestor in _gestores)
                             {
                                 <MudSelectItem T="string" Value="@gestor.AuthUserId">@gestor.NombreCompleto</MudSelectItem>
@@ -132,10 +140,10 @@
                         </MudSelect>
                         <MudDatePicker @bind-Date="_desdeTraza" Label="Desde" Dense="true" Margin="Margin.Dense" />
                         <MudDatePicker @bind-Date="_hastaTraza" Label="Hasta" Dense="true" Margin="Margin.Dense" />
-                        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Search" OnClick="BuscarTrazabilidadAsync" Disabled="@(_cargandoTraza || string.IsNullOrWhiteSpace(_gestorTraza))">Buscar</MudButton>
+                        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Search" OnClick="BuscarTrazabilidadAsync" Disabled="@(_cargandoTraza || _gestoresSel.Count == 0)">Buscar</MudButton>
                     </MudStack>
                     <MudText Typo="Typo.caption" Class="text-medium-emphasis mt-2">
-                        Todas las actividades del gestor (visitas, pagos, captación, cierre diario…). Las firmas y fotos se muestran en línea; sin conexión se indica que están guardadas.
+                        Seleccione uno o varios gestores y el rango de fechas: se agrupa por gestor con cards por actividad (visitas, pagos, captación, cierre diario…). Las firmas y fotos se muestran en línea con preview y descarga; sin conexión se indica que están guardadas.
                     </MudText>
                 </MudPaper>
             </MudTabPanel>
@@ -150,74 +158,94 @@
                         <MudProgressCircular Indeterminate="true" />
                     </div>
                 }
-                else if (_registrosGestor.Count > 0)
+                else if (_actividadesGestor.Count > 0)
                 {
-                    @foreach (var grupo in _registrosGestor.GroupBy(r => r.FechaGestion.ToLocalTime().Date).OrderByDescending(g => g.Key))
+                    @foreach (var grupo in _actividadesGestor)
                     {
-                        <MudText Typo="Typo.subtitle2" Class="mt-2 mb-1" Color="Color.Primary">
-                            @grupo.Key.ToString("dddd, dd MMM yyyy")
-                        </MudText>
-                        @foreach (var reg in grupo.OrderByDescending(r => r.FechaGestion))
+                        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1" Class="mt-3 mb-1">
+                            <MudIcon Icon="@Icons.Material.Filled.Person" Size="Size.Small" Color="Color.Primary" />
+                            <MudText Typo="Typo.subtitle1">@grupo.GestorNombre</MudText>
+                            <MudChip T="string" Size="Size.Small" Color="Color.Secondary" Variant="Variant.Outlined">@grupo.Registros.Count actividades</MudChip>
+                        </MudStack>
+
+                        @foreach (var dia in grupo.Registros.GroupBy(r => r.FechaGestion.ToLocalTime().Date).OrderByDescending(g => g.Key))
                         {
-                            <MudPaper Elevation="0" Outlined="true" Class="pa-3 mb-3">
-                                <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Wrap="Wrap.Wrap" Spacing="1">
-                                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
-                                        <MudIcon Icon="@IconoTipoGestion(reg.TipoGestionNombre)" Size="Size.Small" Color="Color.Primary" />
-                                        <MudText Typo="Typo.subtitle1">@reg.TipoGestionNombre</MudText>
-                                    </MudStack>
-                                    <MudText Typo="Typo.caption" Class="text-medium-emphasis">
-                                        @reg.FechaGestion.ToLocalTime().ToString("HH:mm")
-                                        @if (reg.DuracionMinutos.HasValue)
-                                        {
-                                            <text> · @reg.DuracionMinutos.Value.ToString("0.#") min</text>
-                                        }
-                                    </MudText>
-                                </MudStack>
+                            <MudText Typo="Typo.subtitle2" Class="mt-2 mb-1 text-medium-emphasis">
+                                @dia.Key.ToString("dddd, dd MMM yyyy")
+                            </MudText>
 
-                                @if (!string.IsNullOrWhiteSpace(reg.PersonaContacto))
+                            <MudGrid Spacing="2" Class="mb-4">
+                                @foreach (var reg in dia.OrderByDescending(r => r.FechaGestion))
                                 {
-                                    <MudText Typo="Typo.body2" Class="mt-1"><strong>Cliente:</strong> @reg.PersonaContacto</MudText>
-                                }
-                                @if (!string.IsNullOrWhiteSpace(reg.Resultado))
-                                {
-                                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1" Class="mt-1">
-                                        <MudText Typo="Typo.body2"><strong>Resultado:</strong></MudText>
-                                        <MudChip T="string" Size="Size.Small" Color="Color.Primary" Variant="Variant.Outlined">@reg.Resultado</MudChip>
-                                    </MudStack>
-                                }
-                                @if (!string.IsNullOrWhiteSpace(reg.Notas))
-                                {
-                                    <MudPaper Elevation="0" Class="pa-2 mt-1" Style="background:var(--mud-palette-lines-default);border-radius:8px;">
-                                        <MudText Typo="Typo.body2" Style="white-space:pre-wrap;">@reg.Notas</MudText>
-                                    </MudPaper>
-                                }
-                                @if (reg.Latitud.HasValue && reg.Longitud.HasValue)
-                                {
-                                    <MudText Typo="Typo.caption" Class="text-medium-emphasis mt-1">
-                                        <strong>Ubicación:</strong> @reg.Latitud.Value.ToString("0.00000"), @reg.Longitud.Value.ToString("0.00000")
-                                    </MudText>
-                                }
+                                    <MudItem xs="12" sm="6" lg="4" xl="3">
+                                        <MudPaper Elevation="0" Outlined="true" Class="pa-3">
+                                            <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Wrap="Wrap.Wrap" Spacing="1">
+                                                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
+                                                    <MudIcon Icon="@IconoTipoGestion(reg.TipoGestionNombre)" Size="Size.Small" Color="Color.Primary" />
+                                                    <MudText Typo="Typo.subtitle1" Style="font-size:.95rem;">@reg.TipoGestionNombre</MudText>
+                                                </MudStack>
+                                                <MudText Typo="Typo.caption" Class="text-medium-emphasis">
+                                                    @reg.FechaGestion.ToLocalTime().ToString("HH:mm")
+                                                    @if (reg.DuracionMinutos.HasValue)
+                                                    {
+                                                        <text> · @reg.DuracionMinutos.Value.ToString("0.#") min</text>
+                                                    }
+                                                </MudText>
+                                            </MudStack>
 
-                                @if (TieneEvidenciaRegistro(reg))
-                                {
-                                    <MudStack Row="true" Wrap="Wrap.Wrap" Spacing="2" Class="mt-2">
-                                        @if (TieneFirma(reg))
-                                        {
-                                            <div style="flex:1 1 220px; min-width:220px;">
-                                                <MudText Typo="Typo.body2" Class="mb-1">Firma del cliente</MudText>
-                                                <EvidenciaImagen ObjectKey="@reg.FirmaObjectKey" ContenidoLocal="@reg.FirmaBase64" EsFirma="true" />
-                                            </div>
-                                        }
-                                        @if (TieneEvidencia(reg))
-                                        {
-                                            <div style="flex:1 1 220px; min-width:220px;">
-                                                <MudText Typo="Typo.body2" Class="mb-1">Evidencia fotográfica</MudText>
-                                                <EvidenciaImagen ObjectKey="@reg.EvidenciaObjectKey" ContenidoLocal="@reg.EvidenciaFotografica" />
-                                            </div>
-                                        }
-                                    </MudStack>
+                                            @if (!string.IsNullOrWhiteSpace(reg.PersonaContacto))
+                                            {
+                                                <MudText Typo="Typo.body2" Class="mt-1"><strong>Cliente:</strong> @reg.PersonaContacto</MudText>
+                                            }
+                                            @if (!string.IsNullOrWhiteSpace(reg.Resultado))
+                                            {
+                                                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1" Class="mt-1">
+                                                    <MudText Typo="Typo.body2"><strong>Resultado:</strong></MudText>
+                                                    <MudChip T="string" Size="Size.Small" Color="Color.Primary" Variant="Variant.Outlined">@reg.Resultado</MudChip>
+                                                </MudStack>
+                                            }
+                                            @if (!string.IsNullOrWhiteSpace(reg.Notas))
+                                            {
+                                                <MudText Typo="Typo.body2" Class="mt-1 text-medium-emphasis" Style="white-space:pre-wrap;font-size:.85rem;">@reg.Notas</MudText>
+                                            }
+                                            @if (reg.Latitud.HasValue && reg.Longitud.HasValue)
+                                            {
+                                                <MudText Typo="Typo.caption" Class="text-medium-emphasis mt-1">
+                                                    <strong>GPS:</strong> @reg.Latitud.Value.ToString("0.00000"), @reg.Longitud.Value.ToString("0.00000")
+                                                </MudText>
+                                            }
+
+                                            @if (TieneEvidenciaRegistro(reg))
+                                            {
+                                                <MudDivider Class="my-2" />
+                                                <MudStack Row="true" Wrap="Wrap.Wrap" Spacing="3" AlignItems="AlignItems.Start">
+                                                    @if (TieneFirma(reg))
+                                                    {
+                                                        <div class="d-flex flex-column">
+                                                            <EvidenciaImagen ObjectKey="@reg.FirmaObjectKey"
+                                                                             ContenidoLocal="@reg.FirmaBase64"
+                                                                             EsFirma="true"
+                                                                             Miniatura="true"
+                                                                             PermitirDescarga="true"
+                                                                             ArchivoNombre="@FirmaNombre(reg)" />
+                                                        </div>
+                                                    }
+                                                    @if (TieneEvidencia(reg))
+                                                    {
+                                                        <div class="d-flex flex-column">
+                                                            <EvidenciaImagen ObjectKey="@reg.EvidenciaObjectKey"
+                                                                             ContenidoLocal="@reg.EvidenciaFotografica"
+                                                                             Miniatura="true"
+                                                                             PermitirDescarga="true"
+                                                                             ArchivoNombre="@EvidenciaNombre(reg)" />
+                                                        </div>
+                                                    }
+                                                </MudStack>
+                                            }
+                                        </MudPaper>
+                                    </MudItem>
                                 }
-                            </MudPaper>
+                            </MudGrid>
                         }
                     }
                 }
@@ -227,7 +255,7 @@
                 }
                 else
                 {
-                    <MudAlert Severity="Severity.Info" Dense="true">Seleccione gestor y fechas y pulse Buscar para ver las actividades con firma y evidencia.</MudAlert>
+                    <MudAlert Severity="Severity.Info" Dense="true">Seleccione uno o varios gestores y fechas y pulse Buscar para ver las actividades con firma y evidencia.</MudAlert>
                 }
             </div>
         }
@@ -435,8 +463,8 @@
     private List<ClienteMapaDto> _clientesMapa = new();
     private List<VisitaMapaDto> _visitasMapa = new();
     private List<RutaDiaDto> _rutasDia = new();
-    private List<RegistroGestionDto> _registrosGestor = new();
-    private string? _gestorTraza;
+    private IReadOnlyCollection<string> _gestoresSel = new List<string>();
+    private List<ActividadesPorGestor> _actividadesGestor = new();
     private DateTime? _desdeTraza = DateTime.Today;
     private DateTime? _hastaTraza = DateTime.Today;
     private bool _cargandoTraza;
@@ -967,9 +995,9 @@
 
     private async Task BuscarTrazabilidadAsync()
     {
-        if (string.IsNullOrWhiteSpace(_gestorTraza))
+        if (_gestoresSel.Count == 0)
         {
-            Snackbar.Add("Seleccione un gestor", Severity.Warning);
+            Snackbar.Add("Seleccione al menos un gestor", Severity.Warning);
             return;
         }
         if (_desdeTraza.HasValue && _hastaTraza.HasValue && _hastaTraza.Value.Date < _desdeTraza.Value.Date)
@@ -985,11 +1013,26 @@
             // El filtro del servidor es inclusivo (FechaGestion <= hasta); se pasa hasta+1 día
             // para cubrir el día completo seleccionado.
             var hasta = _hastaTraza.HasValue ? _hastaTraza.Value.Date.AddDays(1) : (DateTime?)null;
-            _registrosGestor = await Registros.GetByGestorAsync(_gestorTraza, _desdeTraza, hasta);
 
-            Snackbar.Add(_registrosGestor.Count == 0
+            var grupos = new List<ActividadesPorGestor>();
+            var total = 0;
+            foreach (var gestorId in _gestoresSel)
+            {
+                var registros = await Registros.GetByGestorAsync(gestorId, _desdeTraza, hasta);
+                total += registros.Count;
+                grupos.Add(new ActividadesPorGestor
+                {
+                    GestorId = gestorId,
+                    GestorNombre = NombreGestor(gestorId),
+                    Registros = registros
+                });
+            }
+
+            _actividadesGestor = grupos.Where(g => g.Registros.Count > 0).ToList();
+
+            Snackbar.Add(total == 0
                 ? "No hay actividades en el rango seleccionado"
-                : $"Se encontraron {_registrosGestor.Count} actividades", Severity.Info);
+                : $"Se encontraron {total} actividades", Severity.Info);
         }
         catch (Exception ex)
         {
@@ -999,6 +1042,36 @@
         {
             _cargandoTraza = false;
         }
+    }
+
+    private void OnGestoresSelChanged(IEnumerable<string> values)
+    {
+        _gestoresSel = values.ToList();
+    }
+
+    private string GetGestoresSelText(IReadOnlyList<string> selectedValues)
+    {
+        if (selectedValues is not { Count: > 0 })
+            return "Seleccione gestores";
+        if (selectedValues.Count == 1)
+            return NombreGestor(selectedValues[0]);
+        return $"{selectedValues.Count} gestores";
+    }
+
+    private string NombreGestor(string id) =>
+        _gestores.FirstOrDefault(g => g.AuthUserId == id)?.NombreCompleto ?? id;
+
+    private static string FirmaNombre(RegistroGestionDto reg) =>
+        $"firma_{reg.Id:N}_{reg.FechaGestion.ToLocalTime():yyyyMMdd-HHmmss}.png";
+
+    private static string EvidenciaNombre(RegistroGestionDto reg) =>
+        $"evidencia_{reg.Id:N}_{reg.FechaGestion.ToLocalTime():yyyyMMdd-HHmmss}.jpg";
+
+    private sealed class ActividadesPorGestor
+    {
+        public string GestorId { get; set; } = "";
+        public string GestorNombre { get; set; } = "";
+        public List<RegistroGestionDto> Registros { get; set; } = new();
     }
 
     private static bool TieneFirma(RegistroGestionDto reg) =>

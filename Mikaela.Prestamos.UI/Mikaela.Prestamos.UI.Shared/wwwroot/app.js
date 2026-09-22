@@ -11,6 +11,16 @@ window.downloadFile = function (filename, base64) {
     URL.revokeObjectURL(url);
 };
 
+window.downloadDataUri = function (filename, dataUri) {
+    if (!dataUri) return;
+    var a = document.createElement('a');
+    a.href = dataUri;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+};
+
 window.printHtml = function (title, htmlContent) {
     var w = window.open('', '_blank');
     if (!w) return;
