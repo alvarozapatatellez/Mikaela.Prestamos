@@ -59,11 +59,11 @@
     }
 </div>
 
-@if (_isMaui && Sync.IsSyncing)
+@if (_isMaui && (Sync.IsSyncing || _showSyncResult))
 {
     <MudPaper Elevation="4" Class="gestor-syncbar px-4 py-2 d-flex align-center gap-2">
         <MudProgressCircular Indeterminate="true" Size="Size.Small" Color="Color.Primary" />
-        <MudText Typo="Typo.body2">Sincronizando...</MudText>
+        <MudText Typo="Typo.body2">@_syncBarMessage</MudText>
     </MudPaper>
 }
 
@@ -197,6 +197,8 @@
     private bool _showInitialSetup;
     private string _setupMessage = "Inicializando...";
     private string? _setupError;
+    private bool _showSyncResult;
+    private string _syncBarMessage = "Sincronizando...";
 
     private MudTheme _theme = new()
     {
@@ -277,9 +279,17 @@
             return;
         }
 
-        var progress = new Progress<string>(msg => Snackbar.Add(msg, Severity.Info));
-        await Task.Run(() => Sync.RunSyncAsync(progress));
-        Snackbar.Add("Sincronización finalizada", Severity.Success);
+        // El progreso se muestra como texto en la barra inferior (Sync.SyncMessage),
+        // no como toasts encima del contenido del gestor.
+        await Task.Run(() => Sync.RunSyncAsync(null));
+
+        // Dejar visible el resultado unos segundos para confirmar la finalización.
+        _showSyncResult = true;
+        _syncBarMessage = Sync.SyncMessage ?? "Sincronización finalizada";
+        await InvokeAsync(StateHasChanged);
+        await Task.Delay(3000);
+        _showSyncResult = false;
+        await InvokeAsync(StateHasChanged);
     }
 
     private async Task CheckInitialSetupAsync()
@@ -310,13 +320,8 @@
 
         try
         {
-            var progress = new Progress<string>(msg =>
-            {
-                _setupMessage = msg;
-                InvokeAsync(StateHasChanged);
-            });
-
-            await Sync.RunInitialSetupAsync(progress);
+            // El progreso fluye por Sync.SyncMessage → StateChanged → _setupMessage.
+            await Sync.RunInitialSetupAsync(null);
             _showInitialSetup = false;
         }
         catch (Exception ex)
@@ -331,6 +336,14 @@
 
     private async void OnSyncStateChanged(object? sender, EventArgs e)
     {
+        if (Sync.IsSyncing)
+            _syncBarMessage = Sync.SyncMessage ?? "Sincronizando...";
+
+        // El modal de setup refleja el progreso del servicio, aunque el setup lo haya
+        // lanzado otra instancia del layout (evita quedarse en "Esperando..." o sin texto).
+        if (_showInitialSetup && _setupError is null && !string.IsNullOrEmpty(Sync.SyncMessage))
+            _setupMessage = Sync.SyncMessage!;
+
         await InvokeAsync(StateHasChanged);
     }
 

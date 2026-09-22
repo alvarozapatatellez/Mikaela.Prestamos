@@ -157,6 +157,17 @@ Navegador  ──HTTPS──►  Prestamos UI (BFF)
 - La **cookie de sesión** (`auth_cookie`) se establece en el dominio de Prestamos y mantiene la autenticación del WASM.
 - El **refresh token** viaja en cookie `HttpOnly` y se usa para renovar el access token contra Auth Central.
 
+### Almacenamiento de archivos (Garage S3)
+
+Firmas, evidencias y fotos se guardan en **Garage (S3-compatible, `https://s3.merakodesoft.com`)** en buckets por tenant: `{env}-prestamos-{dominio}` (p. ej. `staging-prestamos-alinstante.com`).
+
+- **Escritura:** el API sube con sus keys (`Garage__AccessKey`/`Garage__SecretKey` desde el `.env` secreto) vía `IFileStorageService.UploadAsync`, con `RequestChecksumCalculation = WHEN_REQUIRED` (Garage rechaza el chunked checksum por defecto del SDK con 400 "Invalid payload signature").
+- **Lectura:** los buckets **no son de lectura pública**. La app nunca expone la URL S3 al navegador; el binario se sirve por el **proxy firmado** `GET /api/archivos?objectKey=...` (`ArchivosController`), que descarga con las mismas keys (`DownloadAsync`) y devuelve el archivo con su `Content-Type`.
+- **Web (BFF):** el WASM pide `api/proxy/archivos?objectKey=...`; el `ProxyController` del BFF reenvía con el Bearer del usuario y, para respuestas binarias, hace passthrough de bytes (no `ReadAsStringAsync`).
+- **UI (compartida web/MAUI):** el componente `EvidenciaImagen` renderiza el archivo como **data URI** descargado vía `IArchivoService` (nunca `src` a S3 directo). El base64 capturado en el dispositivo se muestra siempre (offline); con connection se descarga el objectKey; **sin conexión se muestra solo texto** con aviso "Disponible al conectarse a internet".
+- **Fail-safe al completar visita:** si la visita cierra sin capturar firma/foto nuevas pero ya tiene registros con ellas, el servidor conserva la última (objectKey + URL) en el registro final y en la cabecera de la agenda (`CompletarVisitaAsync`).
+- **Garage keys:** una key por entorno con read/write sobre su bucket basta para el API; no hace falta abrir el bucket públicamente.
+
 ### Aplicación MAUI
 
 La app MAUI consume directamente la **API de Prestamos** usando JWT Bearer almacenado en `SecureStorage`. El login no va directamente a Auth Central: MAUI llama al endpoint `POST api/auth/login` de la **API de Prestamos**, y este endpoint se encarga de validar las credenciales contra Auth Central y devolver el JWT con el audience correcto para Prestamos.

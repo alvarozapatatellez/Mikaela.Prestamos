@@ -156,9 +156,8 @@ else
             return;
         }
 
-        await Task.Run(() => Sync.RunSyncAsync(new Progress<string>(msg => Snackbar.Add(msg, Severity.Info))));
+        await Task.Run(() => Sync.RunSyncAsync(null));
         await Cargar();
-        Snackbar.Add("Sincronización finalizada", Severity.Success);
     }
 
     private async Task Recargar()

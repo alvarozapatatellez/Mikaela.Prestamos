@@ -1,0 +1,122 @@
+@inject IConexionService Conexion
+@inject IArchivoService ArchivoService
+@inject IJSRuntime JS
+
+@if (_uriVisible is not null)
+{
+    <div>
+        <img src="@_uriVisible" alt="@Alt" style="@EstiloImagen()" @onclick="Activar" />
+        @if (PermitirDescarga)
+        {
+            <div class="d-flex justify-center" style="margin-top:2px;">
+                <MudIconButton Icon="@Icons.Material.Filled.Download" Size="Size.Small" Color="Color.Primary" Variant="Variant.Text" Title="Descargar" OnClick="DescargarAsync" />
+            </div>
+        }
+    </div>
+}
+else if (_hayArchivo)
+{
+    @if (Miniatura)
+    {
+        <MudText Typo="Typo.caption" Color="Color.Warning" Class="mt-1">
+            <MudIcon Icon="@Icons.Material.Filled.CloudOff" Size="Size.Small" />
+            Evidencia guardada. Disponible al conectarse a internet.
+        </MudText>
+    }
+    else
+    {
+        <MudAlert Severity="Severity.Warning" Dense="true">
+            @(EsFirma ? "Firma guardada." : "Evidencia guardada.") Disponible al conectarse a internet.
+        </MudAlert>
+    }
+}
+
+@code {
+    /// <summary>ObjectKey en Garage (registros_gestion/{id}/firma.png). Si hay conexión, se descarga vía API firmada.</summary>
+    [Parameter] public string? ObjectKey { get; set; }
+
+    /// <summary>Base64 / data URI guardado en el dispositivo: se muestra siempre (offline).</summary>
+    [Parameter] public string? ContenidoLocal { get; set; }
+
+    [Parameter] public bool EsFirma { get; set; }
+    [Parameter] public bool Miniatura { get; set; }
+    [Parameter] public string Alt { get; set; } = "";
+    [Parameter] public EventCallback OnActivar { get; set; }
+
+    /// <summary>Muestra un botón de descarga bajo la imagen (funciona en línea y con evidencia local).</summary>
+    [Parameter] public bool PermitirDescarga { get; set; }
+
+    /// <summary>Nombre del archivo al descargar. Se agrega extensión si no la tiene.</summary>
+    [Parameter] public string? ArchivoNombre { get; set; }
+
+    private string? _src;
+    private bool _hayArchivo;
+    private bool _conectado = true;
+    private string? _renderedFor;
+
+    private string? _uriVisible => !string.IsNullOrEmpty(ContenidoLocal) ? ContenidoLocal : _src;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_renderedFor == ($"{ObjectKey}|{ContenidoLocal}"))
+            return;
+        _renderedFor = $"{ObjectKey}|{ContenidoLocal}";
+
+        _src = null;
+        _hayArchivo = !string.IsNullOrWhiteSpace(ObjectKey) || !string.IsNullOrWhiteSpace(ContenidoLocal);
+
+        if (!string.IsNullOrWhiteSpace(ContenidoLocal))
+            return;
+
+        if (string.IsNullOrWhiteSpace(ObjectKey))
+        {
+            _hayArchivo = false;
+            return;
+        }
+
+        _conectado = await Conexion.EstaConectadoAsync();
+        if (_conectado)
+            _src = await ArchivoService.ObtenerDataUriAsync(ObjectKey);
+    }
+
+    private string EstiloImagen()
+    {
+        if (Miniatura)
+        {
+            var objFit = EsFirma ? "contain" : "cover";
+            var cursor = OnActivar.HasDelegate ? "pointer" : "default";
+            return $"width:64px;height:40px;object-fit:{objFit};border:1px solid var(--mud-palette-lines-default);border-radius:4px;background:white;cursor:{cursor};display:block;";
+        }
+
+        var style = "width:100%;display:block;";
+        if (EsFirma)
+            style += "height:200px;object-fit:contain;";
+        return style;
+    }
+
+    private async Task Activar()
+    {
+        if (OnActivar.HasDelegate)
+            await OnActivar.InvokeAsync();
+    }
+
+    private async Task DescargarAsync()
+    {
+        var uri = _uriVisible;
+        if (uri is null)
+            return;
+
+        var nombre = string.IsNullOrWhiteSpace(ArchivoNombre) ? "evidencia" : ArchivoNombre.Trim();
+        if (!nombre.Contains('.'))
+            nombre += ".png";
+
+        try
+        {
+            await JS.InvokeVoidAsync("downloadDataUri", nombre, uri);
+        }
+        catch
+        {
+            // Híbrido MAUI sin soporte de descarga de archivos: se ignora.
+        }
+    }
+}

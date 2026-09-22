@@ -236,10 +236,8 @@ else
             return;
         }
 
-        var progress = new Progress<string>(msg => Snackbar.Add(msg, Severity.Info));
-        await Task.Run(() => Sync.RunSyncAsync(progress));
+        await Task.Run(() => Sync.RunSyncAsync(null));
         _data = await DashboardService.GetDashboardAsync();
         await InvokeAsync(StateHasChanged);
-        Snackbar.Add("Sincronización finalizada", Severity.Success);
     }
 }

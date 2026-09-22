@@ -2,7 +2,7 @@ namespace Mikaela.Prestamos.UI.Services
 {
     public interface IOperacionSyncService
     {
-        Task<OperacionSyncResult> DescargarRutasDelDiaAsync(string gestorId, CancellationToken ct = default);
+        Task<OperacionSyncResult> DescargarRutasDelDiaAsync(string gestorId, IProgress<string>? progress = null, CancellationToken ct = default);
         Task<OperacionSyncResult> SincronizarCambiosPendientesAsync(CancellationToken ct = default);
     }
 

@@ -206,6 +206,9 @@ Automatizar el cobro físico: generar rutas de visita desde las cuotas vencidas/
 | GET | `/api/rutasvisita/activas` · `/api/rutasvisita/estadisticas` · `/api/rutasvisita/{rutaId}/recorrido` | D | ✅ (detalle ya existe) |
 | GET | `/api/rutasvisita/clientes` · `/api/rutasvisita/visitas?desde=&hasta=&gestorId=` · `/api/rutasvisita/rutas-dia?fecha=&gestorId=` | D (mapa por pestañas) | ✅ |
 | WS | `/hubs/visitas` (SignalR) + `GET /api/torre-control/token` (Web Server) | D | ✅ |
+| GET | `/api/archivos?objectKey={objectKey}` — proxy firmado de archivos (firmas/fotos de Garage; el bucket NO es de lectura pública). Web la consume vía BFF `api/proxy/archivos?...`; la UI los renderiza como data URI (offline ⇒ solo texto). | C.2 | ✅ |
+
+> **Nota almacenamiento:** el API escribe firmas/fotos en Garage con sus keys (`PutObject`) y las lee con el mismo par de credenciales (`DownloadAsync`). Los **buckets no permiten GET anónimo**, por eso la web/MAUI nunca usan la URL S3 directa en `<img>`: piden `GET /api/archivos?objectKey=...`, el servidor descarga con las keys y devuelve el binario. Ver la sección "Almacenamiento de archivos (Garage S3)" en [README.md](./README.md).
 
 ## 8. Permisos Nuevos
 

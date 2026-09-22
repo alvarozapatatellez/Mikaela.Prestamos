@@ -44,6 +44,7 @@ builder.Services.AddScoped<ICarteraImportService, CarteraImportService>();
 builder.Services.AddScoped<IGestionCobranzaService, GestionCobranzaService>();
 builder.Services.AddScoped<IGestionClienteService, GestionClienteService>();
 builder.Services.AddScoped<IRutaVisitaService, RutaVisitaService>();
+builder.Services.AddScoped<IArchivoService, ArchivoService>();
 builder.Services.AddScoped<ICatalogoService, CatalogoService>();
 builder.Services.AddScoped<ISimuladorService, SimuladorService>();
 builder.Services.AddScoped<IConsecutivoService, ConsecutivoService>();

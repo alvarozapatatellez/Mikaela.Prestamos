@@ -47,8 +47,19 @@ namespace Mikaela.Prestamos.UI.Web.Controllers
             {
                 var request = await BuildRequestAsync(method, path);
                 var response = await SendWithRefreshAsync(request);
+                var contentType = response.Content.Headers.ContentType?.ToString() ?? "application/octet-stream";
+
+                // Binarios (imágenes/archivos desde /api/archivos) se reenvían como bytes;
+                // leerlos con ReadAsStringAsync los corrompería.
+                if (!EsContenidoTexto(contentType))
+                {
+                    var bytes = await response.Content.ReadAsByteArrayAsync();
+                    Response.StatusCode = (int)response.StatusCode;
+                    return File(bytes, contentType);
+                }
+
                 var responseBody = await response.Content.ReadAsStringAsync();
-                var result = Content(responseBody, response.Content.Headers.ContentType?.ToString() ?? "application/json");
+                var result = Content(responseBody, contentType);
                 result.StatusCode = (int)response.StatusCode;
                 return result;
             }
@@ -64,6 +75,16 @@ catch (HttpRequestException)
                     : $"Error interno en el proxy: {ex.Message} {ex.InnerException?.Message}".Trim();
                 return StatusCode(500, new { success = false, error = mensaje, traceId = HttpContext.TraceIdentifier });
             }
+        }
+
+        private static bool EsContenidoTexto(string contentType)
+        {
+            var media = contentType.Split(';')[0].Trim().ToLowerInvariant();
+            return media.StartsWith("application/json")
+                || media.Contains("json")
+                || media.StartsWith("text/")
+                || media.StartsWith("application/xml")
+                || media.StartsWith("application/x-www-form-urlencoded");
         }
 
         private async Task<HttpRequestMessage> BuildRequestAsync(HttpMethod method, string path)

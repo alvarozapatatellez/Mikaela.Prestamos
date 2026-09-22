@@ -86,9 +86,10 @@ namespace Mikaela.Prestamos.UI.Services
                     List<GestorCobranzaDto> dtos;
                     try
                     {
-                        dtos = await _api.GetListAsync<GestorCobranzaDto>("gestores-cobranza");
+                        // El controlador del backend es GestoresCobranzaController ([Route("api/[controller]")]).
+                        dtos = await _api.GetListAsync<GestorCobranzaDto>("GestoresCobranza");
                     }
-                    catch (ApiStatusException ex) when (ex.StatusCode == HttpStatusCode.Forbidden || ex.StatusCode == HttpStatusCode.Unauthorized)
+                    catch (Exception ex) when (EsErrorDePermiso(ex))
                     {
                         // El rol gestor no suele tener permiso Gestores.Read. Creamos un registro local
                         // con los datos del usuario autenticado para que el modo gestor funcione offline.
@@ -311,6 +312,18 @@ namespace Mikaela.Prestamos.UI.Services
 
             await db.SaveChangesAsync(ct);
         }
+
+        /// <summary>
+        /// Detecta respuestas 401/403, tanto como ApiStatusException (endpoints de escritura) como
+        /// InvalidOperationException (GetListAsync/GetAsync lanzan ese tipo ante respuestas no exitosas).
+        /// </summary>
+        private static bool EsErrorDePermiso(Exception ex) => ex switch
+        {
+            ApiStatusException a => a.StatusCode == HttpStatusCode.Forbidden || a.StatusCode == HttpStatusCode.Unauthorized,
+            InvalidOperationException i => i.Message.Contains("permiso", StringComparison.OrdinalIgnoreCase)
+                || i.Message.Contains("sesión", StringComparison.OrdinalIgnoreCase),
+            _ => false
+        };
 
         private class UserInfoResponse
         {

@@ -472,6 +472,11 @@ else
                                 Imprimir recibo
                             </MudButton>
                         }
+                        <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small"
+                                   StartIcon="@Icons.Material.Filled.Visibility"
+                                   Class="mt-1" OnClick="() => VerVisita(visita)">
+                            Ver visita
+                        </MudButton>
                     </div>
                 }
 
@@ -498,6 +503,13 @@ else
                                         @if (!string.IsNullOrEmpty(reg.Notas))
                                         {
                                             <MudText Typo="Typo.caption">@reg.Notas</MudText>
+                                        }
+                                        @if (TieneEvidenciaRegistro(reg))
+                                        {
+                                            <MudStack Row="true" Spacing="1" Class="mt-1">
+                                                <EvidenciaImagen ObjectKey="@reg.FirmaObjectKey" ContenidoLocal="@reg.FirmaBase64" EsFirma="true" Miniatura="true" OnActivar="() => VerVisita(visita)" />
+                                                <EvidenciaImagen ObjectKey="@reg.EvidenciaObjectKey" ContenidoLocal="@reg.EvidenciaFotografica" Miniatura="true" OnActivar="() => VerVisita(visita)" />
+                                            </MudStack>
                                         }
                                     </MudStack>
                                     @if (!string.IsNullOrEmpty(reg.Resultado))
@@ -1327,6 +1339,20 @@ else
             }
         }
     }
+
+    private async Task VerVisita(AgendaGestionDto visita)
+    {
+        var parameters = new DialogParameters
+        {
+            ["Visita"] = visita,
+        };
+        var options = Dialogo.Accion(_esMaui, MaxWidth.Small);
+        await DialogService.ShowAsync<VerVisitaDialog>("Detalle de la visita", parameters, options);
+    }
+
+    private static bool TieneEvidenciaRegistro(RegistroGestionDto reg) =>
+        !string.IsNullOrWhiteSpace(reg.FirmaBase64) || !string.IsNullOrWhiteSpace(reg.FirmaObjectKey)
+        || !string.IsNullOrWhiteSpace(reg.EvidenciaFotografica) || !string.IsNullOrWhiteSpace(reg.EvidenciaObjectKey);
 
     private async Task CompletarVisita(AgendaGestionDto visita)
     {

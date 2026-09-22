@@ -1,0 +1,143 @@
+@using Mikaela.Prestamos.UI.Shared.Models.DTOs
+@using Mikaela.Prestamos.UI.Shared.Services
+
+<MudDialog>
+    <TitleContent>
+        <MudText Typo="Typo.h5">Detalle de la visita</MudText>
+    </TitleContent>
+    <DialogContent>
+        <MudStack Spacing="3">
+            @if (Visita is not null)
+            {
+                <MudPaper Elevation="0" Class="pa-3 mud-theme-primary" Style="border-radius:8px;">
+                    <MudText Typo="Typo.body2">
+                        <strong>Cliente:</strong> @Visita.ClienteNombre
+                    </MudText>
+                    <MudText Typo="Typo.caption" Style="word-break: break-word;">
+                        @Visita.TipoVisitaNombre ·
+                        @(Visita.FechaProgramada.ToLocalTime().ToString("dd/MM/yyyy HH:mm"))
+                        @if (Visita.FechaFin.HasValue)
+                        {
+                            <text> · Fin: @Visita.FechaFin.Value.ToLocalTime().ToString("HH:mm")</text>
+                        }
+                    </MudText>
+                </MudPaper>
+
+                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1" Class="flex-wrap">
+                    @if (!string.IsNullOrEmpty(Visita.Resultado))
+                    {
+                        <MudChip T="string" Size="Size.Small" Color="Color.Primary">@Visita.Resultado</MudChip>
+                    }
+                    @if (Visita.DuracionMinutos.HasValue)
+                    {
+                        <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">@Visita.DuracionMinutos.Value.ToString("0.#") min</MudChip>
+                    }
+                    @if (Visita.DentroGeocerca.HasValue)
+                    {
+                        <MudChip T="string" Size="Size.Small" Color="@(Visita.DentroGeocerca.Value ? Color.Success : Color.Warning)">
+                            @(Visita.DentroGeocerca.Value ? "Dentro geocerca" : "Fuera geocerca")
+                        </MudChip>
+                    }
+                </MudStack>
+
+                @if (!string.IsNullOrEmpty(Visita.PersonaContacto))
+                {
+                    <MudText Typo="Typo.body2">
+                        <strong>Contacto:</strong> @Visita.PersonaContacto
+                    </MudText>
+                }
+                @if (!string.IsNullOrEmpty(Visita.Notas))
+                {
+                    <MudText Typo="Typo.body2">
+                        <strong>Notas:</strong>
+                    </MudText>
+                    <MudPaper Elevation="0" Class="pa-3" Style="background:var(--mud-palette-lines-default);border-radius:8px;">
+                        <MudText Typo="Typo.body2" Style="white-space:pre-wrap;">@Visita.Notas</MudText>
+                    </MudPaper>
+                }
+
+                @if (TieneEvidencia(Visita.FirmaBase64, Visita.FirmaObjectKey) || TieneEvidencia(Visita.EvidenciaFotografica, Visita.EvidenciaObjectKey))
+                {
+                    <MudText Typo="Typo.subtitle2" Class="mt-2">Evidencias de la visita</MudText>
+
+                    @if (TieneEvidencia(Visita.FirmaBase64, Visita.FirmaObjectKey))
+                    {
+                        <MudText Typo="Typo.body2">Firma del cliente</MudText>
+                        <EvidenciaImagen ObjectKey="@Visita.FirmaObjectKey" ContenidoLocal="@Visita.FirmaBase64" EsFirma="true" />
+                    }
+
+                    @if (TieneEvidencia(Visita.EvidenciaFotografica, Visita.EvidenciaObjectKey))
+                    {
+                        <MudText Typo="Typo.body2" Class="mt-2">Evidencia fotográfica</MudText>
+                        <EvidenciaImagen ObjectKey="@Visita.EvidenciaObjectKey" ContenidoLocal="@Visita.EvidenciaFotografica" />
+                    }
+                }
+                else if (Visita.Registros is not { Count: > 0 })
+                {
+                    <MudAlert Severity="Severity.Info" Dense="true">No se registró firma ni evidencia fotográfica.</MudAlert>
+                }
+
+                @if (Visita.Registros is { Count: > 0 })
+                {
+                    <MudDivider Class="my-1" />
+                    <MudText Typo="Typo.subtitle2" Class="mt-2">Registros de la visita</MudText>
+
+                    @foreach (var reg in Visita.Registros.OrderBy(r => r.FechaGestion))
+                    {
+                        <MudPaper Elevation="0" Class="pa-3 mt-2" Style="background:var(--mud-palette-lines-default);border-radius:8px;">
+                            <MudText Typo="Typo.body2">
+                                <strong>@reg.TipoGestionNombre</strong>
+                                <MudChip T="string" Size="Size.Small" Color="Color.Primary" Class="ml-1">@reg.FechaGestion.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</MudChip>
+                            </MudText>
+
+                            @if (!string.IsNullOrEmpty(reg.Resultado))
+                            {
+                                <MudText Typo="Typo.body2" Class="mt-1">Resultado: @reg.Resultado</MudText>
+                            }
+                            @if (!string.IsNullOrEmpty(reg.Notas))
+                            {
+                                <MudText Typo="Typo.body2" Style="white-space:pre-wrap;">Notas: @reg.Notas</MudText>
+                            }
+
+                            @if (TieneEvidencia(reg.FirmaBase64, reg.FirmaObjectKey))
+                            {
+                                <MudText Typo="Typo.body2" Class="mt-2">Firma</MudText>
+                                <EvidenciaImagen ObjectKey="@reg.FirmaObjectKey" ContenidoLocal="@reg.FirmaBase64" EsFirma="true" />
+                            }
+
+                            @if (TieneEvidencia(reg.EvidenciaFotografica, reg.EvidenciaObjectKey))
+                            {
+                                <MudText Typo="Typo.body2" Class="mt-2">Evidencia fotográfica</MudText>
+                                <EvidenciaImagen ObjectKey="@reg.EvidenciaObjectKey" ContenidoLocal="@reg.EvidenciaFotografica" />
+                            }
+
+                            @if (!TieneEvidencia(reg.FirmaBase64, reg.FirmaObjectKey) && !TieneEvidencia(reg.EvidenciaFotografica, reg.EvidenciaObjectKey))
+                            {
+                                <MudAlert Severity="Severity.Info" Dense="true" Class="mt-2">Sin firma ni evidencia fotográfica.</MudAlert>
+                            }
+                        </MudPaper>
+                    }
+                }
+            }
+            else
+            {
+                <MudAlert Severity="Severity.Warning" Dense="true">No hay datos de la visita.</MudAlert>
+            }
+        </MudStack>
+    </DialogContent>
+    <DialogActions>
+        <MudButton Variant="Variant.Text" Color="Color.Default" OnClick="Close">Cerrar</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    [Parameter] public AgendaGestionDto? Visita { get; set; }
+
+    /// <summary>El contenido local (base64 del dispositivo) se muestra siempre; el ObjectKey se descarga vía API con conexión.</summary>
+    private static bool TieneEvidencia(string? contenidoLocal, string? objectKey) =>
+        !string.IsNullOrWhiteSpace(contenidoLocal) || !string.IsNullOrWhiteSpace(objectKey);
+
+    private void Close() => MudDialog.Cancel();
+}

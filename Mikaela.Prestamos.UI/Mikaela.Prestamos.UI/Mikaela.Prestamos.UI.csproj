@@ -18,6 +18,8 @@
     <OutputType>Exe</OutputType>
     <RootNamespace>Mikaela.Prestamos.UI</RootNamespace>
     <UseMaui>true</UseMaui>
+    <!-- Staging debe declararse como configuración válida del proyecto para que la solución (.slnx) la reconozca -->
+    <Configurations>Debug;Release;Staging</Configurations>
     <SingleProject>true</SingleProject>
     <ImplicitUsings>enable</ImplicitUsings>
     <EnableDefaultCssItems>false</EnableDefaultCssItems>
