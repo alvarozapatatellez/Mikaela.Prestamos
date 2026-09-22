@@ -100,6 +100,12 @@ public class GarageFileStorageService : IFileStorageService
             ServiceURL = _options.Endpoint,
             ForcePathStyle = true,
             AuthenticationRegion = _options.Region,
+            // Garage no soporta el transfer-encoding chunked con checksums por defecto del
+            // SDK (STREAMING-AWS4-HMAC-SHA256-PAYLOAD / aws-chunked + CRC32 trailers).
+            // Con WHEN_REQUIRED el PUT se firma con el hash completo del cuerpo y Garage
+            // lo acepta; antes devolvía 400 "Invalid payload signature".
+            RequestChecksumCalculation = RequestChecksumCalculation.WHEN_REQUIRED,
+            ResponseChecksumValidation = ResponseChecksumValidation.WHEN_REQUIRED,
         };
         return new AmazonS3Client(awsCredentials, config);
     }

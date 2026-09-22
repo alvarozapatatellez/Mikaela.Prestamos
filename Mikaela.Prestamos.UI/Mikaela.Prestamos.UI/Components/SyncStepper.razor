@@ -274,7 +274,7 @@
         if (user is null)
             return (false, 0, "No se pudo determinar el usuario actual");
 
-        var result = await OperacionSync.DescargarRutasDelDiaAsync(user.UserId.ToString(), token);
+        var result = await OperacionSync.DescargarRutasDelDiaAsync(user.UserId.ToString(), null, token);
         return (result.Success, result.Descargadas, result.ErrorMessage);
     }
 

@@ -17,7 +17,6 @@ namespace Mikaela.Prestamos.UI.Services
         private readonly ILocalRutaVisitaService _localRuta;
         private readonly IDbContextFactory<LocalDbContext> _dbFactory;
         private readonly IConnectivityMonitor _connectivity;
-        private readonly ICatalogSyncService _catalogSync;
         private readonly ILogger<OperacionSyncService> _logger;
 
         public OperacionSyncService(
@@ -27,7 +26,6 @@ namespace Mikaela.Prestamos.UI.Services
             ILocalRutaVisitaService localRuta,
             IDbContextFactory<LocalDbContext> dbFactory,
             IConnectivityMonitor connectivity,
-            ICatalogSyncService catalogSync,
             ILogger<OperacionSyncService> logger)
         {
             _rutaApi = rutaApi;
@@ -36,11 +34,10 @@ namespace Mikaela.Prestamos.UI.Services
             _localRuta = localRuta;
             _dbFactory = dbFactory;
             _connectivity = connectivity;
-            _catalogSync = catalogSync;
             _logger = logger;
         }
 
-        public async Task<OperacionSyncResult> DescargarRutasDelDiaAsync(string gestorId, CancellationToken ct = default)
+        public async Task<OperacionSyncResult> DescargarRutasDelDiaAsync(string gestorId, IProgress<string>? progress = null, CancellationToken ct = default)
         {
             var result = new OperacionSyncResult();
             if (!_connectivity.IsOnline)
@@ -51,24 +48,15 @@ namespace Mikaela.Prestamos.UI.Services
 
             try
             {
-                // Asegurar que la empresa/teléfono (ReciboTicket.*) y los gestores estén disponibles
-                // en el dispositivo para construir el ticket del recibo offline después de la jornada.
-                try
-                {
-                    await _catalogSync.SyncParametrosAsync(ct);
-                    await _catalogSync.SyncGestoresAsync(ct);
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogWarning(ex, "No se pudieron refrescar parámetros/gestores en la descarga de rutas del día");
-                }
-
                 var rutas = await _rutaApi.GetByGestorAsync(gestorId);
-                foreach (var ruta in rutas)
+                var total = rutas.Count;
+                for (var i = 0; i < total; i++)
                 {
+                    var ruta = rutas[i];
+                    progress?.Report($"Descargando ruta {i + 1} de {total}...");
                     await GuardarRutaDesdeServidorAsync(ruta, ct);
                     result.Descargadas++;
-                    await MaterializarJornadaAsync(ruta, ct);
+                    await MaterializarJornadaAsync(ruta, progress, ct);
                 }
 
                 await _localRuta.LimpiarJornadasAnterioresAsync(ct);
@@ -89,14 +77,18 @@ namespace Mikaela.Prestamos.UI.Services
         /// actual. Así, imprimir/ver el recibo sigue funcionando sin conexión, tras reiniciar la
         /// sesión o en otro dispositivo, porque ya no depende de la respuesta en memoria.
         /// </summary>
-        private async Task MaterializarJornadaAsync(RutaVisitaDto ruta, CancellationToken ct)
+        private async Task MaterializarJornadaAsync(RutaVisitaDto ruta, IProgress<string>? progress, CancellationToken ct)
         {
             var hoy = DateOnly.FromDateTime(DateTime.Now);
             if (ruta.Fecha != hoy)
                 return;
 
-            foreach (var visita in ruta.Visitas)
+            var total = ruta.Visitas.Count;
+            for (var i = 0; i < total; i++)
             {
+                var visita = ruta.Visitas[i];
+                progress?.Report($"Materializando visita {i + 1} de {total}...");
+
                 // Detalle del préstamo (cliente, saldos, mora, plan) por visita.
                 if (visita.PrestamoId.HasValue && visita.Prestamo is null)
                 {
@@ -115,6 +107,12 @@ namespace Mikaela.Prestamos.UI.Services
                 {
                     try
                     {
+                        // Si el pago ya quedó materializado en una sincronización anterior, no
+                        // volver a llamar al servidor (evita el N+1 repetido en cada sync).
+                        var localPago = await _localRuta.GetPagoByIdAsync(visita.PagoId.Value, ct);
+                        if (localPago is { ServerPagoId: not null })
+                            continue;
+
                         var pago = await _pagoApi.GetByIdAsync(visita.PagoId.Value);
                         if (pago is null) continue;
 

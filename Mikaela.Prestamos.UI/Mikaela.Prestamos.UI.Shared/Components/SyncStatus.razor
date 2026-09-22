@@ -59,8 +59,9 @@
             return;
         }
 
-        var progress = new Progress<string>(msg => Snackbar.Add(msg, Severity.Info));
-        await Task.Run(() => Sync.RunSyncAsync(progress));
+        // El progreso se muestra como texto en la barra inferior (Sync.SyncMessage),
+        // no como toasts encima del contenido.
+        await Task.Run(() => Sync.RunSyncAsync(null));
     }
 
     public void Dispose()

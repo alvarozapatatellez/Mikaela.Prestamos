@@ -10,6 +10,9 @@ namespace Mikaela.Prestamos.UI.Shared.Services
         bool IsSyncing { get; }
         int PendingCount { get; }
 
+        /// <summary>Último mensaje de progreso de la sincronización (texto para la barra inferior).</summary>
+        string? SyncMessage { get; }
+
         event EventHandler? StateChanged;
 
         /// <summary>Indica si nunca se ha sincronizado y es necesario un setup inicial.</summary>
@@ -28,6 +31,7 @@ namespace Mikaela.Prestamos.UI.Shared.Services
         public bool IsOnline => true;
         public bool IsSyncing => false;
         public int PendingCount => 0;
+        public string? SyncMessage => null;
 
 #pragma warning disable CS0067 // El evento solo se usa en la implementación MAUI
         public event EventHandler? StateChanged;
