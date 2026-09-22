@@ -472,6 +472,11 @@ else
                                 Imprimir recibo
                             </MudButton>
                         }
+                        <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small"
+                                   StartIcon="@Icons.Material.Filled.Visibility"
+                                   Class="mt-1" OnClick="() => VerVisita(visita)">
+                            Ver visita
+                        </MudButton>
                     </div>
                 }
 
@@ -1326,6 +1331,16 @@ else
                 _accionEnProceso = false;
             }
         }
+    }
+
+    private async Task VerVisita(AgendaGestionDto visita)
+    {
+        var parameters = new DialogParameters
+        {
+            ["Visita"] = visita,
+        };
+        var options = Dialogo.Accion(_esMaui, MaxWidth.Small);
+        await DialogService.ShowAsync<VerVisitaDialog>("Visita Realizada", parameters, options);
     }
 
     private async Task CompletarVisita(AgendaGestionDto visita)
