@@ -571,6 +571,8 @@ namespace Mikaela.Prestamos.Core.Application.Services
                         ContratoId = f.ContratoId,
                         PersonaNombre = f.PersonaNombre,
                         Rol = f.Rol,
+                        ImagenObjectKey = f.ImagenObjectKey,
+                        ImagenUrl = f.ImagenUrl,
                         FechaFirma = f.FechaFirma,
                     }).ToList(),
                 },

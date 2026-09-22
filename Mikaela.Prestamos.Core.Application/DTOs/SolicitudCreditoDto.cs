@@ -58,6 +58,8 @@ namespace Mikaela.Prestamos.Core.Application.DTOs
 
         public string? GestorId { get; set; }
         public string? FirmaBase64 { get; set; }
+        public string? FirmaObjectKey { get; set; }
+        public string? FirmaUrl { get; set; }
 
         public List<BienGarantiaDto> BienesGarantia { get; set; } = new();
         public List<SolicitudDocumentoDto> Documentos { get; set; } = new();
