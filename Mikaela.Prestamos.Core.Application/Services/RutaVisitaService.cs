@@ -333,7 +333,19 @@ namespace Mikaela.Prestamos.Core.Application.Services
                     PagoId = agenda.PagoId,
                 };
 
-                // Subir firma y evidencia a Garage (una sola vez, se comparte entre agenda y registro)
+                // Subir firma y evidencia a Garage (una sola vez, se comparte entre agenda y registro).
+                // Si el request no trae firma/foto nueva pero la visita ya tiene registros con ellas,
+                // se conserva la última evidencia registrada (así el diálogo "Ver visita" la muestra).
+                var ultimoConFirma = agenda.Registros?
+                    .Where(r => !string.IsNullOrWhiteSpace(r.FirmaUrl) || !string.IsNullOrWhiteSpace(r.FirmaBase64))
+                    .OrderByDescending(r => r.FechaGestion)
+                    .FirstOrDefault();
+
+                var ultimoConEvidencia = agenda.Registros?
+                    .Where(r => !string.IsNullOrWhiteSpace(r.EvidenciaUrl) || !string.IsNullOrWhiteSpace(r.EvidenciaFotografica))
+                    .OrderByDescending(r => r.FechaGestion)
+                    .FirstOrDefault();
+
                 if (!string.IsNullOrWhiteSpace(request.FirmaBase64))
                 {
                     var firmaResult = await _fileStorage.UploadAsync(
@@ -345,6 +357,11 @@ namespace Mikaela.Prestamos.Core.Application.Services
                         cancellationToken);
                     registro.FirmaObjectKey = firmaResult.ObjectKey;
                     registro.FirmaUrl = firmaResult.PublicUrl;
+                }
+                else if (ultimoConFirma is not null)
+                {
+                    registro.FirmaObjectKey = ultimoConFirma.FirmaObjectKey;
+                    registro.FirmaUrl = ultimoConFirma.FirmaUrl;
                 }
 
                 if (!string.IsNullOrWhiteSpace(request.EvidenciaFotografica))
@@ -358,6 +375,11 @@ namespace Mikaela.Prestamos.Core.Application.Services
                         cancellationToken);
                     registro.EvidenciaObjectKey = evidenciaResult.ObjectKey;
                     registro.EvidenciaUrl = evidenciaResult.PublicUrl;
+                }
+                else if (ultimoConEvidencia is not null)
+                {
+                    registro.EvidenciaObjectKey = ultimoConEvidencia.EvidenciaObjectKey;
+                    registro.EvidenciaUrl = ultimoConEvidencia.EvidenciaUrl;
                 }
 
                 agenda.FirmaObjectKey = registro.FirmaObjectKey;
