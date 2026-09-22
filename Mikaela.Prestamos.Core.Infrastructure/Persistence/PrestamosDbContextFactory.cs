@@ -26,6 +26,8 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence
     public class DesignTimeTenantContext : ITenantContext
     {
         public Guid? TenantId => null;
+        public string? TenantDomain => null;
         public void SetTenantId(Guid tenantId) { }
+        public void SetTenantDomain(string tenantDomain) { }
     }
 }
