@@ -309,13 +309,8 @@
 
         try
         {
-            var progress = new Progress<string>(msg =>
-            {
-                _setupMessage = msg;
-                InvokeAsync(StateHasChanged);
-            });
-
-            await Sync.RunInitialSetupAsync(progress);
+            // El progreso fluye por Sync.SyncMessage → StateChanged → _setupMessage.
+            await Sync.RunInitialSetupAsync(null);
             _showInitialSetup = false;
         }
         catch (Exception ex)
@@ -330,7 +325,14 @@
 
     private async void OnSyncStateChanged(object? sender, EventArgs e)
     {
-        _syncMessage = Sync.IsSyncing ? "Sincronizando..." : string.Empty;
+        if (Sync.IsSyncing)
+            _syncMessage = Sync.SyncMessage ?? "Sincronizando...";
+
+        // El modal de setup refleja el progreso del servicio, aunque el setup lo haya
+        // lanzado otra instancia del layout (evita quedarse en "Esperando..." o sin texto).
+        if (_showInitialSetup && _setupError is null && !string.IsNullOrEmpty(Sync.SyncMessage))
+            _setupMessage = Sync.SyncMessage!;
+
         await InvokeAsync(StateHasChanged);
     }
 

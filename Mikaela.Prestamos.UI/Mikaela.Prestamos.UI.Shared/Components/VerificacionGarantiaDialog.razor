@@ -73,7 +73,7 @@
                 <MudText Typo="Typo.subtitle2" Class="mt-2">Evidencia fotográfica de la garantía</MudText>
                 <MudFileUpload T="IBrowserFile" FilesChanged="@(file => OnEvidenciaChanged(file))">
                     <CustomContent>
-                        <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.CameraAlt">
+                        <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.CameraAlt" OnClick="async () => await context.OpenFilePickerAsync()">
                             @(_model.EvidenciaFotografica is not null ? "Foto seleccionada" : "Seleccionar foto")
                         </MudButton>
                     </CustomContent>

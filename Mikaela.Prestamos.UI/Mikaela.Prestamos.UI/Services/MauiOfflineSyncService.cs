@@ -13,10 +13,13 @@ namespace Mikaela.Prestamos.UI.Services
         private readonly ILogger<MauiOfflineSyncService> _logger;
         private readonly SemaphoreSlim _syncLock = new(1, 1);
         private bool _disposed;
+        private DateTime? _lastSyncCompletedUtc;
+        private bool _initialSetupCompleted;
 
         public bool IsOnline => _connectivity.IsOnline;
         public bool IsSyncing { get; private set; }
         public int PendingCount { get; private set; }
+        public string? SyncMessage { get; private set; }
 
         public event EventHandler? StateChanged;
 
@@ -34,26 +37,34 @@ namespace Mikaela.Prestamos.UI.Services
         private void OnConnectivityChanged(object? sender, NetworkStatus status)
         {
             RaiseStateChanged();
-            if (status == NetworkStatus.Online)
+
+            if (status != NetworkStatus.Online)
+                return;
+
+            // Evita encadenar sincronizaciones automáticas por reconfiguración/flap de red:
+            // si ya hay una en curso o una terminó hace menos de un minuto, no relanzar otra.
+            if (IsSyncing)
+                return;
+            if (_lastSyncCompletedUtc is { } last && DateTime.UtcNow - last < TimeSpan.FromSeconds(60))
+                return;
+
+            // Sincronizar al recuperar conexión, pero no si nunca se ha hecho setup inicial
+            // (el modal de bienvenida se encarga de eso).
+            _ = Task.Run(async () =>
             {
-                // Sincronizar al recuperar conexión, pero no si nunca se ha hecho setup inicial
-                // (el modal de bienvenida se encarga de eso).
-                _ = Task.Run(async () =>
+                try
                 {
-                    try
+                    await Task.Delay(TimeSpan.FromSeconds(2));
+                    if (!await NeedsInitialSetupAsync(CancellationToken.None))
                     {
-                        await Task.Delay(TimeSpan.FromSeconds(2));
-                        if (!await NeedsInitialSetupAsync(CancellationToken.None))
-                        {
-                            await RunSyncAsync(null, CancellationToken.None);
-                        }
+                        await RunSyncAsync(null, CancellationToken.None);
                     }
-                    catch (Exception ex)
-                    {
-                        _logger.LogError(ex, "Error al sincronizar por reconexión");
-                    }
-                });
-            }
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex, "Error al sincronizar por reconexión");
+                }
+            });
         }
 
         public async Task<bool> NeedsInitialSetupAsync(CancellationToken ct = default)
@@ -71,11 +82,27 @@ namespace Mikaela.Prestamos.UI.Services
 
         public async Task RunInitialSetupAsync(IProgress<string>? progress = null, CancellationToken ct = default)
         {
-            await _syncLock.WaitAsync(ct);
+            // Setup cooperativo: si otra instancia del layout ya arrancó el setup o hay una
+            // sincronización en curso, esperar por el lock (que siempre se libera en finally)
+            // en lugar de fallar, e indicarlo en el progreso para que el modal lo muestre.
+            if (!await _syncLock.WaitAsync(0, ct))
+            {
+                Publish(progress,"Esperando a que termine la sincronización inicial...");
+                if (!await _syncLock.WaitAsync(TimeSpan.FromMinutes(10), ct))
+                {
+                    throw new InvalidOperationException("La sincronización anterior no finalizó. Reintenta en unos segundos.");
+                }
+            }
+
             try
             {
+                // Si otro proceso terminó el setup mientras esperábamos por el lock,
+                // no duplicar el trabajo.
+                if (_initialSetupCompleted)
+                    return;
+
                 SetSyncing(true);
-                progress?.Report("Preparando base de datos local...");
+                Publish(progress,"Preparando base de datos local...");
 
                 using var scope = _serviceProvider.CreateScope();
                 var dbFactory = scope.ServiceProvider.GetRequiredService<IDbContextFactory<LocalDbContext>>();
@@ -86,12 +113,15 @@ namespace Mikaela.Prestamos.UI.Services
                 await RunCatalogSyncAsync(scope, progress, ct);
                 await PullRoutesAsync(scope, progress, ct);
 
-                progress?.Report("Listo");
+                Publish(progress,"Listo");
+                _initialSetupCompleted = true;
             }
             finally
             {
                 await RefreshPendingCountAsync();
                 SetSyncing(false);
+                _syncLock.Release();
+                _lastSyncCompletedUtc = DateTime.UtcNow;
             }
         }
 
@@ -99,29 +129,29 @@ namespace Mikaela.Prestamos.UI.Services
         {
             if (!_connectivity.IsOnline)
             {
-                progress?.Report("Sin conexión a internet");
+                Publish(progress,"Sin conexión a internet");
                 return;
             }
 
             if (!await _syncLock.WaitAsync(0, ct))
             {
-                progress?.Report("Ya hay una sincronización en curso");
+                Publish(progress,"Ya hay una sincronización en curso");
                 return;
             }
 
             try
             {
                 SetSyncing(true);
-                progress?.Report("Sincronizando...");
+                Publish(progress,"Sincronizando...");
 
                 using var scope = _serviceProvider.CreateScope();
 
                 // 1. Subir cambios pendientes
                 var operaciones = scope.ServiceProvider.GetRequiredService<IOperacionSyncService>();
-                progress?.Report("Subiendo cambios...");
+                Publish(progress,"Subiendo cambios...");
                 var push = await operaciones.SincronizarCambiosPendientesAsync(ct);
                 if (push.Subidas > 0)
-                    progress?.Report($"{push.Subidas} cambios subidos");
+                    Publish(progress,$"{push.Subidas} cambios subidos");
 
                 // 2. Refrescar catálogos
                 await RunCatalogSyncAsync(scope, progress, ct);
@@ -129,12 +159,14 @@ namespace Mikaela.Prestamos.UI.Services
                 // 3. Bajar rutas del día
                 await PullRoutesAsync(scope, progress, ct);
 
-                progress?.Report("Sincronización finalizada");
+                Publish(progress,"Sincronización finalizada");
             }
             finally
             {
                 await RefreshPendingCountAsync();
                 SetSyncing(false);
+                _syncLock.Release();
+                _lastSyncCompletedUtc = DateTime.UtcNow;
             }
         }
 
@@ -143,25 +175,25 @@ namespace Mikaela.Prestamos.UI.Services
             var catalogSync = scope.ServiceProvider.GetRequiredService<ICatalogSyncService>();
             var auth = scope.ServiceProvider.GetRequiredService<IAuthService>();
 
-            progress?.Report("Sincronizando clientes...");
+            Publish(progress,"Sincronizando clientes...");
             var clientes = await catalogSync.SyncClientesAsync(ct);
-            progress?.Report(clientes.Success ? $"Clientes: {clientes.RecordCount}" : "Clientes: error");
+            Publish(progress,clientes.Success ? $"Clientes: {clientes.RecordCount}" : "Clientes: error");
 
-            progress?.Report("Sincronizando gestores...");
+            Publish(progress,"Sincronizando gestores...");
             var gestores = await catalogSync.SyncGestoresAsync(ct);
-            progress?.Report(gestores.Success ? $"Gestores: {gestores.RecordCount}" : "Gestores: error");
+            Publish(progress,gestores.Success ? $"Gestores: {gestores.RecordCount}" : "Gestores: error");
 
-            progress?.Report("Sincronizando parámetros...");
+            Publish(progress,"Sincronizando parámetros...");
             var parametros = await catalogSync.SyncParametrosAsync(ct);
-            progress?.Report(parametros.Success ? $"Parámetros: {parametros.RecordCount}" : "Parámetros: error");
+            Publish(progress,parametros.Success ? $"Parámetros: {parametros.RecordCount}" : "Parámetros: error");
 
-            progress?.Report("Sincronizando tipos de cambio...");
+            Publish(progress,"Sincronizando tipos de cambio...");
             var tiposCambio = await catalogSync.SyncTiposCambioAsync(ct);
-            progress?.Report(tiposCambio.Success ? $"Tipos de cambio: {tiposCambio.RecordCount}" : "Tipos de cambio: error");
+            Publish(progress,tiposCambio.Success ? $"Tipos de cambio: {tiposCambio.RecordCount}" : "Tipos de cambio: error");
 
-            progress?.Report("Sincronizando permisos...");
+            Publish(progress,"Sincronizando permisos...");
             var permisos = await catalogSync.SyncPermisosAsync(ct);
-            progress?.Report(permisos.Success ? $"Permisos: {permisos.RecordCount}" : "Permisos: error");
+            Publish(progress,permisos.Success ? $"Permisos: {permisos.RecordCount}" : "Permisos: error");
         }
 
         private async Task PullRoutesAsync(IServiceScope scope, IProgress<string>? progress, CancellationToken ct)
@@ -170,14 +202,14 @@ namespace Mikaela.Prestamos.UI.Services
             var user = await auth.GetCurrentUserAsync();
             if (user is null)
             {
-                progress?.Report("No se pudo identificar al usuario");
+                Publish(progress,"No se pudo identificar al usuario");
                 return;
             }
 
-            progress?.Report("Descargando rutas del día...");
+            Publish(progress,"Descargando rutas del día...");
             var operaciones = scope.ServiceProvider.GetRequiredService<IOperacionSyncService>();
-            var result = await operaciones.DescargarRutasDelDiaAsync(user.UserId.ToString(), ct);
-            progress?.Report(result.Success ? $"Rutas descargadas: {result.Descargadas}" : "Rutas: error");
+            var result = await operaciones.DescargarRutasDelDiaAsync(user.UserId.ToString(), progress, ct);
+            Publish(progress,result.Success ? $"Rutas descargadas: {result.Descargadas}" : "Rutas: error");
         }
 
         private async Task RefreshPendingCountAsync()
@@ -197,6 +229,15 @@ namespace Mikaela.Prestamos.UI.Services
                 PendingCount = 0;
             }
             RaiseStateChanged();
+        }
+
+        private void Publish(IProgress<string>? progress, string message)
+        {
+            // El mensaje queda disponible para la barra de sincronización (texto en la parte
+            // inferior) además de reenviarse al progreso del llamador si lo provee.
+            SyncMessage = message;
+            RaiseStateChanged();
+            progress?.Report(message);
         }
 
         private void SetSyncing(bool value)

@@ -22,7 +22,8 @@
                 <MudButton Variant="Variant.Outlined"
                            Color="Color.Primary"
                            StartIcon="@Icons.Material.Filled.CameraAlt"
-                           FullWidth="true">
+                           FullWidth="true"
+                           OnClick="async () => await context.OpenFilePickerAsync()">
                     @(Value is not null ? "Foto seleccionada" : "Seleccionar foto")
                 </MudButton>
             </CustomContent>
