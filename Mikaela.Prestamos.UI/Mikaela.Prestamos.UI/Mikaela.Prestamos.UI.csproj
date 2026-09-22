@@ -56,6 +56,12 @@
     <Copyright Condition="'$(BrandingCopyright)' == ''">Alvaro Zapata Tellez</Copyright>
   </PropertyGroup>
 
+  <!-- En staging se usa un ApplicationId diferente para poder instalar prod y staging en el mismo dispositivo -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Staging'">
+    <ApplicationId>$(ApplicationId).staging</ApplicationId>
+    <ApplicationTitle Condition="'$(ApplicationTitle)' != ''">$(ApplicationTitle) (Staging)</ApplicationTitle>
+  </PropertyGroup>
+
   <!-- Constants para elegir appsettings embebido según configuración de build -->
   <PropertyGroup Condition="'$(Configuration)' == 'Staging'">
     <DefineConstants>$(DefineConstants);STAGING</DefineConstants>

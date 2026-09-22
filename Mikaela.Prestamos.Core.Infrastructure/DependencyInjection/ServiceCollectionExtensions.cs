@@ -1,6 +1,9 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Mikaela.Prestamos.Core.Domain.Interfaces;
 using Mikaela.Prestamos.Core.Infrastructure.Interfaces;
+using Mikaela.Prestamos.Core.Infrastructure.Options;
 using Mikaela.Prestamos.Core.Infrastructure.Persistence;
 using Mikaela.Prestamos.Core.Infrastructure.Repository;
 using Mikaela.Prestamos.Core.Infrastructure.Services;
@@ -43,6 +46,15 @@ namespace Mikaela.Prestamos.Core.Infrastructure.DependencyInjection
             services.AddScoped<ISupervisorRepository, SupervisorRepository>();
             services.AddScoped<IContratoTemplateRepository, ContratoTemplateRepository>();
 
+            return services;
+        }
+
+        public static IServiceCollection AddGarageFileStorage(
+            this IServiceCollection services,
+            IConfiguration configuration)
+        {
+            services.Configure<GarageOptions>(configuration.GetSection("Garage"));
+            services.AddScoped<IFileStorageService, GarageFileStorageService>();
             return services;
         }
     }

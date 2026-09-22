@@ -47,6 +47,7 @@ Console.WriteLine($"[JWT] Also accepting: merakodesoft.auth.api");
 
 builder.Services.AddInfrastructure(dbConnection!);
 builder.Services.AddApplicationServices();
+builder.Services.AddGarageFileStorage(builder.Configuration);
 
 builder.Services.AddAuthentication(options =>
 {
