@@ -4,6 +4,7 @@ using Mikaela.Prestamos.Core.Application.Interfaces;
 using Mikaela.Prestamos.Core.Domain.Catalogos;
 using Mikaela.Prestamos.Core.Domain.Common;
 using Mikaela.Prestamos.Core.Domain.Entities;
+using Mikaela.Prestamos.Core.Domain.Interfaces;
 using Mikaela.Prestamos.Core.Infrastructure.Interfaces;
 using Mikaela.Prestamos.Core.Infrastructure.Repository;
 
@@ -26,6 +27,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
         private readonly IPrestamoService _prestamoService;
         private readonly INotificacionService _notificacionService;
         private readonly IPagoService _pagoService;
+        private readonly IFileStorageService _fileStorage;
 
         public RutaVisitaService(
             IRutaVisitaRepository rutaRepo,
@@ -42,7 +44,8 @@ namespace Mikaela.Prestamos.Core.Application.Services
             ISolicitudCreditoService solicitudCreditoService,
             IPrestamoService prestamoService,
             INotificacionService notificacionService,
-            IPagoService pagoService)
+            IPagoService pagoService,
+            IFileStorageService fileStorage)
         {
             _rutaRepo = rutaRepo;
             _gestorRepo = gestorRepo;
@@ -59,6 +62,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
             _prestamoService = prestamoService;
             _notificacionService = notificacionService;
             _pagoService = pagoService;
+            _fileStorage = fileStorage;
         }
 
         public async Task<List<RutaVisitaDto>> GetByGestorAsync(string gestorId, CancellationToken cancellationToken = default)
@@ -310,8 +314,6 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 agenda.Notas = request.Notas;
                 agenda.Resultado = request.Resultado;
                 agenda.PersonaContacto = request.PersonaContacto;
-                agenda.FirmaBase64 = request.FirmaBase64;
-                agenda.EvidenciaFotografica = request.EvidenciaFotografica;
                 agenda.UpdatedAt = fechaFin;
 
                 var registro = new RegistroGestion
@@ -325,11 +327,45 @@ namespace Mikaela.Prestamos.Core.Application.Services
                     Resultado = request.Resultado,
                     Notas = request.Notas,
                     PersonaContacto = request.PersonaContacto,
-                    FirmaBase64 = request.FirmaBase64,
-                    EvidenciaFotografica = request.EvidenciaFotografica,
+                    FirmaBase64 = string.Empty,
+                    EvidenciaFotografica = string.Empty,
                     Ubicacion = request.LatitudFin.ToPoint(request.LongitudFin),
                     PagoId = agenda.PagoId,
                 };
+
+                // Subir firma y evidencia a Garage (una sola vez, se comparte entre agenda y registro)
+                if (!string.IsNullOrWhiteSpace(request.FirmaBase64))
+                {
+                    var firmaResult = await _fileStorage.UploadAsync(
+                        "registros_gestion",
+                        registro.Id.ToString(),
+                        "firma.png",
+                        request.FirmaBase64,
+                        "image/png",
+                        cancellationToken);
+                    registro.FirmaObjectKey = firmaResult.ObjectKey;
+                    registro.FirmaUrl = firmaResult.PublicUrl;
+                }
+
+                if (!string.IsNullOrWhiteSpace(request.EvidenciaFotografica))
+                {
+                    var evidenciaResult = await _fileStorage.UploadAsync(
+                        "registros_gestion",
+                        registro.Id.ToString(),
+                        "evidencia.jpg",
+                        request.EvidenciaFotografica,
+                        "image/jpeg",
+                        cancellationToken);
+                    registro.EvidenciaObjectKey = evidenciaResult.ObjectKey;
+                    registro.EvidenciaUrl = evidenciaResult.PublicUrl;
+                }
+
+                agenda.FirmaObjectKey = registro.FirmaObjectKey;
+                agenda.FirmaUrl = registro.FirmaUrl;
+                agenda.EvidenciaObjectKey = registro.EvidenciaObjectKey;
+                agenda.EvidenciaUrl = registro.EvidenciaUrl;
+                agenda.FirmaBase64 = null;
+                agenda.EvidenciaFotografica = null;
 
                 await _registroRepo.AddAsync(registro, cancellationToken);
                 await _unitOfWork.SaveChangesAsync(cancellationToken);
@@ -386,12 +422,38 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 Resultado = request.Resultado,
                 Notas = request.Notas,
                 PersonaContacto = request.PersonaContacto,
-                FirmaBase64 = request.FirmaBase64,
-                EvidenciaFotografica = request.EvidenciaFotografica,
+                FirmaBase64 = string.Empty,
+                EvidenciaFotografica = string.Empty,
                 Ubicacion = request.Latitud.ToPoint(request.Longitud),
                 PagoId = agenda.PagoId,
                 CreatedBy = userId,
             };
+
+            if (!string.IsNullOrWhiteSpace(request.FirmaBase64))
+            {
+                var firmaResult = await _fileStorage.UploadAsync(
+                    "registros_gestion",
+                    registro.Id.ToString(),
+                    "firma.png",
+                    request.FirmaBase64,
+                    "image/png",
+                    cancellationToken);
+                registro.FirmaObjectKey = firmaResult.ObjectKey;
+                registro.FirmaUrl = firmaResult.PublicUrl;
+            }
+
+            if (!string.IsNullOrWhiteSpace(request.EvidenciaFotografica))
+            {
+                var evidenciaResult = await _fileStorage.UploadAsync(
+                    "registros_gestion",
+                    registro.Id.ToString(),
+                    "evidencia.jpg",
+                    request.EvidenciaFotografica,
+                    "image/jpeg",
+                    cancellationToken);
+                registro.EvidenciaObjectKey = evidenciaResult.ObjectKey;
+                registro.EvidenciaUrl = evidenciaResult.PublicUrl;
+            }
 
             await _registroRepo.AddAsync(registro, cancellationToken);
             await _unitOfWork.SaveChangesAsync(cancellationToken);
@@ -483,12 +545,38 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 Resultado = string.IsNullOrWhiteSpace(request.Resultado) ? "Entregado" : request.Resultado,
                 Notas = request.Notas,
                 PersonaContacto = request.PersonaContacto,
-                FirmaBase64 = request.FirmaBase64,
-                EvidenciaFotografica = request.EvidenciaFotografica,
+                FirmaBase64 = string.Empty,
+                EvidenciaFotografica = string.Empty,
                 Ubicacion = request.Latitud.ToPoint(request.Longitud),
                 PagoId = agenda.PagoId,
                 CreatedBy = userId,
             };
+
+            if (!string.IsNullOrWhiteSpace(request.FirmaBase64))
+            {
+                var firmaResult = await _fileStorage.UploadAsync(
+                    "registros_gestion",
+                    registro.Id.ToString(),
+                    "firma.png",
+                    request.FirmaBase64,
+                    "image/png",
+                    cancellationToken);
+                registro.FirmaObjectKey = firmaResult.ObjectKey;
+                registro.FirmaUrl = firmaResult.PublicUrl;
+            }
+
+            if (!string.IsNullOrWhiteSpace(request.EvidenciaFotografica))
+            {
+                var evidenciaResult = await _fileStorage.UploadAsync(
+                    "registros_gestion",
+                    registro.Id.ToString(),
+                    "evidencia.jpg",
+                    request.EvidenciaFotografica,
+                    "image/jpeg",
+                    cancellationToken);
+                registro.EvidenciaObjectKey = evidenciaResult.ObjectKey;
+                registro.EvidenciaUrl = evidenciaResult.PublicUrl;
+            }
 
             await _registroRepo.AddAsync(registro, cancellationToken);
 
@@ -597,7 +685,9 @@ namespace Mikaela.Prestamos.Core.Application.Services
                     ? $"Solicitud {solicitud.CodigoSolicitud} creada por monto {request.MontoSolicitado:N2}"
                     : request.Notas,
                 PersonaContacto = request.PersonaContacto,
-                FirmaBase64 = request.FirmaBase64,
+                FirmaBase64 = string.Empty,
+                FirmaObjectKey = solicitud.FirmaObjectKey,
+                FirmaUrl = solicitud.FirmaUrl,
                 Ubicacion = request.Latitud.ToPoint(request.Longitud),
                 PagoId = agenda.PagoId,
                 CreatedBy = userId,
@@ -787,7 +877,11 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 Resultado = a.Resultado,
                 PersonaContacto = a.PersonaContacto,
                 FirmaBase64 = a.FirmaBase64,
+                FirmaObjectKey = a.FirmaObjectKey,
+                FirmaUrl = a.FirmaUrl,
                 EvidenciaFotografica = a.EvidenciaFotografica,
+                EvidenciaObjectKey = a.EvidenciaObjectKey,
+                EvidenciaUrl = a.EvidenciaUrl,
                 DentroGeocerca = a.DentroGeocerca,
                 DistanciaGeocercaMts = a.DistanciaGeocercaMts,
                 DuracionMinutos = a.FechaInicio.HasValue && a.FechaFin.HasValue
@@ -875,7 +969,11 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 Notas = r.Notas,
                 PersonaContacto = r.PersonaContacto,
                 FirmaBase64 = r.FirmaBase64,
+                FirmaObjectKey = r.FirmaObjectKey,
+                FirmaUrl = r.FirmaUrl,
                 EvidenciaFotografica = r.EvidenciaFotografica,
+                EvidenciaObjectKey = r.EvidenciaObjectKey,
+                EvidenciaUrl = r.EvidenciaUrl,
                 Latitud = r.Ubicacion.GetLatitud(),
                 Longitud = r.Ubicacion.GetLongitud(),
                 CreatedAt = r.CreatedAt,

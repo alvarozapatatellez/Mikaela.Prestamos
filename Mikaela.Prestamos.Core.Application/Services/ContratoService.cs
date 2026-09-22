@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Mikaela.Prestamos.Core.Application.DTOs;
 using Mikaela.Prestamos.Core.Domain.Entities;
+using Mikaela.Prestamos.Core.Domain.Interfaces;
 using Mikaela.Prestamos.Core.Infrastructure.Interfaces;
 using Mikaela.Prestamos.Core.Infrastructure.Persistence;
 using Mikaela.Prestamos.Core.Infrastructure.Repository;
@@ -12,12 +13,14 @@ namespace Mikaela.Prestamos.Core.Application.Services
         private readonly PrestamosDbContext _context;
         private readonly IUnitOfWork _unitOfWork;
         private readonly ITenantContext _tenantContext;
+        private readonly IFileStorageService _fileStorage;
 
-        public ContratoService(PrestamosDbContext context, IUnitOfWork unitOfWork, ITenantContext tenantContext)
+        public ContratoService(PrestamosDbContext context, IUnitOfWork unitOfWork, ITenantContext tenantContext, IFileStorageService fileStorage)
         {
             _context = context;
             _unitOfWork = unitOfWork;
             _tenantContext = tenantContext;
+            _fileStorage = fileStorage;
         }
 
         public async Task<ContratoDto?> GetByPrestamoAsync(Guid prestamoId, CancellationToken cancellationToken = default)
@@ -42,9 +45,22 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 ContratoId = contratoId,
                 PersonaNombre = request.PersonaNombre,
                 Rol = request.Rol,
-                ImagenBase64 = request.ImagenBase64,
+                ImagenBase64 = string.Empty,
                 FechaFirma = DateTime.UtcNow,
             };
+
+            if (!string.IsNullOrWhiteSpace(request.ImagenBase64))
+            {
+                var imagenResult = await _fileStorage.UploadAsync(
+                    "contratos_firmas",
+                    firma.Id.ToString(),
+                    $"firma_{request.Rol}.png",
+                    request.ImagenBase64,
+                    "image/png",
+                    cancellationToken);
+                firma.ImagenObjectKey = imagenResult.ObjectKey;
+                firma.ImagenUrl = imagenResult.PublicUrl;
+            }
 
             contrato.Firmas.Add(firma);
             if (contrato.FechaFirma == default)
@@ -58,6 +74,8 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 ContratoId = firma.ContratoId,
                 PersonaNombre = firma.PersonaNombre,
                 Rol = firma.Rol,
+                ImagenObjectKey = firma.ImagenObjectKey,
+                ImagenUrl = firma.ImagenUrl,
                 FechaFirma = firma.FechaFirma,
             };
         }
@@ -77,6 +95,8 @@ namespace Mikaela.Prestamos.Core.Application.Services
                     ContratoId = f.ContratoId,
                     PersonaNombre = f.PersonaNombre,
                     Rol = f.Rol,
+                    ImagenObjectKey = f.ImagenObjectKey,
+                    ImagenUrl = f.ImagenUrl,
                     FechaFirma = f.FechaFirma,
                 }).ToList(),
             };

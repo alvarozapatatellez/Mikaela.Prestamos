@@ -68,7 +68,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 NombreArchivo = request.NombreArchivo,
                 ContentType = request.ContentType,
                 Base64Contenido = string.Empty,
-                TamanioBytes = uploadResult.ObjectKey != null ? request.Base64Contenido.Length : 0,
+                TamanioBytes = CalcularTamanio(request.Base64Contenido),
                 ObjectKey = uploadResult.ObjectKey,
                 PublicUrl = uploadResult.PublicUrl,
                 CreatedBy = _currentUser.UserId,

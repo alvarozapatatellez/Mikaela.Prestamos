@@ -15,6 +15,7 @@ namespace Mikaela.Prestamos.UI.Shared.Models.DTOs
         public string MetodoPagoNombre { get; set; } = string.Empty;
         public string? NumeroTransaccion { get; set; }
         public string? Banco { get; set; }
+        public string? EvidenciaObjectKey { get; set; }
         public string? EvidenciaUrl { get; set; }
         public string? Notas { get; set; }
         public string UsuarioRegistra { get; set; } = string.Empty;
@@ -35,6 +36,7 @@ namespace Mikaela.Prestamos.UI.Shared.Models.DTOs
         public Guid MetodoPagoId { get; set; }
         public string? NumeroTransaccion { get; set; }
         public string? Banco { get; set; }
+        public string? EvidenciaBase64 { get; set; }
         public string? EvidenciaUrl { get; set; }
         public string? Notas { get; set; }
         public Guid? AgendaGestionId { get; set; }
