@@ -16,5 +16,15 @@ namespace Mikaela.Prestamos.Core.Domain.Entities
         public string ContentType { get; set; } = string.Empty;
         public string Base64Contenido { get; set; } = string.Empty;
         public long TamanioBytes { get; set; }
+
+        /// <summary>
+        /// Object key dentro del bucket de Garage S3.
+        /// </summary>
+        public string? ObjectKey { get; set; }
+
+        /// <summary>
+        /// URL pública del archivo en Garage S3.
+        /// </summary>
+        public string? PublicUrl { get; set; }
     }
 }

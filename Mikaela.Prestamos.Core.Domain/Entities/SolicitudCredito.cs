@@ -63,6 +63,8 @@ namespace Mikaela.Prestamos.Core.Domain.Entities
 
         public string? GestorId { get; set; }
         public string? FirmaBase64 { get; set; }
+        public string? FirmaObjectKey { get; set; }
+        public string? FirmaUrl { get; set; }
 
         public List<BienGarantia> BienesGarantia { get; set; } = new();
         public List<SolicitudDocumento> Documentos { get; set; } = new();
