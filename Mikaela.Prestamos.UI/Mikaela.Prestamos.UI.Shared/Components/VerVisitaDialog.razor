@@ -1,0 +1,102 @@
+@using Mikaela.Prestamos.UI.Shared.Models.DTOs
+
+<MudDialog>
+    <TitleContent>
+        <MudText Typo="Typo.h5">Visita Realizada</MudText>
+    </TitleContent>
+    <DialogContent>
+        <MudStack Spacing="3">
+            @if (Visita is not null)
+            {
+                <MudPaper Elevation="0" Class="pa-3 mud-theme-primary" Style="border-radius:8px;">
+                    <MudText Typo="Typo.body2">
+                        <strong>Cliente:</strong> @Visita.ClienteNombre
+                    </MudText>
+                    <MudText Typo="Typo.caption" Style="word-break: break-word;">
+                        @Visita.TipoVisitaNombre ·
+                        @(Visita.FechaProgramada.ToLocalTime().ToString("dd/MM/yyyy HH:mm"))
+                        @if (Visita.FechaFin.HasValue)
+                        {
+                            <text> · Fin: @Visita.FechaFin.Value.ToLocalTime().ToString("HH:mm")</text>
+                        }
+                    </MudText>
+                </MudPaper>
+
+                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1" Class="flex-wrap">
+                    @if (!string.IsNullOrEmpty(Visita.Resultado))
+                    {
+                        <MudChip T="string" Size="Size.Small" Color="Color.Primary">@Visita.Resultado</MudChip>
+                    }
+                    @if (Visita.DuracionMinutos.HasValue)
+                    {
+                        <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">@Visita.DuracionMinutos.Value.ToString("0.#") min</MudChip>
+                    }
+                    @if (Visita.DentroGeocerca.HasValue)
+                    {
+                        <MudChip T="string" Size="Size.Small" Color="@(Visita.DentroGeocerca.Value ? Color.Success : Color.Warning)">
+                            @(Visita.DentroGeocerca.Value ? "Dentro geocerca" : "Fuera geocerca")
+                        </MudChip>
+                    }
+                </MudStack>
+
+                @if (!string.IsNullOrEmpty(Visita.PersonaContacto))
+                {
+                    <MudText Typo="Typo.body2">
+                        <strong>Contacto:</strong> @Visita.PersonaContacto
+                    </MudText>
+                }
+                @if (!string.IsNullOrEmpty(Visita.Notas))
+                {
+                    <MudText Typo="Typo.body2">
+                        <strong>Notas:</strong>
+                    </MudText>
+                    <MudPaper Elevation="0" Class="pa-3" Style="background:var(--mud-palette-lines-default);border-radius:8px;">
+                        <MudText Typo="Typo.body2" Style="white-space:pre-wrap;">@Visita.Notas</MudText>
+                    </MudPaper>
+                }
+
+                <MudText Typo="Typo.subtitle2" Class="mt-2">Firma del cliente</MudText>
+                @if (!string.IsNullOrEmpty(FirmaSrc))
+                {
+                    <div style="border:1px solid var(--mud-palette-lines-default);border-radius:4px;overflow:hidden;background:white;">
+                        <img src="@FirmaSrc" alt="Firma" style="width:100%;height:200px;object-fit:contain;display:block;" />
+                    </div>
+                }
+                else
+                {
+                    <MudAlert Severity="Severity.Info" Dense="true">No se registró firma.</MudAlert>
+                }
+
+                <MudText Typo="Typo.subtitle2" Class="mt-2">Evidencia fotográfica</MudText>
+                @if (!string.IsNullOrEmpty(EvidenciaSrc))
+                {
+                    <div style="border:1px solid var(--mud-palette-lines-default);border-radius:4px;overflow:hidden;background:white;">
+                        <img src="@EvidenciaSrc" alt="Evidencia" style="width:100%;display:block;" />
+                    </div>
+                }
+                else
+                {
+                    <MudAlert Severity="Severity.Info" Dense="true">No se registró evidencia fotográfica.</MudAlert>
+                }
+            }
+            else
+            {
+                <MudAlert Severity="Severity.Warning" Dense="true">No hay datos de la visita.</MudAlert>
+            }
+        </MudStack>
+    </DialogContent>
+    <DialogActions>
+        <MudButton Variant="Variant.Text" Color="Color.Default" OnClick="Close">Cerrar</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    [Parameter] public AgendaGestionDto? Visita { get; set; }
+
+    private string? FirmaSrc => Visita?.FirmaUrl ?? Visita?.FirmaBase64;
+    private string? EvidenciaSrc => Visita?.EvidenciaUrl ?? Visita?.EvidenciaFotografica;
+
+    private void Close() => MudDialog.Cancel();
+}
