@@ -70,7 +70,18 @@
                 <MudText Typo="Typo.body2" Class="text-medium-emphasis mb-n2">
                     Capture la firma del cliente como evidencia de la visita (opcional).
                 </MudText>
-                <SignaturePad @bind-Base64Value="_model.FirmaBase64" />
+                @if (_firmaExistente is not null && string.IsNullOrEmpty(_model.FirmaBase64))
+                {
+                    <SignaturePad ReadOnly="true" Base64Value="@_firmaExistente" />
+                    <MudButton Variant="Variant.Text" Color="Color.Primary" Size="Size.Small"
+                               Class="mt-1" OnClick="ReemplazarFirma">
+                        Reemplazar firma
+                    </MudButton>
+                }
+                else
+                {
+                    <SignaturePad @bind-Base64Value="_model.FirmaBase64" />
+                }
 
                 <MudText Typo="Typo.subtitle2" Class="mt-4">Evidencia fotográfica</MudText>
                 <MudText Typo="Typo.body2" Class="text-medium-emphasis mb-n2">
@@ -79,7 +90,7 @@
                 <MudFileUpload T="IBrowserFile" FilesChanged="@(file => OnEvidenciaChanged(file))">
                     <CustomContent>
                         <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.CameraAlt" OnClick="async () => await context.OpenFilePickerAsync()">
-                            @(_model.EvidenciaFotografica is not null ? "Foto seleccionada" : "Seleccionar foto")
+                            @((_model.EvidenciaFotografica is not null || _evidenciaExistente is not null) ? "Reemplazar foto" : "Seleccionar foto")
                         </MudButton>
                     </CustomContent>
                 </MudFileUpload>
@@ -89,6 +100,15 @@
                         <img src="@_model.EvidenciaFotografica" alt="Evidencia" style="width:100%;display:block;" />
                     </div>
                     <MudButton Variant="Variant.Text" Color="Color.Error" Size="Size.Small" OnClick="LimpiarEvidencia">Quitar foto</MudButton>
+                }
+                else if (_evidenciaExistente is not null)
+                {
+                    <div style="border:1px solid var(--mud-palette-lines-default);border-radius:4px;overflow:hidden;background:white;max-width:300px;">
+                        <img src="@_evidenciaExistente" alt="Evidencia" style="width:100%;display:block;" />
+                    </div>
+                    <MudText Typo="Typo.caption" Class="text-medium-emphasis">
+                        Foto registrada anteriormente. Seleccione otra para reemplazarla.
+                    </MudText>
                 }
             </MudStack>
         </MudForm>
@@ -108,12 +128,27 @@
     private CompletarVisitaRequest _model = new();
     private string _gpsStatus = "se captura automáticamente al abrir esta ventana. Puede editarla o usar el botón si lo requiere.";
     private bool _obteniendoGps;
+    private string? _firmaExistente;
+    private string? _evidenciaExistente;
 
     [Parameter] public AgendaGestionDto? Visita { get; set; }
 
     protected override async Task OnInitializedAsync()
     {
         _resultados = await CargarResultadosAsync();
+
+        // Pre-llenar con los datos ya registrados de la visita (si la visita ya
+        // tenía firma/foto guardadas, se muestran en lugar de abrir vacío).
+        if (Visita is not null)
+        {
+            _model.Resultado = Visita.Resultado;
+            _model.PersonaContacto = Visita.PersonaContacto;
+            _model.Notas = Visita.Notas;
+            _model.LatitudFin = Visita.LatitudFin;
+            _model.LongitudFin = Visita.LongitudFin;
+            _firmaExistente = Visita.FirmaUrl ?? Visita.FirmaBase64;
+            _evidenciaExistente = Visita.EvidenciaUrl ?? Visita.EvidenciaFotografica;
+        }
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -149,6 +184,12 @@
     private void LimpiarEvidencia()
     {
         _model.EvidenciaFotografica = null;
+    }
+
+    private void ReemplazarFirma()
+    {
+        _firmaExistente = null;
+        _model.FirmaBase64 = null;
     }
 
     private async Task ObtenerUbicacionActual()
