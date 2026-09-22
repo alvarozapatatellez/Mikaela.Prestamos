@@ -119,6 +119,7 @@ builder.Services.AddScoped<IGestorCobranzaService, Mikaela.Prestamos.UI.Shared.S
 builder.Services.AddScoped<ICarteraImportService, Mikaela.Prestamos.UI.Shared.Services.CarteraImportService>();
 builder.Services.AddScoped<IGestionCobranzaService, Mikaela.Prestamos.UI.Shared.Services.GestionCobranzaService>();
 builder.Services.AddScoped<IRutaVisitaService, Mikaela.Prestamos.UI.Shared.Services.RutaVisitaService>();
+  builder.Services.AddScoped<IArchivoService, Mikaela.Prestamos.UI.Shared.Services.ArchivoService>();
 builder.Services.AddScoped<ICatalogoService, Mikaela.Prestamos.UI.Shared.Services.CatalogoService>();
 builder.Services.AddScoped<ISimuladorService, Mikaela.Prestamos.UI.Shared.Services.SimuladorService>();
 builder.Services.AddScoped<IConsecutivoService, Mikaela.Prestamos.UI.Shared.Services.ConsecutivoService>();

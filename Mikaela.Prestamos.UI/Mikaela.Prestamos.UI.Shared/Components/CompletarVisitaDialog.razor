@@ -4,6 +4,7 @@
 @inject IParametroGeneralService ParametroService
 @inject IGpsService Gps
 @inject IConexionService Conexion
+@inject IArchivoService ArchivoService
 
 <GpsObteniendoOverlay Visible="_obteniendoGps" />
 
@@ -72,26 +73,23 @@
                 <MudText Typo="Typo.body2" Class="text-medium-emphasis mb-n2">
                     Capture la firma del cliente como evidencia de la visita (opcional).
                 </MudText>
-                @if (_firmaExistente is not null && string.IsNullOrEmpty(_model.FirmaBase64))
+                @if (_firmaGuardadaOffline)
                 {
-                    @if (PuedeMostrar(_firmaExistente))
-                    {
-                        <SignaturePad ReadOnly="true" Base64Value="@_firmaExistente" />
-                        <MudButton Variant="Variant.Text" Color="Color.Primary" Size="Size.Small"
-                                   Class="mt-1" OnClick="ReemplazarFirma">
-                            Reemplazar firma
-                        </MudButton>
-                    }
-                    else
-                    {
-                        <MudAlert Severity="Severity.Warning" Dense="true">
-                            Firma guardada. Disponible al conectarse a internet.
-                        </MudAlert>
-                        <MudButton Variant="Variant.Text" Color="Color.Primary" Size="Size.Small"
-                                   Class="mt-1" OnClick="ReemplazarFirma">
-                            Capturar firma ahora
-                        </MudButton>
-                    }
+                    <MudAlert Severity="Severity.Warning" Dense="true">
+                        Firma guardada. Disponible al conectarse a internet.
+                    </MudAlert>
+                    <MudButton Variant="Variant.Text" Color="Color.Primary" Size="Size.Small"
+                               Class="mt-1" OnClick="ReemplazarFirma">
+                        Capturar firma ahora
+                    </MudButton>
+                }
+                else if (_firmaExistente is not null && string.IsNullOrEmpty(_model.FirmaBase64))
+                {
+                    <SignaturePad ReadOnly="true" Base64Value="@_firmaExistente" />
+                    <MudButton Variant="Variant.Text" Color="Color.Primary" Size="Size.Small"
+                               Class="mt-1" OnClick="ReemplazarFirma">
+                        Reemplazar firma
+                    </MudButton>
                 }
                 else
                 {
@@ -116,26 +114,23 @@
                     </div>
                     <MudButton Variant="Variant.Text" Color="Color.Error" Size="Size.Small" OnClick="LimpiarEvidencia">Quitar foto</MudButton>
                 }
+                else if (_evidenciaGuardadaOffline)
+                {
+                    <MudAlert Severity="Severity.Warning" Dense="true">
+                        Evidencia guardada. Disponible al conectarse a internet.
+                    </MudAlert>
+                    <MudText Typo="Typo.caption" Class="text-medium-emphasis">
+                        Puede seleccionar otra foto para reemplazarla o completar sin adjuntarla.
+                    </MudText>
+                }
                 else if (_evidenciaExistente is not null)
                 {
-                    @if (PuedeMostrar(_evidenciaExistente))
-                    {
-                        <div style="border:1px solid var(--mud-palette-lines-default);border-radius:4px;overflow:hidden;background:white;max-width:300px;">
-                            <img src="@_evidenciaExistente" alt="Evidencia" style="width:100%;display:block;" />
-                        </div>
-                        <MudText Typo="Typo.caption" Class="text-medium-emphasis">
-                            Foto registrada anteriormente. Seleccione otra para reemplazarla.
-                        </MudText>
-                    }
-                    else
-                    {
-                        <MudAlert Severity="Severity.Warning" Dense="true">
-                            Evidencia guardada. Disponible al conectarse a internet.
-                        </MudAlert>
-                        <MudText Typo="Typo.caption" Class="text-medium-emphasis">
-                            Puede seleccionar otra foto para reemplazarla o completar sin adjuntarla.
-                        </MudText>
-                    }
+                    <div style="border:1px solid var(--mud-palette-lines-default);border-radius:4px;overflow:hidden;background:white;max-width:300px;">
+                        <img src="@_evidenciaExistente" alt="Evidencia" style="width:100%;display:block;" />
+                    </div>
+                    <MudText Typo="Typo.caption" Class="text-medium-emphasis">
+                        Foto registrada anteriormente. Seleccione otra para reemplazarla.
+                    </MudText>
                 }
             </MudStack>
         </MudForm>
@@ -157,6 +152,8 @@
     private bool _obteniendoGps;
     private string? _firmaExistente;
     private string? _evidenciaExistente;
+    private bool _firmaGuardadaOffline;
+    private bool _evidenciaGuardadaOffline;
     private bool _conectado = true;
 
     [Parameter] public AgendaGestionDto? Visita { get; set; }
@@ -164,6 +161,7 @@
     protected override async Task OnInitializedAsync()
     {
         _resultados = await CargarResultadosAsync();
+        _conectado = await Conexion.EstaConectadoAsync();
 
         // Pre-llenar con los datos ya registrados de la visita (si la visita ya
         // tenía firma/foto guardadas, se muestran en lugar de abrir vacío).
@@ -176,38 +174,49 @@
             _model.Notas = Visita.Notas;
             _model.LatitudFin = Visita.LatitudFin;
             _model.LongitudFin = Visita.LongitudFin;
-            _firmaExistente = Visita.FirmaUrl ?? Visita.FirmaBase64;
-            _evidenciaExistente = Visita.EvidenciaUrl ?? Visita.EvidenciaFotografica;
 
-            // Si la cabecera no tiene firma/foto, tomar la última registrada en las actividades
-            _firmaExistente ??= UltimaFirmaRegistrada();
-            _evidenciaExistente ??= UltimaEvidenciaRegistrada();
+            var ultimaFirma = UltimoRegistroConFirma() ?? (Visita.FirmaBase64, Visita.FirmaObjectKey);
+            var ultimaEvidencia = UltimoRegistroConEvidencia() ?? (Visita.EvidenciaFotografica, Visita.EvidenciaObjectKey);
+
+            _firmaExistente = await ResolverParaMostrarAsync(ultimaFirma.Base64, ultimaFirma.ObjectKey, esFirma: true);
+            _evidenciaExistente = await ResolverParaMostrarAsync(ultimaEvidencia.Base64, ultimaEvidencia.ObjectKey, esFirma: false);
         }
-
-        _conectado = await Conexion.EstaConectadoAsync();
     }
 
-    private string? UltimaFirmaRegistrada() =>
+    private (string? Base64, string? ObjectKey)? UltimoRegistroConFirma() =>
         Visita?.Registros
-            ?.Where(r => !string.IsNullOrWhiteSpace(r.FirmaUrl) || !string.IsNullOrWhiteSpace(r.FirmaBase64))
+            ?.Where(r => !string.IsNullOrWhiteSpace(r.FirmaBase64) || !string.IsNullOrWhiteSpace(r.FirmaObjectKey))
             .OrderByDescending(r => r.FechaGestion)
-            .Select(r => r.FirmaUrl ?? r.FirmaBase64)
+            .Select(r => ((string?)r.FirmaBase64, (string?)r.FirmaObjectKey))
             .FirstOrDefault();
 
-    private string? UltimaEvidenciaRegistrada() =>
+    private (string? Base64, string? ObjectKey)? UltimoRegistroConEvidencia() =>
         Visita?.Registros
-            ?.Where(r => !string.IsNullOrWhiteSpace(r.EvidenciaUrl) || !string.IsNullOrWhiteSpace(r.EvidenciaFotografica))
+            ?.Where(r => !string.IsNullOrWhiteSpace(r.EvidenciaFotografica) || !string.IsNullOrWhiteSpace(r.EvidenciaObjectKey))
             .OrderByDescending(r => r.FechaGestion)
-            .Select(r => r.EvidenciaUrl ?? r.EvidenciaFotografica)
+            .Select(r => ((string?)r.EvidenciaFotografica, (string?)r.EvidenciaObjectKey))
             .FirstOrDefault();
 
-    private static bool EsUrl(string? src) =>
-        src is not null && (src.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
-                         || src.StartsWith("https://", StringComparison.OrdinalIgnoreCase));
+    /// <summary>
+    /// Base64 guardado en el dispositivo se muestra siempre (offline incluido).
+    /// Los archivos en Garage solo se descargan con conexión (proxy firmado del API);
+    /// si no hay internet se avisa que estarán disponibles al conectarse.
+    /// </summary>
+    private async Task<string?> ResolverParaMostrarAsync(string? contenidoLocal, string? objectKey, bool esFirma)
+    {
+        if (!string.IsNullOrWhiteSpace(contenidoLocal))
+            return contenidoLocal;
 
-    /// <summary>Base64 se muestra siempre; URLs S3 solo con conexión (si no, aviso).</summary>
-    private bool PuedeMostrar(string? src) =>
-        !string.IsNullOrEmpty(src) && (!EsUrl(src) || _conectado);
+        if (!string.IsNullOrWhiteSpace(objectKey))
+        {
+            if (_conectado)
+                return await ArchivoService.ObtenerDataUriAsync(objectKey);
+
+            if (esFirma) _firmaGuardadaOffline = true;
+            else _evidenciaGuardadaOffline = true;
+        }
+        return null;
+    }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -237,6 +246,7 @@
         using var ms = new MemoryStream();
         await file.OpenReadStream(5 * 1024 * 1024).CopyToAsync(ms);
         _model.EvidenciaFotografica = $"data:{file.ContentType};base64,{Convert.ToBase64String(ms.ToArray())}";
+        _evidenciaGuardadaOffline = false;
     }
 
     private void LimpiarEvidencia()
@@ -246,6 +256,7 @@
 
     private void ReemplazarFirma()
     {
+        _firmaGuardadaOffline = false;
         _firmaExistente = null;
         _model.FirmaBase64 = null;
     }

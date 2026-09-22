@@ -504,36 +504,12 @@ else
                                         {
                                             <MudText Typo="Typo.caption">@reg.Notas</MudText>
                                         }
-                                        @{
-                                            var regFirma = FirmaRegistro(reg);
-                                            var regEvidencia = EvidenciaRegistro(reg);
-                                            var tieneEvidencia = TieneEvidenciaRegistro(reg);
-                                            var puedeFirma = PuedeMostrarEvidencia(regFirma);
-                                            var puedeEvidencia = PuedeMostrarEvidencia(regEvidencia);
-                                        }
-                                        @if (puedeFirma || puedeEvidencia)
+                                        @if (TieneEvidenciaRegistro(reg))
                                         {
                                             <MudStack Row="true" Spacing="1" Class="mt-1">
-                                                @if (puedeFirma)
-                                                {
-                                                    <img src="@regFirma" alt="Firma"
-                                                         style="width:64px;height:40px;object-fit:contain;border:1px solid var(--mud-palette-lines-default);border-radius:4px;background:white;cursor:pointer;"
-                                                         @onclick="() => VerVisita(visita)" />
-                                                }
-                                                @if (puedeEvidencia)
-                                                {
-                                                    <img src="@regEvidencia" alt="Evidencia"
-                                                         style="width:64px;height:40px;object-fit:cover;border:1px solid var(--mud-palette-lines-default);border-radius:4px;background:white;cursor:pointer;"
-                                                         @onclick="() => VerVisita(visita)" />
-                                                }
+                                                <EvidenciaImagen ObjectKey="@reg.FirmaObjectKey" ContenidoLocal="@reg.FirmaBase64" EsFirma="true" Miniatura="true" OnActivar="() => VerVisita(visita)" />
+                                                <EvidenciaImagen ObjectKey="@reg.EvidenciaObjectKey" ContenidoLocal="@reg.EvidenciaFotografica" Miniatura="true" OnActivar="() => VerVisita(visita)" />
                                             </MudStack>
-                                        }
-                                        else if (tieneEvidencia)
-                                        {
-                                            <MudText Typo="Typo.caption" Color="Color.Warning" Class="mt-1">
-                                                <MudIcon Icon="@Icons.Material.Filled.CloudOff" Size="Size.Small" />
-                                                Evidencia guardada. Disponible al conectarse a internet.
-                                            </MudText>
                                         }
                                     </MudStack>
                                     @if (!string.IsNullOrEmpty(reg.Resultado))
@@ -1374,19 +1350,9 @@ else
         await DialogService.ShowAsync<VerVisitaDialog>("Detalle de la visita", parameters, options);
     }
 
-    private static string? FirmaRegistro(RegistroGestionDto reg) => reg.FirmaUrl ?? reg.FirmaBase64;
-    private static string? EvidenciaRegistro(RegistroGestionDto reg) => reg.EvidenciaUrl ?? reg.EvidenciaFotografica;
-
     private static bool TieneEvidenciaRegistro(RegistroGestionDto reg) =>
-        !string.IsNullOrEmpty(FirmaRegistro(reg)) || !string.IsNullOrEmpty(EvidenciaRegistro(reg));
-
-    private static bool EsUrlExterna(string? src) =>
-        src is not null && (src.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
-                         || src.StartsWith("https://", StringComparison.OrdinalIgnoreCase));
-
-    /// <summary>Base64 se muestra siempre; URLs S3 solo con conexión.</summary>
-    private bool PuedeMostrarEvidencia(string? src) =>
-        !string.IsNullOrEmpty(src) && (!EsUrlExterna(src) || _conectado);
+        !string.IsNullOrWhiteSpace(reg.FirmaBase64) || !string.IsNullOrWhiteSpace(reg.FirmaObjectKey)
+        || !string.IsNullOrWhiteSpace(reg.EvidenciaFotografica) || !string.IsNullOrWhiteSpace(reg.EvidenciaObjectKey);
 
     private async Task CompletarVisita(AgendaGestionDto visita)
     {

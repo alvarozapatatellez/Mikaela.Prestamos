@@ -58,6 +58,7 @@ namespace Mikaela.Prestamos.UI
             builder.Services.AddScoped<IAuthService, MauiAuthService>();
             builder.Services.AddScoped<IMenuService, MenuService>();
             builder.Services.AddScoped<IApiService, MauiApiService>();
+            builder.Services.AddScoped<IArchivoService, ArchivoService>();
             builder.Services.AddScoped<ClienteService>();
             builder.Services.AddScoped<IClienteService, OfflineClienteService>();
             builder.Services.AddScoped<ISolicitudPrestamoService, SolicitudPrestamoService>();

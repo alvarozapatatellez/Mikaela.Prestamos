@@ -12,5 +12,10 @@ namespace Mikaela.Prestamos.UI.Shared.Services
         /// Envía un archivo (multipart/form-data) a api/proxy/{endpoint} y devuelve el resultado tipado.
         /// </summary>
         Task<T?> UploadFileAsync<T>(string endpoint, byte[] archivo, string fileName, string fieldName = "archivo");
+
+        /// <summary>
+        /// Obtiene un binario (imagen/archivo) desde el API. null si la petición falla o no hay contenido.
+        /// </summary>
+        Task<byte[]?> GetBytesAsync(string endpoint);
     }
 }
