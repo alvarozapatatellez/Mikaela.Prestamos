@@ -102,6 +102,24 @@ namespace Mikaela.Prestamos.UI.Services
             return wrapper is not null ? NormalizarRespuesta(wrapper) : default;
         }
 
+        public async Task<byte[]?> GetBytesAsync(string endpoint)
+        {
+            try
+            {
+                var response = await _http.GetAsync($"api/{endpoint}");
+                if (!response.IsSuccessStatusCode)
+                {
+                    await Notificar401Async(response.StatusCode);
+                    return null;
+                }
+                return await response.Content.ReadAsByteArrayAsync();
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
         private static T? NormalizarRespuesta<T>(ApiResponse<T> wrapper)
         {
             // Los endpoints de acciones (iniciar/completar/eliminar, etc.) responden Ok(ApiResponse.Ok("..."))

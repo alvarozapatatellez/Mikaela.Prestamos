@@ -113,6 +113,24 @@ namespace Mikaela.Prestamos.UI.Shared.Services
             return await HandleWriteAsync<T>(response);
         }
 
+        public async Task<byte[]?> GetBytesAsync(string endpoint)
+        {
+            try
+            {
+                var response = await _http.GetAsync($"api/proxy/{endpoint}");
+                if (!response.IsSuccessStatusCode)
+                {
+                    await Notificar401Async(response.StatusCode);
+                    return null;
+                }
+                return await response.Content.ReadAsByteArrayAsync();
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
         private async Task<T?> HandleWriteAsync<T>(HttpResponseMessage response)
         {
             var content = await response.Content.ReadAsStringAsync();

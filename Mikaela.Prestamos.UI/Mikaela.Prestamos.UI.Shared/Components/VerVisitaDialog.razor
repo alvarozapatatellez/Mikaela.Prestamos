@@ -1,6 +1,5 @@
 @using Mikaela.Prestamos.UI.Shared.Models.DTOs
 @using Mikaela.Prestamos.UI.Shared.Services
-@inject IConexionService Conexion
 
 <MudDialog>
     <TitleContent>
@@ -57,41 +56,20 @@
                     </MudPaper>
                 }
 
-                var firmaCabecera = FirmaSrc(Visita);
-                var evidenciaCabecera = EvidenciaSrc(Visita);
-
-                @if (HayAlgunaEvidencia(firmaCabecera, evidenciaCabecera))
+                @if (TieneEvidencia(Visita.FirmaBase64, Visita.FirmaObjectKey) || TieneEvidencia(Visita.EvidenciaFotografica, Visita.EvidenciaObjectKey))
                 {
                     <MudText Typo="Typo.subtitle2" Class="mt-2">Evidencias de la visita</MudText>
 
-                    @if (!string.IsNullOrEmpty(firmaCabecera))
+                    @if (TieneEvidencia(Visita.FirmaBase64, Visita.FirmaObjectKey))
                     {
                         <MudText Typo="Typo.body2">Firma del cliente</MudText>
-                        @if (PuedeMostrar(firmaCabecera))
-                        {
-                            <div style="border:1px solid var(--mud-palette-lines-default);border-radius:4px;overflow:hidden;background:white;">
-                                <img src="@firmaCabecera" alt="Firma" style="width:100%;height:200px;object-fit:contain;display:block;" />
-                            </div>
-                        }
-                        else
-                        {
-                            <MudAlert Severity="Severity.Warning" Dense="true">Firma guardada. Disponible al conectarse a internet.</MudAlert>
-                        }
+                        <EvidenciaImagen ObjectKey="@Visita.FirmaObjectKey" ContenidoLocal="@Visita.FirmaBase64" EsFirma="true" />
                     }
 
-                    @if (!string.IsNullOrEmpty(evidenciaCabecera))
+                    @if (TieneEvidencia(Visita.EvidenciaFotografica, Visita.EvidenciaObjectKey))
                     {
                         <MudText Typo="Typo.body2" Class="mt-2">Evidencia fotográfica</MudText>
-                        @if (PuedeMostrar(evidenciaCabecera))
-                        {
-                            <div style="border:1px solid var(--mud-palette-lines-default);border-radius:4px;overflow:hidden;background:white;">
-                                <img src="@evidenciaCabecera" alt="Evidencia" style="width:100%;display:block;" />
-                            </div>
-                        }
-                        else
-                        {
-                            <MudAlert Severity="Severity.Warning" Dense="true">Evidencia guardada. Disponible al conectarse a internet.</MudAlert>
-                        }
+                        <EvidenciaImagen ObjectKey="@Visita.EvidenciaObjectKey" ContenidoLocal="@Visita.EvidenciaFotografica" />
                     }
                 }
                 else if (Visita.Registros is not { Count: > 0 })
@@ -104,11 +82,8 @@
                     <MudDivider Class="my-1" />
                     <MudText Typo="Typo.subtitle2" Class="mt-2">Registros de la visita</MudText>
 
-                    foreach (var reg in Visita.Registros.OrderBy(r => r.FechaGestion))
+                    @foreach (var reg in Visita.Registros.OrderBy(r => r.FechaGestion))
                     {
-                        var regFirma = FirmaSrc(reg);
-                        var regEvidencia = EvidenciaSrc(reg);
-
                         <MudPaper Elevation="0" Class="pa-3 mt-2" Style="background:var(--mud-palette-lines-default);border-radius:8px;">
                             <MudText Typo="Typo.body2">
                                 <strong>@reg.TipoGestionNombre</strong>
@@ -124,37 +99,19 @@
                                 <MudText Typo="Typo.body2" Style="white-space:pre-wrap;">Notas: @reg.Notas</MudText>
                             }
 
-                            @if (!string.IsNullOrEmpty(regFirma))
+                            @if (TieneEvidencia(reg.FirmaBase64, reg.FirmaObjectKey))
                             {
                                 <MudText Typo="Typo.body2" Class="mt-2">Firma</MudText>
-                                @if (PuedeMostrar(regFirma))
-                                {
-                                    <div style="border:1px solid var(--mud-palette-lines-default);border-radius:4px;overflow:hidden;background:white;">
-                                        <img src="@regFirma" alt="Firma" style="width:100%;height:160px;object-fit:contain;display:block;" />
-                                    </div>
-                                }
-                                else
-                                {
-                                    <MudAlert Severity="Severity.Warning" Dense="true">Firma guardada. Disponible al conectarse a internet.</MudAlert>
-                                }
+                                <EvidenciaImagen ObjectKey="@reg.FirmaObjectKey" ContenidoLocal="@reg.FirmaBase64" EsFirma="true" />
                             }
 
-                            @if (!string.IsNullOrEmpty(regEvidencia))
+                            @if (TieneEvidencia(reg.EvidenciaFotografica, reg.EvidenciaObjectKey))
                             {
                                 <MudText Typo="Typo.body2" Class="mt-2">Evidencia fotográfica</MudText>
-                                @if (PuedeMostrar(regEvidencia))
-                                {
-                                    <div style="border:1px solid var(--mud-palette-lines-default);border-radius:4px;overflow:hidden;background:white;">
-                                        <img src="@regEvidencia" alt="Evidencia" style="width:100%;display:block;" />
-                                    </div>
-                                }
-                                else
-                                {
-                                    <MudAlert Severity="Severity.Warning" Dense="true">Evidencia guardada. Disponible al conectarse a internet.</MudAlert>
-                                }
+                                <EvidenciaImagen ObjectKey="@reg.EvidenciaObjectKey" ContenidoLocal="@reg.EvidenciaFotografica" />
                             }
 
-                            @if (string.IsNullOrEmpty(regFirma) && string.IsNullOrEmpty(regEvidencia))
+                            @if (!TieneEvidencia(reg.FirmaBase64, reg.FirmaObjectKey) && !TieneEvidencia(reg.EvidenciaFotografica, reg.EvidenciaObjectKey))
                             {
                                 <MudAlert Severity="Severity.Info" Dense="true" Class="mt-2">Sin firma ni evidencia fotográfica.</MudAlert>
                             }
@@ -178,37 +135,9 @@
 
     [Parameter] public AgendaGestionDto? Visita { get; set; }
 
-    private bool _conectado = true;
-
-    protected override async Task OnInitializedAsync()
-    {
-        _conectado = await Conexion.EstaConectadoAsync();
-    }
-
-    /// <summary>
-    /// Las imágenes base64 (data URI) viven en el dispositivo y se muestran siempre.
-    /// Las URLs S3 solo se muestran con conexión para no consumir/fallar sin internet.
-    /// </summary>
-    private bool PuedeMostrar(string? src)
-    {
-        if (string.IsNullOrEmpty(src))
-            return false;
-        if (EsUrl(src))
-            return _conectado;
-        return true;
-    }
-
-    private static bool EsUrl(string? src) =>
-        src is not null && (src.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
-                         || src.StartsWith("https://", StringComparison.OrdinalIgnoreCase));
-
-    private static bool HayAlgunaEvidencia(string? firma, string? evidencia) =>
-        !string.IsNullOrEmpty(firma) || !string.IsNullOrEmpty(evidencia);
-
-    private static string? FirmaSrc(AgendaGestionDto v) => v.FirmaUrl ?? v.FirmaBase64;
-    private static string? EvidenciaSrc(AgendaGestionDto v) => v.EvidenciaUrl ?? v.EvidenciaFotografica;
-    private static string? FirmaSrc(RegistroGestionDto r) => r.FirmaUrl ?? r.FirmaBase64;
-    private static string? EvidenciaSrc(RegistroGestionDto r) => r.EvidenciaUrl ?? r.EvidenciaFotografica;
+    /// <summary>El contenido local (base64 del dispositivo) se muestra siempre; el ObjectKey se descarga vía API con conexión.</summary>
+    private static bool TieneEvidencia(string? contenidoLocal, string? objectKey) =>
+        !string.IsNullOrWhiteSpace(contenidoLocal) || !string.IsNullOrWhiteSpace(objectKey);
 
     private void Close() => MudDialog.Cancel();
 }
