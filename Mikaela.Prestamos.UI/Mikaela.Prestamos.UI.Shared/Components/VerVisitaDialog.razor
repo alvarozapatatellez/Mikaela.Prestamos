@@ -1,8 +1,10 @@
 @using Mikaela.Prestamos.UI.Shared.Models.DTOs
+@using Mikaela.Prestamos.UI.Shared.Services
+@inject IConexionService Conexion
 
 <MudDialog>
     <TitleContent>
-        <MudText Typo="Typo.h5">Visita Realizada</MudText>
+        <MudText Typo="Typo.h5">Detalle de la visita</MudText>
     </TitleContent>
     <DialogContent>
         <MudStack Spacing="3">
@@ -55,28 +57,109 @@
                     </MudPaper>
                 }
 
-                <MudText Typo="Typo.subtitle2" Class="mt-2">Firma del cliente</MudText>
-                @if (!string.IsNullOrEmpty(FirmaSrc))
+                var firmaCabecera = FirmaSrc(Visita);
+                var evidenciaCabecera = EvidenciaSrc(Visita);
+
+                @if (HayAlgunaEvidencia(firmaCabecera, evidenciaCabecera))
                 {
-                    <div style="border:1px solid var(--mud-palette-lines-default);border-radius:4px;overflow:hidden;background:white;">
-                        <img src="@FirmaSrc" alt="Firma" style="width:100%;height:200px;object-fit:contain;display:block;" />
-                    </div>
+                    <MudText Typo="Typo.subtitle2" Class="mt-2">Evidencias de la visita</MudText>
+
+                    @if (!string.IsNullOrEmpty(firmaCabecera))
+                    {
+                        <MudText Typo="Typo.body2">Firma del cliente</MudText>
+                        @if (PuedeMostrar(firmaCabecera))
+                        {
+                            <div style="border:1px solid var(--mud-palette-lines-default);border-radius:4px;overflow:hidden;background:white;">
+                                <img src="@firmaCabecera" alt="Firma" style="width:100%;height:200px;object-fit:contain;display:block;" />
+                            </div>
+                        }
+                        else
+                        {
+                            <MudAlert Severity="Severity.Warning" Dense="true">Firma guardada. Disponible al conectarse a internet.</MudAlert>
+                        }
+                    }
+
+                    @if (!string.IsNullOrEmpty(evidenciaCabecera))
+                    {
+                        <MudText Typo="Typo.body2" Class="mt-2">Evidencia fotográfica</MudText>
+                        @if (PuedeMostrar(evidenciaCabecera))
+                        {
+                            <div style="border:1px solid var(--mud-palette-lines-default);border-radius:4px;overflow:hidden;background:white;">
+                                <img src="@evidenciaCabecera" alt="Evidencia" style="width:100%;display:block;" />
+                            </div>
+                        }
+                        else
+                        {
+                            <MudAlert Severity="Severity.Warning" Dense="true">Evidencia guardada. Disponible al conectarse a internet.</MudAlert>
+                        }
+                    }
                 }
-                else
+                else if (Visita.Registros is not { Count: > 0 })
                 {
-                    <MudAlert Severity="Severity.Info" Dense="true">No se registró firma.</MudAlert>
+                    <MudAlert Severity="Severity.Info" Dense="true">No se registró firma ni evidencia fotográfica.</MudAlert>
                 }
 
-                <MudText Typo="Typo.subtitle2" Class="mt-2">Evidencia fotográfica</MudText>
-                @if (!string.IsNullOrEmpty(EvidenciaSrc))
+                @if (Visita.Registros is { Count: > 0 })
                 {
-                    <div style="border:1px solid var(--mud-palette-lines-default);border-radius:4px;overflow:hidden;background:white;">
-                        <img src="@EvidenciaSrc" alt="Evidencia" style="width:100%;display:block;" />
-                    </div>
-                }
-                else
-                {
-                    <MudAlert Severity="Severity.Info" Dense="true">No se registró evidencia fotográfica.</MudAlert>
+                    <MudDivider Class="my-1" />
+                    <MudText Typo="Typo.subtitle2" Class="mt-2">Registros de la visita</MudText>
+
+                    foreach (var reg in Visita.Registros.OrderBy(r => r.FechaGestion))
+                    {
+                        var regFirma = FirmaSrc(reg);
+                        var regEvidencia = EvidenciaSrc(reg);
+
+                        <MudPaper Elevation="0" Class="pa-3 mt-2" Style="background:var(--mud-palette-lines-default);border-radius:8px;">
+                            <MudText Typo="Typo.body2">
+                                <strong>@reg.TipoGestionNombre</strong>
+                                <MudChip T="string" Size="Size.Small" Color="Color.Primary" Class="ml-1">@reg.FechaGestion.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</MudChip>
+                            </MudText>
+
+                            @if (!string.IsNullOrEmpty(reg.Resultado))
+                            {
+                                <MudText Typo="Typo.body2" Class="mt-1">Resultado: @reg.Resultado</MudText>
+                            }
+                            @if (!string.IsNullOrEmpty(reg.Notas))
+                            {
+                                <MudText Typo="Typo.body2" Style="white-space:pre-wrap;">Notas: @reg.Notas</MudText>
+                            }
+
+                            @if (!string.IsNullOrEmpty(regFirma))
+                            {
+                                <MudText Typo="Typo.body2" Class="mt-2">Firma</MudText>
+                                @if (PuedeMostrar(regFirma))
+                                {
+                                    <div style="border:1px solid var(--mud-palette-lines-default);border-radius:4px;overflow:hidden;background:white;">
+                                        <img src="@regFirma" alt="Firma" style="width:100%;height:160px;object-fit:contain;display:block;" />
+                                    </div>
+                                }
+                                else
+                                {
+                                    <MudAlert Severity="Severity.Warning" Dense="true">Firma guardada. Disponible al conectarse a internet.</MudAlert>
+                                }
+                            }
+
+                            @if (!string.IsNullOrEmpty(regEvidencia))
+                            {
+                                <MudText Typo="Typo.body2" Class="mt-2">Evidencia fotográfica</MudText>
+                                @if (PuedeMostrar(regEvidencia))
+                                {
+                                    <div style="border:1px solid var(--mud-palette-lines-default);border-radius:4px;overflow:hidden;background:white;">
+                                        <img src="@regEvidencia" alt="Evidencia" style="width:100%;display:block;" />
+                                    </div>
+                                }
+                                else
+                                {
+                                    <MudAlert Severity="Severity.Warning" Dense="true">Evidencia guardada. Disponible al conectarse a internet.</MudAlert>
+                                }
+                            }
+
+                            @if (string.IsNullOrEmpty(regFirma) && string.IsNullOrEmpty(regEvidencia))
+                            {
+                                <MudAlert Severity="Severity.Info" Dense="true" Class="mt-2">Sin firma ni evidencia fotográfica.</MudAlert>
+                            }
+                        </MudPaper>
+                    }
                 }
             }
             else
@@ -95,8 +178,37 @@
 
     [Parameter] public AgendaGestionDto? Visita { get; set; }
 
-    private string? FirmaSrc => Visita?.FirmaUrl ?? Visita?.FirmaBase64;
-    private string? EvidenciaSrc => Visita?.EvidenciaUrl ?? Visita?.EvidenciaFotografica;
+    private bool _conectado = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _conectado = await Conexion.EstaConectadoAsync();
+    }
+
+    /// <summary>
+    /// Las imágenes base64 (data URI) viven en el dispositivo y se muestran siempre.
+    /// Las URLs S3 solo se muestran con conexión para no consumir/fallar sin internet.
+    /// </summary>
+    private bool PuedeMostrar(string? src)
+    {
+        if (string.IsNullOrEmpty(src))
+            return false;
+        if (EsUrl(src))
+            return _conectado;
+        return true;
+    }
+
+    private static bool EsUrl(string? src) =>
+        src is not null && (src.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
+                         || src.StartsWith("https://", StringComparison.OrdinalIgnoreCase));
+
+    private static bool HayAlgunaEvidencia(string? firma, string? evidencia) =>
+        !string.IsNullOrEmpty(firma) || !string.IsNullOrEmpty(evidencia);
+
+    private static string? FirmaSrc(AgendaGestionDto v) => v.FirmaUrl ?? v.FirmaBase64;
+    private static string? EvidenciaSrc(AgendaGestionDto v) => v.EvidenciaUrl ?? v.EvidenciaFotografica;
+    private static string? FirmaSrc(RegistroGestionDto r) => r.FirmaUrl ?? r.FirmaBase64;
+    private static string? EvidenciaSrc(RegistroGestionDto r) => r.EvidenciaUrl ?? r.EvidenciaFotografica;
 
     private void Close() => MudDialog.Cancel();
 }

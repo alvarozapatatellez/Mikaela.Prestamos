@@ -1,7 +1,9 @@
 @using Mikaela.Prestamos.UI.Shared.Models.DTOs
+@using Mikaela.Prestamos.UI.Shared.Services
 @using System.Text.Json
 @inject IParametroGeneralService ParametroService
 @inject IGpsService Gps
+@inject IConexionService Conexion
 
 <GpsObteniendoOverlay Visible="_obteniendoGps" />
 
@@ -72,11 +74,24 @@
                 </MudText>
                 @if (_firmaExistente is not null && string.IsNullOrEmpty(_model.FirmaBase64))
                 {
-                    <SignaturePad ReadOnly="true" Base64Value="@_firmaExistente" />
-                    <MudButton Variant="Variant.Text" Color="Color.Primary" Size="Size.Small"
-                               Class="mt-1" OnClick="ReemplazarFirma">
-                        Reemplazar firma
-                    </MudButton>
+                    @if (PuedeMostrar(_firmaExistente))
+                    {
+                        <SignaturePad ReadOnly="true" Base64Value="@_firmaExistente" />
+                        <MudButton Variant="Variant.Text" Color="Color.Primary" Size="Size.Small"
+                                   Class="mt-1" OnClick="ReemplazarFirma">
+                            Reemplazar firma
+                        </MudButton>
+                    }
+                    else
+                    {
+                        <MudAlert Severity="Severity.Warning" Dense="true">
+                            Firma guardada. Disponible al conectarse a internet.
+                        </MudAlert>
+                        <MudButton Variant="Variant.Text" Color="Color.Primary" Size="Size.Small"
+                                   Class="mt-1" OnClick="ReemplazarFirma">
+                            Capturar firma ahora
+                        </MudButton>
+                    }
                 }
                 else
                 {
@@ -103,12 +118,24 @@
                 }
                 else if (_evidenciaExistente is not null)
                 {
-                    <div style="border:1px solid var(--mud-palette-lines-default);border-radius:4px;overflow:hidden;background:white;max-width:300px;">
-                        <img src="@_evidenciaExistente" alt="Evidencia" style="width:100%;display:block;" />
-                    </div>
-                    <MudText Typo="Typo.caption" Class="text-medium-emphasis">
-                        Foto registrada anteriormente. Seleccione otra para reemplazarla.
-                    </MudText>
+                    @if (PuedeMostrar(_evidenciaExistente))
+                    {
+                        <div style="border:1px solid var(--mud-palette-lines-default);border-radius:4px;overflow:hidden;background:white;max-width:300px;">
+                            <img src="@_evidenciaExistente" alt="Evidencia" style="width:100%;display:block;" />
+                        </div>
+                        <MudText Typo="Typo.caption" Class="text-medium-emphasis">
+                            Foto registrada anteriormente. Seleccione otra para reemplazarla.
+                        </MudText>
+                    }
+                    else
+                    {
+                        <MudAlert Severity="Severity.Warning" Dense="true">
+                            Evidencia guardada. Disponible al conectarse a internet.
+                        </MudAlert>
+                        <MudText Typo="Typo.caption" Class="text-medium-emphasis">
+                            Puede seleccionar otra foto para reemplazarla o completar sin adjuntarla.
+                        </MudText>
+                    }
                 }
             </MudStack>
         </MudForm>
@@ -130,6 +157,7 @@
     private bool _obteniendoGps;
     private string? _firmaExistente;
     private string? _evidenciaExistente;
+    private bool _conectado = true;
 
     [Parameter] public AgendaGestionDto? Visita { get; set; }
 
@@ -139,6 +167,8 @@
 
         // Pre-llenar con los datos ya registrados de la visita (si la visita ya
         // tenía firma/foto guardadas, se muestran en lugar de abrir vacío).
+        // La firma/foto puede venir en la cabecera de la agenda o, si la visita
+        // aún no se ha completado, en el último registro de actividad que la tenga.
         if (Visita is not null)
         {
             _model.Resultado = Visita.Resultado;
@@ -148,8 +178,36 @@
             _model.LongitudFin = Visita.LongitudFin;
             _firmaExistente = Visita.FirmaUrl ?? Visita.FirmaBase64;
             _evidenciaExistente = Visita.EvidenciaUrl ?? Visita.EvidenciaFotografica;
+
+            // Si la cabecera no tiene firma/foto, tomar la última registrada en las actividades
+            _firmaExistente ??= UltimaFirmaRegistrada();
+            _evidenciaExistente ??= UltimaEvidenciaRegistrada();
         }
+
+        _conectado = await Conexion.EstaConectadoAsync();
     }
+
+    private string? UltimaFirmaRegistrada() =>
+        Visita?.Registros
+            ?.Where(r => !string.IsNullOrWhiteSpace(r.FirmaUrl) || !string.IsNullOrWhiteSpace(r.FirmaBase64))
+            .OrderByDescending(r => r.FechaGestion)
+            .Select(r => r.FirmaUrl ?? r.FirmaBase64)
+            .FirstOrDefault();
+
+    private string? UltimaEvidenciaRegistrada() =>
+        Visita?.Registros
+            ?.Where(r => !string.IsNullOrWhiteSpace(r.EvidenciaUrl) || !string.IsNullOrWhiteSpace(r.EvidenciaFotografica))
+            .OrderByDescending(r => r.FechaGestion)
+            .Select(r => r.EvidenciaUrl ?? r.EvidenciaFotografica)
+            .FirstOrDefault();
+
+    private static bool EsUrl(string? src) =>
+        src is not null && (src.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
+                         || src.StartsWith("https://", StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Base64 se muestra siempre; URLs S3 solo con conexión (si no, aviso).</summary>
+    private bool PuedeMostrar(string? src) =>
+        !string.IsNullOrEmpty(src) && (!EsUrl(src) || _conectado);
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
