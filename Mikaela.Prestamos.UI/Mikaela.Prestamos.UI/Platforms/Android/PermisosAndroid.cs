@@ -23,8 +23,23 @@ internal static class PermisosAndroid
         if (activity is null)
             return Task.FromResult(false);
 
-        if (ContextCompat.CheckSelfPermission(activity, permiso) == Permission.Granted)
-            return Task.FromResult(true);
+        var requestCode = esBluetooth ? SoloBluetoothRequestCode : SoloCompartirRequestCode;
+
+        try
+        {
+            if (ContextCompat.CheckSelfPermission(activity, permiso) == Permission.Granted)
+                return Task.FromResult(true);
+        }
+        catch
+        {
+            return Task.FromResult(false);
+        }
+
+        // Evita solicitudes duplicadas pendientes (p. ej. botón pulsado dos veces).
+        if (esBluetooth && _bluetoothPendiente is not null)
+            return _bluetoothPendiente.Task;
+        if (!esBluetooth && _compartirPendiente is not null)
+            return _compartirPendiente.Task;
 
         var tcs = new TaskCompletionSource<bool>();
         if (esBluetooth)
@@ -32,8 +47,29 @@ internal static class PermisosAndroid
         else
             _compartirPendiente = tcs;
 
-        ActivityCompat.RequestPermissions(activity, new[] { permiso }, esBluetooth ? SoloBluetoothRequestCode : SoloCompartirRequestCode);
-        return tcs.Task;
+        try
+        {
+            ActivityCompat.RequestPermissions(activity, new[] { permiso }, requestCode);
+        }
+        catch
+        {
+            // Permiso no disponible o rechazado sin diálogo: resolver con rechazo para no bloquear la UI.
+            if (esBluetooth)
+                _bluetoothPendiente = null;
+            else
+                _compartirPendiente = null;
+            return Task.FromResult(false);
+        }
+
+        // Seguridad: si Android nunca entrega el resultado (p. ej. permiso desconocido en API antigua),
+        // resolver con rechazo tras un tiempo para que la UI no quede esperando para siempre.
+        return ResolverConTopeAsync(tcs.Task);
+    }
+
+    private static async Task<bool> ResolverConTopeAsync(Task<bool> tarea, int segundos = 30)
+    {
+        var ganador = await Task.WhenAny(tarea, Task.Delay(TimeSpan.FromSeconds(segundos)));
+        return ganador == tarea ? await tarea : false;
     }
 
     internal static void OnRequestPermissionsResult(int requestCode, string[]? permissions, Permission[]? grantResults)

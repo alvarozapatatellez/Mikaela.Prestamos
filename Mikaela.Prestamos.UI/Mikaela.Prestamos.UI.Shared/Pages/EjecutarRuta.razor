@@ -45,7 +45,17 @@ else
                 @_ruta.Fecha.ToString("dd/MM/yyyy") · @_ruta.GestorNombre
             </MudText>
             <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
-                <MudIconButton Icon="@Icons.Material.Filled.ArrowBack" Size="Size.Small" OnClick="@(() => Navigation.NavigateTo("/mis-rutas"))" Title="Volver a Mis Rutas" />
+                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1" Class="flex-grow-1" Style="min-width: 0;">
+                    <MudIconButton Icon="@Icons.Material.Filled.ArrowBack" Size="Size.Small" OnClick="@(() => Navigation.NavigateTo("/mis-rutas"))" Title="Volver a Mis Rutas" />
+                    @if (!_esMaui)
+                    {
+                        <MudButton Variant="Variant.Text" Color="Color.Primary" Size="Size.Small"
+                                   StartIcon="@Icons.Material.Filled.Home"
+                                   OnClick="IrAlMenuPrincipal">
+                            Menú principal
+                        </MudButton>
+                    }
+                </MudStack>
                 <MudChip T="string" Size="Size.Small" Color="@EstadoRutaColor(_ruta.EstadoRutaNombre)">@_ruta.EstadoRutaNombre</MudChip>
             </MudStack>
 
@@ -119,6 +129,13 @@ else
                             Recorrido: @_visitasConUbicacion visitas
                         </MudText>
                         <MudChip T="string" Size="Size.Small" Color="Color.Primary">@_visitasPendientes pendientes</MudChip>
+                        @if (!_esMaui)
+                        {
+                            <MudIconButton Icon="@Icons.Material.Filled.Home" Size="Size.Small"
+                                           OnClick="IrAlMenuPrincipal"
+                                           Title="Salir de la ruta y volver al menú principal"
+                                           aria-label="Salir de la ruta y volver al menú principal" />
+                        }
                     </MudStack>
                 }
                 else
@@ -1568,6 +1585,13 @@ else
         await MarcarObjetivoEnMapaAsync();
         StateHasChanged();
     }
+
+    /// <summary>
+    /// Solo web: permite salir de la pantalla de ejecución de ruta hacia el menú
+    /// principal (/gestor). En MAUI no se muestra porque Android ofrece su propio
+    /// botón de retroceso para navegar fuera de la pantalla.
+    /// </summary>
+    private void IrAlMenuPrincipal() => Navigation.NavigateTo("/gestor");
 
     private async Task AlternarLista()
     {

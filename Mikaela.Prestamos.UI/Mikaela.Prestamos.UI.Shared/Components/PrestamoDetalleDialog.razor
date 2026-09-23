@@ -313,26 +313,44 @@
     {
         if (_dto is null) return;
 
-        if (_activeTabIndex == 0 && !string.IsNullOrEmpty(_dto.Contrato?.ContenidoHtml))
-            await JS.InvokeVoidAsync("appInterop.printIframe", _iframeId);
-        else if (_activeTabIndex == 1 && _dto.PlanPagos?.Count > 0)
-            await JS.InvokeVoidAsync("appInterop.printIframe", _planPagosIframeId);
+        try
+        {
+            if (_activeTabIndex == 0 && !string.IsNullOrEmpty(_dto.Contrato?.ContenidoHtml))
+                await JS.InvokeVoidAsync("appInterop.printIframe", _iframeId);
+            else if (_activeTabIndex == 1 && _dto.PlanPagos?.Count > 0)
+                await JS.InvokeVoidAsync("appInterop.printIframe", _planPagosIframeId);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"No se pudo abrir la impresión: {ex.Message}", Severity.Error);
+        }
     }
 
     private async Task ShareActive()
     {
         if (_dto is null) return;
 
-        if (_activeTabIndex == 0 && !string.IsNullOrEmpty(_dto.Contrato?.ContenidoHtml))
+        try
         {
-            var title = $"Contrato {_dto.Contrato?.NumeroContrato ?? _dto.Codigo}";
-            await JS.InvokeVoidAsync("appInterop.shareViaWebApi", title, $"Préstamo {_dto.Codigo} - {_dto.ClienteNombre}", title);
+            if (_activeTabIndex == 0 && !string.IsNullOrEmpty(_dto.Contrato?.ContenidoHtml))
+            {
+                var title = $"Contrato {_dto.Contrato?.NumeroContrato ?? _dto.Codigo}";
+                var estado = await JS.InvokeAsync<string>("appInterop.shareViaWebApi", title, $"Préstamo {_dto.Codigo} - {_dto.ClienteNombre}", title);
+                if (estado == "unsupported" || estado == "error")
+                    Snackbar.Add("Tu navegador no permite compartir desde esta página.", Severity.Error);
+            }
+            else if (_activeTabIndex == 1 && _dto.PlanPagos?.Count > 0)
+            {
+                var title = $"Plan de Pagos - {_dto.Codigo}";
+                var text = $"Préstamo {_dto.Codigo} - {_dto.ClienteNombre}\n{_dto.PlanPagos.Count} cuotas";
+                var estado = await JS.InvokeAsync<string>("appInterop.shareViaWebApi", title, text, title);
+                if (estado == "unsupported" || estado == "error")
+                    Snackbar.Add("Tu navegador no permite compartir desde esta página.", Severity.Error);
+            }
         }
-        else if (_activeTabIndex == 1 && _dto.PlanPagos?.Count > 0)
+        catch (Exception ex)
         {
-            var title = $"Plan de Pagos - {_dto.Codigo}";
-            var text = $"Préstamo {_dto.Codigo} - {_dto.ClienteNombre}\n{_dto.PlanPagos.Count} cuotas";
-            await JS.InvokeVoidAsync("appInterop.shareViaWebApi", title, text, title);
+            Snackbar.Add($"Error al compartir: {ex.Message}", Severity.Error);
         }
     }
 

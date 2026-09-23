@@ -22,21 +22,25 @@ window.downloadDataUri = function (filename, dataUri) {
 };
 
 window.printHtml = function (title, htmlContent) {
-    var w = window.open('', '_blank');
-    if (!w) return;
-    w.document.open();
-    w.document.write(
-        '<!DOCTYPE html><html><head><title>' + title + '</title>' +
-        '<style>body{font-family:Arial,sans-serif;font-size:11px;margin:20px;}' +
-        'table{border-collapse:collapse;width:100%;margin-top:10px;}' +
-        'th,td{border:1px solid #ccc;padding:6px 8px;text-align:left;}' +
-        'th{background:#f5f5f5;}' +
-        '.total{font-weight:bold;}</style></head><body>' +
-        htmlContent +
-        '</body></html>'
-    );
-    w.document.close();
-    setTimeout(function () { w.print(); }, 300);
+    try {
+        var w = window.open('', '_blank');
+        if (!w) return;
+        w.document.open();
+        w.document.write(
+            '<!DOCTYPE html><html><head><title>' + title + '</title>' +
+            '<style>body{font-family:Arial,sans-serif;font-size:11px;margin:20px;}' +
+            'table{border-collapse:collapse;width:100%;margin-top:10px;}' +
+            'th,td{border:1px solid #ccc;padding:6px 8px;text-align:left;}' +
+            'th{background:#f5f5f5;}' +
+            '.total{font-weight:bold;}</style></head><body>' +
+            htmlContent +
+            '</body></html>'
+        );
+        w.document.close();
+        setTimeout(function () { w.print(); }, 300);
+    } catch (e) {
+        // Nunca propagar errores de impresión: la UI (modal/cierre) debe seguir funcionando.
+    }
 };
 
 window.appInterop = {
@@ -156,19 +160,27 @@ window.appInterop = {
     },
 
     printIframe: function (iframeId) {
-        var iframe = document.getElementById(iframeId);
-        if (!iframe) return;
-        var iframeWindow = iframe.contentWindow || iframe.contentDocument;
-        if (iframeWindow) {
-            iframeWindow.focus();
-            iframeWindow.print();
+        try {
+            var iframe = document.getElementById(iframeId);
+            if (!iframe) return;
+            var iframeWindow = iframe.contentWindow || iframe.contentDocument;
+            if (iframeWindow) {
+                iframeWindow.focus();
+                iframeWindow.print();
+            }
+        } catch (e) {
+            // Nunca propagar errores de impresión: la UI (modal/cierre) debe seguir funcionando.
         }
     },
 
     shareViaWebApi: function (title, text, url) {
-        if (!navigator.share) return false;
-        navigator.share({ title: title, text: text, url: url }).catch(function () {});
-        return true;
+        try {
+            if (!navigator.share) return "unsupported";
+            navigator.share({ title: title, text: text, url: url }).catch(function () {});
+            return "ok";
+        } catch (e) {
+            return "error";
+        }
     },
 
     scrollToElement: function (elementId) {
