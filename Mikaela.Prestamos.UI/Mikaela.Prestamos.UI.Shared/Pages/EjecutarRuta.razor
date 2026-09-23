@@ -33,7 +33,10 @@ else if (_ruta is null)
 {
     <MudPaper Elevation="1" Class="pa-6 text-center">
         <MudText Typo="Typo.h6">No se encontró la ruta</MudText>
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" Class="mt-3" Href="/mis-rutas">Volver a Mis Rutas</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Class="mt-3"
+                   Href="@(_esMaui ? "/mis-rutas" : "/rutas")">
+            @(_esMaui ? "Volver a Mis Rutas" : "Volver a Rutas")
+        </MudButton>
     </MudPaper>
 }
 else
@@ -46,12 +49,14 @@ else
             </MudText>
             <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
                 <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1" Class="flex-grow-1" Style="min-width: 0;">
-                    <MudIconButton Icon="@Icons.Material.Filled.ArrowBack" Size="Size.Small" OnClick="@(() => Navigation.NavigateTo("/mis-rutas"))" Title="Volver a Mis Rutas" />
+                    <MudIconButton Icon="@Icons.Material.Filled.ArrowBack" Size="Size.Small"
+                                   OnClick="SalirDeEjecutarRuta"
+                                   Title="@(_esMaui ? "Volver a Mis Rutas" : "Volver a Rutas")" />
                     @if (!_esMaui)
                     {
                         <MudButton Variant="Variant.Text" Color="Color.Primary" Size="Size.Small"
                                    StartIcon="@Icons.Material.Filled.Home"
-                                   OnClick="IrAlMenuPrincipal">
+                                   OnClick="SalirDeEjecutarRuta">
                             Menú principal
                         </MudButton>
                     }
@@ -132,9 +137,9 @@ else
                         @if (!_esMaui)
                         {
                             <MudIconButton Icon="@Icons.Material.Filled.Home" Size="Size.Small"
-                                           OnClick="IrAlMenuPrincipal"
-                                           Title="Salir de la ruta y volver al menú principal"
-                                           aria-label="Salir de la ruta y volver al menú principal" />
+                                           OnClick="SalirDeEjecutarRuta"
+                                           Title="Salir de la ruta y volver a Rutas"
+                                           aria-label="Salir de la ruta y volver a Rutas" />
                         }
                     </MudStack>
                 }
@@ -705,8 +710,8 @@ else
         {
             <MudButton Variant="Variant.Filled" Color="Color.Primary" FullWidth="true"
                        StartIcon="@Icons.Material.Filled.ArrowBack"
-                       OnClick="@(() => Navigation.NavigateTo("/mis-rutas"))">
-                Volver a Mis Rutas
+                       OnClick="SalirDeEjecutarRuta">
+                @(_esMaui ? "Volver a Mis Rutas" : "Volver a Rutas")
             </MudButton>
         }
     </div>
@@ -1194,7 +1199,7 @@ else
             if (ok)
             {
                 Snackbar.Add("Ruta completada exitosamente", Severity.Success);
-                Navigation.NavigateTo("/mis-rutas");
+                SalirDeEjecutarRuta();
             }
             else
             {
@@ -1587,11 +1592,12 @@ else
     }
 
     /// <summary>
-    /// Solo web: permite salir de la pantalla de ejecución de ruta hacia el menú
-    /// principal (/gestor). En MAUI no se muestra porque Android ofrece su propio
-    /// botón de retroceso para navegar fuera de la pantalla.
+    /// Salida de la pantalla de ejecución de ruta.
+    /// En MAUI vuelve a Mis Rutas (el flujo del gestor depende de su propia navegación).
+    /// En web vuelve a /rutas, la página desde donde normalmente se entra a ejecutar una ruta.
+    /// `/rutas` y `/mis-rutas` comparten la política "Rutas.Read", así que es seguro en ambos roles.
     /// </summary>
-    private void IrAlMenuPrincipal() => Navigation.NavigateTo("/gestor");
+    private void SalirDeEjecutarRuta() => Navigation.NavigateTo(_esMaui ? "/mis-rutas" : "/rutas");
 
     private async Task AlternarLista()
     {
