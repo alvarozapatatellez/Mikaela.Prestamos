@@ -351,10 +351,13 @@ else
                             }
                         </MudStack>
                     </MudStack>
-                    <MudText Typo="Typo.caption" Class="text-medium-emphasis">
-                        <MudIcon Icon="@Icons.Material.Filled.Schedule" Size="Size.Small" />
-                        @visita.FechaProgramada.ToString("dd/MM/yyyy HH:mm")
-                    </MudText>
+                    @if (visita.FechaVencimiento.HasValue)
+                    {
+                        <MudText Typo="Typo.caption" Class="text-medium-emphasis">
+                            <MudIcon Icon="@Icons.Material.Filled.EventBusy" Size="Size.Small" />
+                            Vencida: @visita.FechaVencimiento.Value.ToString("dd/MM/yyyy")
+                        </MudText>
+                    }
                     <MudChip T="string" Size="Size.Small" Color="@EstadoVisitaColor(visita.EstadoAgendaNombre)" Style="width: fit-content;">@visita.EstadoAgendaNombre</MudChip>
                 </MudStack>
 

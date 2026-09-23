@@ -91,5 +91,7 @@ namespace Mikaela.Prestamos.UI.Shared.Models.DTOs
         public decimal SaldoPendiente { get; set; }
         public string EstadoPago { get; set; } = "Por cobrar";
         public decimal? MontoPagadoDia { get; set; }
+        public DateTime? FechaVencimiento { get; set; }
+        public DateTime? FechaProgramada { get; set; }
     }
 }
