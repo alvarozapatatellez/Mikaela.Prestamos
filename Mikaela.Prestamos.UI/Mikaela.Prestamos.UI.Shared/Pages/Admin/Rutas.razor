@@ -10,6 +10,16 @@
 
 <PageTitle>Rutas de Visita</PageTitle>
 
+@if (_cargandoDetalle)
+{
+    <div style="position: fixed; inset: 0; background: rgba(0,0,0,.32); z-index: 2000; display: flex; align-items: center; justify-content: center;">
+        <MudPaper Class="pa-6 d-flex flex-column align-center" Elevation="5" Style="border-radius:12px;">
+            <MudProgressCircular Indeterminate="true" Color="Color.Primary" />
+            <MudText Typo="Typo.body2" Class="mt-3">Cargando detalle de la ruta…</MudText>
+        </MudPaper>
+    </div>
+}
+
 @if (_isLoading)
 {
     <div class="d-flex justify-center pa-8">
@@ -32,6 +42,7 @@ else
     private string? _searchString;
     private bool _isLoading;
     private bool _isSyncing;
+    private bool _cargandoDetalle;
     private bool _isMaui;
     private bool _puedeGestionar;
 
@@ -205,16 +216,29 @@ else
 
     private async Task VerDetalle(RutaVisitaDto item)
     {
-        var detalle = await RutaService.GetByIdAsync(item.Id);
-        if (detalle is null)
+        _cargandoDetalle = true;
+        StateHasChanged();
+        try
         {
-            Snackbar.Add("No se pudo cargar el detalle de la ruta", Severity.Error);
-            return;
-        }
+            var detalle = await RutaService.GetByIdAsync(item.Id);
+            if (detalle is null)
+            {
+                Snackbar.Add("No se pudo cargar el detalle de la ruta", Severity.Error);
+                return;
+            }
 
-        var parameters = new DialogParameters { ["Ruta"] = detalle };
-        var options = new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true };
-        await DialogService.ShowAsync<RutaVisitaDetalleDialog>("Detalle de Ruta", parameters, options);
+            var parameters = new DialogParameters { ["Ruta"] = detalle };
+            var options = new DialogOptions { MaxWidth = MaxWidth.Large, FullWidth = true };
+            await DialogService.ShowAsync<RutaVisitaDetalleDialog>("Detalle de Ruta", parameters, options);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error al cargar el detalle de la ruta: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _cargandoDetalle = false;
+        }
     }
 
     private void EjecutarRuta(RutaVisitaDto item)

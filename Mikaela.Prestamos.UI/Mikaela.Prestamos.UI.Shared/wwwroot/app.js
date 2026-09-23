@@ -703,6 +703,10 @@ window.torreMap = (function () {
         setView: function (lat, lng, zoom) {
             if (!map || typeof lat !== 'number' || typeof lng !== 'number') return;
             map.setView([lat, lng], zoom || 12);
+        },
+
+        invalidateSize: function () {
+            if (map) map.invalidateSize();
         }
     };
 })();
