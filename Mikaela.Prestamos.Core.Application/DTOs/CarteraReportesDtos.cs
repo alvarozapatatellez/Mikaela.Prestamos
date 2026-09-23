@@ -83,4 +83,21 @@ namespace Mikaela.Prestamos.Core.Application.DTOs
         public DateOnly? FechaHasta { get; set; }
         public int DiasDesdeMora { get; set; } = 1;
     }
+
+    /// <summary>Fila de "Cobranza Diaria": cuota que vence en el día X y lo que pasó ese día.</summary>
+    public class CobranzaDiariaDto
+    {
+        public string? GestorId { get; set; }
+        public string GestorNombre { get; set; } = string.Empty;
+        public Guid PrestamoId { get; set; }
+        public string PrestamoCodigo { get; set; } = string.Empty;
+        public string ClienteNombre { get; set; } = string.Empty;
+        public string ClienteDocumento { get; set; } = string.Empty;
+        public int NumeroCuota { get; set; }
+        public decimal MontoCuota { get; set; }
+        public decimal MontoPrestamo { get; set; }
+        public decimal SaldoPendiente { get; set; }
+        public string EstadoPago { get; set; } = "Por cobrar";
+        public decimal? MontoPagadoDia { get; set; }
+    }
 }

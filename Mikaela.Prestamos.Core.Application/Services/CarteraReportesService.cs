@@ -315,6 +315,83 @@ namespace Mikaela.Prestamos.Core.Application.Services
             .ToList();
         }
 
+        public async Task<List<CobranzaDiariaDto>> GetCobranzaDiariaAsync(
+            DateOnly fecha, string? gestorId, CancellationToken cancellationToken = default)
+        {
+            var tz = await _zonaHoraria.ObtenerZonaHorariaAsync(cancellationToken: cancellationToken);
+            var desdeLocal = fecha.ToDateTime(TimeOnly.MinValue, DateTimeKind.Unspecified);
+            var hastaLocal = fecha.ToDateTime(TimeOnly.MaxValue, DateTimeKind.Unspecified);
+            var desdeUtc = TimeZoneInfo.ConvertTimeToUtc(fecha.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc), tz);
+            var hastaUtc = TimeZoneInfo.ConvertTimeToUtc(fecha.ToDateTime(TimeOnly.MaxValue, DateTimeKind.Utc), tz);
+
+            var pagadoId = (await _db.EstadosCuota.FirstOrDefaultAsync(e => e.Nombre == "Pagado", cancellationToken))?.Id;
+            if (pagadoId is null)
+                return new List<CobranzaDiariaDto>();
+
+            // Cuotas que vencen el día seleccionado y aún no están pagadas (una fila por préstamo/cliente).
+            // FechaVencimiento se guarda como fecha local (igual que Mora por Rangos / Vencimiento por Clientes).
+            var cuotasQuery = _db.PlanesPago
+                .Where(c => c.EstadoCuotaId != pagadoId
+                         && c.FechaVencimiento >= desdeLocal
+                         && c.FechaVencimiento <= hastaLocal)
+                .Select(c => new
+                {
+                    c.Id,
+                    c.NumeroCuota,
+                    c.MontoCuota,
+                    c.PrestamoId,
+                    c.Prestamo.Codigo,
+                    c.Prestamo.MontoAprobado,
+                    c.Prestamo.SaldoPendiente,
+                    c.Prestamo.GestorId,
+                    c.Prestamo.Cliente.NombreCompleto,
+                    c.Prestamo.Cliente.NumeroDocumento,
+                });
+
+            if (!string.IsNullOrWhiteSpace(gestorId))
+                cuotasQuery = cuotasQuery.Where(x => x.GestorId == gestorId);
+
+            var cuotas = await cuotasQuery.ToListAsync(cancellationToken);
+
+            // Pagos (no anulados) registrados ese día, agrupados por préstamo.
+            var pagosDelDia = await _db.Pagos
+                .Where(p => !p.Anulado && p.FechaPago >= desdeUtc && p.FechaPago <= hastaUtc)
+                .GroupBy(p => p.PrestamoId)
+                .Select(g => new { PrestamoId = g.Key, Total = g.Sum(p => p.MontoPagado) })
+                .ToDictionaryAsync(x => x.PrestamoId, x => x.Total, cancellationToken);
+
+            var nombresGestores = await _db.GestoresCobranza
+                .ToDictionaryAsync(g => g.AuthUserId, g => g.NombreCompleto, cancellationToken);
+
+            var hoyLocal = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, tz));
+            var esFechaPasada = fecha < hoyLocal;
+
+            return cuotas.Select(c => new CobranzaDiariaDto
+            {
+                GestorId = c.GestorId,
+                GestorNombre = c.GestorId is not null
+                    ? nombresGestores.GetValueOrDefault(c.GestorId, "Sin gestor")
+                    : "Sin gestor",
+                PrestamoId = c.PrestamoId,
+                PrestamoCodigo = c.Codigo,
+                ClienteNombre = c.NombreCompleto,
+                ClienteDocumento = c.NumeroDocumento,
+                NumeroCuota = c.NumeroCuota,
+                MontoCuota = c.MontoCuota,
+                MontoPrestamo = c.MontoAprobado,
+                SaldoPendiente = c.SaldoPendiente,
+                MontoPagadoDia = pagosDelDia.TryGetValue(c.PrestamoId, out var total) ? total : null,
+                EstadoPago = esFechaPasada
+                    ? (pagosDelDia.ContainsKey(c.PrestamoId) ? "Pagó" : "No pagó")
+                    : "Por cobrar",
+            })
+            .OrderBy(x => x.GestorNombre)
+            .ThenBy(x => x.ClienteNombre)
+            .ThenBy(x => x.PrestamoCodigo)
+            .ThenBy(x => x.NumeroCuota)
+            .ToList();
+        }
+
         private static List<int> ParseRangos(string? valor)
         {
             if (string.IsNullOrWhiteSpace(valor)) return [7, 15, 30, 90];

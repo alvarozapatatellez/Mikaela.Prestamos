@@ -99,6 +99,21 @@
                 </MudButton>
             </MudPaper>
         </MudItem>
+        <MudItem xs="12" sm="6" lg="4">
+            <MudPaper Class="pa-4 d-flex flex-column" Elevation="1" Style="height:100%">
+                <div class="d-flex align-center gap-3 mb-2">
+                    <MudIcon Icon="@Icons.Material.Filled.CalendarMonth" Size="Size.Large" Color="Color.Secondary" />
+                    <MudText Typo="Typo.h6">Cobranza Diaria por Gestor</MudText>
+                </div>
+                <MudText Typo="Typo.body2" Color="Color.Secondary" Class="flex-grow-1 mb-4">
+                    Lo que toca cobrar cada gestor en un día: préstamo, cliente, cuota y saldo, con estado de pago del día.
+                </MudText>
+                <MudButton Variant="Variant.Text" Color="Color.Primary" Class="align-self-start"
+                           OnClick="AbrirCobranzaDiaria" EndIcon="@Icons.Material.Filled.OpenInNew">
+                    Ver reporte
+                </MudButton>
+            </MudPaper>
+        </MudItem>
     </MudGrid>
 </MudContainer>
 
@@ -137,5 +152,11 @@
     {
         var options = new DialogOptions { MaxWidth = MaxWidth.Large, FullWidth = true };
         await DialogService.ShowAsync<ReporteCarteraGestorDialog>("Cartera por Gestor", options);
+    }
+
+    private async Task AbrirCobranzaDiaria()
+    {
+        var options = new DialogOptions { MaxWidth = MaxWidth.Large, FullWidth = true };
+        await DialogService.ShowAsync<ReporteCobranzaDiariaDialog>("Cobranza Diaria por Gestor", options);
     }
 }

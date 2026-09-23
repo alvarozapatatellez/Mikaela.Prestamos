@@ -8,7 +8,7 @@
   -->
   <PropertyGroup>
     <!-- Nombre que se muestra en el launcher -->
-    <BrandingAppName>Al Instante Prestamos</BrandingAppName>
+    <BrandingAppName>AlInstante</BrandingAppName>
 
     <!-- Package / ApplicationId -->
     <BrandingApplicationId>com.alinstante.app</BrandingApplicationId>
