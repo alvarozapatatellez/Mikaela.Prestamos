@@ -486,6 +486,102 @@ window.appInterop = {
         } catch (e) {
             return 'error';
         }
+    },
+
+    // ── Compartir PDF del contrato / plan de pagos (HTML → PDF) ─────────────
+    // Renderiza el documento HTML con html2canvas, lo convierte a JPEG y lo
+    // embebe en un PDF de una página construido a mano (image XObject DCTDecode).
+    // Sin servidor: todo ocurre en el navegador.
+
+    buildImagePdf: function (jpegData, widthPx, heightPx) {
+        try {
+            // Convertir a cadena binaria latin1 si por error llega un Uint8Array.
+            if (Object.prototype.toString.call(jpegData) === '[object Uint8Array]') {
+                var latin = '';
+                for (var z = 0; z < jpegData.length; z++) latin += String.fromCharCode(jpegData[z]);
+                jpegData = latin;
+            }
+            var widthPt = Math.round(widthPx * 0.75);
+            var heightPt = Math.round(heightPx * 0.75);
+
+            var stream = 'q\n' + widthPt + ' 0 0 ' + heightPt + ' 0 0 cm\n/Im1 Do\nQ\n';
+
+            var body = '%PDF-1.4\n';
+            var offsets = [];
+            function add(obj) { offsets.push(body.length); body += obj; }
+
+            add('1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
+            add('2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n');
+            add('3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + widthPt + ' ' + heightPt + '] /Resources << /XObject << /Im1 4 0 R >> >> /Contents 5 0 R >>\nendobj\n');
+            add('4 0 obj\n<< /Type /XObject /Subtype /Image /Width ' + widthPx + ' /Height ' + heightPx + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + jpegData.length + ' >>\nstream\n' + jpegData + '\nendstream\nendobj\n');
+            add('5 0 obj\n<< /Length ' + stream.length + ' >>\nstream\n' + stream + 'endstream\nendobj\n');
+
+            var xrefOffset = body.length;
+            var xref = 'xref\n0 6\n0000000000 65535 f \n';
+            for (var i = 1; i < 6; i++) {
+                xref += ('0000000000' + offsets[i - 1]).slice(-10) + ' 00000 n \n';
+            }
+            xref += 'trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n' + xrefOffset + '\n%%EOF\n';
+
+            var full = body + xref;
+            var bytes = new Uint8Array(full.length);
+            for (var j = 0; j < full.length; j++) bytes[j] = full.charCodeAt(j) & 0xFF;
+            return bytes;
+        } catch (e) {
+            return null;
+        }
+    },
+
+    shareHtmlAsPdf: function (htmlContent, baseFileName, title) {
+        return new Promise(function (resolve) {
+            if (typeof html2canvas !== 'function') { resolve('unsupported'); return; }
+            if (!htmlContent) { resolve('error'); return; }
+
+            var host = document.createElement('div');
+            host.style.position = 'fixed';
+            host.style.left = '-12000px';
+            host.style.top = '0';
+            host.style.width = '800px';
+            host.style.background = '#ffffff';
+            host.style.zIndex = '-1';
+
+            // Conserva los <style> del documento y el contenido del <body> (o todo si no hay body).
+            var styles = (htmlContent.match(/<style[\s\S]*?<\/style>/gi) || []).join('');
+            var bodyMatch = htmlContent.match(/<body[^>]*>([\s\S]*)<\/body>/i);
+            var body = bodyMatch ? bodyMatch[1] : htmlContent;
+            host.innerHTML = styles + body;
+            document.body.appendChild(host);
+
+            function cleanup() {
+                if (host.parentNode) host.parentNode.removeChild(host);
+            }
+
+            html2canvas(host, {
+                scale: 2,
+                useCORS: true,
+                backgroundColor: '#ffffff',
+                logging: false
+            })
+            .then(function (canvas) {
+                try {
+                    var jpeg = canvas.toDataURL('image/jpeg', 0.92);
+                    var bin = atob(jpeg.split(',')[1]); // cadena binaria latin1 (1 byte por carácter)
+                    var pdf = window.appInterop.buildImagePdf(bin, canvas.width, canvas.height);
+                    if (!pdf) return 'error';
+                    return window.appInterop.shareTicketFile(new Blob([pdf], { type: 'application/pdf' }), baseFileName + '.pdf', 'application/pdf', title);
+                } catch (e) {
+                    return 'error';
+                }
+            })
+            .then(function (result) {
+                cleanup();
+                resolve(result);
+            })
+            .catch(function () {
+                cleanup();
+                resolve('error');
+            });
+        });
     }
 };
 

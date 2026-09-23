@@ -187,8 +187,8 @@
         </MudButton>
         <MudButton Variant="Variant.Filled" Color="Color.Tertiary"
                    OnClick="ShareActive">
-            <MudIcon Icon="@Icons.Material.Filled.Share" Class="mr-1" />
-            Compartir
+            <MudIcon Icon="@Icons.Material.Filled.PictureAsPdf" Class="mr-1" />
+            Compartir PDF
         </MudButton>
         <MudButton Variant="Variant.Filled" Color="Color.Warning"
                    OnClick="RecalcularPlan">
@@ -332,26 +332,44 @@
 
         try
         {
+            // Contrato y plan de pagos se comparten como PDF (imagen del HTML embebida en PDF).
             if (_activeTabIndex == 0 && !string.IsNullOrEmpty(_dto.Contrato?.ContenidoHtml))
             {
-                var title = $"Contrato {_dto.Contrato?.NumeroContrato ?? _dto.Codigo}";
-                var estado = await JS.InvokeAsync<string>("appInterop.shareViaWebApi", title, $"Préstamo {_dto.Codigo} - {_dto.ClienteNombre}", title);
-                if (estado == "unsupported" || estado == "error")
-                    Snackbar.Add("Tu navegador no permite compartir desde esta página.", Severity.Error);
+                var codigo = _dto.Codigo;
+                var title = $"Contrato {_dto.Contrato?.NumeroContrato ?? codigo}";
+                var estado = await JS.InvokeAsync<string>(
+                    "appInterop.shareHtmlAsPdf",
+                    _dto.Contrato.ContenidoHtml,
+                    $"contrato_{codigo}",
+                    title);
+                MostrarResultadoCompartir(estado);
             }
             else if (_activeTabIndex == 1 && _dto.PlanPagos?.Count > 0)
             {
+                if (string.IsNullOrEmpty(_planPagosHtml))
+                    _planPagosHtml = GenerarTablaPlanPagosHtml(_dto.PlanPagos.OrderBy(p => p.NumeroCuota).ToList(), _dto);
+
                 var title = $"Plan de Pagos - {_dto.Codigo}";
-                var text = $"Préstamo {_dto.Codigo} - {_dto.ClienteNombre}\n{_dto.PlanPagos.Count} cuotas";
-                var estado = await JS.InvokeAsync<string>("appInterop.shareViaWebApi", title, text, title);
-                if (estado == "unsupported" || estado == "error")
-                    Snackbar.Add("Tu navegador no permite compartir desde esta página.", Severity.Error);
+                var estado = await JS.InvokeAsync<string>(
+                    "appInterop.shareHtmlAsPdf",
+                    _planPagosHtml,
+                    $"plan_pagos_{_dto.Codigo}",
+                    title);
+                MostrarResultadoCompartir(estado);
             }
         }
         catch (Exception ex)
         {
             Snackbar.Add($"Error al compartir: {ex.Message}", Severity.Error);
         }
+    }
+
+    private void MostrarResultadoCompartir(string estado)
+    {
+        if (estado == "unsupported")
+            Snackbar.Add("Tu navegador no permite compartir archivos PDF.", Severity.Error);
+        else if (estado == "error")
+            Snackbar.Add("No se pudo generar el PDF para compartir.", Severity.Error);
     }
 
     private async Task RecalcularPlan()
