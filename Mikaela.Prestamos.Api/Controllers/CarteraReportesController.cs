@@ -68,5 +68,14 @@ namespace Mikaela.Prestamos.Api.Controllers
             var data = await _service.GetCarteraPorGestorAsync(ct);
             return Ok(ApiResponse<List<CarteraPorGestorDto>>.Ok(data));
         }
+
+        [Authorize(Policy = Permissions.PrestamosReportes_Read)]
+        [HttpGet("cobranza-diaria")]
+        public async Task<ActionResult<ApiResponse<List<CobranzaDiariaDto>>>> GetCobranzaDiaria(
+            [FromQuery] DateOnly fecha, [FromQuery] string? gestorId, CancellationToken ct)
+        {
+            var data = await _service.GetCobranzaDiariaAsync(fecha, gestorId, ct);
+            return Ok(ApiResponse<List<CobranzaDiariaDto>>.Ok(data));
+        }
     }
 }

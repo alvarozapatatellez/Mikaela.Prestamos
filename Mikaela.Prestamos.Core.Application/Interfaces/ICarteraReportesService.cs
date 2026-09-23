@@ -17,5 +17,8 @@ namespace Mikaela.Prestamos.Core.Application.Interfaces
             DateOnly? fechaDesde, DateOnly? fechaHasta, CancellationToken cancellationToken = default);
 
         Task<List<CarteraPorGestorDto>> GetCarteraPorGestorAsync(CancellationToken cancellationToken = default);
+
+        Task<List<CobranzaDiariaDto>> GetCobranzaDiariaAsync(
+            DateOnly fecha, string? gestorId, CancellationToken cancellationToken = default);
     }
 }

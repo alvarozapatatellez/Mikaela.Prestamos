@@ -37,5 +37,13 @@ namespace Mikaela.Prestamos.UI.Shared.Services
 
         public Task<List<CarteraPorGestorDto>> GetCarteraPorGestorAsync()
             => _api.GetListAsync<CarteraPorGestorDto>("carterareportes/cartera-por-gestor");
+
+        public Task<List<CobranzaDiariaDto>> GetCobranzaDiariaAsync(DateOnly fecha, string? gestorId)
+        {
+            var query = new List<string> { $"fecha={fecha:yyyy-MM-dd}" };
+            if (!string.IsNullOrWhiteSpace(gestorId))
+                query.Add($"gestorId={Uri.EscapeDataString(gestorId)}");
+            return _api.GetListAsync<CobranzaDiariaDto>($"carterareportes/cobranza-diaria?{string.Join("&", query)}");
+        }
     }
 }
