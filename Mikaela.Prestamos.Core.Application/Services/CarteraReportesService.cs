@@ -326,18 +326,28 @@ namespace Mikaela.Prestamos.Core.Application.Services
 
             var pagadoId = (await _db.EstadosCuota.FirstOrDefaultAsync(e => e.Nombre == "Pagada", cancellationToken))?.Id;
 
-            // Cuotas que vencen el día seleccionado (una fila por préstamo/cliente).
             var hoyLocal = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, tz));
             var esFechaPasada = fecha < hoyLocal;
+            var esFuturo = fecha > hoyLocal;
+            var estadosPrestamoTerminales = new[] { "Pagado", "Cancelado", "Castigado", "Refinanciado" };
 
-            var cuotasBase = _db.PlanesPago
-                .Where(c => c.FechaVencimiento >= desdeUtc
-                         && c.FechaVencimiento <= hastaUtc);
-
-            // Para fechas hoy/futuras solo importan las cuotas pendientes (lo que queda por cobrar).
-            // Para fechas pasadas se incluyen también las ya pagadas, para marcar Pagó / No pagó por fila.
-            if (!esFechaPasada && pagadoId is not null)
-                cuotasBase = cuotasBase.Where(c => c.EstadoCuotaId != pagadoId);
+            // Base del reporte:
+            //  - Fecha hoy/pasada: TODAS las cuotas que se debían pagar en D (vencimiento en D,
+            //    pagadas o no) MÁS toda la mora al cierre de D (vencimiento < D y sin pagar ese día).
+            //  - Fecha futura: solo las cuotas que vencen ese día y aún no están pagadas.
+            var cuotasBase = esFuturo
+                ? _db.PlanesPago.Where(c =>
+                    c.FechaVencimiento >= desdeUtc
+                    && c.FechaVencimiento <= hastaUtc
+                    && c.EstadoCuotaId != pagadoId)
+                : _db.PlanesPago.Where(c =>
+                    c.FechaVencimiento <= hastaUtc
+                    && c.Prestamo.Estado != null
+                    && !estadosPrestamoTerminales.Contains(c.Prestamo.Estado.Nombre)
+                    && (c.FechaVencimiento >= desdeUtc
+                        || !(c.EstadoCuotaId == pagadoId
+                             && (_db.Pagos.Any(p => !p.Anulado && p.PlanPagoId == c.Id && p.FechaPago <= hastaUtc)
+                              || _db.PagosCuotas.Any(pc => pc.PlanPagoId == c.Id && pc.Pago != null && !pc.Pago.Anulado && pc.Pago.FechaPago <= hastaUtc)))));
 
             var cuotasQuery = cuotasBase.Select(c => new
             {
@@ -365,6 +375,23 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 .GroupBy(p => p.PrestamoId)
                 .Select(g => new { PrestamoId = g.Key, Total = g.Sum(p => p.MontoPagado) })
                 .ToDictionaryAsync(x => x.PrestamoId, x => x.Total, cancellationToken);
+
+            // Cuotas pagadas ese día (aunque venzan otro día): vía el pago principal y vía la
+            // distribución cuando un pago se reparte entre varias cuotas.
+            var idsCuotasPagadasHoy = await _db.Pagos
+                .Where(p => !p.Anulado && p.PlanPagoId != null
+                         && p.FechaPago >= desdeUtc && p.FechaPago <= hastaUtc)
+                .Select(p => p.PlanPagoId!.Value)
+                .ToListAsync(cancellationToken);
+            var idsCuotasPagadasHoyDistribucion = await _db.PagosCuotas
+                .Where(pc => pc.Pago != null && !pc.Pago.Anulado
+                          && pc.Pago.FechaPago >= desdeUtc && pc.Pago.FechaPago <= hastaUtc)
+                .Select(pc => pc.PlanPagoId)
+                .ToListAsync(cancellationToken);
+            var cuotasPagadasHoyIds = idsCuotasPagadasHoy
+                .Concat(idsCuotasPagadasHoyDistribucion)
+                .Distinct()
+                .ToHashSet();
 
             var nombresGestores = await _db.GestoresCobranza
                 .ToDictionaryAsync(g => g.AuthUserId, g => g.NombreCompleto, cancellationToken);
@@ -407,22 +434,15 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 FechaVencimiento = c.FechaVencimiento,
                 FechaProgramada = programadasPorPrestamo.TryGetValue((c.PrestamoId, c.GestorId ?? string.Empty), out var fechaProgramada) ? fechaProgramada : null,
                 MontoPagadoDia = pagosDelDia.TryGetValue(c.PrestamoId, out var total) ? total : null,
-                EstadoPago = esFechaPasada
-                    ? (pagosDelDia.ContainsKey(c.PrestamoId) ? "Pagó" : "No pagó")
+                EstadoPago = cuotasPagadasHoyIds.Contains(c.Id) ? "Pagó"
+                    : esFechaPasada ? "No pagó"
                     : "Por cobrar",
             }).ToList();
 
-            // En fechas pasadas también se lista cada cuota que se pagó ese día aunque su
-            // vencimiento sea otro día (pago atrasado/anticipado): "quién pagó el día X".
-            if (esFechaPasada)
+            // También se lista cada cuota pagada ese día aunque su vencimiento sea otro día
+            // (pago atrasado/anticipado): "quién pagó el día X".
+            if (!esFuturo)
             {
-                var cuotasPagadasHoyIds = await _db.Pagos
-                    .Where(p => !p.Anulado && p.PlanPagoId != null
-                             && p.FechaPago >= desdeUtc && p.FechaPago <= hastaUtc)
-                    .Select(p => p.PlanPagoId!.Value)
-                    .Distinct()
-                    .ToListAsync(cancellationToken);
-
                 var idsCuotasDelDia = cuotas.Select(c => c.Id).ToHashSet();
                 var idsExtra = cuotasPagadasHoyIds.Where(id => !idsCuotasDelDia.Contains(id)).ToList();
 
