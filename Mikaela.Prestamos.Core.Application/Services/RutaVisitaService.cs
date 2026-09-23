@@ -333,6 +333,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
                     EvidenciaFotografica = string.Empty,
                     Ubicacion = request.LatitudFin.ToPoint(request.LongitudFin),
                     PagoId = agenda.PagoId,
+                    CreatedBy = _currentUser.UserId,
                 };
 
                 // Subir firma y evidencia a Garage (una sola vez, se comparte entre agenda y registro).
