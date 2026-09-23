@@ -20,6 +20,19 @@ namespace Mikaela.Prestamos.UI.Shared.Services
             if (!string.IsNullOrWhiteSpace(r.TelefonoEmpresa))
                 Agregar(false, r.TelefonoEmpresa!, centrado: true);
             Agregar(true, string.Empty);
+
+            if (r.Anulado)
+            {
+                AgregarMarca("*** ANULADO ***");
+                if (r.FechaAnulacion.HasValue)
+                    Agregar(false, $"Anulado el: {FechaHora(r.FechaAnulacion.Value)}", centrado: true);
+                if (!string.IsNullOrWhiteSpace(r.UsuarioAnula))
+                    Agregar(false, $"Por: {Ajustar(r.UsuarioAnula!)}", centrado: true);
+                if (!string.IsNullOrWhiteSpace(r.MotivoAnulacion))
+                    Agregar(false, $"Motivo: {Ajustar(r.MotivoAnulacion!)}");
+                Agregar(true, string.Empty);
+            }
+
             Agregar(false, $"Recibo {r.NumeroRecibo}", negrita: true);
             Agregar(false, $"Fecha y hora: {FechaHora(r.Fecha)}");
             if (!string.IsNullOrWhiteSpace(r.ClienteNombre))
@@ -56,8 +69,21 @@ namespace Mikaela.Prestamos.UI.Shared.Services
             void Agregar(bool esBlanco, string texto, bool negrita = false, bool centrado = false)
                 => lineas.Add(new Linea(esBlanco, texto, negrita, centrado, EsSeparador: false, Caracter: ' '));
 
+            void AgregarMarca(string texto)
+                => lineas.Add(new Linea(EsBlanco: false, Texto: texto, Negrita: true, Centrado: true, EsSeparador: false, Caracter: ' ', Destacado: true));
+
             void AgregarSeparador(char caracter)
                 => lineas.Add(new Linea(EsBlanco: false, Texto: new string(caracter, Ancho), Negrita: false, Centrado: false, EsSeparador: true, Caracter: caracter));
+        }
+
+        /// <summary>
+        /// Recorta una línea para que quepa en la anchura del ticket (las impresoras térmicas
+        /// no generan salto de línea automático).
+        /// </summary>
+        private static string Ajustar(string texto)
+        {
+            if (texto.Length <= Ancho) return texto;
+            return texto[..(Ancho - 1)] + "…";
         }
 
         private static string Moneda(decimal? valor)
@@ -74,6 +100,6 @@ namespace Mikaela.Prestamos.UI.Shared.Services
             return $"{fecha:dd/MM/yyyy} {hora}:{fecha:mm}{ampm}";
         }
 
-        public readonly record struct Linea(bool EsBlanco, string Texto, bool Negrita, bool Centrado, bool EsSeparador, char Caracter);
+        public readonly record struct Linea(bool EsBlanco, string Texto, bool Negrita, bool Centrado, bool EsSeparador, char Caracter, bool Destacado = false);
     }
 }
