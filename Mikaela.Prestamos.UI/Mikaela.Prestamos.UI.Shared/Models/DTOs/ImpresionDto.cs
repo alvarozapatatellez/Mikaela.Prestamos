@@ -30,6 +30,10 @@ namespace Mikaela.Prestamos.UI.Shared.Models.DTOs
         public decimal? SaldoAnterior { get; set; }
         public decimal? NuevoSaldo { get; set; }
         public DateTime? FechaProximaCuota { get; set; }
+        public bool Anulado { get; set; }
+        public DateTime? FechaAnulacion { get; set; }
+        public string? UsuarioAnula { get; set; }
+        public string? MotivoAnulacion { get; set; }
     }
 
     /// <summary>Impresora Bluetooth emparejada que puede usarse para imprimir recibos.</summary>

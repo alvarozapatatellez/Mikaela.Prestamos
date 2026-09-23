@@ -74,6 +74,10 @@ namespace Mikaela.Prestamos.UI.Shared.Services
                 SaldoAnterior = saldoAnterior,
                 NuevoSaldo = nuevoSaldoPendiente,
                 FechaProximaCuota = cuotasPendientes.FirstOrDefault()?.FechaVencimiento,
+                Anulado = pago?.Anulado ?? false,
+                FechaAnulacion = pago?.FechaAnulacion,
+                UsuarioAnula = pago?.UsuarioAnula,
+                MotivoAnulacion = pago?.MotivoAnulacion,
             };
         }
 

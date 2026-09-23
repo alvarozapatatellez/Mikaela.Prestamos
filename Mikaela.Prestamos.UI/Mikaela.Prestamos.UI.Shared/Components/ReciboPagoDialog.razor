@@ -287,7 +287,7 @@
           .Append(System.Net.WebUtility.HtmlEncode(recibo.Titulo ?? "Recibo de Pago"))
           .Append("</title><style>")
           .Append("body{font-family:Consolas,'Courier New',monospace;font-size:12px;line-height:1.45;margin:20px;color:#222;}")
-          .Append(".line{white-space:pre-wrap;word-break:break-word;}.c{text-align:center;}.b{font-weight:700;}")
+          .Append(".line{white-space:pre-wrap;word-break:break-word;}.c{text-align:center;}.b{font-weight:700;}.a{color:#c62828;font-weight:700;}")
           .Append("</style></head><body>");
 
         foreach (var linea in ReciboTicketLayout.Compilar(recibo))
@@ -302,7 +302,7 @@
             }
             else
             {
-                var clase = (linea.Centrado ? " c" : string.Empty) + (linea.Negrita ? " b" : string.Empty);
+                var clase = (linea.Centrado ? " c" : string.Empty) + (linea.Negrita ? " b" : string.Empty) + (linea.Destacado ? " a" : string.Empty);
                 sb.Append("<div class=\"line")
                   .Append(clase)
                   .Append("\">")
