@@ -150,7 +150,7 @@ builder.Services.AddScoped<ICierreDiarioService, CierreDiarioService>();
 builder.Services.AddScoped<INavegacionService, WebNavegacionService>();
 builder.Services.AddScoped<IGpsService, WebGpsService>();
 builder.Services.AddSingleton<IImpresionService, NoOpImpresionService>();
-builder.Services.AddSingleton<ICompartirArchivoService, NoOpCompartirArchivoService>();
+builder.Services.AddScoped<ICompartirArchivoService, WebCompartirArchivoService>();
 builder.Services.AddScoped<IConexionService, WebConexionService>();
 builder.Services.AddScoped<ISolicitudGestorService, WebSolicitudGestorService>();
 builder.Services.AddHttpContextAccessor();

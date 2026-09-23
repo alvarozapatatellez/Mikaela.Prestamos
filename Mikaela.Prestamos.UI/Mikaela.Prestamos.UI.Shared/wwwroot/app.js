@@ -280,6 +280,308 @@ window.appInterop = {
             };
             img.src = base64Image;
         });
+    },
+
+    // ── Compartir recibo como archivo (PNG/PDF) o texto ────────────────────────
+    // En web, "Compartir" del recibo usa la Web Share API (navegadores móviles).
+    // La imagen se dibuja en un <canvas> y el PDF se construye a mano, sin
+    // librerías externas, replicando el mismo diseño del ticket.
+
+    buildTicketPngBlob: function (ticketJson) {
+        return new Promise(function (resolve, reject) {
+            try {
+                var lines = JSON.parse(ticketJson || '[]');
+                var W = 720, Margin = 44, Right = W - Margin;
+                var ink = '#262626', accent = '#007AB3', muted = '#707070', highlight = '#C62828';
+                var FF = "Consolas, 'Courier New', monospace";
+
+                var y = 40;
+                lines.forEach(function (l) {
+                    if (l.s) y += 12;
+                    else if (l.b) y += 14;
+                    else y += 30;
+                });
+                var height = Math.ceil(y) + 32;
+                var scale = (window.devicePixelRatio || 1) * 1.5;
+
+                var canvas = document.createElement('canvas');
+                canvas.width = Math.round(W * scale);
+                canvas.height = Math.round(height * scale);
+                var ctx = canvas.getContext('2d');
+                ctx.scale(scale, scale);
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(0, 0, W, height);
+                ctx.fillStyle = accent;
+                ctx.fillRect(0, 0, W, 16);
+                ctx.fillRect(0, height - 16, W, height);
+
+                y = 40;
+                lines.forEach(function (l) {
+                    var text = l.t || '';
+                    if (l.s) {
+                        ctx.strokeStyle = ink;
+                        ctx.lineWidth = 2;
+                        ctx.beginPath();
+                        ctx.moveTo(Margin, y);
+                        ctx.lineTo(Right, y);
+                        ctx.stroke();
+                        y += 12;
+                        return;
+                    }
+                    if (l.b) { y += 14; return; }
+                    if (l.c) {
+                        ctx.textAlign = 'center';
+                        ctx.font = (l.n ? '700 ' : '') + (l.n ? '28' : '16') + 'px ' + FF;
+                        ctx.fillStyle = l.n ? ink : muted;
+                        ctx.fillText(text, W / 2, y);
+                    } else {
+                        ctx.textAlign = 'left';
+                        ctx.font = (l.n ? '700 ' : '') + (l.n ? '17' : '16') + 'px ' + FF;
+                        ctx.fillStyle = l.h ? highlight : ink;
+                        ctx.fillText(text, Margin, y);
+                    }
+                    y += 30;
+                });
+
+                canvas.toBlob(function (blob) {
+                    if (blob) resolve(blob);
+                    else reject(new Error('No se pudo generar la imagen'));
+                }, 'image/png');
+            } catch (e) {
+                reject(e);
+            }
+        });
+    },
+
+    buildTicketPdf: function (ticketJson) {
+        try {
+            var lines = JSON.parse(ticketJson || '[]');
+            var pageW = 380, margin = 28, fontPx = 12, lineStep = 17;
+            var topPad = 34, bottomPad = 18, bandH = 12;
+
+            var steps = 0;
+            lines.forEach(function (l) {
+                if (l.s) steps += 12;
+                else if (l.b) steps += 14;
+                else steps += lineStep;
+            });
+            var pageH = Math.round(topPad + steps + bottomPad);
+
+            function escapeTxt(s) {
+                var out = '';
+                for (var i = 0; i < s.length; i++) {
+                    var c = s.charCodeAt(i);
+                    if (c === 92) out += '\\\\';
+                    else if (c === 40) out += '\\(';
+                    else if (c === 41) out += '\\)';
+                    else if (c > 255) out += '?';
+                    else out += String.fromCharCode(c);
+                }
+                return out;
+            }
+
+            var stream = '';
+            stream += '0 0.478 0.702 rg\n';                     // franja decorativa azul
+            stream += '0 0 ' + pageW + ' ' + bandH + ' re f\n';
+            stream += '0 ' + (pageH - bandH) + ' ' + pageW + ' ' + bandH + ' re f\n';
+            stream += 'BT\n';
+
+            var y = pageH - topPad;
+            lines.forEach(function (l) {
+                var text = l.t || '';
+                if (l.s) {
+                    stream += '0.149 0.149 0.149 RG 1 w ' + margin + ' ' + y + ' m ' + (pageW - margin) + ' ' + y + ' l S\n';
+                    y -= 12;
+                    return;
+                }
+                if (l.b) { y -= 14; return; }
+
+                var bold = l.n || l.h;
+                stream += (bold ? '/F2' : '/F1') + ' ' + fontPx + ' Tf\n';
+                if (l.h) stream += '0.776 0.157 0.157 rg\n';            // anulado (rojo)
+                else if (l.c && !l.n) stream += '0.439 0.439 0.439 rg\n';
+                else stream += '0.149 0.149 0.149 rg\n';
+
+                var x = margin;
+                if (l.c) {
+                    var twidth = 0.6 * fontPx * text.length;
+                    x = (pageW - twidth) / 2;
+                }
+                stream += '1 0 0 1 ' + x + ' ' + y + ' Tm (' + escapeTxt(text) + ') Tj\n';
+                y -= lineStep;
+            });
+            stream += 'ET\n';
+
+            var body = '%PDF-1.4\n';
+            var offsets = [];
+            function add(obj) { offsets.push(body.length); body += obj; }
+            add('1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
+            add('2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n');
+            add('3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + pageW + ' ' + pageH + '] /Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> /Contents 6 0 R >>\nendobj\n');
+            add('4 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>\nendobj\n');
+            add('5 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Courier-Bold >>\nendobj\n');
+            add('6 0 obj\n<< /Length ' + stream.length + ' >>\nstream\n' + stream + 'endstream\nendobj\n');
+
+            var xrefOffset = body.length;
+            var xref = 'xref\n0 7\n0000000000 65535 f \n';
+            for (var i = 0; i < 6; i++) {
+                xref += ('0000000000' + offsets[i]).slice(-10) + ' 00000 n \n';
+            }
+            xref += 'trailer\n<< /Size 7 /Root 1 0 R >>\nstartxref\n' + xrefOffset + '\n%%EOF\n';
+
+            var full = body + xref;
+            var bytes = new Uint8Array(full.length);
+            for (var j = 0; j < full.length; j++) bytes[j] = full.charCodeAt(j) & 0xFF;
+            return bytes;
+        } catch (e) {
+            return null;
+        }
+    },
+
+    shareTicketFile: function (blob, fileName, mimeType, title) {
+        return new Promise(function (resolve) {
+            try {
+                if (typeof navigator.share !== 'function') { resolve('unsupported'); return; }
+                var file = new File([blob], fileName, { type: mimeType });
+                var data = { files: [file] };
+                if (title) data.title = title;
+                if (typeof navigator.canShare === 'function' && !navigator.canShare(data)) {
+                    resolve('unsupported');
+                    return;
+                }
+                navigator.share(data).then(function () { resolve('ok'); })
+                    .catch(function () { resolve('aborted'); });
+            } catch (e) {
+                resolve('error');
+            }
+        });
+    },
+
+    shareTicketAsImage: function (ticketJson, fileName, title) {
+        return window.appInterop.buildTicketPngBlob(ticketJson)
+            .then(function (blob) {
+                return window.appInterop.shareTicketFile(blob, fileName, 'image/png', title);
+            })
+            .catch(function () { return 'error'; });
+    },
+
+    shareTicketAsPdf: function (ticketJson, fileName, title) {
+        try {
+            var bytes = window.appInterop.buildTicketPdf(ticketJson);
+            if (!bytes) return 'error';
+            var blob = new Blob([bytes], { type: 'application/pdf' });
+            return window.appInterop.shareTicketFile(blob, fileName, 'application/pdf', title);
+        } catch (e) {
+            return 'error';
+        }
+    },
+
+    shareTicketText: function (title, text) {
+        try {
+            if (typeof navigator.share !== 'function') return 'unsupported';
+            navigator.share({ title: title, text: text })
+                .then(function () { return 'ok'; })
+                .catch(function () { return 'aborted'; });
+            return 'ok';
+        } catch (e) {
+            return 'error';
+        }
+    },
+
+    // ── Compartir PDF del contrato / plan de pagos (HTML → PDF) ─────────────
+    // Renderiza el documento HTML con html2canvas, lo convierte a JPEG y lo
+    // embebe en un PDF de una página construido a mano (image XObject DCTDecode).
+    // Sin servidor: todo ocurre en el navegador.
+
+    buildImagePdf: function (jpegData, widthPx, heightPx) {
+        try {
+            // Convertir a cadena binaria latin1 si por error llega un Uint8Array.
+            if (Object.prototype.toString.call(jpegData) === '[object Uint8Array]') {
+                var latin = '';
+                for (var z = 0; z < jpegData.length; z++) latin += String.fromCharCode(jpegData[z]);
+                jpegData = latin;
+            }
+            var widthPt = Math.round(widthPx * 0.75);
+            var heightPt = Math.round(heightPx * 0.75);
+
+            var stream = 'q\n' + widthPt + ' 0 0 ' + heightPt + ' 0 0 cm\n/Im1 Do\nQ\n';
+
+            var body = '%PDF-1.4\n';
+            var offsets = [];
+            function add(obj) { offsets.push(body.length); body += obj; }
+
+            add('1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
+            add('2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n');
+            add('3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + widthPt + ' ' + heightPt + '] /Resources << /XObject << /Im1 4 0 R >> >> /Contents 5 0 R >>\nendobj\n');
+            add('4 0 obj\n<< /Type /XObject /Subtype /Image /Width ' + widthPx + ' /Height ' + heightPx + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + jpegData.length + ' >>\nstream\n' + jpegData + '\nendstream\nendobj\n');
+            add('5 0 obj\n<< /Length ' + stream.length + ' >>\nstream\n' + stream + 'endstream\nendobj\n');
+
+            var xrefOffset = body.length;
+            var xref = 'xref\n0 6\n0000000000 65535 f \n';
+            for (var i = 1; i < 6; i++) {
+                xref += ('0000000000' + offsets[i - 1]).slice(-10) + ' 00000 n \n';
+            }
+            xref += 'trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n' + xrefOffset + '\n%%EOF\n';
+
+            var full = body + xref;
+            var bytes = new Uint8Array(full.length);
+            for (var j = 0; j < full.length; j++) bytes[j] = full.charCodeAt(j) & 0xFF;
+            return bytes;
+        } catch (e) {
+            return null;
+        }
+    },
+
+    shareHtmlAsPdf: function (htmlContent, baseFileName, title) {
+        return new Promise(function (resolve) {
+            if (typeof html2canvas !== 'function') { resolve('unsupported'); return; }
+            if (!htmlContent) { resolve('error'); return; }
+
+            var host = document.createElement('div');
+            host.style.position = 'fixed';
+            host.style.left = '-12000px';
+            host.style.top = '0';
+            host.style.width = '800px';
+            host.style.background = '#ffffff';
+            host.style.zIndex = '-1';
+
+            // Conserva los <style> del documento y el contenido del <body> (o todo si no hay body).
+            var styles = (htmlContent.match(/<style[\s\S]*?<\/style>/gi) || []).join('');
+            var bodyMatch = htmlContent.match(/<body[^>]*>([\s\S]*)<\/body>/i);
+            var body = bodyMatch ? bodyMatch[1] : htmlContent;
+            host.innerHTML = styles + body;
+            document.body.appendChild(host);
+
+            function cleanup() {
+                if (host.parentNode) host.parentNode.removeChild(host);
+            }
+
+            html2canvas(host, {
+                scale: 2,
+                useCORS: true,
+                backgroundColor: '#ffffff',
+                logging: false
+            })
+            .then(function (canvas) {
+                try {
+                    var jpeg = canvas.toDataURL('image/jpeg', 0.92);
+                    var bin = atob(jpeg.split(',')[1]); // cadena binaria latin1 (1 byte por carácter)
+                    var pdf = window.appInterop.buildImagePdf(bin, canvas.width, canvas.height);
+                    if (!pdf) return 'error';
+                    return window.appInterop.shareTicketFile(new Blob([pdf], { type: 'application/pdf' }), baseFileName + '.pdf', 'application/pdf', title);
+                } catch (e) {
+                    return 'error';
+                }
+            })
+            .then(function (result) {
+                cleanup();
+                resolve(result);
+            })
+            .catch(function () {
+                cleanup();
+                resolve('error');
+            });
+        });
     }
 };
 
