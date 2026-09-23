@@ -81,12 +81,14 @@ Planificar y ejecutar rutas de visita de cobranza. Permitir a los gestores y sup
 
 - **Web**: calendario/semana de rutas, grid de rutas, diálogo de creación con selector de clientes.
 - **MAUI**: vista de ruta del día con lista de clientes y botones de acción por visita.
+- **Ejecutar Ruta (web)**: además de "Volver a Mis Rutas", la pantalla de ejecución ofrece un botón **"Menú principal"** (solo web) en la cabecera y un icono de inicio en la barra superior del mapa a pantalla completa, que navegan a `/gestor`. No se muestran en MAUI porque Android usa su propio botón de retroceso para salir (ver `EjecutarRuta.razor` → `IrAlMenuPrincipal`).
 
 ## 9. Consideraciones MAUI
 
 - Las rutas del día se sincronizan al SQLite local por la mañana.
 - Inicio/fin de visita requiere GPS y validación de geocerca (ver Fase 1 del roadmap MAUI).
 - Las visitas offline se encolan y sincronizan.
+- La salida de la pantalla de ejecución se hace con el botón de retroceso del sistema Android; por eso los controles "Menú principal" de la web están condicionados a `!_esMaui`.
 
 ## 10. Criterios de Aceptación
 
