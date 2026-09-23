@@ -79,7 +79,7 @@ namespace Mikaela.Prestamos.UI.Shared.Models.DTOs
 
     public class CobranzaDiariaDto
     {
-        public string GestorId { get; set; } = string.Empty;
+        public string? GestorId { get; set; }
         public string GestorNombre { get; set; } = string.Empty;
         public Guid PrestamoId { get; set; }
         public string PrestamoCodigo { get; set; } = string.Empty;
@@ -90,6 +90,6 @@ namespace Mikaela.Prestamos.UI.Shared.Models.DTOs
         public decimal MontoPrestamo { get; set; }
         public decimal SaldoPendiente { get; set; }
         public string EstadoPago { get; set; } = "Por cobrar";
-        public decimal MontoPagadoDia { get; set; }
+        public decimal? MontoPagadoDia { get; set; }
     }
 }

@@ -38,6 +38,10 @@
         }
         else if (_filas.Count == 0 && _cargado)
         {
+            @if (_error is not null)
+            {
+                <MudAlert Severity="Severity.Error" Dense="true" Class="mb-2">@_error</MudAlert>
+            }
             <MudText Typo="Typo.body2" Class="text-medium-emphasis pa-4">
                 No hay cuotas por cobrar para la fecha seleccionada.
             </MudText>
@@ -84,7 +88,7 @@
                                         @if (item.MontoPagadoDia > 0)
                                         {
                                             <div style="font-size:11px;color:var(--mud-palette-text-secondary);">
-                                                @item.MontoPagadoDia.ToString("N2")
+                                                @(item.MontoPagadoDia?.ToString("N2"))
                                             </div>
                                         }
                                     </td>
@@ -127,6 +131,7 @@
     private bool _loading;
     private bool _loadingExcel;
     private bool _loadingPdf;
+    private string? _error;
 
     private bool MostrarColumnaGestor => string.IsNullOrWhiteSpace(_gestorId);
 
@@ -135,7 +140,7 @@
     private decimal TotalCobrar => _filas.Sum(x => x.MontoCuota);
     private decimal TotalPrestamo => _filas.Sum(x => x.MontoPrestamo);
     private decimal TotalSaldo => _filas.Sum(x => x.SaldoPendiente);
-    private decimal TotalCobrado => _filas.Sum(x => x.MontoPagadoDia);
+    private decimal TotalCobrado => _filas.Sum(x => x.MontoPagadoDia ?? 0);
 
     private static string EstadoColor(string estado) => estado switch
     {
@@ -156,6 +161,7 @@
 
         _loading = true;
         _cargado = false;
+        _error = null;
         await InvokeAsync(StateHasChanged);
         try
         {
@@ -165,7 +171,11 @@
                 string.IsNullOrWhiteSpace(_gestorId) ? null : _gestorId));
             ReconstruirGrupos();
         }
-        catch { }
+        catch (Exception ex)
+        {
+            _error = $"No se pudo cargar el reporte: {ex.Message}";
+            _filas.Clear();
+        }
         _loading = false;
         _cargado = true;
     }
@@ -188,7 +198,7 @@
             sb.AppendLine("Gestor;Cliente;Cédula;Préstamo;Cuota;A cobrar;Monto préstamo;Saldo pendiente;Estado;Pagado el día");
             foreach (var item in _filas)
             {
-                sb.AppendLine($"{ReporteExportHelper.EscapeCsv(item.GestorNombre)};{ReporteExportHelper.EscapeCsv(item.ClienteNombre)};{ReporteExportHelper.EscapeCsv(item.ClienteDocumento)};{item.PrestamoCodigo};{item.NumeroCuota};{ReporteExportHelper.TextoMoneda(item.MontoCuota)};{ReporteExportHelper.TextoMoneda(item.MontoPrestamo)};{ReporteExportHelper.TextoMoneda(item.SaldoPendiente)};{item.EstadoPago};{ReporteExportHelper.TextoMoneda(item.MontoPagadoDia)}");
+                sb.AppendLine($"{ReporteExportHelper.EscapeCsv(item.GestorNombre)};{ReporteExportHelper.EscapeCsv(item.ClienteNombre)};{ReporteExportHelper.EscapeCsv(item.ClienteDocumento)};{item.PrestamoCodigo};{item.NumeroCuota};{ReporteExportHelper.TextoMoneda(item.MontoCuota)};{ReporteExportHelper.TextoMoneda(item.MontoPrestamo)};{ReporteExportHelper.TextoMoneda(item.SaldoPendiente)};{item.EstadoPago};{ReporteExportHelper.TextoMoneda(item.MontoPagadoDia ?? 0)}");
             }
             await ReporteExportHelper.ExportarCsvAsync(Js, $"cobranza_diaria_{_fecha:yyyyMMdd}.csv", sb.ToString());
         }
@@ -212,7 +222,7 @@
             {
                 foreach (var item in grupo.Items)
                 {
-                    sb.AppendLine($"<tr><td>{ReporteExportHelper.EscapeHtml(item.GestorNombre)}</td><td>{ReporteExportHelper.EscapeHtml(item.ClienteNombre)}</td><td>{ReporteExportHelper.EscapeHtml(item.ClienteDocumento)}</td><td>{item.PrestamoCodigo}</td><td>{item.NumeroCuota}</td><td>{ReporteExportHelper.TextoMoneda(item.MontoCuota)}</td><td>{ReporteExportHelper.TextoMoneda(item.MontoPrestamo)}</td><td>{ReporteExportHelper.TextoMoneda(item.SaldoPendiente)}</td><td>{item.EstadoPago}</td><td>{ReporteExportHelper.TextoMoneda(item.MontoPagadoDia)}</td></tr>");
+                    sb.AppendLine($"<tr><td>{ReporteExportHelper.EscapeHtml(item.GestorNombre)}</td><td>{ReporteExportHelper.EscapeHtml(item.ClienteNombre)}</td><td>{ReporteExportHelper.EscapeHtml(item.ClienteDocumento)}</td><td>{item.PrestamoCodigo}</td><td>{item.NumeroCuota}</td><td>{ReporteExportHelper.TextoMoneda(item.MontoCuota)}</td><td>{ReporteExportHelper.TextoMoneda(item.MontoPrestamo)}</td><td>{ReporteExportHelper.TextoMoneda(item.SaldoPendiente)}</td><td>{item.EstadoPago}</td><td>{ReporteExportHelper.TextoMoneda(item.MontoPagadoDia ?? 0)}</td></tr>");
                 }
                 sb.AppendLine($"<tr class=\"subtotal\"><td colspan=\"5\">Subtotal {ReporteExportHelper.EscapeHtml(grupo.Nombre)}</td><td>{ReporteExportHelper.TextoMoneda(grupo.SubtotalCobrar)}</td><td>{ReporteExportHelper.TextoMoneda(grupo.SubtotalPrestamo)}</td><td>{ReporteExportHelper.TextoMoneda(grupo.SubtotalSaldo)}</td><td></td><td>{ReporteExportHelper.TextoMoneda(grupo.SubtotalCobrado)}</td></tr>");
             }
@@ -237,6 +247,6 @@
         public decimal SubtotalCobrar => Items.Sum(x => x.MontoCuota);
         public decimal SubtotalPrestamo => Items.Sum(x => x.MontoPrestamo);
         public decimal SubtotalSaldo => Items.Sum(x => x.SaldoPendiente);
-        public decimal SubtotalCobrado => Items.Sum(x => x.MontoPagadoDia);
+        public decimal SubtotalCobrado => Items.Sum(x => x.MontoPagadoDia ?? 0);
     }
 }

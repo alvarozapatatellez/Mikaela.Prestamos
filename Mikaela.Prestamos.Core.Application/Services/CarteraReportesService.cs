@@ -368,7 +368,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
             var nombresGestores = await _db.GestoresCobranza
                 .ToDictionaryAsync(g => g.AuthUserId, g => g.NombreCompleto, cancellationToken);
 
-            return cuotas.Select(c => new CobranzaDiariaDto
+            var filas = cuotas.Select(c => new CobranzaDiariaDto
             {
                 GestorId = c.GestorId,
                 GestorNombre = c.GestorId is not null
@@ -386,12 +386,76 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 EstadoPago = esFechaPasada
                     ? (pagosDelDia.ContainsKey(c.PrestamoId) ? "Pagó" : "No pagó")
                     : "Por cobrar",
-            })
-            .OrderBy(x => x.GestorNombre)
-            .ThenBy(x => x.ClienteNombre)
-            .ThenBy(x => x.PrestamoCodigo)
-            .ThenBy(x => x.NumeroCuota)
-            .ToList();
+            }).ToList();
+
+            // En fechas pasadas también se lista cada cuota que se pagó ese día aunque su
+            // vencimiento sea otro día (pago atrasado/anticipado): "quién pagó el día X".
+            if (esFechaPasada)
+            {
+                var cuotasPagadasHoyIds = await _db.Pagos
+                    .Where(p => !p.Anulado && p.PlanPagoId != null
+                             && p.FechaPago >= desdeUtc && p.FechaPago <= hastaUtc)
+                    .Select(p => p.PlanPagoId!.Value)
+                    .Distinct()
+                    .ToListAsync(cancellationToken);
+
+                var idsCuotasDelDia = cuotas.Select(c => c.Id).ToHashSet();
+                var idsExtra = cuotasPagadasHoyIds.Where(id => !idsCuotasDelDia.Contains(id)).ToList();
+
+                if (idsExtra.Count > 0)
+                {
+                    var extraQuery = _db.PlanesPago
+                        .Where(c => idsExtra.Contains(c.Id))
+                        .Select(c => new
+                        {
+                            c.Id,
+                            c.NumeroCuota,
+                            c.MontoCuota,
+                            c.PrestamoId,
+                            c.Prestamo.Codigo,
+                            c.Prestamo.MontoAprobado,
+                            c.Prestamo.SaldoPendiente,
+                            c.Prestamo.GestorId,
+                            c.Prestamo.Cliente.NombreCompleto,
+                            c.Prestamo.Cliente.NumeroDocumento,
+                        });
+
+                    if (!string.IsNullOrWhiteSpace(gestorId))
+                        extraQuery = extraQuery.Where(x => x.GestorId == gestorId);
+
+                    var claves = filas.Select(f => (f.PrestamoId, f.NumeroCuota)).ToHashSet();
+                    foreach (var c in await extraQuery.ToListAsync(cancellationToken))
+                    {
+                        if (!claves.Add((c.PrestamoId, c.NumeroCuota)))
+                            continue;
+
+                        filas.Add(new CobranzaDiariaDto
+                        {
+                            GestorId = c.GestorId,
+                            GestorNombre = c.GestorId is not null
+                                ? nombresGestores.GetValueOrDefault(c.GestorId, "Sin gestor")
+                                : "Sin gestor",
+                            PrestamoId = c.PrestamoId,
+                            PrestamoCodigo = c.Codigo,
+                            ClienteNombre = c.NombreCompleto,
+                            ClienteDocumento = c.NumeroDocumento,
+                            NumeroCuota = c.NumeroCuota,
+                            MontoCuota = c.MontoCuota,
+                            MontoPrestamo = c.MontoAprobado,
+                            SaldoPendiente = c.SaldoPendiente,
+                            MontoPagadoDia = pagosDelDia.TryGetValue(c.PrestamoId, out var totalEnElDia) ? totalEnElDia : null,
+                            EstadoPago = "Pagó",
+                        });
+                    }
+                }
+            }
+
+            return filas
+                .OrderBy(x => x.GestorNombre)
+                .ThenBy(x => x.ClienteNombre)
+                .ThenBy(x => x.PrestamoCodigo)
+                .ThenBy(x => x.NumeroCuota)
+                .ToList();
         }
 
         private static List<int> ParseRangos(string? valor)
