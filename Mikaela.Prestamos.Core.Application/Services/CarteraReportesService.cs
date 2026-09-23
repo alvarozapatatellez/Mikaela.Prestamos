@@ -319,21 +319,20 @@ namespace Mikaela.Prestamos.Core.Application.Services
             DateOnly fecha, string? gestorId, CancellationToken cancellationToken = default)
         {
             var tz = await _zonaHoraria.ObtenerZonaHorariaAsync(cancellationToken: cancellationToken);
-            var desdeLocal = fecha.ToDateTime(TimeOnly.MinValue, DateTimeKind.Unspecified);
-            var hastaLocal = fecha.ToDateTime(TimeOnly.MaxValue, DateTimeKind.Unspecified);
+            // FechaVencimiento y FechaPago se guardan como UTC (timestamp with time zone) en PostgreSQL.
+            // Para "el día X" se convierten los límites locales del día a UTC.
             var desdeUtc = TimeZoneInfo.ConvertTimeToUtc(fecha.ToDateTime(TimeOnly.MinValue, DateTimeKind.Unspecified), tz);
             var hastaUtc = TimeZoneInfo.ConvertTimeToUtc(fecha.ToDateTime(TimeOnly.MaxValue, DateTimeKind.Unspecified), tz);
 
             var pagadoId = (await _db.EstadosCuota.FirstOrDefaultAsync(e => e.Nombre == "Pagada", cancellationToken))?.Id;
 
             // Cuotas que vencen el día seleccionado (una fila por préstamo/cliente).
-            // FechaVencimiento se guarda como fecha local (igual que Mora por Rangos / Vencimiento por Clientes).
             var hoyLocal = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, tz));
             var esFechaPasada = fecha < hoyLocal;
 
             var cuotasBase = _db.PlanesPago
-                .Where(c => c.FechaVencimiento >= desdeLocal
-                         && c.FechaVencimiento <= hastaLocal);
+                .Where(c => c.FechaVencimiento >= desdeUtc
+                         && c.FechaVencimiento <= hastaUtc);
 
             // Para fechas hoy/futuras solo importan las cuotas pendientes (lo que queda por cobrar).
             // Para fechas pasadas se incluyen también las ya pagadas, para marcar Pagó / No pagó por fila.
