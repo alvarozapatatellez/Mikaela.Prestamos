@@ -43,7 +43,7 @@
                 <MudAlert Severity="Severity.Error" Dense="true" Class="mb-2">@_error</MudAlert>
             }
             <MudText Typo="Typo.body2" Class="text-medium-emphasis pa-4">
-                No hay cuotas por cobrar para la fecha seleccionada.
+                No hay clientes para cobrar en la fecha seleccionada.
             </MudText>
         }
         else if (_filas.Count > 0)
@@ -59,11 +59,11 @@
                             <th style="text-align:left;padding:8px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">Cliente</th>
                             <th style="text-align:left;padding:8px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">Cédula</th>
                             <th style="text-align:left;padding:8px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">Préstamo</th>
-                            <th style="text-align:left;padding:8px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">Vencida</th>
-                            <th style="text-align:left;padding:8px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">Programada</th>
-                            <th style="text-align:right;padding:8px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">Cuota</th>
-                            <th style="text-align:right;padding:8px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">A cobrar</th>
+                            <th style="text-align:left;padding:8px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">Fecha préstamo</th>
                             <th style="text-align:right;padding:8px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">Monto préstamo</th>
+                            <th style="text-align:right;padding:8px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">Cuotas vencidas</th>
+                            <th style="text-align:right;padding:8px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">Monto vencido</th>
+                            <th style="text-align:right;padding:8px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">Monto cuota (día)</th>
                             <th style="text-align:right;padding:8px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">Saldo</th>
                             <th style="text-align:right;padding:8px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">Estado</th>
                         </tr>
@@ -71,8 +71,18 @@
                     <tbody>
                         @foreach (var grupo in _grupos)
                         {
+                            var bloqueAnterior = (bool?)null;
                             @foreach (var item in grupo.Items)
                             {
+                                @if (bloqueAnterior != item.TocaPagoHoy)
+                                {
+                                    <tr>
+                                        <td colspan="@TotalColumnas" style="padding:6px 12px;background:var(--mud-palette-background-grey);font-weight:600;border-bottom:1px solid var(--mud-palette-lines-default);">
+                                            @(item.TocaPagoHoy ? $"Toca pago — {_fecha:dd/MM/yyyy}" : "En mora a la fecha")
+                                        </td>
+                                    </tr>
+                                    bloqueAnterior = item.TocaPagoHoy;
+                                }
                                 <tr>
                                     @if (MostrarColumnaGestor)
                                     {
@@ -81,11 +91,11 @@
                                     <td style="padding:6px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">@item.ClienteNombre</td>
                                     <td style="padding:6px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">@item.ClienteDocumento</td>
                                     <td style="padding:6px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">@item.PrestamoCodigo</td>
-                                    <td style="padding:6px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">@(item.FechaVencimiento?.ToString("dd/MM/yyyy") ?? "—")</td>
-                                    <td style="padding:6px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">@(item.FechaProgramada?.ToString("dd/MM/yyyy") ?? "—")</td>
-                                    <td style="text-align:right;padding:6px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">@item.NumeroCuota</td>
-                                    <td style="text-align:right;padding:6px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">@item.MontoCuota.ToString("N2")</td>
+                                    <td style="padding:6px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">@(item.FechaPrestamo?.ToString("dd/MM/yyyy") ?? "—")</td>
                                     <td style="text-align:right;padding:6px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">@item.MontoPrestamo.ToString("N2")</td>
+                                    <td style="text-align:right;padding:6px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">@item.CuotasVencidas</td>
+                                    <td style="text-align:right;padding:6px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">@item.MontoVencido.ToString("N2")</td>
+                                    <td style="text-align:right;padding:6px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">@item.MontoCuota.ToString("N2")</td>
                                     <td style="text-align:right;padding:6px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">@item.SaldoPendiente.ToString("N2")</td>
                                     <td style="text-align:right;padding:6px 12px;border-bottom:1px solid var(--mud-palette-lines-default);">
                                         <span style="color:@EstadoColor(item.EstadoPago);font-weight:600;">@item.EstadoPago</span>
@@ -101,7 +111,7 @@
                             <tr>
                                 <td colspan="@EspaciosParaSubtotal" style="text-align:right;padding:6px 12px;font-weight:700;">Subtotal @grupo.Nombre</td>
                                 <td style="text-align:right;padding:6px 12px;font-weight:700;">@grupo.SubtotalCobrar.ToString("N2")</td>
-                                <td style="text-align:right;padding:6px 12px;font-weight:700;">@grupo.SubtotalPrestamo.ToString("N2")</td>
+                                <td style="text-align:right;padding:6px 12px;font-weight:700;">@grupo.SubtotalVencido.ToString("N2")</td>
                                 <td style="text-align:right;padding:6px 12px;font-weight:700;">@grupo.SubtotalSaldo.ToString("N2")</td>
                                 <td style="text-align:right;padding:6px 12px;font-weight:700;">@grupo.SubtotalCobrado.ToString("N2")</td>
                             </tr>
@@ -109,7 +119,7 @@
                         <tr>
                             <td colspan="@EspaciosParaSubtotal" style="text-align:right;padding:6px 12px;font-weight:700;">Total</td>
                             <td style="text-align:right;padding:6px 12px;font-weight:700;">@TotalCobrar.ToString("N2")</td>
-                            <td style="text-align:right;padding:6px 12px;font-weight:700;">@TotalPrestamo.ToString("N2")</td>
+                            <td style="text-align:right;padding:6px 12px;font-weight:700;">@TotalVencido.ToString("N2")</td>
                             <td style="text-align:right;padding:6px 12px;font-weight:700;">@TotalSaldo.ToString("N2")</td>
                             <td style="text-align:right;padding:6px 12px;font-weight:700;">@TotalCobrado.ToString("N2")</td>
                         </tr>
@@ -139,10 +149,11 @@
 
     private bool MostrarColumnaGestor => string.IsNullOrWhiteSpace(_gestorId);
 
-    private int EspaciosParaSubtotal => MostrarColumnaGestor ? 7 : 6;
+    private int TotalColumnas => 10 + (MostrarColumnaGestor ? 1 : 0);
+    private int EspaciosParaSubtotal => TotalColumnas - 4;
 
     private decimal TotalCobrar => _filas.Sum(x => x.MontoCuota);
-    private decimal TotalPrestamo => _filas.Sum(x => x.MontoPrestamo);
+    private decimal TotalVencido => _filas.Sum(x => x.MontoVencido);
     private decimal TotalSaldo => _filas.Sum(x => x.SaldoPendiente);
     private decimal TotalCobrado => _filas.Sum(x => x.MontoPagadoDia ?? 0);
 
@@ -199,10 +210,10 @@
         try
         {
             var sb = new System.Text.StringBuilder();
-            sb.AppendLine("Gestor;Cliente;Cédula;Préstamo;Vencida;Programada;Cuota;A cobrar;Monto préstamo;Saldo pendiente;Estado;Pagado el día");
+            sb.AppendLine("Gestor;Cliente;Cédula;Préstamo;Fecha préstamo;Monto préstamo;Cuotas vencidas;Monto vencido;Monto cuota (día);Saldo;Estado;Pagado el día");
             foreach (var item in _filas)
             {
-                sb.AppendLine($"{ReporteExportHelper.EscapeCsv(item.GestorNombre)};{ReporteExportHelper.EscapeCsv(item.ClienteNombre)};{ReporteExportHelper.EscapeCsv(item.ClienteDocumento)};{item.PrestamoCodigo};{item.FechaVencimiento?.ToString("dd/MM/yyyy")};{item.FechaProgramada?.ToString("dd/MM/yyyy")};{item.NumeroCuota};{ReporteExportHelper.TextoMoneda(item.MontoCuota)};{ReporteExportHelper.TextoMoneda(item.MontoPrestamo)};{ReporteExportHelper.TextoMoneda(item.SaldoPendiente)};{item.EstadoPago};{ReporteExportHelper.TextoMoneda(item.MontoPagadoDia ?? 0)}");
+                sb.AppendLine($"{ReporteExportHelper.EscapeCsv(item.GestorNombre)};{ReporteExportHelper.EscapeCsv(item.ClienteNombre)};{ReporteExportHelper.EscapeCsv(item.ClienteDocumento)};{item.PrestamoCodigo};{item.FechaPrestamo?.ToString("dd/MM/yyyy")};{ReporteExportHelper.TextoMoneda(item.MontoPrestamo)};{item.CuotasVencidas};{ReporteExportHelper.TextoMoneda(item.MontoVencido)};{ReporteExportHelper.TextoMoneda(item.MontoCuota)};{ReporteExportHelper.TextoMoneda(item.SaldoPendiente)};{item.EstadoPago};{ReporteExportHelper.TextoMoneda(item.MontoPagadoDia ?? 0)}");
             }
             await ReporteExportHelper.ExportarCsvAsync(Js, $"cobranza_diaria_{_fecha:yyyyMMdd}.csv", sb.ToString());
         }
@@ -221,16 +232,16 @@
                 titulo += $" ({_gestores.FirstOrDefault(g => g.AuthUserId == _gestorId)?.NombreCompleto})";
 
             sb.AppendLine($"<h2>{ReporteExportHelper.EscapeHtml(titulo)}</h2>");
-            sb.AppendLine("<table><thead><tr><th>Gestor</th><th>Cliente</th><th>Cédula</th><th>Préstamo</th><th>Vencida</th><th>Programada</th><th>Cuota</th><th>A cobrar</th><th>Monto préstamo</th><th>Saldo</th><th>Estado</th><th>Pagado el día</th></tr></thead><tbody>");
+            sb.AppendLine("<table><thead><tr><th>Gestor</th><th>Cliente</th><th>Cédula</th><th>Préstamo</th><th>Fecha préstamo</th><th>Monto préstamo</th><th>Cuotas ven.</th><th>Monto vencido</th><th>Monto cuota</th><th>Saldo</th><th>Estado</th><th>Pagado el día</th></tr></thead><tbody>");
             foreach (var grupo in _grupos)
             {
                 foreach (var item in grupo.Items)
                 {
-                    sb.AppendLine($"<tr><td>{ReporteExportHelper.EscapeHtml(item.GestorNombre)}</td><td>{ReporteExportHelper.EscapeHtml(item.ClienteNombre)}</td><td>{ReporteExportHelper.EscapeHtml(item.ClienteDocumento)}</td><td>{item.PrestamoCodigo}</td><td>{(item.FechaVencimiento?.ToString("dd/MM/yyyy") ?? "")}</td><td>{(item.FechaProgramada?.ToString("dd/MM/yyyy") ?? "")}</td><td>{item.NumeroCuota}</td><td>{ReporteExportHelper.TextoMoneda(item.MontoCuota)}</td><td>{ReporteExportHelper.TextoMoneda(item.MontoPrestamo)}</td><td>{ReporteExportHelper.TextoMoneda(item.SaldoPendiente)}</td><td>{item.EstadoPago}</td><td>{ReporteExportHelper.TextoMoneda(item.MontoPagadoDia ?? 0)}</td></tr>");
+                    sb.AppendLine($"<tr><td>{ReporteExportHelper.EscapeHtml(item.GestorNombre)}</td><td>{ReporteExportHelper.EscapeHtml(item.ClienteNombre)}</td><td>{ReporteExportHelper.EscapeHtml(item.ClienteDocumento)}</td><td>{item.PrestamoCodigo}</td><td>{(item.FechaPrestamo?.ToString("dd/MM/yyyy") ?? "")}</td><td>{ReporteExportHelper.TextoMoneda(item.MontoPrestamo)}</td><td>{item.CuotasVencidas}</td><td>{ReporteExportHelper.TextoMoneda(item.MontoVencido)}</td><td>{ReporteExportHelper.TextoMoneda(item.MontoCuota)}</td><td>{ReporteExportHelper.TextoMoneda(item.SaldoPendiente)}</td><td>{item.EstadoPago}</td><td>{ReporteExportHelper.TextoMoneda(item.MontoPagadoDia ?? 0)}</td></tr>");
                 }
-                sb.AppendLine($"<tr class=\"subtotal\"><td colspan=\"7\">Subtotal {ReporteExportHelper.EscapeHtml(grupo.Nombre)}</td><td>{ReporteExportHelper.TextoMoneda(grupo.SubtotalCobrar)}</td><td>{ReporteExportHelper.TextoMoneda(grupo.SubtotalPrestamo)}</td><td>{ReporteExportHelper.TextoMoneda(grupo.SubtotalSaldo)}</td><td></td><td>{ReporteExportHelper.TextoMoneda(grupo.SubtotalCobrado)}</td></tr>");
+                sb.AppendLine($"<tr class=\"subtotal\"><td colspan=\"8\">Subtotal {ReporteExportHelper.EscapeHtml(grupo.Nombre)}</td><td>{ReporteExportHelper.TextoMoneda(grupo.SubtotalCobrar)}</td><td>{ReporteExportHelper.TextoMoneda(grupo.SubtotalVencido)}</td><td>{ReporteExportHelper.TextoMoneda(grupo.SubtotalSaldo)}</td><td>{ReporteExportHelper.TextoMoneda(grupo.SubtotalCobrado)}</td></tr>");
             }
-            sb.AppendLine($"</tbody><tfoot><tr class=\"total\"><td colspan=\"7\">Total</td><td>{ReporteExportHelper.TextoMoneda(TotalCobrar)}</td><td>{ReporteExportHelper.TextoMoneda(TotalPrestamo)}</td><td>{ReporteExportHelper.TextoMoneda(TotalSaldo)}</td><td></td><td>{ReporteExportHelper.TextoMoneda(TotalCobrado)}</td></tr></tfoot></table>");
+            sb.AppendLine($"</tbody><tfoot><tr class=\"total\"><td colspan=\"8\">Total</td><td>{ReporteExportHelper.TextoMoneda(TotalCobrar)}</td><td>{ReporteExportHelper.TextoMoneda(TotalVencido)}</td><td>{ReporteExportHelper.TextoMoneda(TotalSaldo)}</td><td>{ReporteExportHelper.TextoMoneda(TotalCobrado)}</td></tr></tfoot></table>");
             await ReporteExportHelper.ExportarPdfAsync(Js, "Cobranza Diaria por Gestor", sb.ToString());
         }
         catch { }
@@ -249,7 +260,7 @@
         }
 
         public decimal SubtotalCobrar => Items.Sum(x => x.MontoCuota);
-        public decimal SubtotalPrestamo => Items.Sum(x => x.MontoPrestamo);
+        public decimal SubtotalVencido => Items.Sum(x => x.MontoVencido);
         public decimal SubtotalSaldo => Items.Sum(x => x.SaldoPendiente);
         public decimal SubtotalCobrado => Items.Sum(x => x.MontoPagadoDia ?? 0);
     }
