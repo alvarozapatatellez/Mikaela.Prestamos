@@ -1,5 +1,6 @@
 @using Mikaela.Prestamos.UI.Shared.Models.DTOs
 @using Mikaela.Prestamos.UI.Shared.Services
+@using System.Text
 @inject IPagoService PagoService
 @inject IRutaVisitaService RutaService
 @inject IPrestamoService PrestamoService
@@ -103,6 +104,12 @@
             }
             else
             {
+                <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                           Disabled="@(_recibo is null || _imprimiendoWeb)"
+                           StartIcon="@Icons.Material.Filled.Print"
+                           OnClick="ImprimirTicketWeb">
+                    Imprimir
+                </MudButton>
                 <MudButton Variant="Variant.Filled" Color="Color.Tertiary"
                            Disabled="@(_recibo is null)"
                            OnClick="ShareRecibo">
@@ -118,6 +125,9 @@
         </div>
     </DialogActions>
 </MudDialog>
+
+@* Iframe oculto para imprimir el ticket desde la versión web (navegador). *@
+<iframe id="@_ticketPrintIframeId" srcdoc="@_ticketPrintHtml" style="display:none;"></iframe>
 
 @code {
     [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
@@ -139,7 +149,10 @@
     [Parameter] public ReciboImpresionDto? ReciboTicket { get; set; }
 
     private readonly string _iframeId = $"recibo-iframe-{Guid.NewGuid():N}";
+    private readonly string _ticketPrintIframeId = $"ticketprint-iframe-{Guid.NewGuid():N}";
     private readonly DialogOptions _dialogOptions = new() { MaxWidth = MaxWidth.Medium, FullWidth = true };
+    private string _ticketPrintHtml = string.Empty;
+    private bool _imprimiendoWeb;
     private ReciboPagoResultDto? _recibo;
     private ReciboImpresionDto? _ticket;
     private ReciboImpresionDto? ReciboVisible => ReciboTicket ?? _ticket;
@@ -209,15 +222,97 @@
         }
 
         _isLoading = false;
+
+        try
+        {
+            if (ReciboVisible is not null)
+                _ticketPrintHtml = ConstruirTicketPrintHtml(ReciboVisible);
+        }
+        catch
+        {
+            // El HTML de impresión es auxiliar; si falla, la vista del ticket sigue siendo funcional.
+        }
     }
 
     private async Task ShareRecibo()
     {
         if (_recibo is null) return;
 
-        var title = _recibo.Titulo;
-        var text = $"{title}\n{_recibo.NumeroRecibo}";
-        await JS.InvokeVoidAsync("appInterop.shareViaWebApi", title, text, title);
+        try
+        {
+            var resultado = await JS.InvokeAsync<string>(
+                "appInterop.shareViaWebApi",
+                _recibo.Titulo,
+                $"{_recibo.Titulo}\n{_recibo.NumeroRecibo}",
+                _recibo.Titulo);
+
+            if (resultado == "unsupported")
+                Snackbar.Add("Tu navegador no permite compartir. Usa Imprimir o la app móvil.", Severity.Error);
+            else if (resultado == "error")
+                Snackbar.Add("No se pudo compartir el recibo", Severity.Error);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error al compartir el recibo: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private async Task ImprimirTicketWeb()
+    {
+        if (ReciboVisible is null || _imprimiendoWeb) return;
+
+        _imprimiendoWeb = true;
+        try
+        {
+            if (string.IsNullOrEmpty(_ticketPrintHtml))
+                _ticketPrintHtml = ConstruirTicketPrintHtml(ReciboVisible);
+
+            await JS.InvokeVoidAsync("appInterop.printIframe", _ticketPrintIframeId);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"No se pudo abrir la impresión: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _imprimiendoWeb = false;
+        }
+    }
+
+    /// <summary>HTML autocontenido del ticket para imprimir desde el navegador (web).</summary>
+    private static string ConstruirTicketPrintHtml(ReciboImpresionDto recibo)
+    {
+        var sb = new StringBuilder();
+        sb.Append("<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>")
+          .Append(System.Net.WebUtility.HtmlEncode(recibo.Titulo ?? "Recibo de Pago"))
+          .Append("</title><style>")
+          .Append("body{font-family:Consolas,'Courier New',monospace;font-size:12px;line-height:1.45;margin:20px;color:#222;}")
+          .Append(".line{white-space:pre-wrap;word-break:break-word;}.c{text-align:center;}.b{font-weight:700;}.a{color:#c62828;font-weight:700;}")
+          .Append("</style></head><body>");
+
+        foreach (var linea in ReciboTicketLayout.Compilar(recibo))
+        {
+            if (linea.EsSeparador)
+            {
+                sb.Append("<div class=\"line\">").Append(new string(linea.Caracter, 36)).Append("</div>");
+            }
+            else if (linea.EsBlanco)
+            {
+                sb.Append("<div class=\"line\">&nbsp;</div>");
+            }
+            else
+            {
+                var clase = (linea.Centrado ? " c" : string.Empty) + (linea.Negrita ? " b" : string.Empty) + (linea.Destacado ? " a" : string.Empty);
+                sb.Append("<div class=\"line")
+                  .Append(clase)
+                  .Append("\">")
+                  .Append(System.Net.WebUtility.HtmlEncode(linea.Texto))
+                  .Append("</div>");
+            }
+        }
+
+        sb.Append("</body></html>");
+        return sb.ToString();
     }
 
     private async Task CompartirTicketAsync(bool comoPdf)
@@ -324,6 +419,10 @@
                 await EjecutarImpresionAsync(seleccionada.Mac);
             }
         }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"No se pudo imprimir: {ex.Message}", Severity.Error);
+        }
         finally
         {
             _verificandoPermiso = false;
@@ -334,23 +433,30 @@
     {
         if (_imprimiendo || _verificandoPermiso) return;
 
-        var permiso = await Impresion.VerificarOSolicitarPermisoAsync();
-        if (!permiso)
+        try
         {
-            Snackbar.Add("Debes otorgar el permiso de Bluetooth para imprimir. Actívalo en Ajustes del teléfono.", Severity.Error);
-            return;
-        }
+            var permiso = await Impresion.VerificarOSolicitarPermisoAsync();
+            if (!permiso)
+            {
+                Snackbar.Add("Debes otorgar el permiso de Bluetooth para imprimir. Actívalo en Ajustes del teléfono.", Severity.Error);
+                return;
+            }
 
-        var dispositivos = await ObtenerDispositivosSeguroAsync();
-        if (dispositivos.Count == 0)
+            var dispositivos = await ObtenerDispositivosSeguroAsync();
+            if (dispositivos.Count == 0)
+            {
+                Snackbar.Add("No hay impresoras Bluetooth emparejadas. Empareja la impresora en Ajustes → Bluetooth.", Severity.Warning);
+                return;
+            }
+
+            var seleccionada = await SeleccionarImpresoraAsync(dispositivos);
+            if (seleccionada is not null)
+                await GuardarImpresoraAsync(seleccionada.Mac);
+        }
+        catch (Exception ex)
         {
-            Snackbar.Add("No hay impresoras Bluetooth emparejadas. Empareja la impresora en Ajustes → Bluetooth.", Severity.Warning);
-            return;
+            Snackbar.Add($"No se pudo cambiar de impresora: {ex.Message}", Severity.Error);
         }
-
-        var seleccionada = await SeleccionarImpresoraAsync(dispositivos);
-        if (seleccionada is not null)
-            await GuardarImpresoraAsync(seleccionada.Mac);
     }
 
     private void MostrarNombreImpresora()
@@ -393,6 +499,10 @@
         {
             var resultado = await Impresion.ImprimirReciboAsync(ConstruirRecibo(), mac);
             Snackbar.Add(resultado.Mensaje, resultado.Exitoso ? Severity.Success : Severity.Error);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"No se pudo imprimir: {ex.Message}", Severity.Error);
         }
         finally
         {

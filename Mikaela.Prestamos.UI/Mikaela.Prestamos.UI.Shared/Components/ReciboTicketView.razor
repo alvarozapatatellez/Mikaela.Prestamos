@@ -15,6 +15,7 @@
         {
             var clase = linea.Centrado ? "rcticket-center" : string.Empty;
             if (linea.Negrita) clase += " rcticket-bold";
+            if (linea.Destacado) clase += " rcticket-anulado";
             <div class="rcticket-line @clase">@linea.Texto</div>
         }
     }
@@ -42,6 +43,9 @@
     }
     .rcticket-bold {
         font-weight: 700;
+    }
+    .rcticket-anulado {
+        color: #c62828;
     }
     .rcticket-sep {
         color: #444444;

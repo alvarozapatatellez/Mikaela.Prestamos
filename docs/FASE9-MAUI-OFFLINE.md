@@ -268,10 +268,10 @@ SyncQueueItem
 - [ ] Falta validar en dispositivos reales que los KPIs reflejen datos aún no sincronizados.
 
 ### 9.7 Impresión Bluetooth
-- [x] `IImpresionService` (shared) + `NoOpImpresionService` (web); registro DI en MAUI y Web.
+- [x] `IImpresionService` (shared) + `NoOpImpresionService` (web); registro DI en MAUI, servidor Web y **cliente WASM** (`Mikaela.Prestamos.UI.Web.Client/Program.cs`; faltaba ahí y por eso el recibo web no abría: fallaba la inyección de `ICompartirArchivoService`/`IImpresionService`).
 - [x] `MauiImpresionService`: conexión a impresoras por **Bluetooth Classic SPP (RFCOMM)** usando las APIs nativas de Android (`BluetoothAdapter` + `BluetoothSocket` + UUID SPP), enumeración de impresoras emparejadas, envío de bytes. Sin librerías NuGet externas. Permisos en `AndroidManifest.xml` (`BLUETOOTH_CONNECT`, etc.).
 - [x] `GeneradorEscPos`: genera los bytes ESC/POS del recibo (cabecera empresa, N. recibo, fecha, cliente, monto, saldo, método pago, corte de papel) en ASCII para máxima compatibilidad.
-- [x] UI: botón **"Imprimir"** en `ReciboPagoDialog` (solo MAUI) + `ImpresoraPickerDialog` para elegir impresora emparejada. `EjecutarRuta` pasa datos estructurados del pago (monto, cliente, saldo) al imprimir.
+- [x] UI: botón **"Imprimir"** en `ReciboPagoDialog` — en MAUI usa `ImpresoraPickerDialog` (impresora emparejada por Bluetooth); en Web imprime el ticket autocontenido vía iframe oculto + `appInterop.printIframe`. `EjecutarRuta` pasa datos estructurados del pago (monto, cliente, saldo) al imprimir.
 - [ ] Falta probar en dispositivo Android con impresora térmica real (SPP).
 
 ### 9.8 Validación móvil

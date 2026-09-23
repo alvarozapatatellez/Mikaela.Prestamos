@@ -361,10 +361,17 @@
     private async Task ShowRecibo(PagoDto pago)
     {
         var options = Dialogo.Accion(FormFactor.GetFormFactor() == "Maui", MaxWidth.Medium);
-        await DialogService.ShowAsync<ReciboPagoDialog>(
-            "Recibo de Pago",
-            new DialogParameters { ["PagoId"] = pago.Id, ["AgendaId"] = AgendaId },
-            options);
+        try
+        {
+            await DialogService.ShowAsync<ReciboPagoDialog>(
+                "Recibo de Pago",
+                new DialogParameters { ["PagoId"] = pago.Id, ["AgendaId"] = AgendaId },
+                options);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"No se pudo abrir el recibo: {ex.Message}", Severity.Error);
+        }
     }
 
     private async Task AnularPago(PagoDto pago)
