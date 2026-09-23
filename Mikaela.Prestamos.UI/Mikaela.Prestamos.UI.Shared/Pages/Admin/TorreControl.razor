@@ -259,9 +259,8 @@
                 }
             </div>
         }
-        else
-        {
-        <MudGrid Spacing="3">
+
+        <MudGrid Spacing="3" Style="@(_tabActivo == TabTrazabilidad ? "display:none;" : null)">
             <MudItem xs="12" lg="8">
                 <MudPaper id="torre-map-container" Elevation="1" Class="d-flex flex-column" Style="height: 600px; overflow: hidden;">
                     <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="px-4 pt-3" Wrap="Wrap.Wrap">
@@ -444,7 +443,6 @@
                 }
             </MudItem>
         </MudGrid>
-        }
     }
 </MudStack>
 
@@ -484,6 +482,8 @@
     private string? _gestorRuta;
     private Guid? _clienteFiltroId;
     private int _tabActivo;
+    private int _tabAnterior = TabEnVivo;
+    private bool _avivarMapaPendiente;
 
     private List<ClienteMapaDto> ClientesConUbicacion
         => _clientesMapa.Where(c => c.Latitud.HasValue && c.Longitud.HasValue).ToList();
@@ -554,11 +554,36 @@
                 await RefrescarVistaAsync();
             StateHasChanged();
         }
+        else if (_avivarMapaPendiente)
+        {
+            _avivarMapaPendiente = false;
+            if (_mapInit && _tabActivo != TabTrazabilidad)
+            {
+                // El contenedor del mapa volvió a estar visible (salió de Trazabilidad):
+                // Leaflet recalcula el tamaño y se vuelven a dibujar las capas de la pestaña.
+                await JS.InvokeVoidAsync("torreMap.invalidateSize");
+                await RefrescarVistaAsync();
+                StateHasChanged();
+            }
+        }
     }
 
     private async Task CambiarTabAsync(int tab)
     {
+        _tabAnterior = _tabActivo;
         _tabActivo = tab;
+
+        if (tab == TabTrazabilidad)
+            return;
+
+        if (_tabAnterior == TabTrazabilidad)
+        {
+            // El grid del mapa (siempre montado) estaba oculto: el refresh de capas se hace
+            // tras el render, cuando el contenedor vuelve a ser visible.
+            _avivarMapaPendiente = true;
+            return;
+        }
+
         await RefrescarVistaAsync();
     }
 
