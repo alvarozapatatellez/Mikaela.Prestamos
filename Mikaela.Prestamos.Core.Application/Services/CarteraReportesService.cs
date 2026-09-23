@@ -90,8 +90,8 @@ namespace Mikaela.Prestamos.Core.Application.Services
             var desde = fechaDesde ?? hoyLocal;
             var hasta = fechaHasta ?? hoyLocal;
 
-            var desdeUtc = TimeZoneInfo.ConvertTimeToUtc(desde.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc), tz);
-            var hastaUtc = TimeZoneInfo.ConvertTimeToUtc(hasta.ToDateTime(TimeOnly.MaxValue, DateTimeKind.Utc), tz);
+            var desdeUtc = TimeZoneInfo.ConvertTimeToUtc(desde.ToDateTime(TimeOnly.MinValue, DateTimeKind.Unspecified), tz);
+            var hastaUtc = TimeZoneInfo.ConvertTimeToUtc(hasta.ToDateTime(TimeOnly.MaxValue, DateTimeKind.Unspecified), tz);
 
             var desembolsos = await _db.Prestamos
                 .Where(p => p.FechaDesembolso >= desdeUtc && p.FechaDesembolso <= hastaUtc)
@@ -208,8 +208,8 @@ namespace Mikaela.Prestamos.Core.Application.Services
             var hoyLocal = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, tz));
             var desde = fechaDesde ?? hoyLocal;
             var hasta = fechaHasta ?? hoyLocal;
-            var desdeUtc = TimeZoneInfo.ConvertTimeToUtc(desde.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc), tz);
-            var hastaUtc = TimeZoneInfo.ConvertTimeToUtc(hasta.ToDateTime(TimeOnly.MaxValue, DateTimeKind.Utc), tz);
+            var desdeUtc = TimeZoneInfo.ConvertTimeToUtc(desde.ToDateTime(TimeOnly.MinValue, DateTimeKind.Unspecified), tz);
+            var hastaUtc = TimeZoneInfo.ConvertTimeToUtc(hasta.ToDateTime(TimeOnly.MaxValue, DateTimeKind.Unspecified), tz);
 
             var pagosGestores = await _db.Pagos
                 .Where(p => !p.Anulado && p.FechaPago >= desdeUtc && p.FechaPago <= hastaUtc && p.Prestamo.GestorId != null)
@@ -321,8 +321,8 @@ namespace Mikaela.Prestamos.Core.Application.Services
             var tz = await _zonaHoraria.ObtenerZonaHorariaAsync(cancellationToken: cancellationToken);
             var desdeLocal = fecha.ToDateTime(TimeOnly.MinValue, DateTimeKind.Unspecified);
             var hastaLocal = fecha.ToDateTime(TimeOnly.MaxValue, DateTimeKind.Unspecified);
-            var desdeUtc = TimeZoneInfo.ConvertTimeToUtc(fecha.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc), tz);
-            var hastaUtc = TimeZoneInfo.ConvertTimeToUtc(fecha.ToDateTime(TimeOnly.MaxValue, DateTimeKind.Utc), tz);
+            var desdeUtc = TimeZoneInfo.ConvertTimeToUtc(fecha.ToDateTime(TimeOnly.MinValue, DateTimeKind.Unspecified), tz);
+            var hastaUtc = TimeZoneInfo.ConvertTimeToUtc(fecha.ToDateTime(TimeOnly.MaxValue, DateTimeKind.Unspecified), tz);
 
             var pagadoId = (await _db.EstadosCuota.FirstOrDefaultAsync(e => e.Nombre == "Pagado", cancellationToken))?.Id;
             if (pagadoId is null)
