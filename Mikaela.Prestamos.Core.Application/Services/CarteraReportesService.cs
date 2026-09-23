@@ -342,6 +342,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
             var cuotasQuery = cuotasBase.Select(c => new
             {
                 c.Id,
+                c.FechaVencimiento,
                 c.NumeroCuota,
                 c.MontoCuota,
                 c.PrestamoId,
@@ -368,6 +369,27 @@ namespace Mikaela.Prestamos.Core.Application.Services
             var nombresGestores = await _db.GestoresCobranza
                 .ToDictionaryAsync(g => g.AuthUserId, g => g.NombreCompleto, cancellationToken);
 
+            // Visitas (agendas) programadas en la fecha del reporte: "fecha programada" = día de la visita.
+            var programadasDelDia = await _db.AgendasGestion
+                .Where(a => a.RutaVisita != null
+                         && a.RutaVisita.Fecha == fecha
+                         && (a.GestionCobranzaId != null || a.GestionClienteId != null)
+                         && a.EstadoAgenda.Nombre != "Cancelada")
+                .Select(a => new
+                {
+                    PrestamoCobranza = a.GestionCobranzaId != null ? a.GestionCobranza!.PrestamoId : (Guid?)null,
+                    PrestamoCliente = a.GestionClienteId != null ? a.GestionCliente!.PrestamoId : (Guid?)null,
+                    a.GestorId,
+                    a.FechaProgramada,
+                })
+                .ToListAsync(cancellationToken);
+
+            var programadasPorPrestamo = programadasDelDia
+                .Select(x => new { PrestamoId = x.PrestamoCobranza ?? x.PrestamoCliente, x.GestorId, x.FechaProgramada })
+                .Where(x => x.PrestamoId.HasValue)
+                .GroupBy(x => (x.PrestamoId!.Value, x.GestorId))
+                .ToDictionary(g => g.Key, g => g.Min(x => x.FechaProgramada));
+
             var filas = cuotas.Select(c => new CobranzaDiariaDto
             {
                 GestorId = c.GestorId,
@@ -382,6 +404,8 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 MontoCuota = c.MontoCuota,
                 MontoPrestamo = c.MontoAprobado,
                 SaldoPendiente = c.SaldoPendiente,
+                FechaVencimiento = c.FechaVencimiento,
+                FechaProgramada = programadasPorPrestamo.TryGetValue((c.PrestamoId, c.GestorId ?? string.Empty), out var fechaProgramada) ? fechaProgramada : null,
                 MontoPagadoDia = pagosDelDia.TryGetValue(c.PrestamoId, out var total) ? total : null,
                 EstadoPago = esFechaPasada
                     ? (pagosDelDia.ContainsKey(c.PrestamoId) ? "Pagó" : "No pagó")
@@ -409,6 +433,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
                         .Select(c => new
                         {
                             c.Id,
+                            c.FechaVencimiento,
                             c.NumeroCuota,
                             c.MontoCuota,
                             c.PrestamoId,
@@ -443,6 +468,8 @@ namespace Mikaela.Prestamos.Core.Application.Services
                             MontoCuota = c.MontoCuota,
                             MontoPrestamo = c.MontoAprobado,
                             SaldoPendiente = c.SaldoPendiente,
+                            FechaVencimiento = c.FechaVencimiento,
+                            FechaProgramada = programadasPorPrestamo.TryGetValue((c.PrestamoId, c.GestorId ?? string.Empty), out var fechaProgramadaExtra) ? fechaProgramadaExtra : null,
                             MontoPagadoDia = pagosDelDia.TryGetValue(c.PrestamoId, out var totalEnElDia) ? totalEnElDia : null,
                             EstadoPago = "Pagó",
                         });

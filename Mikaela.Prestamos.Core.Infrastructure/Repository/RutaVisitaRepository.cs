@@ -157,5 +157,17 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Repository
                 .OrderBy(r => r.Nombre)
                 .ToListAsync(cancellationToken);
         }
+
+        public async Task<Dictionary<Guid, DateTime>> GetFechasVencimientoPendientesAsync(List<Guid> prestamoIds, CancellationToken cancellationToken = default)
+        {
+            if (prestamoIds.Count == 0)
+                return new Dictionary<Guid, DateTime>();
+
+            return await _context.PlanesPago
+                .Where(p => prestamoIds.Contains(p.PrestamoId) && p.EstadoCuota.Nombre != "Pagada")
+                .GroupBy(p => p.PrestamoId)
+                .Select(g => new { PrestamoId = g.Key, Fecha = g.Min(p => p.FechaVencimiento) })
+                .ToDictionaryAsync(x => x.PrestamoId, x => x.Fecha, cancellationToken);
+        }
     }
 }

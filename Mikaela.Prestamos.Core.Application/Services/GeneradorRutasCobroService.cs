@@ -22,11 +22,13 @@ namespace Mikaela.Prestamos.Core.Application.Services
 
         private readonly PrestamosDbContext _context;
         private readonly IGeoService _geoService;
+        private readonly IZonaHorariaService _zonaHoraria;
 
-        public GeneradorRutasCobroService(PrestamosDbContext context, IGeoService geoService)
+        public GeneradorRutasCobroService(PrestamosDbContext context, IGeoService geoService, IZonaHorariaService zonaHoraria)
         {
             _context = context;
             _geoService = geoService;
+            _zonaHoraria = zonaHoraria;
         }
 
         public async Task<List<RutaCobroSugeridaDto>> ObtenerSugerenciasAsync(Guid tenantId, DateOnly fecha, CancellationToken cancellationToken = default)
@@ -129,6 +131,8 @@ namespace Mikaela.Prestamos.Core.Application.Services
 
             var resultado = new List<RutaVisitaDto>();
             var ids = rutasAfectadasIds.Distinct().ToList();
+
+            var rutasCargadas = new List<RutaVisita>(ids.Count);
             foreach (var id in ids)
             {
                 var ruta = await _context.RutasVisita
@@ -154,8 +158,12 @@ namespace Mikaela.Prestamos.Core.Application.Services
                                 .ThenInclude(p => p!.GestionCobranza)
                                     .ThenInclude(gc => gc!.Estado)
                     .FirstAsync(r => r.Id == id, cancellationToken);
-                resultado.Add(MapToRutaDto(ruta, gestores));
+                rutasCargadas.Add(ruta);
             }
+
+            var fechasVencimiento = await ObtenerFechasVencimientoAsync(rutasCargadas, cancellationToken);
+            foreach (var ruta in rutasCargadas)
+                resultado.Add(MapToRutaDto(ruta, gestores, fechasVencimiento));
 
             return resultado;
         }
@@ -232,7 +240,9 @@ namespace Mikaela.Prestamos.Core.Application.Services
         /// </summary>
         private async Task<List<VisitaCandidata>> ObtenerCandidatasAsync(Guid tenantId, DateOnly fecha, CancellationToken cancellationToken)
         {
-            var finFecha = fecha.ToDateTime(TimeOnly.MaxValue, DateTimeKind.Utc);
+            var tz = await _zonaHoraria.ObtenerZonaHorariaAsync(tenantId, cancellationToken);
+            var inicioFecha = TimeZoneInfo.ConvertTimeToUtc(fecha.ToDateTime(TimeOnly.MinValue, DateTimeKind.Unspecified), tz);
+            var finFecha = TimeZoneInfo.ConvertTimeToUtc(fecha.ToDateTime(TimeOnly.MaxValue, DateTimeKind.Unspecified), tz);
             var cuotas = await ObtenerCuotasAtrasadasAsync(tenantId, fecha, cancellationToken);
 
             var tipoVisitaCobroId = await ObtenerTipoVisitaIdAsync(tenantId, TipoVisitaCobro, cancellationToken);
@@ -253,7 +263,10 @@ namespace Mikaela.Prestamos.Core.Application.Services
                     cliente.NombreCompleto,
                     prestamo.Codigo,
                     primera.NumeroCuota,
-                    primera.FechaVencimiento,
+                    // La visita se programa con la fecha de la ruta (día en que se genera el cobro),
+                    // no con el vencimiento de la cuota: así los clientes diarios salen a diario y los
+                    // no visitados se reprograman cada día (avanzando la fecha) hasta que se les visita.
+                    inicioFecha,
                     tipoVisitaCobroId,
                     TipoVisitaCobro,
                     cliente.Direccion,
@@ -261,7 +274,8 @@ namespace Mikaela.Prestamos.Core.Application.Services
                     cliente.Ubicacion?.X,
                     cuotasVisita.Sum(c => c.MontoCuota),
                     $"Cuota(s) {string.Join(", ", cuotasVisita.Select(c => c.NumeroCuota))} - {prestamo.Codigo}",
-                    PrestamoId: prestamo.Id));
+                    PrestamoId: prestamo.Id,
+                    FechaVencimiento: primera.FechaVencimiento));
             }
 
             var agendasPrimera = await _context.AgendasGestion
@@ -414,6 +428,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
                     PrestamoCodigo = v.PrestamoCodigo,
                     NumeroCuota = v.NumeroCuota,
                     FechaProgramada = v.FechaProgramada,
+                    FechaVencimiento = v.FechaVencimiento,
                     TipoVisitaNombre = v.TipoVisitaNombre,
                     Direccion = v.Direccion,
                     Latitud = v.Latitud,
@@ -472,7 +487,8 @@ namespace Mikaela.Prestamos.Core.Application.Services
 
         private async Task<List<PlanPago>> ObtenerCuotasAtrasadasAsync(Guid tenantId, DateOnly fecha, CancellationToken cancellationToken)
         {
-            var finFecha = fecha.ToDateTime(TimeOnly.MaxValue, DateTimeKind.Utc);
+            var tz = await _zonaHoraria.ObtenerZonaHorariaAsync(tenantId, cancellationToken);
+            var finFecha = TimeZoneInfo.ConvertTimeToUtc(fecha.ToDateTime(TimeOnly.MaxValue, DateTimeKind.Unspecified), tz);
             var estadosPrestamoTerminales = new[] { "Pagado", "Cancelado", "Castigado", "Refinanciado" };
 
             return await _context.PlanesPago
@@ -555,7 +571,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
             return tipo?.Id ?? Guid.Empty;
         }
 
-        private static RutaVisitaDto MapToRutaDto(RutaVisita r, Dictionary<string, string> gestores)
+        private static RutaVisitaDto MapToRutaDto(RutaVisita r, Dictionary<string, string> gestores, IReadOnlyDictionary<Guid, DateTime>? fechasVencimiento = null)
         {
             return new RutaVisitaDto
             {
@@ -568,24 +584,49 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 EstadoRutaNombre = r.EstadoRuta?.Nombre ?? string.Empty,
                 EsRutaCobroAutomatica = r.EsRutaCobroAutomatica,
                 CreatedAt = r.CreatedAt,
-                Visitas = r.Visitas.Select(a => new AgendaGestionDto
+                Visitas = r.Visitas.Select(a =>
                 {
-                    Id = a.Id,
-                    GestionCobranzaId = a.GestionCobranzaId,
-                    GestionClienteId = a.GestionClienteId,
-                    RutaVisitaId = a.RutaVisitaId,
-                    GestorId = a.GestorId,
-                    FechaProgramada = a.FechaProgramada,
-                    TipoVisitaId = a.TipoVisitaId,
-                    TipoVisitaNombre = a.TipoVisita?.Nombre ?? string.Empty,
-                    EstadoAgendaId = a.EstadoAgendaId,
-                    EstadoAgendaNombre = a.EstadoAgenda?.Nombre ?? string.Empty,
-                    DireccionVisita = a.DireccionVisita,
-                    Notas = a.Notas,
-                    ClienteNombre = a.GestionCobranza?.Prestamo?.Cliente?.NombreCompleto
-                        ?? a.GestionCliente?.Cliente?.NombreCompleto,
+                    var prestamoId = a.GestionCobranza?.PrestamoId ?? a.GestionCliente?.PrestamoId;
+                    return new AgendaGestionDto
+                    {
+                        Id = a.Id,
+                        GestionCobranzaId = a.GestionCobranzaId,
+                        GestionClienteId = a.GestionClienteId,
+                        RutaVisitaId = a.RutaVisitaId,
+                        GestorId = a.GestorId,
+                        FechaProgramada = a.FechaProgramada,
+                        FechaVencimiento = prestamoId.HasValue && fechasVencimiento is not null && fechasVencimiento.TryGetValue(prestamoId.Value, out var fechaVencida) ? fechaVencida : null,
+                        TipoVisitaId = a.TipoVisitaId,
+                        TipoVisitaNombre = a.TipoVisita?.Nombre ?? string.Empty,
+                        EstadoAgendaId = a.EstadoAgendaId,
+                        EstadoAgendaNombre = a.EstadoAgenda?.Nombre ?? string.Empty,
+                        DireccionVisita = a.DireccionVisita,
+                        Notas = a.Notas,
+                        ClienteNombre = a.GestionCobranza?.Prestamo?.Cliente?.NombreCompleto
+                            ?? a.GestionCliente?.Cliente?.NombreCompleto,
+                    };
                 }).ToList(),
             };
+        }
+
+        private async Task<Dictionary<Guid, DateTime>> ObtenerFechasVencimientoAsync(List<RutaVisita> rutas, CancellationToken cancellationToken)
+        {
+            var ids = rutas
+                .SelectMany(r => r.Visitas)
+                .Select(v => v.GestionCobranza?.PrestamoId ?? v.GestionCliente?.PrestamoId)
+                .Where(id => id.HasValue)
+                .Select(id => id!.Value)
+                .Distinct()
+                .ToList();
+
+            if (ids.Count == 0)
+                return new Dictionary<Guid, DateTime>();
+
+            return await _context.PlanesPago
+                .Where(p => ids.Contains(p.PrestamoId) && p.EstadoCuota.Nombre != "Pagada")
+                .GroupBy(p => p.PrestamoId)
+                .Select(g => new { PrestamoId = g.Key, Fecha = g.Min(p => p.FechaVencimiento) })
+                .ToDictionaryAsync(x => x.PrestamoId, x => x.Fecha, cancellationToken);
         }
 
         private sealed record VisitaCandidata(
@@ -604,7 +645,8 @@ namespace Mikaela.Prestamos.Core.Application.Services
             string? Notas,
             Guid? AgendaOrigenId = null,
             Guid? GestionClienteId = null,
-            Guid? PrestamoId = null);
+            Guid? PrestamoId = null,
+            DateTime? FechaVencimiento = null);
 
         private sealed record GrupoRuta(string GestorId, string GestorNombre, DateOnly Fecha, List<VisitaCandidata> Visitas, Guid? RutaExistenteId = null);
     }
