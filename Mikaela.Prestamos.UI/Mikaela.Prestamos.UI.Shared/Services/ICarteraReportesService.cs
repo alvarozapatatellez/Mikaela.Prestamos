@@ -10,5 +10,6 @@ namespace Mikaela.Prestamos.UI.Shared.Services
         Task<VencimientoCarteraReporteDto?> GetVencimientoPorClientesAsync();
         Task<List<RankingGestorDto>> GetRankingGestoresAsync(DateOnly? desde, DateOnly? hasta);
         Task<List<CarteraPorGestorDto>> GetCarteraPorGestorAsync();
+        Task<List<CobranzaDiariaDto>> GetCobranzaDiariaAsync(DateOnly fecha, string? gestorId);
     }
 }

@@ -22,6 +22,7 @@ namespace Mikaela.Prestamos.UI.Shared.Models.DTOs
         public Guid? RutaVisitaId { get; set; }
         public string GestorId { get; set; } = string.Empty;
         public DateTime FechaProgramada { get; set; }
+        public DateTime? FechaVencimiento { get; set; }
         public DateTime? FechaRealizada { get; set; }
         public DateTime? FechaInicio { get; set; }
         public DateTime? FechaFin { get; set; }
@@ -163,6 +164,7 @@ namespace Mikaela.Prestamos.UI.Shared.Models.DTOs
         public string PrestamoCodigo { get; set; } = string.Empty;
         public int NumeroCuota { get; set; }
         public DateTime FechaProgramada { get; set; }
+        public DateTime? FechaVencimiento { get; set; }
         public string TipoVisitaNombre { get; set; } = string.Empty;
         public string? Direccion { get; set; }
         public double? Latitud { get; set; }

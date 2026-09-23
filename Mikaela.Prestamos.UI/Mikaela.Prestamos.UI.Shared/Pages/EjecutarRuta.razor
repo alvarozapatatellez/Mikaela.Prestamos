@@ -43,8 +43,7 @@ else
 {
     <div class="ejecutar-ruta">
         <MudPaper Elevation="1" Class="pa-4 mb-4">
-            <MudText Typo="Typo.subtitle1" Class="mb-1" Style="word-break: break-word;">@_ruta.Nombre</MudText>
-            <MudText Typo="Typo.caption" Class="text-medium-emphasis mb-2" Style="word-break: break-word;">
+            <MudText Typo="Typo.subtitle2" Class="mb-2" Style="word-break: break-word; color: var(--mud-palette-text-secondary);">
                 @_ruta.Fecha.ToString("dd/MM/yyyy") · @_ruta.GestorNombre
             </MudText>
             <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
@@ -108,9 +107,10 @@ else
                     Lista de visitas
                 </MudText>
                 <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small"
-                           StartIcon="@Icons.Material.Filled.Map"
+                           Class="ver-mapa-chico"
+                           Title="Ver mapa"
                            OnClick="AlternarLista">
-                    Ver mapa
+                    Mapa
                 </MudButton>
             </MudStack>
         }
@@ -242,10 +242,11 @@ else
                             @if (_sugerido is not null)
                             {
                                 <MudButton Variant="Variant.Filled" Color="Color.Primary" FullWidth="true" Class="mt-2"
-                                           StartIcon="@Icons.Material.Filled.NearMe"
                                            Disabled="@_accionEnProceso"
                                            OnClick="() => SeleccionarObjetivoAsync(_sugerido)">
-                                    Sugerido: @_sugerido.ClienteNombre
+                                    <MudIcon Icon="@Icons.Material.Filled.NearMe" Size="Size.Small" Class="mr-1" />
+                                    <span class="sugerido-etiqueta">Sugerido:</span>
+                                    <span class="sugerido-cliente ml-1">@_sugerido.ClienteNombre</span>
                                 </MudButton>
                             }
                         </MudPaper>
@@ -287,34 +288,48 @@ else
 
         @if (_mostrarLista || _ruta.EstadoRutaNombre != "EnCurso")
         {
-            <MudPaper Elevation="0" Class="pa-2 mb-3" Style="border-radius:8px; border:1px solid var(--mud-palette-lines-default);">
-                <MudTextField @bind-Value="FiltroBusqueda"
-                              Placeholder="Buscar cliente..."
-                              AdornmentIcon="@Icons.Material.Filled.Search"
-                              Adornment="Adornment.Start"
-                              Immediate="true"
-                              DebounceInterval="200"
-                              Size="Size.Small"
-                              Margin="Margin.Dense"
-                              OnValueChanged="ResetearVisibles" />
-                <MudStack Row="true" Wrap="Wrap.Wrap" Spacing="1" Class="mt-1">
-                    <MudChip T="string" Size="Size.Small"
-                             Variant="@(FiltroEstado == null ? Variant.Filled : Variant.Outlined)"
-                             Color="@(FiltroEstado == null ? Color.Primary : Color.Default)"
-                             OnClick="@(() => SetFiltroEstado(null))">
-                        Todos (@_visitasOrdenadas.Count)
-                    </MudChip>
-                    @foreach (var estado in EstadosConFiltro)
-                    {
+            @if (_mostrarPanelFiltros)
+            {
+                <MudPaper Elevation="4" Class="ejecutar-filtro-panel pa-3">
+                    <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="mb-2">
+                        <MudText Typo="Typo.subtitle2">Filtrar visitas</MudText>
+                        <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" Title="Cerrar filtros"
+                                       OnClick="AlternarPanelFiltros" />
+                    </MudStack>
+                    <MudTextField @bind-Value="FiltroBusqueda"
+                                  Placeholder="Buscar cliente..."
+                                  AdornmentIcon="@Icons.Material.Filled.Search"
+                                  Adornment="Adornment.Start"
+                                  Immediate="true"
+                                  DebounceInterval="200"
+                                  Size="Size.Small"
+                                  Margin="Margin.Dense"
+                                  OnValueChanged="ResetearVisibles" />
+                    <MudStack Row="true" Wrap="Wrap.Wrap" Spacing="1" Class="mt-2">
                         <MudChip T="string" Size="Size.Small"
-                                 Variant="@(FiltroEstado == estado ? Variant.Filled : Variant.Outlined)"
-                                 Color="@(FiltroEstado == estado ? EstadoColor(estado) : Color.Default)"
-                                 OnClick="@(() => SetFiltroEstado(estado))">
-                            @_estadoNombre[(int)estado] (@ContarPorEstado(estado))
+                                 Variant="@(FiltroEstado == null ? Variant.Filled : Variant.Outlined)"
+                                 Color="@(FiltroEstado == null ? Color.Primary : Color.Default)"
+                                 OnClick="@(() => SetFiltroEstado(null))">
+                            Todos (@_visitasOrdenadas.Count)
                         </MudChip>
-                    }
-                </MudStack>
-            </MudPaper>
+                        @foreach (var estado in EstadosConFiltro)
+                        {
+                            <MudChip T="string" Size="Size.Small"
+                                     Variant="@(FiltroEstado == estado ? Variant.Filled : Variant.Outlined)"
+                                     Color="@(FiltroEstado == estado ? EstadoColor(estado) : Color.Default)"
+                                     OnClick="@(() => SetFiltroEstado(estado))">
+                                @_estadoNombre[(int)estado] (@ContarPorEstado(estado))
+                            </MudChip>
+                        }
+                    </MudStack>
+                </MudPaper>
+            }
+
+            <MudIconButton Icon="@Icons.Material.Filled.FilterAlt" Size="Size.Medium"
+                           Class="@($"ejecutar-filtro-fab{(FiltroEstado is null ? "" : " filtro-activo")}")"
+                           Title="Filtros de la lista"
+                           OnClick="AlternarPanelFiltros" />
+        }
 
         @foreach (var visita in _visitasVisibles)
         {
@@ -336,10 +351,13 @@ else
                             }
                         </MudStack>
                     </MudStack>
-                    <MudText Typo="Typo.caption" Class="text-medium-emphasis">
-                        <MudIcon Icon="@Icons.Material.Filled.Schedule" Size="Size.Small" />
-                        @visita.FechaProgramada.ToString("dd/MM/yyyy HH:mm")
-                    </MudText>
+                    @if (visita.FechaVencimiento.HasValue)
+                    {
+                        <MudText Typo="Typo.caption" Class="text-medium-emphasis">
+                            <MudIcon Icon="@Icons.Material.Filled.EventBusy" Size="Size.Small" />
+                            Vencida: @visita.FechaVencimiento.Value.ToString("dd/MM/yyyy")
+                        </MudText>
+                    }
                     <MudChip T="string" Size="Size.Small" Color="@EstadoVisitaColor(visita.EstadoAgendaNombre)" Style="width: fit-content;">@visita.EstadoAgendaNombre</MudChip>
                 </MudStack>
 
@@ -555,7 +573,6 @@ else
                 Mostrar más (@_visitasOcultas visitas)
             </MudButton>
         }
-        }
     </div>
 
     <div class="ejecutar-footer">
@@ -674,27 +691,21 @@ else
             }
             else
             {
-                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
-                    <MudStack Spacing="0" Class="flex-grow-1" Style="min-width: 0;">
+                <MudStack Spacing="0">
                         <MudText Typo="Typo.body2"><strong>Elige a quién visitar</strong></MudText>
                         <MudText Typo="Typo.caption" Class="text-medium-emphasis">
                             Toca un cliente en el mapa o usa la lista.
                         </MudText>
                     </MudStack>
-                    <MudButton Variant="Variant.Outlined" Color="Color.Primary"
-                               StartIcon="@Icons.Material.Filled.Map"
-                               OnClick="AlternarLista">
-                        Ver mapa
-                    </MudButton>
-                </MudStack>
 
                 @if (_sugerido is not null)
                 {
                     <MudButton Variant="Variant.Filled" Color="Color.Primary" FullWidth="true" Class="mt-2"
-                               StartIcon="@Icons.Material.Filled.NearMe"
                                Disabled="@_accionEnProceso"
                                OnClick="() => SeleccionarObjetivoAsync(_sugerido)">
-                        Sugerido: @_sugerido.ClienteNombre
+                        <MudIcon Icon="@Icons.Material.Filled.NearMe" Size="Size.Small" Class="mr-1" />
+                        <span class="sugerido-etiqueta">Sugerido:</span>
+                        <span class="sugerido-cliente ml-1">@_sugerido.ClienteNombre</span>
                     </MudButton>
                 }
 
@@ -764,6 +775,46 @@ else
             padding: 12px;
             margin: 0 -12px -12px;
         }
+        .ver-mapa-chico {
+            font-size: 0.75rem;
+            min-height: 30px;
+            padding: 2px 10px;
+        }
+        .sugerido-etiqueta {
+            font-size: 0.7rem;
+            opacity: .85;
+            text-transform: uppercase;
+            letter-spacing: .03em;
+        }
+        .sugerido-cliente { font-weight: 500; }
+        .ejecutar-filtro-fab {
+            position: fixed;
+            right: 16px;
+            bottom: calc(92px + env(safe-area-inset-bottom));
+            z-index: 1050;
+            width: 48px;
+            height: 48px;
+            background: #42A5F5 !important;
+            color: #fff !important;
+            box-shadow: 0 4px 10px rgba(66, 165, 245, 0.45);
+        }
+        .ejecutar-filtro-fab.filtro-activo {
+            background: var(--mud-palette-warning) !important;
+            color: var(--mud-palette-warning-text) !important;
+        }
+        .ejecutar-filtro-panel {
+            position: fixed;
+            right: 12px;
+            bottom: calc(156px + env(safe-area-inset-bottom));
+            z-index: 1100;
+            width: min(340px, calc(100vw - 24px));
+            max-height: 52vh;
+            overflow-y: auto;
+            border-radius: 12px;
+            background: #ECEFF1 !important;
+            border: 1px solid var(--mud-palette-lines-default);
+            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.18);
+        }
         .gestor-mapa-pantalla-completa {
             position: fixed;
             top: 0;
@@ -829,6 +880,7 @@ else
     private GpsEstado? _gpsEstado;
     private bool _conectado = true;
     private bool _mostrarLista = true;
+    private bool _mostrarPanelFiltros;
     private double? _ultimaLat;
     private double? _ultimaLng;
     private bool _obteniendoGps;
@@ -849,7 +901,7 @@ else
     private bool _mostrarAyudaRuta;
 
     private static readonly CarteraEstadoCliente[] EstadosConFiltro =
-        [CarteraEstadoCliente.AlDia, CarteraEstadoCliente.MoraCorriente, CarteraEstadoCliente.Vencido, CarteraEstadoCliente.Saldado];
+        [CarteraEstadoCliente.AlDia, CarteraEstadoCliente.Saldado, CarteraEstadoCliente.MoraCorriente, CarteraEstadoCliente.Vencido];
 
     private static readonly string[] _estadoNombre =
         ["Sin información", "Al Día", "Mora Corriente", "Vencido", "Saldado"];
@@ -1609,10 +1661,13 @@ else
         }
         else
         {
+            _mostrarPanelFiltros = false;
             _mapaListo = false;
             await InvokeAsync(StateHasChanged);
         }
     }
+
+    private void AlternarPanelFiltros() => _mostrarPanelFiltros = !_mostrarPanelFiltros;
 
     private async Task MarcarObjetivoEnMapaAsync()
     {
