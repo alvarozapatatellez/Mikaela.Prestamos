@@ -86,35 +86,25 @@
                 </MudButton>
                 <div style="flex-grow:1; min-width:8px;"></div>
             }
-            @if (EsMaui)
-            {
-                <MudMenu Label="Compartir" Variant="Variant.Filled" Color="Color.Tertiary"
-                         Icon="@Icons.Material.Filled.Share" Size="Size.Small" Style="flex-shrink:0; font-size:11px; white-space:nowrap;"
-                         Disabled="@(_recibo is null)">
-                    <MudMenuItem Icon="@Icons.Material.Filled.Image" OnClick="@(() => CompartirTicketAsync(false))">
-                        Enviar como imagen (PNG)
-                    </MudMenuItem>
-                    <MudMenuItem Icon="@Icons.Material.Filled.Description" OnClick="@(() => CompartirTicketAsync(true))">
-                        Enviar como PDF
-                    </MudMenuItem>
-                    <MudMenuItem Icon="@Icons.Material.Filled.TextFields" OnClick="CompartirTextoAsync">
-                        Compartir como texto
-                    </MudMenuItem>
-                </MudMenu>
-            }
-            else
+            @* Compartir: elige imagen (PNG) o PDF. En la app Android comparte el archivo por la
+               hoja nativa; en web usa la Web Share API (navegadores móviles). *@
+            <MudMenu Label="Compartir" Variant="Variant.Filled" Color="Color.Tertiary"
+                     Icon="@Icons.Material.Filled.Share" Size="Size.Small" Style="flex-shrink:0; font-size:11px; white-space:nowrap;"
+                     Disabled="@(_recibo is null)">
+                <MudMenuItem Icon="@Icons.Material.Filled.Image" OnClick="@(() => CompartirTicketAsync(false))">
+                    Enviar como imagen (PNG)
+                </MudMenuItem>
+                <MudMenuItem Icon="@Icons.Material.Filled.Description" OnClick="@(() => CompartirTicketAsync(true))">
+                    Enviar como PDF
+                </MudMenuItem>
+            </MudMenu>
+            @if (!EsMaui)
             {
                 <MudButton Variant="Variant.Filled" Color="Color.Primary"
                            Disabled="@(_recibo is null || _imprimiendoWeb)"
                            StartIcon="@Icons.Material.Filled.Print"
                            OnClick="ImprimirTicketWeb">
                     Imprimir
-                </MudButton>
-                <MudButton Variant="Variant.Filled" Color="Color.Tertiary"
-                           Disabled="@(_recibo is null)"
-                           OnClick="ShareRecibo">
-                    <MudIcon Icon="@Icons.Material.Filled.Share" Class="mr-1" />
-                    Compartir
                 </MudButton>
             }
             <MudButton Variant="Variant.Text" Color="Color.Default" OnClick="Close"
@@ -234,29 +224,6 @@
         }
     }
 
-    private async Task ShareRecibo()
-    {
-        if (_recibo is null) return;
-
-        try
-        {
-            var resultado = await JS.InvokeAsync<string>(
-                "appInterop.shareViaWebApi",
-                _recibo.Titulo,
-                $"{_recibo.Titulo}\n{_recibo.NumeroRecibo}",
-                _recibo.Titulo);
-
-            if (resultado == "unsupported")
-                Snackbar.Add("Tu navegador no permite compartir. Usa Imprimir o la app móvil.", Severity.Error);
-            else if (resultado == "error")
-                Snackbar.Add("No se pudo compartir el recibo", Severity.Error);
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add($"Error al compartir el recibo: {ex.Message}", Severity.Error);
-        }
-    }
-
     private async Task ImprimirTicketWeb()
     {
         if (ReciboVisible is null || _imprimiendoWeb) return;
@@ -331,32 +298,12 @@
 
             if (!ok)
                 Snackbar.Add(comoPdf
-                    ? "No se pudo generar el PDF. Esta opción solo está disponible en la app Android."
-                    : "No se pudo generar la imagen. Esta opción solo está disponible en la app Android.", Severity.Error);
+                    ? "No se pudo compartir el PDF. Tu navegador o dispositivo no permite compartir archivos."
+                    : "No se pudo compartir la imagen. Tu navegador o dispositivo no permite compartir archivos.", Severity.Error);
         }
         catch (Exception ex)
         {
             Snackbar.Add($"Error al compartir: {ex.Message}", Severity.Error);
-        }
-        finally
-        {
-            _compartiendo = false;
-        }
-    }
-
-    private async Task CompartirTextoAsync()
-    {
-        if (_recibo is null || _compartiendo) return;
-
-        _compartiendo = true;
-        try
-        {
-            if (!await VerificarPermisoCompartirAsync())
-                return;
-
-            var ok = await CompartirArchivo.CompartirTextoAsync(ConstruirRecibo());
-            if (!ok)
-                Snackbar.Add("No se pudo compartir el texto. Esta opción solo está disponible en la app Android.", Severity.Error);
         }
         finally
         {

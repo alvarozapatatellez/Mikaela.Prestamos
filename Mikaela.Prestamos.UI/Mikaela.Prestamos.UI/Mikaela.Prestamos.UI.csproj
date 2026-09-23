@@ -61,7 +61,7 @@
   <!-- En staging se usa un ApplicationId diferente para poder instalar prod y staging en el mismo dispositivo -->
   <PropertyGroup Condition="'$(Configuration)' == 'Staging'">
     <ApplicationId>$(ApplicationId).staging</ApplicationId>
-    <ApplicationTitle Condition="'$(ApplicationTitle)' != ''">$(ApplicationTitle) (Staging)</ApplicationTitle>
+    <ApplicationTitle Condition="'$(ApplicationTitle)' != ''">(Stg) $(ApplicationTitle)</ApplicationTitle>
   </PropertyGroup>
 
   <!-- Constants para elegir appsettings embebido según configuración de build -->
