@@ -42,7 +42,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
             var tz = await _zonaHoraria.ObtenerZonaHorariaAsync(cancellationToken: cancellationToken);
             var hoyLocal = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, tz));
 
-            var pagadoId = (await _db.EstadosCuota.FirstOrDefaultAsync(e => e.Nombre == "Pagado", cancellationToken))?.Id;
+            var pagadoId = (await _db.EstadosCuota.FirstOrDefaultAsync(e => e.Nombre == "Pagada", cancellationToken))?.Id;
 
             var cuotas = await _db.PlanesPago
                 .Include(p => p.Prestamo)
@@ -140,7 +140,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
             var cutoffs = ParseRangos(param?.Valor);
 
             var rangosDef = BuildRangosDesdeCutoffs(cutoffs);
-            var pagadoId = (await _db.EstadosCuota.FirstOrDefaultAsync(e => e.Nombre == "Pagado", cancellationToken))?.Id;
+            var pagadoId = (await _db.EstadosCuota.FirstOrDefaultAsync(e => e.Nombre == "Pagada", cancellationToken))?.Id;
 
             var cuotas = await _db.PlanesPago
                 .Include(p => p.Prestamo).ThenInclude(p => p!.Cliente)
@@ -271,7 +271,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
 
         public async Task<List<CarteraPorGestorDto>> GetCarteraPorGestorAsync(CancellationToken cancellationToken = default)
         {
-            var pagadoId = (await _db.EstadosCuota.FirstOrDefaultAsync(e => e.Nombre == "Pagado", cancellationToken))?.Id;
+            var pagadoId = (await _db.EstadosCuota.FirstOrDefaultAsync(e => e.Nombre == "Pagada", cancellationToken))?.Id;
 
             var prestamosPorGestor = await _db.Prestamos
                 .Where(p => p.GestorId != null)
@@ -324,7 +324,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
             var desdeUtc = TimeZoneInfo.ConvertTimeToUtc(fecha.ToDateTime(TimeOnly.MinValue, DateTimeKind.Unspecified), tz);
             var hastaUtc = TimeZoneInfo.ConvertTimeToUtc(fecha.ToDateTime(TimeOnly.MaxValue, DateTimeKind.Unspecified), tz);
 
-            var pagadoId = (await _db.EstadosCuota.FirstOrDefaultAsync(e => e.Nombre == "Pagado", cancellationToken))?.Id;
+            var pagadoId = (await _db.EstadosCuota.FirstOrDefaultAsync(e => e.Nombre == "Pagada", cancellationToken))?.Id;
             if (pagadoId is null)
                 return new List<CobranzaDiariaDto>();
 
