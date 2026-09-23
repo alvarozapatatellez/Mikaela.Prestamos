@@ -359,6 +359,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 c.Prestamo.Codigo,
                 c.Prestamo.MontoAprobado,
                 c.Prestamo.SaldoPendiente,
+                c.Prestamo.FechaDesembolso,
                 c.Prestamo.GestorId,
                 c.Prestamo.Cliente.NombreCompleto,
                 c.Prestamo.Cliente.NumeroDocumento,
@@ -375,23 +376,6 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 .GroupBy(p => p.PrestamoId)
                 .Select(g => new { PrestamoId = g.Key, Total = g.Sum(p => p.MontoPagado) })
                 .ToDictionaryAsync(x => x.PrestamoId, x => x.Total, cancellationToken);
-
-            // Cuotas pagadas ese día (aunque venzan otro día): vía el pago principal y vía la
-            // distribución cuando un pago se reparte entre varias cuotas.
-            var idsCuotasPagadasHoy = await _db.Pagos
-                .Where(p => !p.Anulado && p.PlanPagoId != null
-                         && p.FechaPago >= desdeUtc && p.FechaPago <= hastaUtc)
-                .Select(p => p.PlanPagoId!.Value)
-                .ToListAsync(cancellationToken);
-            var idsCuotasPagadasHoyDistribucion = await _db.PagosCuotas
-                .Where(pc => pc.Pago != null && !pc.Pago.Anulado
-                          && pc.Pago.FechaPago >= desdeUtc && pc.Pago.FechaPago <= hastaUtc)
-                .Select(pc => pc.PlanPagoId)
-                .ToListAsync(cancellationToken);
-            var cuotasPagadasHoyIds = idsCuotasPagadasHoy
-                .Concat(idsCuotasPagadasHoyDistribucion)
-                .Distinct()
-                .ToHashSet();
 
             var nombresGestores = await _db.GestoresCobranza
                 .ToDictionaryAsync(g => g.AuthUserId, g => g.NombreCompleto, cancellationToken);
@@ -417,80 +401,89 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 .GroupBy(x => (x.PrestamoId!.Value, x.GestorId))
                 .ToDictionary(g => g.Key, g => g.Min(x => x.FechaProgramada));
 
-            var filas = cuotas.Select(c => new CobranzaDiariaDto
-            {
-                GestorId = c.GestorId,
-                GestorNombre = c.GestorId is not null
-                    ? nombresGestores.GetValueOrDefault(c.GestorId, "Sin gestor")
-                    : "Sin gestor",
-                PrestamoId = c.PrestamoId,
-                PrestamoCodigo = c.Codigo,
-                ClienteNombre = c.NombreCompleto,
-                ClienteDocumento = c.NumeroDocumento,
-                NumeroCuota = c.NumeroCuota,
-                MontoCuota = c.MontoCuota,
-                MontoPrestamo = c.MontoAprobado,
-                SaldoPendiente = c.SaldoPendiente,
-                FechaVencimiento = c.FechaVencimiento,
-                FechaProgramada = programadasPorPrestamo.TryGetValue((c.PrestamoId, c.GestorId ?? string.Empty), out var fechaProgramada) ? fechaProgramada : null,
-                MontoPagadoDia = pagosDelDia.TryGetValue(c.PrestamoId, out var total) ? total : null,
-                EstadoPago = cuotasPagadasHoyIds.Contains(c.Id) ? "Pagó"
-                    : esFechaPasada ? "No pagó"
-                    : "Por cobrar",
-            }).ToList();
+            // Un registro por PRÉSTAMO (el cliente puede salir varias veces si tiene varios préstamos):
+            //  - Bloque 1 "Toca pago": cuota(s) que vencen el día D.
+            //  - Bloque 2 "Mora": cuotas vencidas a la fecha D que no se pagaron ese día.
+            var filas = (from g in cuotas.GroupBy(c => c.PrestamoId)
+                         let cuotasDia = g.Where(c => c.FechaVencimiento >= desdeUtc && c.FechaVencimiento <= hastaUtc).ToList()
+                         let cuotasMora = g.Where(c => c.FechaVencimiento < desdeUtc).ToList()
+                         let tocaPago = cuotasDia.Count > 0
+                         let primera = g.First()
+                         where tocaPago || cuotasMora.Count > 0
+                         select new CobranzaDiariaDto
+                         {
+                             GestorId = primera.GestorId,
+                             GestorNombre = primera.GestorId is not null
+                                 ? nombresGestores.GetValueOrDefault(primera.GestorId, "Sin gestor")
+                                 : "Sin gestor",
+                             PrestamoId = g.Key,
+                             PrestamoCodigo = primera.Codigo,
+                             ClienteNombre = primera.NombreCompleto,
+                             ClienteDocumento = primera.NumeroDocumento,
+                             NumeroCuota = cuotasDia.Count == 1 ? cuotasDia[0].NumeroCuota : 0,
+                             MontoCuota = cuotasDia.Sum(c => c.MontoCuota),
+                             MontoPrestamo = primera.MontoAprobado,
+                             SaldoPendiente = primera.SaldoPendiente,
+                             FechaPrestamo = primera.FechaDesembolso,
+                             FechaVencimiento = cuotasDia.FirstOrDefault()?.FechaVencimiento,
+                             CuotasVencidas = cuotasMora.Count,
+                             MontoVencido = cuotasMora.Sum(c => c.MontoCuota),
+                             FechaProgramada = programadasPorPrestamo.TryGetValue((g.Key, primera.GestorId ?? string.Empty), out var fechaProgramada) ? fechaProgramada : null,
+                             MontoPagadoDia = pagosDelDia.TryGetValue(g.Key, out var total) ? total : null,
+                             TocaPagoHoy = tocaPago,
+                             EstadoPago = pagosDelDia.ContainsKey(g.Key) ? "Pagó"
+                                 : esFechaPasada ? "No pagó"
+                                 : "Por cobrar",
+                         }).ToList();
 
-            // También se lista cada cuota pagada ese día aunque su vencimiento sea otro día
-            // (pago atrasado/anticipado): "quién pagó el día X".
+            // Préstamos que pagaron ese día sin cuota que venza en D ni mora (pago anticipado):
+            // igual se listan en el bloque del día para que el gestor vea todos los pagos cobrados.
             if (!esFuturo)
             {
-                var idsCuotasDelDia = cuotas.Select(c => c.Id).ToHashSet();
-                var idsExtra = cuotasPagadasHoyIds.Where(id => !idsCuotasDelDia.Contains(id)).ToList();
+                var idsConFila = filas.Select(f => f.PrestamoId).ToHashSet();
+                var idsExtra = pagosDelDia.Keys.Where(id => !idsConFila.Contains(id)).ToList();
 
                 if (idsExtra.Count > 0)
                 {
-                    var extraQuery = _db.PlanesPago
-                        .Where(c => idsExtra.Contains(c.Id))
-                        .Select(c => new
+                    var extraQuery = _db.Prestamos
+                        .Where(p => idsExtra.Contains(p.Id))
+                        .Select(p => new
                         {
-                            c.Id,
-                            c.FechaVencimiento,
-                            c.NumeroCuota,
-                            c.MontoCuota,
-                            c.PrestamoId,
-                            c.Prestamo.Codigo,
-                            c.Prestamo.MontoAprobado,
-                            c.Prestamo.SaldoPendiente,
-                            c.Prestamo.GestorId,
-                            c.Prestamo.Cliente.NombreCompleto,
-                            c.Prestamo.Cliente.NumeroDocumento,
+                            p.Id,
+                            p.Codigo,
+                            p.MontoAprobado,
+                            p.SaldoPendiente,
+                            p.FechaDesembolso,
+                            p.GestorId,
+                            p.Cliente.NombreCompleto,
+                            p.Cliente.NumeroDocumento,
                         });
 
                     if (!string.IsNullOrWhiteSpace(gestorId))
                         extraQuery = extraQuery.Where(x => x.GestorId == gestorId);
 
-                    var claves = filas.Select(f => (f.PrestamoId, f.NumeroCuota)).ToHashSet();
-                    foreach (var c in await extraQuery.ToListAsync(cancellationToken))
+                    foreach (var p in await extraQuery.ToListAsync(cancellationToken))
                     {
-                        if (!claves.Add((c.PrestamoId, c.NumeroCuota)))
-                            continue;
-
                         filas.Add(new CobranzaDiariaDto
                         {
-                            GestorId = c.GestorId,
-                            GestorNombre = c.GestorId is not null
-                                ? nombresGestores.GetValueOrDefault(c.GestorId, "Sin gestor")
+                            GestorId = p.GestorId,
+                            GestorNombre = p.GestorId is not null
+                                ? nombresGestores.GetValueOrDefault(p.GestorId, "Sin gestor")
                                 : "Sin gestor",
-                            PrestamoId = c.PrestamoId,
-                            PrestamoCodigo = c.Codigo,
-                            ClienteNombre = c.NombreCompleto,
-                            ClienteDocumento = c.NumeroDocumento,
-                            NumeroCuota = c.NumeroCuota,
-                            MontoCuota = c.MontoCuota,
-                            MontoPrestamo = c.MontoAprobado,
-                            SaldoPendiente = c.SaldoPendiente,
-                            FechaVencimiento = c.FechaVencimiento,
-                            FechaProgramada = programadasPorPrestamo.TryGetValue((c.PrestamoId, c.GestorId ?? string.Empty), out var fechaProgramadaExtra) ? fechaProgramadaExtra : null,
-                            MontoPagadoDia = pagosDelDia.TryGetValue(c.PrestamoId, out var totalEnElDia) ? totalEnElDia : null,
+                            PrestamoId = p.Id,
+                            PrestamoCodigo = p.Codigo,
+                            ClienteNombre = p.NombreCompleto,
+                            ClienteDocumento = p.NumeroDocumento,
+                            NumeroCuota = 0,
+                            MontoCuota = 0m,
+                            MontoPrestamo = p.MontoAprobado,
+                            SaldoPendiente = p.SaldoPendiente,
+                            FechaPrestamo = p.FechaDesembolso,
+                            CuotasVencidas = 0,
+                            MontoVencido = 0m,
+                            FechaProgramada = programadasPorPrestamo.TryGetValue((p.Id, p.GestorId ?? string.Empty), out var fechaProgramadaExtra) ? fechaProgramadaExtra : null,
+                            MontoPagadoDia = pagosDelDia.GetValueOrDefault(p.Id),
+                            TocaPagoHoy = true,
                             EstadoPago = "Pagó",
                         });
                     }
@@ -499,9 +492,9 @@ namespace Mikaela.Prestamos.Core.Application.Services
 
             return filas
                 .OrderBy(x => x.GestorNombre)
+                .ThenByDescending(x => x.TocaPagoHoy)
                 .ThenBy(x => x.ClienteNombre)
                 .ThenBy(x => x.PrestamoCodigo)
-                .ThenBy(x => x.NumeroCuota)
                 .ToList();
         }
 

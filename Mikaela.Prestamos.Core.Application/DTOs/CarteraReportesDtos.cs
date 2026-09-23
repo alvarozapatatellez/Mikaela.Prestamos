@@ -101,5 +101,9 @@ namespace Mikaela.Prestamos.Core.Application.DTOs
         public decimal? MontoPagadoDia { get; set; }
         public DateTime? FechaVencimiento { get; set; }
         public DateTime? FechaProgramada { get; set; }
+        public bool TocaPagoHoy { get; set; }
+        public DateTime? FechaPrestamo { get; set; }
+        public int CuotasVencidas { get; set; }
+        public decimal MontoVencido { get; set; }
     }
 }
