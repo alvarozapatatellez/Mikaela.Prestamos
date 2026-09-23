@@ -325,28 +325,34 @@ namespace Mikaela.Prestamos.Core.Application.Services
             var hastaUtc = TimeZoneInfo.ConvertTimeToUtc(fecha.ToDateTime(TimeOnly.MaxValue, DateTimeKind.Unspecified), tz);
 
             var pagadoId = (await _db.EstadosCuota.FirstOrDefaultAsync(e => e.Nombre == "Pagada", cancellationToken))?.Id;
-            if (pagadoId is null)
-                return new List<CobranzaDiariaDto>();
 
-            // Cuotas que vencen el día seleccionado y aún no están pagadas (una fila por préstamo/cliente).
+            // Cuotas que vencen el día seleccionado (una fila por préstamo/cliente).
             // FechaVencimiento se guarda como fecha local (igual que Mora por Rangos / Vencimiento por Clientes).
-            var cuotasQuery = _db.PlanesPago
-                .Where(c => c.EstadoCuotaId != pagadoId
-                         && c.FechaVencimiento >= desdeLocal
-                         && c.FechaVencimiento <= hastaLocal)
-                .Select(c => new
-                {
-                    c.Id,
-                    c.NumeroCuota,
-                    c.MontoCuota,
-                    c.PrestamoId,
-                    c.Prestamo.Codigo,
-                    c.Prestamo.MontoAprobado,
-                    c.Prestamo.SaldoPendiente,
-                    c.Prestamo.GestorId,
-                    c.Prestamo.Cliente.NombreCompleto,
-                    c.Prestamo.Cliente.NumeroDocumento,
-                });
+            var hoyLocal = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, tz));
+            var esFechaPasada = fecha < hoyLocal;
+
+            var cuotasBase = _db.PlanesPago
+                .Where(c => c.FechaVencimiento >= desdeLocal
+                         && c.FechaVencimiento <= hastaLocal);
+
+            // Para fechas hoy/futuras solo importan las cuotas pendientes (lo que queda por cobrar).
+            // Para fechas pasadas se incluyen también las ya pagadas, para marcar Pagó / No pagó por fila.
+            if (!esFechaPasada && pagadoId is not null)
+                cuotasBase = cuotasBase.Where(c => c.EstadoCuotaId != pagadoId);
+
+            var cuotasQuery = cuotasBase.Select(c => new
+            {
+                c.Id,
+                c.NumeroCuota,
+                c.MontoCuota,
+                c.PrestamoId,
+                c.Prestamo.Codigo,
+                c.Prestamo.MontoAprobado,
+                c.Prestamo.SaldoPendiente,
+                c.Prestamo.GestorId,
+                c.Prestamo.Cliente.NombreCompleto,
+                c.Prestamo.Cliente.NumeroDocumento,
+            });
 
             if (!string.IsNullOrWhiteSpace(gestorId))
                 cuotasQuery = cuotasQuery.Where(x => x.GestorId == gestorId);
@@ -362,9 +368,6 @@ namespace Mikaela.Prestamos.Core.Application.Services
 
             var nombresGestores = await _db.GestoresCobranza
                 .ToDictionaryAsync(g => g.AuthUserId, g => g.NombreCompleto, cancellationToken);
-
-            var hoyLocal = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, tz));
-            var esFechaPasada = fecha < hoyLocal;
 
             return cuotas.Select(c => new CobranzaDiariaDto
             {
