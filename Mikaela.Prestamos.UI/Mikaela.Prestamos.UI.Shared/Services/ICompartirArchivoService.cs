@@ -3,8 +3,10 @@ using Mikaela.Prestamos.UI.Shared.Models.DTOs;
 namespace Mikaela.Prestamos.UI.Shared.Services
 {
     /// <summary>
-    /// Genera un ticket del recibo (imagen PNG o PDF) y lo comparte por la hoja nativa de Android
-    /// (WhatsApp, correo, Bluetooth, etc.). Solo disponible en la app MAUI/Android; en web es NoOp.
+    /// Genera un ticket del recibo (imagen PNG o PDF) y lo comparte por la hoja nativa
+    /// de Android (WhatsApp, correo, Bluetooth, etc.) o por la Web Share API del navegador
+    /// móvil en la versión web. El texto también se puede compartir, pero la UI del recibo
+    /// solo ofrece imagen y PDF.
     /// </summary>
     public interface ICompartirArchivoService
     {
