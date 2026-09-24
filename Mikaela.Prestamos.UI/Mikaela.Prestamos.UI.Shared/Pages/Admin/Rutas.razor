@@ -310,6 +310,45 @@ else
     {
         <MudLink Href="/rutas" StartIcon="@Icons.Material.Filled.Route" EndIcon="@Icons.Material.Filled.OpenInNew" Typo="Typo.body2" Class="mb-4 d-block">/rutas</MudLink>
 
+        <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="mb-3" Wrap="Wrap.Wrap">
+            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Wrap="Wrap.Wrap">
+                <MudTextField Value="_searchString"
+                              ValueChanged="@((string? v) => OnSearchChanged(v))"
+                              Placeholder="Buscar..."
+                              Adornment="Adornment.Start"
+                              AdornmentIcon="@Icons.Material.Filled.Search"
+                              Immediate="true"
+                              DebounceInterval="300"
+                              Style="width: 100%; max-width: 300px;" />
+                <MudTooltip Text="Refrescar">
+                    <MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="ReloadGrid" />
+                </MudTooltip>
+                <MudButton Variant="Variant.Outlined" Color="Color.Primary"
+                           StartIcon="@Icons.Material.Filled.Route"
+                           OnClick="@(() => Navigation.NavigateTo("/mis-rutas"))">
+                    Mis Rutas
+                </MudButton>
+                <AuthorizeView Policy="Rutas.Manage">
+                    <Authorized>
+                        <MudButton Variant="Variant.Outlined" Color="Color.Tertiary"
+                                   StartIcon="@Icons.Material.Filled.AutoAwesome"
+                                   OnClick="OpenGenerarCobroDialog">
+                            Generar Rutas de Cobro
+                        </MudButton>
+                    </Authorized>
+                </AuthorizeView>
+            </MudStack>
+            <AuthorizeView Policy="Rutas.Manage">
+                <Authorized>
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                               StartIcon="@Icons.Material.Filled.Add"
+                               OnClick="OpenCreateDialog">
+                        Nueva Ruta
+                    </MudButton>
+                </Authorized>
+            </AuthorizeView>
+        </MudStack>
+
         <MudPaper Elevation="2" Class="mt-3 pt-2">
             <MudDataGrid Items="@_filteredItems"
                          Hover="true"
@@ -319,44 +358,7 @@ else
                          RowsPerPage="10"
                          @ref="_grid">
                 <ToolBarContent>
-                    <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Style="width:100%;" Wrap="Wrap.Wrap">
-                        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Wrap="Wrap.Wrap">
-                            <MudTextField Value="_searchString"
-                                          ValueChanged="@((string? v) => OnSearchChanged(v))"
-                                          Placeholder="Buscar..."
-                                          Adornment="Adornment.Start"
-                                          AdornmentIcon="@Icons.Material.Filled.Search"
-                                          Immediate="true"
-                                          DebounceInterval="300"
-                                          Style="width: 100%; max-width: 300px;" />
-                            <MudTooltip Text="Refrescar">
-                                <MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="ReloadGrid" />
-                            </MudTooltip>
-                            <MudButton Variant="Variant.Outlined" Color="Color.Primary"
-                                       StartIcon="@Icons.Material.Filled.Route"
-                                       OnClick="@(() => Navigation.NavigateTo("/mis-rutas"))">
-                                Mis Rutas
-                            </MudButton>
-                            <AuthorizeView Policy="Rutas.Manage">
-                                <Authorized>
-                                    <MudButton Variant="Variant.Outlined" Color="Color.Tertiary"
-                                               StartIcon="@Icons.Material.Filled.AutoAwesome"
-                                               OnClick="OpenGenerarCobroDialog">
-                                        Generar Rutas de Cobro
-                                    </MudButton>
-                                </Authorized>
-                            </AuthorizeView>
-                        </MudStack>
-                        <AuthorizeView Policy="Rutas.Manage">
-                            <Authorized>
-                                <MudButton Variant="Variant.Filled" Color="Color.Primary"
-                                           StartIcon="@Icons.Material.Filled.Add"
-                                           OnClick="OpenCreateDialog">
-                                    Nueva Ruta
-                                </MudButton>
-                            </Authorized>
-                        </AuthorizeView>
-                    </MudStack>
+                    <MudText Typo="Typo.subtitle1"><strong>Rutas</strong></MudText>
                 </ToolBarContent>
                 <Columns>
                     <PropertyColumn Property="x => x.Nombre" Title="Nombre" />

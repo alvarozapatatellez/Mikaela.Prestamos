@@ -11,6 +11,21 @@
 
 <MudLink Href="/pagos" StartIcon="@Icons.Material.Filled.Payments" EndIcon="@Icons.Material.Filled.OpenInNew" Typo="Typo.body2" Class="mb-4 d-block">/pagos</MudLink>
 
+<MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="mb-3" Wrap="Wrap.Wrap">
+    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Wrap="Wrap.Wrap">
+        <MudTextField @bind-Value="_search"
+                      Placeholder="Buscar por cliente, cédula o No. préstamo..."
+                      Variant="Variant.Outlined"
+                      Adornment="Adornment.Start"
+                      AdornmentIcon="@Icons.Material.Filled.Search"
+                      Immediate="true"
+                      Style="width: 100%; max-width: 400px;" />
+        <MudTooltip Text="Refrescar">
+            <MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="ReloadGrid" />
+        </MudTooltip>
+    </MudStack>
+</MudStack>
+
 <MudPaper Elevation="2" Class="mt-3 pt-2">
     <MudDataGrid Items="@_filteredItems"
                  Hover="true"
@@ -20,20 +35,7 @@
                  RowsPerPage="15"
                  @ref="_grid">
         <ToolBarContent>
-            <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Wrap="Wrap.Wrap" Style="width:100%;">
-                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Wrap="Wrap.Wrap">
-                    <MudTextField @bind-Value="_search"
-                                  Placeholder="Buscar por cliente, cédula o No. préstamo..."
-                                  Variant="Variant.Outlined"
-                                  Adornment="Adornment.Start"
-                                  AdornmentIcon="@Icons.Material.Filled.Search"
-                                  Immediate="true"
-                                  Style="width: 100%; max-width: 400px;" />
-                    <MudTooltip Text="Refrescar">
-                        <MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="ReloadGrid" />
-                    </MudTooltip>
-                </MudStack>
-            </MudStack>
+            <MudText Typo="Typo.subtitle1"><strong>Pagos</strong></MudText>
         </ToolBarContent>
         <Columns>
             <PropertyColumn Property="x => x.ClienteNombre" Title="Cliente" />
