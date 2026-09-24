@@ -9,6 +9,29 @@
 
 <MudLink Href="/clientes" StartIcon="@Icons.Material.Filled.People" EndIcon="@Icons.Material.Filled.OpenInNew" Typo="Typo.body2" Class="mb-4 d-block">/clientes</MudLink>
 
+<MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="mb-3" Wrap="Wrap.Wrap">
+    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Wrap="Wrap.Wrap">
+        <MudTextField Value="_searchString"
+                      ValueChanged="@((string? v) => OnSearchChanged(v))"
+                      Placeholder="Buscar..."
+                      Adornment="Adornment.Start"
+                      AdornmentIcon="@Icons.Material.Filled.Search"
+                      Immediate="true"
+                      DebounceInterval="300"
+                      Style="width: 100%; max-width: 300px;" />
+        <MudTooltip Text="Refrescar">
+            <MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="ReloadGrid" />
+        </MudTooltip>
+    </MudStack>
+    <AuthorizeView Policy="Clientes.Create">
+        <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                   StartIcon="@Icons.Material.Filled.Add"
+                   OnClick="OpenCreateDialog">
+            Nuevo Cliente
+        </MudButton>
+    </AuthorizeView>
+</MudStack>
+
 <MudPaper Elevation="2" Class="mt-3 pt-2">
     <MudDataGrid Items="@_filteredItems"
                  Hover="true"
@@ -18,28 +41,7 @@
                  RowsPerPage="10"
                  @ref="_grid">
         <ToolBarContent>
-            <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Wrap="Wrap.Wrap" Style="width:100%;">
-                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Wrap="Wrap.Wrap">
-                    <MudTextField Value="_searchString"
-                                  ValueChanged="@((string? v) => OnSearchChanged(v))"
-                                  Placeholder="Buscar..."
-                                  Adornment="Adornment.Start"
-                                  AdornmentIcon="@Icons.Material.Filled.Search"
-                                  Immediate="true"
-                                  DebounceInterval="300"
-                                  Style="width: 100%; max-width: 300px;" />
-                    <MudTooltip Text="Refrescar">
-                        <MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="ReloadGrid" />
-                    </MudTooltip>
-                </MudStack>
-                <AuthorizeView Policy="Clientes.Create">
-                    <MudButton Variant="Variant.Filled" Color="Color.Primary"
-                               StartIcon="@Icons.Material.Filled.Add"
-                               OnClick="OpenCreateDialog">
-                        Nuevo Cliente
-                    </MudButton>
-                </AuthorizeView>
-            </MudStack>
+            <MudText Typo="Typo.subtitle1"><strong>Clientes</strong></MudText>
         </ToolBarContent>
         <Columns>
             <PropertyColumn Property="x => x.NombreCompleto" Title="Nombre" />
