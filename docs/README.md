@@ -51,7 +51,7 @@ Base de datos: global-postgres-postgis (AuthDb / PrestamosDb)
 
 | Entorno | Auth UI | Auth API | Prestamos (UI BFF) | Prestamos API (MAUI) |
 |---------|---------|----------|--------------------|----------------------|
-| **Staging** | `https://test-merakodecompany.duckdns.org` | `https://test-merakodecompany.duckdns.org/api` | `https://test-merakodeprestamos.duckdns.org` | `https://test-merakodepresta-api.duckdns.org` |
+| **Staging** | `https://stg-app.merakodesoft.com` | `https://stg-api-app.merakodesoft.com` | `https://stg-prestamos.merakodesoft.com` | `https://stg-api-prestamos.merakodesoft.com` |
 | **Producción** | `https://app.merakodesoft.com` | `https://api-app.merakodesoft.com` | `https://prestamos.merakodesoft.com` | `https://api-prestamos.merakodesoft.com` |
 
 ### Contenedores Docker
@@ -71,7 +71,7 @@ Base de datos: global-postgres-postgis (AuthDb / PrestamosDb)
 | Prestamos API (hubs web) | `Host(prestamos.merakodesoft.com) && PathPrefix(/hubs)` | `merakodesoft-prestamos-api-prod:8080` |
 | Prestamos API (MAUI / API directa) | `Host(api-prestamos.merakodesoft.com)` | `merakodesoft-prestamos-api-prod:8080` |
 
-> **Cloudflare:** en producción los subdominios están proxyados (nube naranja). Traefik obtiene certificados de Let's Encrypt mediante el **DNS challenge de Cloudflare** (`certresolver=cloudflare`), usando el token `CF_DNS_API_TOKEN`. Staging sigue usando `certresolver=myresolver` con HTTP-01 para DuckDNS. Se recomienda SSL/TLS `Full (strict)`.
+> **Cloudflare:** staging y producción usan subdominios de `merakodesoft.com` proxyados (nube naranja). Traefik obtiene certificados de Let's Encrypt mediante el **DNS challenge de Cloudflare** (`certresolver=cloudflare`), usando el token `CF_DNS_API_TOKEN`. Se recomienda SSL/TLS `Full (strict)`.
 >
 > Ver configuración completa de Traefik en [`MerakodeSoft/docs/TRAEFIK.md`](https://github.com/alvarozapatatellez/MerakodeSoft/blob/main/docs/TRAEFIK.md).
 >
@@ -79,7 +79,7 @@ Base de datos: global-postgres-postgis (AuthDb / PrestamosDb)
 
 > **Nota:** En la web, la UI de Prestamos actúa como **BFF (Backend for Frontend)**: el WASM llama a `api/*` en el mismo dominio, y el servidor UI reenvía las peticiones de negocio al contenedor de la API internamente.
 >
-> La API de negocio también se expone en un **subdominio dedicado** (`api-test-...` / `api-...`) para que la aplicación MAUI pueda consumirla directamente con JWT Bearer sin depender del BFF ni de cookies.
+> La API de negocio también se expone en un **subdominio dedicado** (`stg-api-prestamos...` / `api-prestamos...`) para que la aplicación MAUI pueda consumirla directamente con JWT Bearer sin depender del BFF ni de cookies.
 
 ### Archivos de entorno
 
@@ -173,8 +173,8 @@ Firmas, evidencias y fotos se guardan en **Garage (S3-compatible, `https://s3.me
 La app MAUI consume directamente la **API de Prestamos** usando JWT Bearer almacenado en `SecureStorage`. El login no va directamente a Auth Central: MAUI llama al endpoint `POST api/auth/login` de la **API de Prestamos**, y este endpoint se encarga de validar las credenciales contra Auth Central y devolver el JWT con el audience correcto para Prestamos.
 
 ```text
-MAUI (WebView)  ──HTTPS──►  test-merakodepresta-api.duckdns.org (staging)
-                              merakodepresta-api.duckdns.org (producción)
+MAUI (WebView)  ──HTTPS──►  stg-api-prestamos.merakodesoft.com (staging)
+                              api-prestamos.merakodesoft.com (producción)
                                     │
                                     ├──► POST api/auth/login  ──► Auth Central
                                     ├──► negocio (clientes, visitas, etc.)
@@ -186,7 +186,7 @@ Por eso en la configuración de MAUI solo se necesita la URL de la **API de Pres
 | Build | Configuración cargada | URL de API | Marca en "Acerca de" |
 |-------|----------------------|------------|----------------------|
 | `Debug` (emulador) | `appsettings.json` | `http://10.0.2.2:3031` (localhost del host) | `Staging` |
-| `Staging` | `appsettings.Staging.json` + `appsettings.Branding.Staging.json` | `https://test-merakodepresta-api.duckdns.org` | `Staging` |
+| `Staging` | `appsettings.Staging.json` + `appsettings.Branding.Staging.json` | `https://stg-api-prestamos.merakodesoft.com` | `Staging` |
 | `Release` / Producción | `appsettings.Production.json` + `appsettings.Branding.Production.json` | `https://api-prestamos.merakodesoft.com` | `Production` |
 
 La selección del branding por ambiente es automática según la configuración de build:
@@ -228,8 +228,7 @@ dotnet publish Mikaela.Prestamos.UI/Mikaela.Prestamos.UI/Mikaela.Prestamos.UI.cs
 > **Importante:** el nombre debe ser exactamente `Staging` porque el `.csproj` usa la condición `'$(Configuration)' == 'Staging'`. Si usas otro nombre, también debes actualizar esa condición en `Mikaela.Prestamos.UI.csproj`.
 
 > **Requisito previo:**
-> - Staging: los subdominios de DuckDNS deben apuntar a la IP del servidor.
-> - Producción: los subdominios `app.merakodesoft.com`, `api-app.merakodesoft.com`, `prestamos.merakodesoft.com` y `api-prestamos.merakodesoft.com` deben existir en Cloudflare, apuntar a la IP del servidor y estar proxyados (nube naranja). Traefik necesita un certificado válido para terminar TLS.
+> - Staging y Producción: los subdominios de `merakodesoft.com` deben existir en Cloudflare, apuntar a la IP del servidor y estar proxyados (nube naranja). Traefik emite los certificados vía DNS-01 (certresolver `cloudflare`) y necesita un certificado válido para terminar TLS.
 > - Para cambiar de empresa (branding), usar `-p:BrandingCompany=<carpeta-en-Branding>`.
 
 ## Índice de Casos de Uso
