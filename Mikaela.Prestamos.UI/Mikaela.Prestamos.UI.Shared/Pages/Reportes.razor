@@ -3,13 +3,24 @@
 @using System.Globalization
 @using Mikaela.Prestamos.UI.Shared.Components
 @inject IDialogService DialogService
+@inject AuthenticationStateProvider AuthState
 
 <MudContainer MaxWidth="MaxWidth.Large" Class="py-4">
     <MudText Typo="Typo.h4">Reportes</MudText>
     <MudText Typo="Typo.body2" Class="mb-6 text-medium-emphasis">Reportes generales de la cartera</MudText>
 
+    @if (_sinPermisos)
+    {
+        <MudAlert Severity="Severity.Info" Variant="Variant.Outlined">
+            Tu rol no tiene permisos de reportes asignados. Pedile a un administrador que te habilite
+            los reportes que necesites.
+        </MudAlert>
+    }
+    else
+    {
     <MudGrid Spacing="3">
-        <MudItem xs="12" sm="6" lg="4">
+        <PermisoGate Permission="PrestamosReportes.CarteraEstado|PrestamosReportes.Read">
+            <MudItem xs="12" sm="6" lg="4">
             <MudPaper Class="pa-4 d-flex flex-column" Elevation="1" Style="height:100%">
                 <div class="d-flex align-center gap-3 mb-2">
                     <MudIcon Icon="@Icons.Material.Filled.DonutSmall" Size="Size.Large" Color="Color.Primary" />
@@ -24,7 +35,9 @@
                 </MudButton>
             </MudPaper>
         </MudItem>
-        <MudItem xs="12" sm="6" lg="4">
+        </PermisoGate>
+        <PermisoGate Permission="PrestamosReportes.Mora|PrestamosReportes.Read">
+            <MudItem xs="12" sm="6" lg="4">
             <MudPaper Class="pa-4 d-flex flex-column" Elevation="1" Style="height:100%">
                 <div class="d-flex align-center gap-3 mb-2">
                     <MudIcon Icon="@Icons.Material.Filled.WarningAmber" Size="Size.Large" Color="Color.Error" />
@@ -39,7 +52,9 @@
                 </MudButton>
             </MudPaper>
         </MudItem>
-        <MudItem xs="12" sm="6" lg="4">
+        </PermisoGate>
+        <PermisoGate Permission="PrestamosReportes.DesembolsosPagos|PrestamosReportes.Read">
+            <MudItem xs="12" sm="6" lg="4">
             <MudPaper Class="pa-4 d-flex flex-column" Elevation="1" Style="height:100%">
                 <div class="d-flex align-center gap-3 mb-2">
                     <MudIcon Icon="@Icons.Material.Filled.SwapHoriz" Size="Size.Large" Color="Color.Success" />
@@ -54,7 +69,9 @@
                 </MudButton>
             </MudPaper>
         </MudItem>
-        <MudItem xs="12" sm="6" lg="4">
+        </PermisoGate>
+        <PermisoGate Permission="PrestamosReportes.VencimientoClientes|PrestamosReportes.Read">
+            <MudItem xs="12" sm="6" lg="4">
             <MudPaper Class="pa-4 d-flex flex-column" Elevation="1" Style="height:100%">
                 <div class="d-flex align-center gap-3 mb-2">
                     <MudIcon Icon="@Icons.Material.Filled.EventBusy" Size="Size.Large" Color="Color.Info" />
@@ -69,7 +86,9 @@
                 </MudButton>
             </MudPaper>
         </MudItem>
-        <MudItem xs="12" sm="6" lg="4">
+        </PermisoGate>
+        <PermisoGate Permission="PrestamosReportes.RankingGestores|PrestamosReportes.Read">
+            <MudItem xs="12" sm="6" lg="4">
             <MudPaper Class="pa-4 d-flex flex-column" Elevation="1" Style="height:100%">
                 <div class="d-flex align-center gap-3 mb-2">
                     <MudIcon Icon="@Icons.Material.Filled.Leaderboard" Size="Size.Large" Color="Color.Warning" />
@@ -84,7 +103,9 @@
                 </MudButton>
             </MudPaper>
         </MudItem>
-        <MudItem xs="12" sm="6" lg="4">
+        </PermisoGate>
+        <PermisoGate Permission="PrestamosReportes.CarteraGestor|PrestamosReportes.Read">
+            <MudItem xs="12" sm="6" lg="4">
             <MudPaper Class="pa-4 d-flex flex-column" Elevation="1" Style="height:100%">
                 <div class="d-flex align-center gap-3 mb-2">
                     <MudIcon Icon="@Icons.Material.Filled.Groups" Size="Size.Large" Color="Color.Secondary" />
@@ -99,7 +120,9 @@
                 </MudButton>
             </MudPaper>
         </MudItem>
-        <MudItem xs="12" sm="6" lg="4">
+        </PermisoGate>
+        <PermisoGate Permission="PrestamosReportes.CobranzaDiaria|PrestamosReportes.Read">
+            <MudItem xs="12" sm="6" lg="4">
             <MudPaper Class="pa-4 d-flex flex-column" Elevation="1" Style="height:100%">
                 <div class="d-flex align-center gap-3 mb-2">
                     <MudIcon Icon="@Icons.Material.Filled.CalendarMonth" Size="Size.Large" Color="Color.Secondary" />
@@ -114,10 +137,36 @@
                 </MudButton>
             </MudPaper>
         </MudItem>
+        </PermisoGate>
     </MudGrid>
+    }
 </MudContainer>
 
 @code {
+    private static readonly string[] _reportesPermisos =
+    [
+        "PrestamosReportes.Read",
+        "PrestamosReportes.CarteraEstado",
+        "PrestamosReportes.Mora",
+        "PrestamosReportes.DesembolsosPagos",
+        "PrestamosReportes.VencimientoClientes",
+        "PrestamosReportes.RankingGestores",
+        "PrestamosReportes.CarteraGestor",
+        "PrestamosReportes.CobranzaDiaria"
+    ];
+
+    private bool _sinPermisos = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var authState = await AuthState.GetAuthenticationStateAsync();
+        var perms = authState.User.Claims
+            .Where(c => c.Type == "permission")
+            .Select(c => c.Value)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        _sinPermisos = !_reportesPermisos.Any(perms.Contains);
+    }
+
     private async Task AbrirCarteraEstado()
     {
         var options = new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true };

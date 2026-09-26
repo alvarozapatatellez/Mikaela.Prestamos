@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Mikaela.Prestamos.Api.Authorization;
 using Mikaela.Prestamos.Api.DTOs;
+using Mikaela.Prestamos.Api.Extensions;
 using Mikaela.Prestamos.Core.Application.DTOs;
 using Mikaela.Prestamos.Core.Application.Interfaces;
 using Mikaela.Prestamos.Core.Infrastructure.Interfaces;
@@ -23,13 +25,18 @@ namespace Mikaela.Prestamos.Api.Controllers
             _tenantContext = tenantContext;
         }
 
+        [Authorize(Policy = Permissions.Dashboard_MenuView + "|" + Permissions.Dashboard_Read + "|"
+            + Permissions.Dashboard_Clientes + "|" + Permissions.Dashboard_Cartera + "|"
+            + Permissions.Dashboard_Solicitudes + "|" + Permissions.Dashboard_Cobranza)]
         [HttpGet]
         public async Task<ActionResult<DashboardDto>> GetDashboard(CancellationToken cancellationToken)
         {
             var dashboard = await _dashboardService.GetDashboardAsync(cancellationToken);
-            return Ok(ApiResponse<DashboardDto>.Ok(dashboard));
+            // Se filtran los bloques sin permiso para que los datos no viajan al cliente.
+            return Ok(ApiResponse<DashboardDto>.Ok(dashboard.AplicarPermisos(User)));
         }
 
+        [Authorize(Policy = Permissions.Dashboard_Gestores + "|" + Permissions.Dashboard_Read)]
         [HttpGet("indicadores")]
         public async Task<ActionResult<IndicadoresPorGestorDto>> GetIndicadores(
             [FromQuery] DateOnly? desde, [FromQuery] DateOnly? hasta,
