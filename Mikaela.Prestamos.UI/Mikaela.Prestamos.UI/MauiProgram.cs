@@ -38,7 +38,7 @@ namespace Mikaela.Prestamos.UI
             // La URL la define el branding (Branding\<empresa>\appsettings.Branding.json embebido,
             // cargado al final de LoadAppSettings).
             var configuredApiUrl = builder.Configuration["PrestamosApi:Url"]
-                                   ?? "https://test-merakodepresta-api.duckdns.org";
+                                   ?? "https://api-prestamos.merakodesoft.com";
             var apiBaseAddress = ResolveApiBaseAddress(configuredApiUrl);
 
             builder.Services.AddScoped<MauiAuthMessageHandler>();

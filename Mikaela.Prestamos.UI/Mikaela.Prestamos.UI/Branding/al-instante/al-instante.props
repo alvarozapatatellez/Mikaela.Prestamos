@@ -22,7 +22,7 @@
   </PropertyGroup>
 
   <!-- La URL del API no esta aqui: vive en appsettings.Branding.json (misma carpeta) para que
-       este tambien embebida como recurso. Staging: test-merakodepresta-api.duckdns.org
-       Produccion (cuando este corriendo): merakodepresta-api.duckdns.org -->
+       este tambien embebida como recurso. Staging: stg-api-prestamos.merakodesoft.com
+       Produccion: api-prestamos.merakodesoft.com -->
 
 </Project>
