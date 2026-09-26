@@ -91,9 +91,15 @@ namespace Mikaela.Prestamos.Api.Controllers
         [Authorize(Policy = Permissions.Gestores_Manage)]
         public async Task<ActionResult<GestorCobranzaDto>> CreateWithUser([FromBody] CreateGestorWithUserRequest request, CancellationToken ct)
         {
-            var canCreateGestor = await _limitService.CheckLimitAsync("Prestamos.MaxGestores", -1);
-            if (!canCreateGestor)
-                return BadRequest(ApiResponse.Failure("Se ha alcanzado el limite de gestores para su plan", HttpContext.TraceIdentifier));
+            // El limite de gestores se cuenta sobre los gestores existentes: antes se pasaba un
+            // uso de -1, lo que hacia que la validacion siempre pasara.
+            var maxGestores = await _limitService.GetLimitAsync("Prestamos.MaxGestores");
+            if (maxGestores.HasValue)
+            {
+                var currentGestores = (await _gestorService.GetAllAsync(ct)).Count;
+                if (currentGestores + 1 > maxGestores.Value)
+                    return BadRequest(ApiResponse.Failure($"Se ha alcanzado el limite maximo de gestores ({maxGestores.Value})", HttpContext.TraceIdentifier));
+            }
 
             // Normalizar: EmailUser es la parte local (sin @)
             var emailUser = request.Email.Split('@').FirstOrDefault() ?? request.Email;

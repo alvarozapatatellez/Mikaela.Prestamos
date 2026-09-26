@@ -112,9 +112,15 @@ namespace Mikaela.Prestamos.Api.Controllers
         [Authorize(Policy = Permissions.Supervisores_Manage)]
         public async Task<ActionResult<SupervisorDto>> CreateWithUser([FromBody] CreateSupervisorWithUserRequest request, CancellationToken ct)
         {
-            var canCreate = await _limitService.CheckLimitAsync("Prestamos.MaxSupervisores", -1);
-            if (!canCreate)
-                return BadRequest(ApiResponse.Failure("Se ha alcanzado el limite de supervisores para su plan", HttpContext.TraceIdentifier));
+            // El limite de supervisores se cuenta sobre los supervisores existentes: antes se
+            // pasaba un uso de -1, lo que hacia que la validacion siempre pasara.
+            var maxSupervisors = await _limitService.GetLimitAsync("Prestamos.MaxSupervisors");
+            if (maxSupervisors.HasValue)
+            {
+                var currentSupervisors = (await _supervisorService.GetAllAsync(ct)).Count;
+                if (currentSupervisors + 1 > maxSupervisors.Value)
+                    return BadRequest(ApiResponse.Failure($"Se ha alcanzado el limite maximo de supervisores ({maxSupervisors.Value})", HttpContext.TraceIdentifier));
+            }
 
             // Normalizar: EmailUser es la parte local (sin @)
             var emailUser = request.Email.Split('@').FirstOrDefault() ?? request.Email;
