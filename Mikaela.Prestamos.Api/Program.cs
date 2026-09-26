@@ -153,6 +153,10 @@ builder.Services.AddHttpClient<AuthApiTenantConnectionResolver>(client =>
 
 builder.Services.AddScoped<ITenantConnectionResolver>(sp => sp.GetRequiredService<AuthApiTenantConnectionResolver>());
 
+// El aprovisionamiento de la BD dedicada lo ejecuta Prestamos (tiene el esquema y los
+// datos) cuando Auth se lo pide por la API interna.
+builder.Services.AddScoped<ITenantDatabaseProvisioner, TenantDatabaseProvisioner>();
+
 builder.Services.AddHostedService<SolicitudVencimientoBackgroundService>();
 builder.Services.AddHostedService<MoraBackgroundService>();
 builder.Services.AddHostedService<RutaCobroBackgroundService>();
@@ -243,6 +247,12 @@ app.UseCors("AllowBlazor");
 
 app.UseMiddleware<GlobalExceptionMiddleware>();
 // No usar UseHttpsRedirection ni HSTS: Traefik termina TLS y se comunica por HTTP con el contenedor.
+
+// Las rutas internas (/api/internal*) las invoca Auth con X-Internal-Key y sin token de
+// usuario. Se validan antes de la autenticacion para que un secret mal configurado no
+// las deje abiertas.
+app.UseMiddleware<InternalApiKeyMiddleware>();
+
 app.UseAuthentication();
 app.UseMiddleware<TenantMiddleware>();
 app.UseAuthorization();

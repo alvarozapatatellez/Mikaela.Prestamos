@@ -12,6 +12,20 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence
 
         public static void Initialize(PrestamosDbContext db)
         {
+            InitializeGlobalCatalogs(db);
+
+            // Datos por tenant para el propietario de la plataforma.
+            // Para nuevos tenants se invoca SeedTenantDefaults desde TenantMiddleware.
+            SeedTenantDefaults(db, PlatformOwnerTenantId);
+        }
+
+        /// <summary>
+        /// Solo los catalogos globales (sin TenantId). Es lo que necesita una BD dedicada
+        /// de tenant: los catalogos del tenant llegan copiados desde la base compartida.
+        /// No sembrar aqui los datos del platform owner: no pertenecen a esa base.
+        /// </summary>
+        public static void InitializeGlobalCatalogs(PrestamosDbContext db)
+        {
             try { db.Database.ExecuteSqlRaw("CREATE EXTENSION IF NOT EXISTS postgis"); }
             catch { }
 
@@ -20,10 +34,6 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence
             SeedMonedas(db.Monedas);
 
             db.SaveChanges();
-
-            // Datos por tenant para el propietario de la plataforma.
-            // Para nuevos tenants se invoca SeedTenantDefaults desde TenantMiddleware.
-            SeedTenantDefaults(db, PlatformOwnerTenantId);
         }
 
         public static void SeedTenantDefaults(PrestamosDbContext db, Guid tenantId)
