@@ -6,17 +6,11 @@ namespace Mikaela.Prestamos.Api.Extensions
 {
     public static class UserPermissionsExtensions
     {
-        private static HashSet<string> GetPermissions(this ClaimsPrincipal? user)
-            => (user?.Claims ?? Enumerable.Empty<Claim>())
-                .Where(c => c.Type == "permission")
-                .Select(c => c.Value)
-                .ToHashSet(StringComparer.OrdinalIgnoreCase);
-
         public static bool HasPermission(this ClaimsPrincipal? user, string permission)
-            => user.GetPermissions().Contains(permission);
+            => PlatformOwner.HasPermission(user, permission);
 
         public static bool HasAnyPermission(this ClaimsPrincipal? user, params string[] permissions)
-            => user.GetPermissions().Intersect(permissions, StringComparer.OrdinalIgnoreCase).Any();
+            => PlatformOwner.HasAnyPermission(user, permissions);
 
         /// <summary>
         /// Quita del resumen los bloques que el usuario no tiene permiso de ver, para que

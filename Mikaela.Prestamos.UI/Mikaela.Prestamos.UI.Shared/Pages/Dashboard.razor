@@ -414,6 +414,9 @@
     private bool _loading = true;
     private HashSet<string> _perms = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>El propietario de la plataforma ve todos los bloques, sin importar sus permisos.</summary>
+    private bool _esPropietario;
+
     private string[] _desembolsosLabels = [];
     private List<ChartSeries<double>> _desembolsosSeries = [];
     private string[] _distribucionLabels = [];
@@ -435,6 +438,7 @@
     protected override async Task OnInitializedAsync()
     {
         var authState = await AuthState.GetAuthenticationStateAsync();
+        _esPropietario = PlatformOwner.HasAccess(authState.User);
         _perms = authState.User.Claims
             .Where(c => c.Type == "permission")
             .Select(c => c.Value)
@@ -482,7 +486,7 @@
         }
     }
 
-    private bool PuedeVer(string permiso) => _perms.Contains(permiso);
+    private bool PuedeVer(string permiso) => _esPropietario || _perms.Contains(permiso);
 
     private async Task CargarCierresDiariosAsync(DateTime desde, DateTime hasta)
     {

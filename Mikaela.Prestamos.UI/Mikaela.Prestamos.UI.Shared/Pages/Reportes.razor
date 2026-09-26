@@ -160,11 +160,7 @@
     protected override async Task OnInitializedAsync()
     {
         var authState = await AuthState.GetAuthenticationStateAsync();
-        var perms = authState.User.Claims
-            .Where(c => c.Type == "permission")
-            .Select(c => c.Value)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        _sinPermisos = !_reportesPermisos.Any(perms.Contains);
+        _sinPermisos = !PlatformOwner.HasAnyPermission(authState.User, _reportesPermisos);
     }
 
     private async Task AbrirCarteraEstado()
