@@ -234,27 +234,34 @@ app.UseAuthorization();
 app.MapControllers();
 app.MapHub<VisitaHub>("/hubs/visitas");
 
-// En producción NO se usa EnsureCreated; las migraciones se aplican desde el pipeline de despliegue.
+// En producción y staging NO se usa EnsureCreated; las migraciones se aplican desde el pipeline de despliegue (deploy-production.yml / deploy-staging.yml).
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<PrestamosDbContext>();
 
     var environment = (Environment.GetEnvironmentVariable("ENVIRONMENT") ?? Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT"))?.ToLowerInvariant();
 
-    if (environment == "production")
+    if (environment == "production" || environment == "staging")
     {
         var loggerFactory = scope.ServiceProvider.GetRequiredService<ILoggerFactory>();
         var logger = loggerFactory.CreateLogger("Program.DBInit");
-        logger.LogInformation("Production environment detected. Skipping EnsureCreated; database migrations are applied by the deployment pipeline.");
+        logger.LogInformation("{Environment} environment detected. Skipping EnsureCreated; database migrations are applied by the deployment pipeline.", environment);
 
         // En producción el seed solo corre si RUN_SEED=true (útil para el primer despliegue).
         var runSeed = Environment.GetEnvironmentVariable("RUN_SEED")?.ToLowerInvariant();
         if (runSeed == "true")
         {
-            logger.LogInformation("Running seed in production (RUN_SEED=true).");
+            logger.LogInformation("Running seed with RUN_SEED=true (environment={Environment}).", environment);
             try
             {
                 DbInitializer.Initialize(db);
+
+                // Datos demo del tenant "Prestamos Mikaela" (solo staging).
+                if (environment == "staging")
+                {
+                    DemoDataSeeder.Seed(db);
+                }
+
                 logger.LogInformation("Seed completed successfully.");
             }
             catch (Exception ex)

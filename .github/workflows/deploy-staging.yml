@@ -19,15 +19,15 @@ jobs:
           TARGET_DIR="/var/www/staging/mikaela-prestamos"
           mkdir -p $TARGET_DIR
           
-          # Sincronizar repositorio al directorio destino
-          rsync -avz --delete --exclude='.git' ./ $TARGET_DIR/
+          # Sincronizar repositorio al directorio destino (excluir bin/obj para evitar conflictos de permisos con el contenedor de migraciones)
+          rsync -avz --delete --exclude='.git' --exclude='bin' --exclude='obj' ./ $TARGET_DIR/
           
           # Inyectar el secreto STAGING_ENV_FILE como archivo .env
           echo "${{ secrets.STAGING_ENV_FILE }}" > $TARGET_DIR/.env
           
-          # Agregar variables de enrutamiento y contenedores
-          echo "DOMAIN_NAME=test-merakodeprestamos.duckdns.org" >> $TARGET_DIR/.env
-          echo "DOMAIN_API=test-merakodepresta-api.duckdns.org" >> $TARGET_DIR/.env
+          # Agregar variables de enrutamiento y contenedores (subdominios Cloudflare)
+          echo "DOMAIN_NAME=stg-prestamos.merakodesoft.com" >> $TARGET_DIR/.env
+          echo "DOMAIN_API=stg-api-prestamos.merakodesoft.com" >> $TARGET_DIR/.env
           echo "ROUTER_PREFIX=prestamos-staging" >> $TARGET_DIR/.env
           echo "API_CONTAINER_NAME=merakodesoft-prestamos-api-staging" >> $TARGET_DIR/.env
           echo "UI_CONTAINER_NAME=merakodesoft-prestamos-ui-staging" >> $TARGET_DIR/.env
@@ -38,6 +38,24 @@ jobs:
           echo "Garage__Region=garage" >> $TARGET_DIR/.env
           echo "Garage__Product=prestamos" >> $TARGET_DIR/.env
           # Las credenciales (Garage__AccessKey y Garage__SecretKey) deben estar en secrets.STAGING_ENV_FILE
+
+      - name: Aplicar migraciones de base de datos
+        run: |
+          TARGET_DIR="/var/www/staging/mikaela-prestamos"
+          cd $TARGET_DIR
+
+          # Extraer DB_CONNECTION del .env para el contenedor de migraciones
+          DB_CONNECTION=$(grep '^DB_CONNECTION=' .env | cut -d= -f2-)
+
+          # Ejecutar migraciones dentro de un contenedor con .NET SDK,
+          # conectado a la misma red que Postgres y los demás servicios.
+          docker run --rm \
+            --network traefik-net \
+            -v "$TARGET_DIR:/src" \
+            -w /src \
+            -e DB_CONNECTION="$DB_CONNECTION" \
+            mcr.microsoft.com/dotnet/sdk:10.0 \
+            bash -c "dotnet restore Mikaela.Prestamos.Api/Mikaela.Prestamos.Api.csproj && dotnet tool install dotnet-ef --tool-path /tmp/ef --version 10.0.* && /tmp/ef/dotnet-ef database update -p Mikaela.Prestamos.Core.Infrastructure/Mikaela.Prestamos.Core.Infrastructure.csproj -s Mikaela.Prestamos.Api/Mikaela.Prestamos.Api.csproj"
 
       - name: Generar Docker Compose y Desplegar
         run: |
@@ -72,12 +90,12 @@ jobs:
                 - "traefik.enable=true"
                 - "traefik.http.routers.${ROUTER_PREFIX}-hubs.rule=Host(`${DOMAIN_NAME}`) && PathPrefix(`/hubs`)"
                 - "traefik.http.routers.${ROUTER_PREFIX}-hubs.entrypoints=websecure"
-                - "traefik.http.routers.${ROUTER_PREFIX}-hubs.tls.certresolver=myresolver"
+                - "traefik.http.routers.${ROUTER_PREFIX}-hubs.tls.certresolver=cloudflare"
                 - "traefik.http.routers.${ROUTER_PREFIX}-hubs.service=${ROUTER_PREFIX}-hubs"
                 - "traefik.http.services.${ROUTER_PREFIX}-hubs.loadbalancer.server.port=8080"
                 - "traefik.http.routers.${ROUTER_PREFIX}-api.rule=Host(`${DOMAIN_API}`)"
                 - "traefik.http.routers.${ROUTER_PREFIX}-api.entrypoints=websecure"
-                - "traefik.http.routers.${ROUTER_PREFIX}-api.tls.certresolver=myresolver"
+                - "traefik.http.routers.${ROUTER_PREFIX}-api.tls.certresolver=cloudflare"
                 - "traefik.http.routers.${ROUTER_PREFIX}-api.service=${ROUTER_PREFIX}-api"
                 - "traefik.http.services.${ROUTER_PREFIX}-api.loadbalancer.server.port=8080"
               networks:
@@ -97,7 +115,7 @@ jobs:
                 - "traefik.enable=true"
                 - "traefik.http.routers.${ROUTER_PREFIX}-ui.rule=Host(`${DOMAIN_NAME}`)"
                 - "traefik.http.routers.${ROUTER_PREFIX}-ui.entrypoints=websecure"
-                - "traefik.http.routers.${ROUTER_PREFIX}-ui.tls.certresolver=myresolver"
+                - "traefik.http.routers.${ROUTER_PREFIX}-ui.tls.certresolver=cloudflare"
                 - "traefik.http.routers.${ROUTER_PREFIX}-ui.service=${ROUTER_PREFIX}-ui"
                 - "traefik.http.services.${ROUTER_PREFIX}-ui.loadbalancer.server.port=8080"
               networks:
