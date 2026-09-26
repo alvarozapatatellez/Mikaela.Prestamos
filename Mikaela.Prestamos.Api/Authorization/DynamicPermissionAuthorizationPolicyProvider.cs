@@ -35,18 +35,13 @@ namespace Mikaela.Prestamos.Api.Authorization
             if (policyName.Contains('|'))
             {
                 var required = policyName.Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-                policy.RequireAssertion(context =>
-                {
-                    var claims = context.User.Claims
-                        .Where(c => c.Type == "permission")
-                        .Select(c => c.Value)
-                        .ToHashSet(StringComparer.OrdinalIgnoreCase);
-                    return required.Any(claims.Contains);
-                });
+                policy.RequireAssertion(context => PlatformOwner.HasAccess(context.User)
+                    || required.Any(permission => PlatformOwner.HasPermission(context.User, permission)));
                 return policy.Build();
             }
 
-            policy.RequireClaim("permission", policyName);
+            policy.RequireAssertion(context => PlatformOwner.HasAccess(context.User)
+                || PlatformOwner.HasPermission(context.User, policyName));
             return policy.Build();
         }
     }

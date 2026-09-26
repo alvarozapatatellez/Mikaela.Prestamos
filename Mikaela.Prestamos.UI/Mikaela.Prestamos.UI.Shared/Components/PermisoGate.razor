@@ -1,7 +1,8 @@
 @inject AuthenticationStateProvider AuthState
 
 @* Muestra el contenido solo si el usuario tiene alguno de los permisos indicados.
-   Separalos con "|" para un OR (p.ej. "PrestamosReportes.CarteraEstado|PrestamosReportes.Read"). *@
+   Separalos con "|" para un OR (p.ej. "PrestamosReportes.CarteraEstado|PrestamosReportes.Read").
+   El propietario de la plataforma ve todo. *@
 @if (_permitido)
 {
     @ChildContent
@@ -26,14 +27,8 @@
         }
         else
         {
-            var claims = user.Claims
-                .Where(c => c.Type == "permission")
-                .Select(c => c.Value)
-                .ToHashSet(StringComparer.OrdinalIgnoreCase);
-
-            _permitido = Permission
-                .Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                .Any(claims.Contains);
+            _permitido = PlatformOwner.HasAnyPermission(user,
+                Permission.Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
         }
     }
 }
