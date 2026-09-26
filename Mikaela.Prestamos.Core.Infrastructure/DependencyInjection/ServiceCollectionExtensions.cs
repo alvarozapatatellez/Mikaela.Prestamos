@@ -18,13 +18,34 @@ namespace Mikaela.Prestamos.Core.Infrastructure.DependencyInjection
         {
             services.AddScoped<ITenantContext, TenantContext>();
 
-            services.AddDbContext<PrestamosDbContext>(options =>
-                options.UseNpgsql(connectionString, npgsql =>
+            // La base compartida es el valor por defecto de todos los tenants.
+            services.AddSingleton(new SharedDatabaseOptions(connectionString));
+
+            // Cache de conexiones dedicadas, compartida entre requests: la llena el resolver
+            // (async, en TenantMiddleware) y la lee la fabrica del DbContext.
+            services.AddSingleton<TenantConnectionCache>();
+
+            services.AddDbContext<PrestamosDbContext>((sp, options) =>
+            {
+                // Esta fabrica corre cada vez que se construye el DbContext del scope, es decir
+                // despues de que TenantMiddleware haya fijado el tenant y resuelto su conexion.
+                var connection = connectionString;
+                var tenantId = sp.GetRequiredService<ITenantContext>().TenantId;
+
+                if (tenantId.HasValue &&
+                    sp.GetRequiredService<TenantConnectionCache>().TryGet(tenantId.Value, out var dedicated) &&
+                    !string.IsNullOrWhiteSpace(dedicated))
+                {
+                    connection = dedicated;
+                }
+
+                options.UseNpgsql(connection, npgsql =>
                 {
                     npgsql.MigrationsHistoryTable("__EFMigrationsHistory", "prestamos");
                     npgsql.UseNetTopologySuite();
                 })
-                .UseSnakeCaseNamingConvention());
+                .UseSnakeCaseNamingConvention();
+            });
 
             services.AddScoped<IUnitOfWork, UnitOfWork>();
             services.AddScoped(typeof(IBaseRepository<>), typeof(BaseRepository<>));
