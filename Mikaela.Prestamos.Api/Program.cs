@@ -16,7 +16,9 @@ using Mikaela.Prestamos.Core.Application.DependencyInjection;
 using Mikaela.Prestamos.Core.Application.Interfaces;
 using Mikaela.Prestamos.Core.Application.Services;
 using Mikaela.Prestamos.Core.Infrastructure.DependencyInjection;
+using Mikaela.Prestamos.Core.Infrastructure.Interfaces;
 using Mikaela.Prestamos.Core.Infrastructure.Persistence;
+using Mikaela.Prestamos.Core.Infrastructure.Services;
 using Mikaela.Prestamos.Api.Swagger;
 using System.Security.Claims;
 using System.Text;
@@ -137,6 +139,19 @@ builder.Services.AddHttpClient<AuthApiSubscriptionLimitService>(client =>
 }).AddHttpMessageHandler<ForwardTokenHandler>();
 
 builder.Services.AddScoped<ISubscriptionLimitService>(sp => sp.GetRequiredService<AuthApiSubscriptionLimitService>());
+
+// Llamadas internas a Auth (sin token de usuario, con X-Internal-Key): resolver la BD
+// dedicada del tenant y ejecutar el aprovisionamiento. El header lo agrega el cliente.
+var internalApiKey = Environment.GetEnvironmentVariable("INTERNAL_API_KEY");
+builder.Services.AddHttpClient<AuthApiTenantConnectionResolver>(client =>
+{
+    client.BaseAddress = new Uri(authApiUrl);
+    client.Timeout = TimeSpan.FromSeconds(10);
+    if (!string.IsNullOrWhiteSpace(internalApiKey))
+        client.DefaultRequestHeaders.Add("X-Internal-Key", internalApiKey);
+});
+
+builder.Services.AddScoped<ITenantConnectionResolver>(sp => sp.GetRequiredService<AuthApiTenantConnectionResolver>());
 
 builder.Services.AddHostedService<SolicitudVencimientoBackgroundService>();
 builder.Services.AddHostedService<MoraBackgroundService>();
