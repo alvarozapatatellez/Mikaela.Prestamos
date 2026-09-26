@@ -40,9 +40,15 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 foreach (var item in data.EnumerateArray())
                 {
                     var featureKey = item.TryGetProperty("featureKey", out var fk) ? fk.GetString() : null;
-                    var trialLimit = item.TryGetProperty("trialLimit", out var tl) && tl.ValueKind == JsonValueKind.Number ? tl.GetInt32() : 0;
-                    if (!string.IsNullOrEmpty(featureKey) && trialLimit > 0)
-                        limits[featureKey] = trialLimit;
+
+                    // Semantica de trialLimit: ausente = sin limite, -1 = ilimitado,
+                    // 0 = limite en cero (bloquea la accion) y >0 = tope numerico.
+                    int? trialLimit = item.TryGetProperty("trialLimit", out var tl) && tl.ValueKind == JsonValueKind.Number
+                        ? tl.GetInt32()
+                        : null;
+
+                    if (!string.IsNullOrEmpty(featureKey) && trialLimit is >= 0)
+                        limits[featureKey] = trialLimit.GetValueOrDefault();
                 }
 
                 _cachedLimits = limits;
