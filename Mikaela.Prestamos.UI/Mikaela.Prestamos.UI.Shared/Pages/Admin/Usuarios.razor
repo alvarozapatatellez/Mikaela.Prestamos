@@ -112,7 +112,14 @@
     private async Task LoadData()
     {
         _isLoading = true;
-        _items = (await UserService.GetAllAsync()).ToList();
+        try
+        {
+            _items = (await UserService.GetAllAsync()).ToList();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error al cargar los usuarios: {ex.Message}", Severity.Error);
+        }
         _isLoading = false;
     }
 
@@ -138,9 +145,17 @@
         var result = await dialog.Result;
         if (!result.Canceled && result.Data is CreateUserRequest request)
         {
-            await UserService.CreateAsync(request);
-            Snackbar.Add("Usuario creado exitosamente", Severity.Success);
-            await LoadData();
+            try
+            {
+                await UserService.CreateAsync(request);
+                Snackbar.Add("Usuario creado exitosamente", Severity.Success);
+                await LoadData();
+            }
+            catch (Exception ex)
+            {
+                // El mensaje del API trae el motivo real, por ejemplo el limite de usuarios del plan.
+                Snackbar.Add($"Error al crear el usuario: {ex.Message}", Severity.Error);
+            }
         }
     }
 
@@ -156,9 +171,16 @@
         var result = await dialog.Result;
         if (!result.Canceled && result.Data is UpdateUserRequest request)
         {
-            await UserService.UpdateAsync(item.UserId, request);
-            Snackbar.Add("Usuario actualizado exitosamente", Severity.Success);
-            await LoadData();
+            try
+            {
+                await UserService.UpdateAsync(item.UserId, request);
+                Snackbar.Add("Usuario actualizado exitosamente", Severity.Success);
+                await LoadData();
+            }
+            catch (Exception ex)
+            {
+                Snackbar.Add($"Error al actualizar el usuario: {ex.Message}", Severity.Error);
+            }
         }
     }
 
@@ -175,8 +197,15 @@
         var result = await dialog.Result;
         if (!result.Canceled && result.Data is List<Guid> roleIds)
         {
-            await UserService.AssignRolesAsync(item.UserId, roleIds);
-            Snackbar.Add("Roles asignados exitosamente", Severity.Success);
+            try
+            {
+                await UserService.AssignRolesAsync(item.UserId, roleIds);
+                Snackbar.Add("Roles asignados exitosamente", Severity.Success);
+            }
+            catch (Exception ex)
+            {
+                Snackbar.Add($"Error al asignar los roles: {ex.Message}", Severity.Error);
+            }
         }
     }
 
@@ -191,15 +220,29 @@
         var result = await dialog.Result;
         if (!result.Canceled && result.Data is ChangePasswordRequest request)
         {
-            await UserService.ChangePasswordAsync(item.UserId, request);
-            Snackbar.Add("Contraseña cambiada exitosamente", Severity.Success);
+            try
+            {
+                await UserService.ChangePasswordAsync(item.UserId, request);
+                Snackbar.Add("Contraseña cambiada exitosamente", Severity.Success);
+            }
+            catch (Exception ex)
+            {
+                Snackbar.Add($"Error al cambiar la contraseña: {ex.Message}", Severity.Error);
+            }
         }
     }
 
     private async Task ConfirmDelete(UserDto item)
     {
-        await UserService.DeleteAsync(item.UserId);
-        Snackbar.Add("Usuario desactivado exitosamente", Severity.Success);
-        await LoadData();
+        try
+        {
+            await UserService.DeleteAsync(item.UserId);
+            Snackbar.Add("Usuario desactivado exitosamente", Severity.Success);
+            await LoadData();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error al desactivar el usuario: {ex.Message}", Severity.Error);
+        }
     }
 }
