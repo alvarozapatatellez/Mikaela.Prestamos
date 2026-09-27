@@ -30,5 +30,11 @@ namespace Mikaela.Prestamos.Core.Domain.Entities
         public ICollection<SolicitudPrestamo> Solicitudes { get; set; } = new List<SolicitudPrestamo>();
         public ICollection<Prestamo> Prestamos { get; set; } = new List<Prestamo>();
         public ICollection<GestionCliente> Gestiones { get; set; } = new List<GestionCliente>();
+
+        /// <summary>
+        /// Documentos personales del cliente (cedula, selfie, ...): siempre
+        /// disponibles, vengan de la solicitud que vengan.
+        /// </summary>
+        public ICollection<ClienteDocumento> Documentos { get; set; } = new List<ClienteDocumento>();
     }
 }

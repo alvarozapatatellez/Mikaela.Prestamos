@@ -34,6 +34,7 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence
         public DbSet<CondicionFiscal> CondicionesFiscales => Set<CondicionFiscal>();
         public DbSet<ParametroGeneral> ParametrosGenerales => Set<ParametroGeneral>();
         public DbSet<Cliente> Clientes => Set<Cliente>();
+    public DbSet<ClienteDocumento> ClienteDocumentos => Set<ClienteDocumento>();
         public DbSet<SolicitudPrestamo> SolicitudesPrestamo => Set<SolicitudPrestamo>();
         public DbSet<Prestamo> Prestamos => Set<Prestamo>();
         public DbSet<PlanPago> PlanesPago => Set<PlanPago>();
@@ -480,6 +481,21 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence
 
                 entity.HasIndex(e => e.TenantId);
                 entity.HasIndex(e => e.SolicitudCreditoId);
+                entity.HasQueryFilter(e => e.TenantId == CurrentTenantId);
+            });
+
+            modelBuilder.Entity<ClienteDocumento>(entity =>
+            {
+                entity.HasKey(e => e.Id);
+                entity.Property(e => e.Tipo).HasMaxLength(50).IsRequired();
+                entity.Property(e => e.NombreArchivo).HasMaxLength(200).IsRequired();
+                entity.Property(e => e.ContentType).HasMaxLength(100).IsRequired();
+
+                entity.HasOne(e => e.Cliente).WithMany(c => c.Documentos).HasForeignKey(e => e.ClienteId).OnDelete(DeleteBehavior.Cascade);
+
+                // Un documento personal por tipo: la captura mas reciente reemplaza a la anterior.
+                entity.HasIndex(e => new { e.TenantId, e.ClienteId, e.Tipo }).IsUnique();
+                entity.HasIndex(e => e.ClienteId);
                 entity.HasQueryFilter(e => e.TenantId == CurrentTenantId);
             });
 
