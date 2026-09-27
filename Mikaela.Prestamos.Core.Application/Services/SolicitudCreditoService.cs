@@ -96,7 +96,12 @@ namespace Mikaela.Prestamos.Core.Application.Services
             var tipoOperacion = request.TipoOperacion ?? SolicitudCreditoTipoOperacion.Nuevo;
 
             await ValidarDatosCreacionAsync(request, tipoOperacion, cancellationToken);
-            await ValidarDocumentosRequeridosAsync(request.Documentos?.Select(d => d.Tipo), cancellationToken);
+
+            // Fotos de cedula ya registradas del cliente: una renovacion las reutiliza
+            // en lugar de pedirle al gestor que las tome otra vez.
+            var cedulasRegistradas = await ObtenerCedulasRegistradasAsync(request.ClienteId, cancellationToken);
+
+            await ValidarDocumentosRequeridosAsync(request.Documentos?.Select(d => d.Tipo), cedulasRegistradas, cancellationToken);
             ValidarDocumentos(request.Documentos);
 
             var estadoBorrador = await _catalogoLookup.GetByNameAsync<EstadoSolicitud>("Borrador", cancellationToken);
@@ -210,6 +215,27 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 }
             }
 
+            // Renovacion: presentar en la solicitud la cedula que el cliente ya tiene
+            // registrada (misma foto de Garage, sin volver a pedirla al gestor).
+            foreach (var registrada in cedulasRegistradas)
+            {
+                if (solicitud.Documentos.Any(d => string.Equals(d.Tipo, registrada.Tipo, StringComparison.OrdinalIgnoreCase)))
+                    continue;
+
+                solicitud.Documentos.Add(new SolicitudDocumento
+                {
+                    TenantId = tenantId,
+                    Tipo = registrada.Tipo,
+                    NombreArchivo = registrada.NombreArchivo,
+                    ContentType = registrada.ContentType,
+                    Base64Contenido = string.Empty,
+                    TamanioBytes = registrada.TamanioBytes,
+                    ObjectKey = registrada.ObjectKey,
+                    PublicUrl = registrada.PublicUrl,
+                    CreatedBy = userId,
+                });
+            }
+
             await _solicitudRepo.AddAsync(solicitud, cancellationToken);
 
             string? advertencia = null;
@@ -259,7 +285,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
 
             var tipoOperacion = request.TipoOperacion ?? solicitud.TipoOperacion;
             await ValidarDatosActualizacionAsync(request, solicitud, tipoOperacion, cancellationToken);
-            await ValidarDocumentosRequeridosAsync(request.Documentos?.Select(d => d.Tipo), cancellationToken);
+            await ValidarDocumentosRequeridosAsync(request.Documentos?.Select(d => d.Tipo), request.ClienteId ?? solicitud.ClienteId, cancellationToken);
             ValidarDocumentos(request.Documentos);
 
             if (request.TipoOperacion is not null) solicitud.TipoOperacion = request.TipoOperacion;
@@ -434,7 +460,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
 
         private async Task<SolicitudCreditoDto?> ApplySubmitAsync(SolicitudCredito solicitud, CancellationToken cancellationToken)
         {
-            await ValidarDocumentosRequeridosAsync(solicitud.Documentos.Select(d => d.Tipo), cancellationToken);
+            await ValidarDocumentosRequeridosAsync(solicitud.Documentos.Select(d => d.Tipo), solicitud.ClienteId, cancellationToken);
 
             string? advertencia = null;
             if (await VincularClienteExistentePorDocumentoAsync(solicitud, cancellationToken))
@@ -1117,12 +1143,24 @@ namespace Mikaela.Prestamos.Core.Application.Services
             return (payload.Length * 3 / 4) - padding;
         }
 
-        private async Task ValidarDocumentosRequeridosAsync(IEnumerable<string>? tipos, CancellationToken cancellationToken)
+        private async Task ValidarDocumentosRequeridosAsync(IEnumerable<string>? tipos, Guid? clienteId, CancellationToken cancellationToken)
+        {
+            var cedulasRegistradas = await ObtenerCedulasRegistradasAsync(clienteId, cancellationToken);
+            await ValidarDocumentosRequeridosAsync(tipos, cedulasRegistradas, cancellationToken);
+        }
+
+        private async Task ValidarDocumentosRequeridosAsync(IEnumerable<string>? tipos, List<SolicitudDocumento> cedulasRegistradas, CancellationToken cancellationToken)
         {
             var cedulaObligatoria = await _reglaNegocioService.ObtenerValorAsync<bool?>(null, "Solicitud", "CedulaObligatoria", true, cancellationToken);
             if (cedulaObligatoria != true) return;
 
             var presentes = tipos?.ToHashSet(StringComparer.OrdinalIgnoreCase) ?? new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            // Las fotos que el cliente ya tiene registradas cuentan como presentes:
+            // en renovaciones no se le pide otra vez lo que ya esta en Garage.
+            foreach (var registrada in cedulasRegistradas)
+                presentes.Add(registrada.Tipo);
+
             var faltantes = new List<string>();
             if (!presentes.Contains("CedulaFrontal")) faltantes.Add("cédula frontal");
             if (!presentes.Contains("CedulaPosterior")) faltantes.Add("cédula posterior");
@@ -1133,6 +1171,38 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 ? $"Debe adjuntar la foto de la {faltantes[0]}"
                 : $"Debe adjuntar las fotos de la {string.Join(" y la ", faltantes)}";
             throw new InvalidOperationException(mensaje);
+        }
+
+        /// <summary>
+        /// Tipos de foto de cedula (CedulaFrontal/CedulaPosterior) que el cliente ya tiene
+        /// registrados en solicitudes anteriores. Las renovaciones los reutilizan en lugar
+        /// de pedirle al gestor que vuelva a tomar las fotos.
+        /// </summary>
+        public async Task<List<string>> ObtenerTiposCedulaRegistradosAsync(Guid clienteId, CancellationToken cancellationToken = default)
+        {
+            var cedulas = await ObtenerCedulasRegistradasAsync(clienteId, cancellationToken);
+            return cedulas.Select(c => c.Tipo).ToList();
+        }
+
+        /// <summary>
+        /// Fotos de cedula que el cliente ya tiene registradas en solicitudes anteriores
+        /// (almacenadas en Garage): una renovacion las presenta en la solicitud nueva
+        /// en lugar de pedir las fotos otra vez.
+        /// </summary>
+        private async Task<List<SolicitudDocumento>> ObtenerCedulasRegistradasAsync(Guid? clienteId, CancellationToken cancellationToken)
+        {
+            if (!clienteId.HasValue)
+                return new List<SolicitudDocumento>();
+
+            var previas = await _solicitudRepo.GetAllWithDetailsAsync(s => s.ClienteId == clienteId.Value, cancellationToken);
+            return previas
+                .SelectMany(s => s.Documentos)
+                .Where(d => (string.Equals(d.Tipo, "CedulaFrontal", StringComparison.OrdinalIgnoreCase)
+                          || string.Equals(d.Tipo, "CedulaPosterior", StringComparison.OrdinalIgnoreCase))
+                         && !string.IsNullOrWhiteSpace(d.ObjectKey))
+                .GroupBy(d => d.Tipo, StringComparer.OrdinalIgnoreCase)
+                .Select(g => g.OrderByDescending(d => d.CreatedAt).First())
+                .ToList();
         }
 
         private static void ValidarDocumentos(List<SolicitudDocumentoDto>? documentos)

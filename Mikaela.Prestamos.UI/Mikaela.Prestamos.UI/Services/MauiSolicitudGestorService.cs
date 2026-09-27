@@ -53,16 +53,19 @@ namespace Mikaela.Prestamos.UI.Services
                         };
                     }
                 }
-                catch
+                catch (Exception ex)
                 {
-                    // Si el servidor no responde, caer a modo offline sin perder el trabajo del gestor.
+                    // El servidor rechazó la solicitud o no respondió: guardar el trabajo
+                    // del gestor en el dispositivo dejando registro del motivo para
+                    // que lo vea en vez de que la solicitud "se quede pegada".
+                    return await GuardarOfflineAsync(request, ex.Message);
                 }
             }
 
             return await GuardarOfflineAsync(request);
         }
 
-        private async Task<SolicitudGestorResult> GuardarOfflineAsync(CreateSolicitudCreditoRequest request)
+        private async Task<SolicitudGestorResult> GuardarOfflineAsync(CreateSolicitudCreditoRequest request, string? errorServidor = null)
         {
             var user = await _auth.GetCurrentUserAsync();
 
@@ -131,6 +134,7 @@ namespace Mikaela.Prestamos.UI.Services
             {
                 Id = solicitud.Id,
                 EsOffline = true,
+                ErrorServidor = errorServidor,
             };
         }
 

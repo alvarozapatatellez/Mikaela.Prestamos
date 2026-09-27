@@ -594,19 +594,39 @@
         <MudTabPanel Text="Documentos" Icon="@Icons.Material.Filled.PhotoCamera">
             <MudText Typo="Typo.caption" Class="mb-2">
                 Fotos de documentos de identidad
-                @if (_cedulaObligatoria)
+                @if (_cedulaObligatoria && (!_cedulaFrontalRegistrada || !_cedulaPosteriorRegistrada))
                 {
                     <span class="mud-error-text">(cédula frontal y posterior requeridas)</span>
                 }
             </MudText>
+            @if (_cedulaFrontalRegistrada && _cedulaPosteriorRegistrada)
+            {
+                <MudAlert Severity="Severity.Success" Dense="true" Class="mb-2" Variant="Variant.Outlined">
+                    Este cliente ya tiene la cédula registrada: la solicitud la reutiliza, no necesitas volver a tomar las fotos.
+                </MudAlert>
+            }
             <MudGrid Spacing="1">
                 <MudItem xs="12">
-                    <EvidenciaFotograficaUpload Label="@($"Cédula frontal {(_cedulaObligatoria ? "*" : "")}")"
-                                                @bind-Value="_fotoCedulaFrontal" />
+                    @if (_cedulaFrontalRegistrada)
+                    {
+                        <MudAlert Severity="Severity.Info" Dense="true" Variant="Variant.Text">Cédula frontal: ya registrada del cliente</MudAlert>
+                    }
+                    else
+                    {
+                        <EvidenciaFotograficaUpload Label="@($"Cédula frontal {(_cedulaObligatoria ? "*" : "")}")"
+                                                    @bind-Value="_fotoCedulaFrontal" />
+                    }
                 </MudItem>
                 <MudItem xs="12">
-                    <EvidenciaFotograficaUpload Label="@($"Cédula posterior {(_cedulaObligatoria ? "*" : "")}")"
-                                                @bind-Value="_fotoCedulaPosterior" />
+                    @if (_cedulaPosteriorRegistrada)
+                    {
+                        <MudAlert Severity="Severity.Info" Dense="true" Variant="Variant.Text">Cédula posterior: ya registrada del cliente</MudAlert>
+                    }
+                    else
+                    {
+                        <EvidenciaFotograficaUpload Label="@($"Cédula posterior {(_cedulaObligatoria ? "*" : "")}")"
+                                                    @bind-Value="_fotoCedulaPosterior" />
+                    }
                 </MudItem>
                 <MudItem xs="12">
                     <EvidenciaFotograficaUpload Label="Selfie con cédula"
@@ -744,6 +764,8 @@
     private bool _garantiaObligatoria = true;
     private int _garantiasMinimas = 1;
     private bool _cedulaObligatoria = true;
+    private bool _cedulaFrontalRegistrada;
+    private bool _cedulaPosteriorRegistrada;
 
     private string? _fotoCedulaFrontal;
     private string? _fotoCedulaPosterior;
@@ -866,13 +888,28 @@
         _model.ClienteId = clienteId;
         _clienteSeleccionado = _clientes?.FirstOrDefault(c => c.Id == clienteId);
         _solicitudPendiente = null;
+        _cedulaFrontalRegistrada = false;
+        _cedulaPosteriorRegistrada = false;
 
         if (clienteId.HasValue && _clienteSeleccionado is not null)
         {
+            // Con cliente conocido la pestaña "Persona" no se muestra: sin copiar sus
+            // datos la solicitud viajaba sin nombre y el cliente no aparecía en el
+            // resumen local ni quedaba asociado en el servidor.
+            _model.NombreSolicitante = _clienteSeleccionado.NombreCompleto;
+            _model.TipoDocumentoId = _clienteSeleccionado.TipoDocumentoId;
+            _model.NumeroDocumento = _clienteSeleccionado.NumeroDocumento;
+            _model.Telefono = _clienteSeleccionado.Telefono;
+            _model.Email = _clienteSeleccionado.Email;
+            if (!string.IsNullOrWhiteSpace(_clienteSeleccionado.Direccion))
+                _model.Direccion = _clienteSeleccionado.Direccion;
+
             if (string.IsNullOrWhiteSpace(_latitud) && _clienteSeleccionado.Latitud.HasValue)
                 _latitud = _clienteSeleccionado.Latitud.Value.ToString("F6", CultureInfo.InvariantCulture);
             if (string.IsNullOrWhiteSpace(_longitud) && _clienteSeleccionado.Longitud.HasValue)
                 _longitud = _clienteSeleccionado.Longitud.Value.ToString("F6", CultureInfo.InvariantCulture);
+
+            await CargarCedulasRegistradasAsync(clienteId.Value);
         }
 
         if (_tipoOperacion == "Renovacion")
@@ -915,6 +952,29 @@
         catch
         {
             // Silently ignore - this is just a warning check
+        }
+    }
+
+    /// <summary>
+    /// Consulta si el cliente ya tiene las fotos de cédula registradas: en renovaciones
+    /// (y clientes existentes) la solicitud las reutiliza en lugar de pedirlas otra vez.
+    /// </summary>
+    private async Task CargarCedulasRegistradasAsync(Guid clienteId)
+    {
+        if (!_isOnline) return;
+
+        try
+        {
+            var registradas = await SolicitudService.ObtenerCedulasRegistradasAsync(clienteId);
+            if (registradas is not null)
+            {
+                _cedulaFrontalRegistrada = registradas.CedulaFrontal;
+                _cedulaPosteriorRegistrada = registradas.CedulaPosterior;
+            }
+        }
+        catch
+        {
+            // Sin datos de cédulas registradas se piden las fotos como siempre.
         }
     }
 
@@ -1214,9 +1274,9 @@
         if (_cedulaObligatoria)
         {
             var faltantes = new List<string>();
-            if (!_model.Documentos.Any(d => string.Equals(d.Tipo, "CedulaFrontal", StringComparison.OrdinalIgnoreCase)))
+            if (!_cedulaFrontalRegistrada && !_model.Documentos.Any(d => string.Equals(d.Tipo, "CedulaFrontal", StringComparison.OrdinalIgnoreCase)))
                 faltantes.Add("cédula frontal");
-            if (!_model.Documentos.Any(d => string.Equals(d.Tipo, "CedulaPosterior", StringComparison.OrdinalIgnoreCase)))
+            if (!_cedulaPosteriorRegistrada && !_model.Documentos.Any(d => string.Equals(d.Tipo, "CedulaPosterior", StringComparison.OrdinalIgnoreCase)))
                 faltantes.Add("cédula posterior");
 
             if (faltantes.Count > 0)
@@ -1259,7 +1319,14 @@
 
             if (result.EsOffline)
             {
-                Snackbar.Add("Solicitud guardada en el dispositivo. Se sincronizará cuando haya conexión.", Severity.Info);
+                if (!string.IsNullOrWhiteSpace(result.ErrorServidor))
+                {
+                    Snackbar.Add($"El servidor rechazó la solicitud ({result.ErrorServidor}). Se guardó en el dispositivo y se reintentará al sincronizar.", Severity.Warning);
+                }
+                else
+                {
+                    Snackbar.Add("Solicitud guardada en el dispositivo. Se sincronizará cuando haya conexión.", Severity.Info);
+                }
             }
             else
             {
