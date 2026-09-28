@@ -223,7 +223,7 @@
         if (firstRender)
         {
             _ = _form?.ValidateAsync();
-            await ObtenerUbicacionActual();
+            await ObtenerUbicacionSilenciosa();
         }
     }
 
@@ -261,10 +261,19 @@
         _model.FirmaBase64 = null;
     }
 
-    private async Task ObtenerUbicacionActual()
+    /// <summary>Captura visible: el usuario apretó el botón de georeferencia.</summary>
+    private Task ObtenerUbicacionActual() => ObtenerUbicacionCoreAsync(silencioso: false);
+
+    /// <summary>Captura automática en segundo plano: sin overlay, el gestor sigue trabajando.</summary>
+    private Task ObtenerUbicacionSilenciosa() => ObtenerUbicacionCoreAsync(silencioso: true);
+
+    private async Task ObtenerUbicacionCoreAsync(bool silencioso)
     {
-        _obteniendoGps = true;
-        StateHasChanged();
+        if (!silencioso)
+        {
+            _obteniendoGps = true;
+            StateHasChanged();
+        }
         try
         {
             var gps = await Gps.ObtenerEstadoAsync(pedirPermiso: true);
@@ -293,8 +302,11 @@
         }
         finally
         {
-            _obteniendoGps = false;
-            StateHasChanged();
+            if (!silencioso)
+            {
+                _obteniendoGps = false;
+                StateHasChanged();
+            }
         }
     }
 

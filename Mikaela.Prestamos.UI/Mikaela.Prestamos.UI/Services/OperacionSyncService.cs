@@ -183,6 +183,17 @@ namespace Mikaela.Prestamos.UI.Services
                     item.ErrorMessage = ex.Message;
                     item.LastAttemptAt = DateTime.UtcNow;
                     result.Errores++;
+
+                    // Que el gestor vea en la lista local por qué su solicitud no sube.
+                    if (item.EntityType == "SolicitudCredito")
+                    {
+                        var solicitudLocal = await db.SolicitudesCreditoLocal.FindAsync(new object[] { item.EntityId }, ct);
+                        if (solicitudLocal is not null)
+                        {
+                            solicitudLocal.ErrorSync = ex.Message.Length > 500 ? ex.Message[..500] : ex.Message;
+                            solicitudLocal.UpdatedAt = DateTime.UtcNow;
+                        }
+                    }
                 }
             }
 

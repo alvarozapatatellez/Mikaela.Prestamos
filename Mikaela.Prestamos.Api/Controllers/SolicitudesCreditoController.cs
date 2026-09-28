@@ -216,6 +216,22 @@ namespace Mikaela.Prestamos.Api.Controllers
             }));
         }
 
+        /// <summary>
+        /// Fotos de cedula que el cliente ya tiene registradas en solicitudes anteriores.
+        /// La renovacion las reutiliza en lugar de pedirle al gestor que las tome otra vez.
+        /// </summary>
+        [HttpGet("cliente/{clienteId:guid}/cedulas-registradas")]
+        [Authorize(Policy = Permissions.Solicitudes_Read)]
+        public async Task<IActionResult> CedulasRegistradas(Guid clienteId, CancellationToken cancellationToken)
+        {
+            var tipos = await _solicitudService.ObtenerTiposCedulaRegistradosAsync(clienteId, cancellationToken);
+            return Ok(ApiResponse<object>.Ok(new
+            {
+                cedulaFrontal = tipos.Any(t => string.Equals(t, "CedulaFrontal", StringComparison.OrdinalIgnoreCase)),
+                cedulaPosterior = tipos.Any(t => string.Equals(t, "CedulaPosterior", StringComparison.OrdinalIgnoreCase)),
+            }));
+        }
+
         [HttpGet("{id:guid}/documentos")]
         [Authorize(Policy = Permissions.Solicitudes_Read)]
         public async Task<IActionResult> GetDocumentos(Guid id, CancellationToken cancellationToken)

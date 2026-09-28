@@ -226,10 +226,14 @@
         }
     }
 
-    private async Task<GeolocationCoordinates?> ObtenerUbicacionActual()
+    /// <summary>Se llama al iniciar visita: toma automática, va silenciosa para no frenar al gestor.</summary>
+    private async Task<GeolocationCoordinates?> ObtenerUbicacionActual(bool silencioso = true)
     {
-        _obteniendoGps = true;
-        StateHasChanged();
+        if (!silencioso)
+        {
+            _obteniendoGps = true;
+            StateHasChanged();
+        }
         try
         {
             return await JSRuntime.InvokeAsync<GeolocationCoordinates>("window.appInterop.getCurrentPosition");
@@ -240,8 +244,11 @@
         }
         finally
         {
-            _obteniendoGps = false;
-            StateHasChanged();
+            if (!silencioso)
+            {
+                _obteniendoGps = false;
+                StateHasChanged();
+            }
         }
     }
 

@@ -110,7 +110,7 @@
     {
         if (firstRender)
         {
-            await ObtenerUbicacionActual();
+            await ObtenerUbicacionSilenciosa();
             await InicializarMapaAsync();
         }
     }
@@ -135,10 +135,19 @@
         }
     }
 
-    private async Task ObtenerUbicacionActual()
+    /// <summary>Captura visible: el usuario apretó el botón de georeferencia.</summary>
+    private Task ObtenerUbicacionActual() => ObtenerUbicacionCoreAsync(silencioso: false);
+
+    /// <summary>Captura automática en segundo plano: sin overlay, el gestor sigue trabajando.</summary>
+    private Task ObtenerUbicacionSilenciosa() => ObtenerUbicacionCoreAsync(silencioso: true);
+
+    private async Task ObtenerUbicacionCoreAsync(bool silencioso)
     {
-        _obteniendoGps = true;
-        StateHasChanged();
+        if (!silencioso)
+        {
+            _obteniendoGps = true;
+            StateHasChanged();
+        }
         try
         {
             var estado = await Gps.ObtenerPosicionAsync();
@@ -160,8 +169,11 @@
         }
         finally
         {
-            _obteniendoGps = false;
-            StateHasChanged();
+            if (!silencioso)
+            {
+                _obteniendoGps = false;
+                StateHasChanged();
+            }
         }
     }
 

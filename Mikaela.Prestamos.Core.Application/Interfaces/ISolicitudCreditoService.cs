@@ -17,6 +17,13 @@ namespace Mikaela.Prestamos.Core.Application.Interfaces
         Task<bool> CancelAsync(Guid id, CancellationToken cancellationToken = default);
         Task<SolicitudCreditoDto?> AssignGestorAsync(Guid id, string gestorId, CancellationToken cancellationToken = default);
         Task<SolicitudPendienteDto?> TieneSolicitudPendienteAsync(Guid clienteId, CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Tipos de foto de cedula (CedulaFrontal/CedulaPosterior) que el cliente ya tiene
+        /// registrados en solicitudes anteriores. Las renovaciones los reutilizan en lugar
+        /// de pedirle al gestor que vuelva a tomar las fotos.
+        /// </summary>
+        Task<List<string>> ObtenerTiposCedulaRegistradosAsync(Guid clienteId, CancellationToken cancellationToken = default);
     }
 
     public record SolicitudPendienteDto(string Codigo, string EstadoNombre, DateTime CreatedAt);

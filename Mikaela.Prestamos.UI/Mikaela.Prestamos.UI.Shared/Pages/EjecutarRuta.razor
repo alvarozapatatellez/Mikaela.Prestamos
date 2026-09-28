@@ -1744,10 +1744,17 @@ else
         }
     }
 
-    private async Task<GpsEstado> ObtenerGpsAsync()
+    /// <summary>
+    /// Todas las tomas de esta página son automáticas (carga de ruta, mapa, inicio de visita):
+    /// van silenciosas para no frenar al gestor. Un botón manual debe llamar con silencioso: false.
+    /// </summary>
+    private async Task<GpsEstado> ObtenerGpsAsync(bool silencioso = true)
     {
-        _obteniendoGps = true;
-        await InvokeAsync(StateHasChanged);
+        if (!silencioso)
+        {
+            _obteniendoGps = true;
+            await InvokeAsync(StateHasChanged);
+        }
         try
         {
             var gps = await Gps.ObtenerPosicionAsync();
@@ -1761,8 +1768,11 @@ else
         }
         finally
         {
-            _obteniendoGps = false;
-            await InvokeAsync(StateHasChanged);
+            if (!silencioso)
+            {
+                _obteniendoGps = false;
+                await InvokeAsync(StateHasChanged);
+            }
         }
     }
 
