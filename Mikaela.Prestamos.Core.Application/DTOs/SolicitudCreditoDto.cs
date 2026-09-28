@@ -37,6 +37,14 @@ namespace Mikaela.Prestamos.Core.Application.DTOs
         public double? LatitudNegocio { get; set; }
         public double? LongitudNegocio { get; set; }
 
+        public bool EsAsalariado { get; set; }
+        public string? Empleador { get; set; }
+        public string? Puesto { get; set; }
+        public int? AntiguedadEmpleoMeses { get; set; }
+        public decimal? SalarioMensual { get; set; }
+        public string? TelefonoEmpleo { get; set; }
+        public int? DiaCobro { get; set; }
+
         public decimal MontoSolicitado { get; set; }
         public Guid TipoCuotaId { get; set; }
         public string TipoCuotaNombre { get; set; } = string.Empty;
@@ -108,6 +116,14 @@ public class CreateSolicitudCreditoRequest
         public double? LatitudNegocio { get; set; }
         public double? LongitudNegocio { get; set; }
 
+        public bool EsAsalariado { get; set; }
+        public string? Empleador { get; set; }
+        public string? Puesto { get; set; }
+        public int? AntiguedadEmpleoMeses { get; set; }
+        public decimal? SalarioMensual { get; set; }
+        public string? TelefonoEmpleo { get; set; }
+        public int? DiaCobro { get; set; }
+
         public decimal MontoSolicitado { get; set; }
         public Guid TipoCuotaId { get; set; }
         public int Plazo { get; set; }
@@ -155,6 +171,14 @@ public class CreateSolicitudCreditoRequest
         public string? TelefonoNegocio { get; set; }
         public double? LatitudNegocio { get; set; }
         public double? LongitudNegocio { get; set; }
+
+        public bool? EsAsalariado { get; set; }
+        public string? Empleador { get; set; }
+        public string? Puesto { get; set; }
+        public int? AntiguedadEmpleoMeses { get; set; }
+        public decimal? SalarioMensual { get; set; }
+        public string? TelefonoEmpleo { get; set; }
+        public int? DiaCobro { get; set; }
 
         public decimal? MontoSolicitado { get; set; }
         public Guid? TipoCuotaId { get; set; }

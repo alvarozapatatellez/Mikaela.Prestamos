@@ -38,6 +38,40 @@ namespace Mikaela.Prestamos.UI.Data
                 version = 1;
             }
 
+            if (version < 2)
+            {
+                // Datos de asalariado en la solicitud (empleo, salario y día de cobro).
+                await RunSafeAsync(db, @"
+                    ALTER TABLE SolicitudesCreditoLocal ADD COLUMN EsAsalariado INTEGER NOT NULL DEFAULT 0;
+                ", logger, ct);
+
+                await RunSafeAsync(db, @"
+                    ALTER TABLE SolicitudesCreditoLocal ADD COLUMN Empleador TEXT NULL;
+                ", logger, ct);
+
+                await RunSafeAsync(db, @"
+                    ALTER TABLE SolicitudesCreditoLocal ADD COLUMN Puesto TEXT NULL;
+                ", logger, ct);
+
+                await RunSafeAsync(db, @"
+                    ALTER TABLE SolicitudesCreditoLocal ADD COLUMN AntiguedadEmpleoMeses INTEGER NULL;
+                ", logger, ct);
+
+                await RunSafeAsync(db, @"
+                    ALTER TABLE SolicitudesCreditoLocal ADD COLUMN SalarioMensual REAL NULL;
+                ", logger, ct);
+
+                await RunSafeAsync(db, @"
+                    ALTER TABLE SolicitudesCreditoLocal ADD COLUMN TelefonoEmpleo TEXT NULL;
+                ", logger, ct);
+
+                await RunSafeAsync(db, @"
+                    ALTER TABLE SolicitudesCreditoLocal ADD COLUMN DiaCobro INTEGER NULL;
+                ", logger, ct);
+
+                version = 2;
+            }
+
             versionEntry = await db.Configs.FirstOrDefaultAsync(c => c.Key == VersionKey, ct);
             if (versionEntry is null)
             {

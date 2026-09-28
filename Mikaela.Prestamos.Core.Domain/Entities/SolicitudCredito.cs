@@ -43,6 +43,17 @@ namespace Mikaela.Prestamos.Core.Domain.Entities
         public string? TelefonoNegocio { get; set; }
         public Point? UbicacionNegocio { get; set; }
 
+        /// <summary>Datos de asalariado: si el cliente trabaja por salario, la solicitud captura su empleo.</summary>
+        public bool EsAsalariado { get; set; }
+        public string? Empleador { get; set; }
+        public string? Puesto { get; set; }
+        public int? AntiguedadEmpleoMeses { get; set; }
+        public decimal? SalarioMensual { get; set; }
+        public string? TelefonoEmpleo { get; set; }
+
+        /// <summary>Dia del mes (1-31) en que el asalariado recibe su pago.</summary>
+        public int? DiaCobro { get; set; }
+
         public decimal MontoSolicitado { get; set; }
         public Guid TipoCuotaId { get; set; }
         public TipoCuota TipoCuota { get; set; } = null!;

@@ -143,6 +143,13 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 DireccionNegocio = request.DireccionNegocio,
                 TelefonoNegocio = request.TelefonoNegocio,
                 UbicacionNegocio = GeoExtensions.ToPoint(request.LatitudNegocio, request.LongitudNegocio),
+                EsAsalariado = request.EsAsalariado,
+                Empleador = request.Empleador,
+                Puesto = request.Puesto,
+                AntiguedadEmpleoMeses = request.AntiguedadEmpleoMeses,
+                SalarioMensual = request.SalarioMensual,
+                TelefonoEmpleo = request.TelefonoEmpleo,
+                DiaCobro = request.DiaCobro,
                 MontoSolicitado = request.MontoSolicitado,
                 TipoCuotaId = request.TipoCuotaId,
                 Plazo = request.Plazo,
@@ -330,6 +337,13 @@ namespace Mikaela.Prestamos.Core.Application.Services
             if (request.TelefonoNegocio is not null) solicitud.TelefonoNegocio = request.TelefonoNegocio;
             if (request.LatitudNegocio.HasValue || request.LongitudNegocio.HasValue)
                 solicitud.UbicacionNegocio = GeoExtensions.ToPoint(request.LatitudNegocio, request.LongitudNegocio);
+            if (request.EsAsalariado.HasValue) solicitud.EsAsalariado = request.EsAsalariado.Value;
+            if (request.Empleador is not null) solicitud.Empleador = request.Empleador;
+            if (request.Puesto is not null) solicitud.Puesto = request.Puesto;
+            if (request.AntiguedadEmpleoMeses.HasValue) solicitud.AntiguedadEmpleoMeses = request.AntiguedadEmpleoMeses.Value;
+            if (request.SalarioMensual.HasValue) solicitud.SalarioMensual = request.SalarioMensual.Value;
+            if (request.TelefonoEmpleo is not null) solicitud.TelefonoEmpleo = request.TelefonoEmpleo;
+            if (request.DiaCobro.HasValue) solicitud.DiaCobro = request.DiaCobro.Value;
             if (request.MontoSolicitado.HasValue) solicitud.MontoSolicitado = request.MontoSolicitado.Value;
             if (request.TipoCuotaId.HasValue) solicitud.TipoCuotaId = request.TipoCuotaId.Value;
             if (request.Plazo.HasValue) solicitud.Plazo = request.Plazo.Value;
@@ -822,6 +836,16 @@ namespace Mikaela.Prestamos.Core.Application.Services
 
         private async Task ValidarDatosCreacionAsync(CreateSolicitudCreditoRequest request, string tipoOperacion, CancellationToken cancellationToken)
         {
+            if (request.EsAsalariado)
+            {
+                if (string.IsNullOrWhiteSpace(request.Empleador))
+                    throw new InvalidOperationException("Si el cliente es asalariado, indique el empleador");
+                if (string.IsNullOrWhiteSpace(request.Puesto))
+                    throw new InvalidOperationException("Si el cliente es asalariado, indique el puesto");
+                if (request.SalarioMensual is not > 0)
+                    throw new InvalidOperationException("Si el cliente es asalariado, indique el salario mensual");
+            }
+
             if (tipoOperacion == SolicitudCreditoTipoOperacion.Renovacion)
             {
                 if (!request.ClienteId.HasValue || !request.PrestamoId.HasValue)
@@ -1362,6 +1386,13 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 TelefonoNegocio = s.TelefonoNegocio,
                 LatitudNegocio = s.UbicacionNegocio?.Y,
                 LongitudNegocio = s.UbicacionNegocio?.X,
+                EsAsalariado = s.EsAsalariado,
+                Empleador = s.Empleador,
+                Puesto = s.Puesto,
+                AntiguedadEmpleoMeses = s.AntiguedadEmpleoMeses,
+                SalarioMensual = s.SalarioMensual,
+                TelefonoEmpleo = s.TelefonoEmpleo,
+                DiaCobro = s.DiaCobro,
                 MontoSolicitado = s.MontoSolicitado,
                 TipoCuotaId = s.TipoCuotaId,
                 TipoCuotaNombre = s.TipoCuota?.Nombre ?? string.Empty,
