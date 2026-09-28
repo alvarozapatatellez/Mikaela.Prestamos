@@ -3183,6 +3183,10 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<int?>("AntiguedadEmpleoMeses")
+                        .HasColumnType("integer")
+                        .HasColumnName("antiguedad_empleo_meses");
+
                     b.Property<int?>("AntiguedadNegocioMeses")
                         .HasColumnType("integer")
                         .HasColumnName("antiguedad_negocio_meses");
@@ -3210,6 +3214,10 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("created_by");
 
+                    b.Property<int?>("DiaCobro")
+                        .HasColumnType("integer")
+                        .HasColumnName("dia_cobro");
+
                     b.Property<string>("DiasEspecificosJson")
                         .HasColumnType("text")
                         .HasColumnName("dias_especificos_json");
@@ -3232,6 +3240,14 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)")
                         .HasColumnName("email");
+
+                    b.Property<string>("Empleador")
+                        .HasColumnType("text")
+                        .HasColumnName("empleador");
+
+                    b.Property<bool>("EsAsalariado")
+                        .HasColumnType("boolean")
+                        .HasColumnName("es_asalariado");
 
                     b.Property<string>("EstadoCivil")
                         .HasMaxLength(20)
@@ -3334,6 +3350,14 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("prestamo_id");
 
+                    b.Property<string>("Puesto")
+                        .HasColumnType("text")
+                        .HasColumnName("puesto");
+
+                    b.Property<decimal?>("SalarioMensual")
+                        .HasColumnType("numeric")
+                        .HasColumnName("salario_mensual");
+
                     b.Property<decimal>("TasaInteres")
                         .HasPrecision(5, 2)
                         .HasColumnType("numeric(5,2)")
@@ -3353,6 +3377,10 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")
                         .HasColumnName("telefono_conyugue");
+
+                    b.Property<string>("TelefonoEmpleo")
+                        .HasColumnType("text")
+                        .HasColumnName("telefono_empleo");
 
                     b.Property<string>("TelefonoNegocio")
                         .HasMaxLength(20)
