@@ -31,6 +31,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
         private readonly INotificacionService _notificacionService;
         private readonly IFileStorageService _fileStorage;
         private readonly IBaseRepository<ClienteDocumento> _clienteDocRepo;
+        private readonly ISubscriptionLimitService _limitService;
 
         /// <summary>Tipos de documento que pertenecen a la persona, no a un tramite puntual.</summary>
         private static readonly string[] TiposDocumentosPersonales =
@@ -58,7 +59,8 @@ namespace Mikaela.Prestamos.Core.Application.Services
             IZonaHorariaService zonaHoraria,
             INotificacionService notificacionService,
             IFileStorageService fileStorage,
-            IBaseRepository<ClienteDocumento> clienteDocRepo)
+            IBaseRepository<ClienteDocumento> clienteDocRepo,
+            ISubscriptionLimitService limitService)
         {
             _solicitudRepo = solicitudRepo;
             _clienteRepo = clienteRepo;
@@ -78,6 +80,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
             _notificacionService = notificacionService;
             _fileStorage = fileStorage;
             _clienteDocRepo = clienteDocRepo;
+            _limitService = limitService;
         }
 
         public async Task<List<SolicitudCreditoDto>> GetAllAsync(CancellationToken cancellationToken = default)
@@ -526,6 +529,18 @@ namespace Mikaela.Prestamos.Core.Application.Services
 
             if (request.MontoAprobado > solicitud.MontoSolicitado)
                 throw new InvalidOperationException("El monto aprobado no puede exceder el monto solicitado");
+
+            // Límite del plan: créditos activos del tenant (ausente = sin límite). Las
+            // renovaciones liberan cupo porque el préstamo anterior pasa a Refinanciado.
+            var maxPrestamos = await _limitService.GetLimitAsync("Prestamos.LoanManagement");
+            if (maxPrestamos.HasValue)
+            {
+                var prestamosActivos = await _prestamoRepo.GetAllAsync(
+                    p => p.Estado.Nombre == "Activo" || p.Estado.Nombre == "Mora",
+                    cancellationToken);
+                if (prestamosActivos.Count >= maxPrestamos.Value)
+                    throw new InvalidOperationException($"El plan actual permite hasta {maxPrestamos.Value} préstamos activos. Actualiza el plan para aprobar más créditos.");
+            }
 
             using var transaction = await _unitOfWork.BeginTransactionAsync(cancellationToken);
             try

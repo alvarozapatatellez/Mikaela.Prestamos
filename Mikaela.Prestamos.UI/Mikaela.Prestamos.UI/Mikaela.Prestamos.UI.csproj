@@ -87,6 +87,18 @@
     <AndroidPackageFormat>apk</AndroidPackageFormat>
   </PropertyGroup>
 
+  <!-- Compatibilidad con celulares de 32 bits.
+       El default de .NET 10 (sin RuntimeIdentifiers) empaca solo arm64-v8a + x86_64:
+       los telefonos economicos (Infinix/Tecno/itel/Doogee...) que corren un Android
+       de 32 bits aunque su chip sea de 64 - un Infinix Smart 8 Pro X6525B con
+       Android 13, por ejemplo - rechazan el APK como "incompatible".
+       Agregamos armeabi-v7a (android-arm) en Release y Staging para que el mismo
+       APK instale en 32 y 64 bits. Debug se queda con el default para poder
+       desplegar al emulador x86_64. -->
+  <PropertyGroup Condition="$(TargetFramework.Contains('-android')) And ('$(Configuration)' == 'Release' Or '$(Configuration)' == 'Staging')">
+    <RuntimeIdentifiers>android-arm64;android-arm</RuntimeIdentifiers>
+  </PropertyGroup>
+
   <ItemGroup>
     <!-- App Icon: por empresa, desde Branding\$(BrandingCompany)\ -->
     <MauiIcon Include="Branding\$(BrandingCompany)\appicon.png" ForegroundFile="Branding\$(BrandingCompany)\appiconfg.png" Color="#FFFFFF" />
