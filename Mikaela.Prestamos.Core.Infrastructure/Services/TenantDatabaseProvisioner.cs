@@ -278,12 +278,12 @@ SELECT CASE WHEN EXISTS (SELECT 1 FROM pg_roles WHERE rolname = @role)
             info.Parameters.AddWithValue("name", database);
             var duenoActual = (string?)await info.ExecuteScalarAsync(ct);
 
-            // template1 (no template0) para heredar postgis instalado ahi por el
-            // administrador: CREATE DATABASE hereda las extensiones del template.
-            // Si template1 no tiene postgis, el CREATE EXTENSION de abajo lo intenta
-            // igual (necesita superuser si el template no lo trae).
+            // template_postgis: la imagen Docker de PostGIS ya lo trae con la
+            // extension instalada. Asi las BDs dedicadas heredan postgis sin
+            // necesitar permisos de superuser para CREATE EXTENSION.
+            // Si el template no existe, el error de PostgreSQL es claro.
             var sql = duenoActual == null
-                ? "SELECT format('CREATE DATABASE %I OWNER %I ENCODING ''UTF8'' TEMPLATE template1', @database, @owner)"
+                ? "SELECT format('CREATE DATABASE %I OWNER %I ENCODING ''UTF8'' TEMPLATE template_postgis', @database, @owner)"
                 // La base venia de un intento anterior con otro dueno: se corrige.
                 : duenoActual == owner ? null : "SELECT format('ALTER DATABASE %I OWNER TO %I', @database, @owner)";
 
