@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Linq.Expressions;
 using System.Reflection;
 using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
@@ -32,6 +33,12 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Services
         private const string TenantIdProperty = "TenantId";
         private const string ProductoPrestamos = "prestamos";
         private const int TimeoutPorDefectoMinutos = 30;
+
+        /// <summary>
+        /// TenantId de los catalogos globales (monedas, entidades_consecutivo). Viven
+        /// con Guid.Empty porque DbInitializer los siembra sin asignarles tenant.
+        /// </summary>
+        private static readonly Guid TenantIdGlobal = Guid.Empty;
 
         private static readonly Regex IdentificadorValido =
             new("^[a-z][a-z0-9_]{2,62}$", RegexOptions.Compiled);
@@ -83,16 +90,13 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Services
                     await EnsurePostgisAsync(admin, request.DatabaseName, ct);
                 }
 
-                // 2. Esquema y catalogos globales en la base nueva.
+                // 2. Esquema en la base nueva.
                 await using (var dedicated = CreateDedicatedContext(connectionDedicada, request.TenantId))
                 {
                     await dedicated.Database.MigrateAsync(ct);
                     result.SchemaMigrated = true;
 
-                    DbInitializer.InitializeGlobalCatalogs(dedicated);
-                    result.CatalogsSeeded = true;
-
-                    // 3. Copia de las filas del tenant.
+                    // 3. Copia de las filas del tenant y de los catalogos globales.
                     var tablas = GetTenantScopedEntityTypes();
                     _logger.LogInformation(
                         "Aprovisionando la base {Database} para el tenant {TenantId}: {Tablas} tablas con tenant_id",
@@ -120,6 +124,14 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Services
                         result.SourceTotalAfterCopy += copy.SourceRowsAfterCopy;
                         result.Tables[table] = copy;
                     }
+
+                    // Los catalogos globales llegan copiados desde la base compartida (con
+                    // sus ids de origen, que es lo que necesitan las claves foraneas de las
+                    // filas copiadas). Este seed queda solo como red de seguridad: si la base
+                    // compartida no traia alguno, lo crea aqui. Corre DESPUES de la copia a
+                    // proposito: antes sembraria los suyos con GUIDs distintos.
+                    DbInitializer.InitializeGlobalCatalogs(dedicated);
+                    result.CatalogsSeeded = true;
 
                     // 4. Verificacion: cada tabla debe tener en la base nueva exactamente
                     //    las mismas filas que se copiaron.
@@ -397,7 +409,7 @@ SELECT CASE WHEN EXISTS (SELECT 1 FROM pg_roles WHERE rolname = @role)
             var filas = await source.Set<TEntity>()
                 .AsNoTracking()
                 .IgnoreQueryFilters()
-                .Where(e => EF.Property<Guid>(e, TenantIdProperty) == tenantId)
+                .Where(PerteneceAlTenantOEsGlobal<TEntity>(tenantId))
                 .ToListAsync(ct);
 
             if (filas.Count > 0)
@@ -429,7 +441,7 @@ SELECT CASE WHEN EXISTS (SELECT 1 FROM pg_roles WHERE rolname = @role)
             return await db.Set<TEntity>()
                 .AsNoTracking()
                 .IgnoreQueryFilters()
-                .Where(e => EF.Property<Guid>(e, TenantIdProperty) == tenantId)
+                .Where(PerteneceAlTenantOEsGlobal<TEntity>(tenantId))
                 .LongCountAsync(ct);
         }
 
@@ -438,8 +450,24 @@ SELECT CASE WHEN EXISTS (SELECT 1 FROM pg_roles WHERE rolname = @role)
         {
             return await db.Set<TEntity>()
                 .IgnoreQueryFilters()
-                .Where(e => EF.Property<Guid>(e, TenantIdProperty) == tenantId)
+                .Where(PerteneceAlTenantOEsGlobal<TEntity>(tenantId))
                 .ExecuteDeleteAsync(ct);
+        }
+
+        /// <summary>
+        /// La copia arrastra tambien las filas de los catalogos globales (monedas,
+        /// entidades_consecutivo), no solo las del tenant. Los hijos copiados
+        /// (prestamos, clientes, contratos) referencian esos catalogos por id: si la base
+        /// nueva los tuviera sembrados por su cuenta, sus GUID serian otros y las claves
+        /// foraneas no resolverian contra nada. Al copiar se conservan los ids de origen.
+        /// El borrado previo usa la misma condicion para que un reintento no choque por
+        /// claves primarias duplicadas.
+        /// </summary>
+        private static Expression<Func<TEntity, bool>> PerteneceAlTenantOEsGlobal<TEntity>(Guid tenantId)
+            where TEntity : class
+        {
+            return e => EF.Property<Guid>(e, TenantIdProperty) == tenantId
+                     || EF.Property<Guid>(e, TenantIdProperty) == TenantIdGlobal;
         }
 
         // --- Orden de tablas ---

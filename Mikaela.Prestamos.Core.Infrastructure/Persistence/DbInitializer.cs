@@ -249,7 +249,7 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence
 
             foreach (var e in defaults)
             {
-                if (!dbSet.Any(x => x.Codigo == e.Codigo))
+                if (!dbSet.IgnoreQueryFilters().Any(x => x.Codigo == e.Codigo))
                     dbSet.Add(e);
             }
         }
@@ -545,7 +545,7 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence
 
         private static void SeedMonedas(DbSet<Moneda> dbSet)
         {
-            if (!dbSet.Any(m => m.Codigo == "NIO"))
+            if (!dbSet.IgnoreQueryFilters().Any(m => m.Codigo == "NIO"))
             {
                 dbSet.Add(new Moneda
                 {
@@ -556,7 +556,7 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence
                 });
             }
 
-            if (!dbSet.Any(m => m.Codigo == "USD"))
+            if (!dbSet.IgnoreQueryFilters().Any(m => m.Codigo == "USD"))
             {
                 dbSet.Add(new Moneda
                 {
