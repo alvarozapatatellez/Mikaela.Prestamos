@@ -97,23 +97,26 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Services
                     result.SchemaMigrated = true;
 
                     // 3. Copia de las filas del tenant y de los catalogos globales.
-                    var tablas = GetTenantScopedEntityTypes();
+                    var tablas = GetTablasACopiar();
                     _logger.LogInformation(
-                        "Aprovisionando la base {Database} para el tenant {TenantId}: {Tablas} tablas con tenant_id",
-                        request.DatabaseName, request.TenantId, tablas.Count);
+                        "Aprovisionando la base {Database} para el tenant {TenantId}: {Tablas} tablas ({Catalogos} catalogos globales)",
+                        request.DatabaseName, request.TenantId, tablas.Count,
+                        tablas.Count(t => t.EsCatalogoGlobal));
 
                     // Un intento anterior pudo dejar filas a medias; se limpian para que
                     // el reintento no choque por claves primarias duplicadas.
-                    foreach (var entityType in tablas)
+                    foreach (var tabla in tablas)
                     {
-                        await InvokeBorrarTablaAsync(dedicated, entityType.ClrType, request.TenantId, ct);
+                        await InvokeBorrarTablaAsync(
+                            dedicated, tabla.EntityType.ClrType, request.TenantId, tabla.EsCatalogoGlobal, ct);
                     }
 
-                    foreach (var entityType in tablas)
+                    foreach (var tabla in tablas)
                     {
-                        var table = GetTableName(entityType);
+                        var table = GetTableName(tabla.EntityType);
                         var copy = await InvokeCopiarTablaAsync(
-                            _sharedDbContext, dedicated, entityType.ClrType, request.TenantId, table, ct);
+                            _sharedDbContext, dedicated, tabla.EntityType.ClrType, request.TenantId,
+                            table, tabla.EsCatalogoGlobal, ct);
 
                         if (copy.DestinationRows > 0)
                         {
@@ -192,13 +195,17 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Services
                     throw new ArgumentException("tenantId es obligatorio");
 
                 // Al reves que la copia: primero las tablas hijas, para no chocar con
-                // las claves foraneas (varias estan en Restrict).
-                var ordenInverso = GetTenantScopedEntityTypes().Reverse();
+                // las claves foraneas (varias estan en Restrict). Solo las tablas con
+                // tenant: los catalogos globales no son del tenant y no se tocan.
+                var ordenInverso = GetTablasACopiar()
+                    .Where(t => !t.EsCatalogoGlobal)
+                    .Reverse();
 
-                foreach (var entityType in ordenInverso)
+                foreach (var tabla in ordenInverso)
                 {
-                    var table = GetTableName(entityType);
-                    var borradas = await InvokeBorrarTablaAsync(_sharedDbContext, entityType.ClrType, tenantId, cancellationToken);
+                    var table = GetTableName(tabla.EntityType);
+                    var borradas = await InvokeBorrarTablaAsync(
+                        _sharedDbContext, tabla.EntityType.ClrType, tenantId, false, cancellationToken);
 
                     if (borradas > 0)
                     {
@@ -346,18 +353,58 @@ SELECT CASE WHEN EXISTS (SELECT 1 FROM pg_roles WHERE rolname = @role)
         // --- Copia de datos ---
 
         /// <summary>
-        /// Tablas con columna tenant_id, en orden de dependencia: cada una despues de las
-        /// que referencia. La copia las recorre asi (padres antes que hijos) y la purga las
-        /// recorre al reves (hijos antes que padres, que es lo que exigen las claves foraneas).
+        /// Tablas a copiar, en orden de dependencia: cada una despues de las que referencia.
+        /// La copia las recorre asi (padres antes que hijos) y la purga al reves (hijos antes
+        /// que padres, que es lo que exigen las claves foraneas).
+        ///
+        /// Son dos clases de tablas:
+        ///
+        /// 1. Con columna tenant_id: se copian las filas del tenant mas las de los catalogos
+        ///    globales que viven en esa misma tabla con TenantId = Guid.Empty.
+        ///
+        /// 2. Sin columna tenant_id: solo los catalogos globales. Se distinguen de los datos
+        ///    sin tenant (bienes_garantia) porque un catalogo no tiene ninguna FK hacia una
+        ///    entidad con tenant: esreferencia compartida, no dato de negocio. Los prestamos y
+        ///    las solicitudes copiados apuntan a esos ids, asi que si la base nueva los tuviera
+        ///    sembrados por su cuenta (Guid.NewGuid) sus claves foraneas no resolverian.
         /// </summary>
-        private IReadOnlyList<IEntityType> GetTenantScopedEntityTypes()
+        private IReadOnlyList<TablaACopiar> GetTablasACopiar()
         {
-            var tablas = _sharedDbContext.Model.GetEntityTypes()
+            var todas = _sharedDbContext.Model.GetEntityTypes()
                 .Where(et => et.GetTableName() != null)
-                .Where(et => et.FindProperty(TenantIdProperty) != null)
                 .ToList();
 
-            return TopologicalOrder(tablas);
+            var conTenant = todas
+                .Where(et => et.FindProperty(TenantIdProperty) != null)
+                .Select(et => new TablaACopiar(et, false))
+                .ToList();
+
+            var nombresConTenant = conTenant
+                .Select(t => t.EntityType.ClrType.Name)
+                .ToHashSet(StringComparer.Ordinal);
+
+            var catalogosGlobales = todas
+                .Where(et => et.FindProperty(TenantIdProperty) == null)
+                .Where(et => !TieneFkHaciaEntidadConTenant(et, nombresConTenant))
+                .Select(et => new TablaACopiar(et, true))
+                .ToList();
+
+            return TopologicalOrder(conTenant.Concat(catalogosGlobales).ToList());
+        }
+
+        /// <summary>Tabla a copiar y si es un catalogo global (sin columna tenant_id).</summary>
+        private sealed record TablaACopiar(IEntityType EntityType, bool EsCatalogoGlobal);
+
+        /// <summary>
+        /// True si la entidad referencia (directamente) alguna entidad con columna tenant_id.
+        /// Sirve para no tratar como catalogo global una tabla de negocio que simplemente no
+        /// tenga tenant propio (bienes_garantia cuelga de solicitud_credito).
+        /// </summary>
+        private static bool TieneFkHaciaEntidadConTenant(IEntityType entityType, HashSet<string> clrTypesConTenant)
+        {
+            return entityType.GetForeignKeys().Any(fk =>
+                fk.PrincipalEntityType.ClrType.Name != entityType.ClrType.Name
+                && clrTypesConTenant.Contains(fk.PrincipalEntityType.ClrType.Name));
         }
 
         private static string GetTableName(IEntityType entityType) =>
@@ -369,11 +416,12 @@ SELECT CASE WHEN EXISTS (SELECT 1 FROM pg_roles WHERE rolname = @role)
             Type clrType,
             Guid tenantId,
             string table,
+            bool esCatalogoGlobal,
             CancellationToken ct)
         {
             var task = (Task<TableCopyResult>)Core(nameof(CopiarTablaCoreAsync))
                 .MakeGenericMethod(clrType)
-                .Invoke(null, new object?[] { source, destination, tenantId, table, ct })!;
+                .Invoke(null, new object?[] { source, destination, tenantId, table, esCatalogoGlobal, ct })!;
 
             return await task;
         }
@@ -382,11 +430,12 @@ SELECT CASE WHEN EXISTS (SELECT 1 FROM pg_roles WHERE rolname = @role)
             DbContext db,
             Type clrType,
             Guid tenantId,
+            bool esCatalogoGlobal,
             CancellationToken ct)
         {
             var task = (Task<long>)Core(nameof(BorrarTablaCoreAsync))
                 .MakeGenericMethod(clrType)
-                .Invoke(null, new object?[] { db, tenantId, ct })!;
+                .Invoke(null, new object?[] { db, tenantId, esCatalogoGlobal, ct })!;
 
             return await task;
         }
@@ -398,19 +447,23 @@ SELECT CASE WHEN EXISTS (SELECT 1 FROM pg_roles WHERE rolname = @role)
         /// <summary>
         /// Copia una tabla del tenant. IgnoreQueryFilters + WHERE explicito: la copia no
         /// depende del tenant del contexto (en esta llamada no hay ninguno fijado).
+        /// Un catalogo global (monedas) no tiene columna tenant_id, asi que se copia entero.
         /// </summary>
         private static async Task<TableCopyResult> CopiarTablaCoreAsync<TEntity>(
             PrestamosDbContext source,
             PrestamosDbContext destination,
             Guid tenantId,
             string table,
+            bool esCatalogoGlobal,
             CancellationToken ct) where TEntity : class
         {
-            var filas = await source.Set<TEntity>()
+            var consulta = source.Set<TEntity>()
                 .AsNoTracking()
-                .IgnoreQueryFilters()
-                .Where(PerteneceAlTenantOEsGlobal<TEntity>(tenantId))
-                .ToListAsync(ct);
+                .IgnoreQueryFilters();
+
+            var filas = esCatalogoGlobal
+                ? await consulta.ToListAsync(ct)
+                : await consulta.Where(PerteneceAlTenantOEsGlobal<TEntity>(tenantId)).ToListAsync(ct);
 
             if (filas.Count > 0)
             {
@@ -423,8 +476,8 @@ SELECT CASE WHEN EXISTS (SELECT 1 FROM pg_roles WHERE rolname = @role)
             // instante de la consulta), y el de destino debe coincidir exactamente:
             // la base nueva todavia no la usa nadie mas. El conteo posterior de la
             // compartida solo sirve para detectar que el tenant escribio durante la copia.
-            var origenDespues = await ContarAsync<TEntity>(source, tenantId, ct);
-            var destino = await ContarAsync<TEntity>(destination, tenantId, ct);
+            var origenDespues = await ContarAsync<TEntity>(source, tenantId, esCatalogoGlobal, ct);
+            var destino = await ContarAsync<TEntity>(destination, tenantId, esCatalogoGlobal, ct);
 
             return new TableCopyResult
             {
@@ -435,23 +488,27 @@ SELECT CASE WHEN EXISTS (SELECT 1 FROM pg_roles WHERE rolname = @role)
             };
         }
 
-        private static async Task<long> ContarAsync<TEntity>(PrestamosDbContext db, Guid tenantId, CancellationToken ct)
+        private static async Task<long> ContarAsync<TEntity>(PrestamosDbContext db, Guid tenantId, bool esCatalogoGlobal, CancellationToken ct)
             where TEntity : class
         {
-            return await db.Set<TEntity>()
+            var consulta = db.Set<TEntity>()
                 .AsNoTracking()
-                .IgnoreQueryFilters()
-                .Where(PerteneceAlTenantOEsGlobal<TEntity>(tenantId))
-                .LongCountAsync(ct);
+                .IgnoreQueryFilters();
+
+            return esCatalogoGlobal
+                ? await consulta.LongCountAsync(ct)
+                : await consulta.Where(PerteneceAlTenantOEsGlobal<TEntity>(tenantId)).LongCountAsync(ct);
         }
 
-        private static async Task<long> BorrarTablaCoreAsync<TEntity>(DbContext db, Guid tenantId, CancellationToken ct)
+        private static async Task<long> BorrarTablaCoreAsync<TEntity>(DbContext db, Guid tenantId, bool esCatalogoGlobal, CancellationToken ct)
             where TEntity : class
         {
-            return await db.Set<TEntity>()
-                .IgnoreQueryFilters()
-                .Where(PerteneceAlTenantOEsGlobal<TEntity>(tenantId))
-                .ExecuteDeleteAsync(ct);
+            var consulta = db.Set<TEntity>()
+                .IgnoreQueryFilters();
+
+            return esCatalogoGlobal
+                ? await consulta.ExecuteDeleteAsync(ct)
+                : await consulta.Where(PerteneceAlTenantOEsGlobal<TEntity>(tenantId)).ExecuteDeleteAsync(ct);
         }
 
         /// <summary>
@@ -476,26 +533,27 @@ SELECT CASE WHEN EXISTS (SELECT 1 FROM pg_roles WHERE rolname = @role)
         /// Ordena las tablas de forma que cada una quede despues de las que referencia
         /// (Kahn sobre claves foraneas).
         /// </summary>
-        private static IReadOnlyList<IEntityType> TopologicalOrder(IReadOnlyList<IEntityType> entityTypes)
+        private static IReadOnlyList<TablaACopiar> TopologicalOrder(IReadOnlyList<TablaACopiar> tablas)
         {
-            var pendientes = entityTypes.ToDictionary(et => et, _ => 0);
-            var dependientes = entityTypes.ToDictionary(et => et, _ => new List<IEntityType>());
+            var porEntityType = tablas.ToDictionary(t => t.EntityType, t => t);
+            var pendientes = tablas.ToDictionary(t => t, _ => 0);
+            var dependientes = tablas.ToDictionary(t => t, _ => new List<TablaACopiar>());
 
-            foreach (var entityType in entityTypes)
+            foreach (var tabla in tablas)
             {
-                foreach (var fk in entityType.GetForeignKeys())
+                foreach (var fk in tabla.EntityType.GetForeignKeys())
                 {
                     var principal = fk.PrincipalEntityType;
-                    if (!ReferenceEquals(principal, entityType) && dependientes.ContainsKey(principal))
+                    if (!ReferenceEquals(principal, tabla.EntityType) && porEntityType.ContainsKey(principal))
                     {
-                        dependientes[principal].Add(entityType);
-                        pendientes[entityType]++;
+                        dependientes[porEntityType[principal]].Add(tabla);
+                        pendientes[tabla]++;
                     }
                 }
             }
 
-            var cola = new Queue<IEntityType>(pendientes.Where(p => p.Value == 0).Select(p => p.Key));
-            var orden = new List<IEntityType>(entityTypes.Count);
+            var cola = new Queue<TablaACopiar>(pendientes.Where(p => p.Value == 0).Select(p => p.Key));
+            var orden = new List<TablaACopiar>(tablas.Count);
 
             while (cola.Count > 0)
             {
@@ -513,10 +571,10 @@ SELECT CASE WHEN EXISTS (SELECT 1 FROM pg_roles WHERE rolname = @role)
 
             // Un ciclo de claves foraneas no deberia existir. Si aparece, las tablas que
             // quedaron fuera se procesan al final en vez de omitirlas.
-            if (orden.Count < entityTypes.Count)
+            if (orden.Count < tablas.Count)
             {
-                var puestas = new HashSet<IEntityType>(orden);
-                orden.AddRange(entityTypes.Where(et => !puestas.Contains(et)));
+                var puestas = new HashSet<TablaACopiar>(orden);
+                orden.AddRange(tablas.Where(t => !puestas.Contains(t)));
             }
 
             return orden;
