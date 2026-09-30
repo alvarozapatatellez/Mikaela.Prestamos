@@ -116,7 +116,7 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Services
                         var table = GetTableName(tabla.EntityType);
                         var copy = await InvokeCopiarTablaAsync(
                             _sharedDbContext, dedicated, tabla.EntityType.ClrType, request.TenantId,
-                            table, tabla.EsCatalogoGlobal, ct);
+                            table, tabla.EsCatalogoGlobal, tabla.PropertyCiclo, ct);
 
                         if (copy.DestinationRows > 0)
                         {
@@ -126,6 +126,15 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Services
 
                         result.SourceTotalAfterCopy += copy.SourceRowsAfterCopy;
                         result.Tables[table] = copy;
+                    }
+
+                    // Segunda pasada de las tablas en ciclo: sus filas ya estan en la base
+                    // nueva, pero con la FK al ciclo en null. Ahora que ambos lados existen se
+                    // restauran los valores reales. Se hace con UPDATE ... FROM emparejando
+                    // por clave primaria, que es la unica que no cambia al copiar.
+                    foreach (var tabla in tablas.Where(t => t.EnCiclo))
+                    {
+                        await InvokeRestaurarFkCicloAsync(dedicated, tabla.EntityType, _logger, ct);
                     }
 
                     // Los catalogos globales llegan copiados desde la base compartida (con
@@ -392,8 +401,59 @@ SELECT CASE WHEN EXISTS (SELECT 1 FROM pg_roles WHERE rolname = @role)
             return TopologicalOrder(conTenant.Concat(catalogosGlobales).ToList());
         }
 
-        /// <summary>Tabla a copiar y si es un catalogo global (sin columna tenant_id).</summary>
-        private sealed record TablaACopiar(IEntityType EntityType, bool EsCatalogoGlobal);
+        /// <summary>
+        /// Tabla a copiar, si es un catalogo global (sin columna tenant_id) y si esta
+        /// metida en un ciclo de claves foraneas (necesita copiarse en dos pasadas).
+        /// </summary>
+        private sealed record TablaACopiar(IEntityType EntityType, bool EsCatalogoGlobal, bool EnCiclo = false)
+        {
+            /// <summary>
+            /// Nombre de la FK que apunta dentro del propio ciclo, o null si no hay ciclo.
+            /// Es la que se anula en la primera pasada.
+            /// </summary>
+            public string? PropertyCiclo => EnCiclo ? NombreDeLaFkAlCiclo() : null;
+
+            private string? NombreDeLaFkAlCiclo()
+            {
+                var enCiclo = EntityType.GetForeignKeys()
+                    .Where(fk => fk.PrincipalEntityType.ClrType.Name == EntityType.ClrType.Name
+                              || !TieneColumnaTenant(fk.PrincipalEntityType))
+                    .Select(fk => fk.Properties[0].Name)
+                    .ToList();
+
+                // Solo las FKs whose principal table is also in the cycle matter. Un ciclo
+                // minimo es A -> B -> A; se toma la FK cuyo principal vuelve a la misma
+                // entidad via otra tabla del grupo, que es la unica que puede fallar.
+                return enCiclo.FirstOrDefault(nombre =>
+                    EntityType.GetForeignKeys()
+                        .Where(fk => fk.Properties[0].Name == nombre)
+                        .Select(fk => fk.PrincipalEntityType.ClrType.Name)
+                        .Any(principal => EsDelMismoGrupo(EntityType, principal)));
+            }
+
+            /// <summary>
+            /// Dos entidades son del mismo grupo si alguna FK de una apunta a la otra o al
+            /// reves. Detecta el par A -> B -> A que hace el ciclo.
+            /// </summary>
+            private static bool EsDelMismoGrupo(IEntityType a, string nombrePrincipal)
+            {
+                var b = a.Model.GetEntityTypes()
+                    .FirstOrDefault(et => et.ClrType.Name == nombrePrincipal);
+
+                if (b == null)
+                    return false;
+
+                var bEsHijoDeA = b.GetForeignKeys()
+                    .Any(fk => fk.PrincipalEntityType.ClrType == a.ClrType);
+                var aEsHijoDeB = a.GetForeignKeys()
+                    .Any(fk => fk.PrincipalEntityType.ClrType == b.ClrType);
+
+                return bEsHijoDeA && aEsHijoDeB;
+            }
+        }
+
+        private static bool TieneColumnaTenant(IEntityType entityType) =>
+            entityType.FindProperty(TenantIdProperty) != null;
 
         /// <summary>
         /// True si la entidad referencia (directamente) alguna entidad con columna tenant_id.
@@ -417,14 +477,64 @@ SELECT CASE WHEN EXISTS (SELECT 1 FROM pg_roles WHERE rolname = @role)
             Guid tenantId,
             string table,
             bool esCatalogoGlobal,
+            string? fkDelCiclo,
             CancellationToken ct)
         {
             var task = (Task<TableCopyResult>)Core(nameof(CopiarTablaCoreAsync))
                 .MakeGenericMethod(clrType)
-                .Invoke(null, new object?[] { source, destination, tenantId, table, esCatalogoGlobal, ct })!;
+                .Invoke(null, new object?[] { source, destination, tenantId, table, esCatalogoGlobal, fkDelCiclo, ct })!;
 
             return await task;
         }
+
+        /// <summary>
+        /// Segunda pasada de una tabla metida en un ciclo de claves foraneas: sus filas se
+        /// copiaron con la FK al ciclo en null y ahora se restauran. UPDATE ... FROM
+        /// emparejando por clave primaria, que es lo unico que no cambia al copiar: la fila
+        /// con la misma PK en la base nueva es la misma fila de la base compartida.
+        /// </summary>
+        private static async Task InvokeRestaurarFkCicloAsync(
+            PrestamosDbContext db,
+            IEntityType entityType,
+            ILogger logger,
+            CancellationToken ct)
+        {
+            var tabla = entityType.GetTableName();
+            if (tabla == null || db.Model.FindEntityType(entityType.ClrType)?.FindProperty(TenantIdProperty) == null)
+                return;
+
+            var conCiclo = entityType.ClrType.GetProperties()
+                .Where(p => p.PropertyType == typeof(Guid?) && p.Name.EndsWith("Id", StringComparison.Ordinal))
+                .Where(p => entityType.GetForeignKeys()
+                    .Any(fk => fk.Properties.Count == 1
+                            && fk.Properties[0].Name == p.Name
+                            && fk.PrincipalEntityType.ClrType != entityType.ClrType
+                            && db.Model.FindEntityType(fk.PrincipalEntityType.ClrType)
+                                ?.FindProperty(TenantIdProperty) != null))
+                .Select(p => p.Name)
+                .ToList();
+
+            foreach (var propiedad in conCiclo)
+            {
+                var sql = $@"
+UPDATE {Quote(tabla)} AS d
+SET {Quote(propiedad.Replace("Id", "id", StringComparison.Ordinal))} = s.{Quote(propiedad.Replace("Id", "id", StringComparison.Ordinal))}
+FROM {Quote(tabla)} AS s
+WHERE d.id = s.id
+  AND d.{Quote(propiedad.Replace("Id", "id", StringComparison.Ordinal))} IS NULL
+  AND s.{Quote(propiedad.Replace("Id", "id", StringComparison.Ordinal))} IS NOT NULL";
+
+                var afectadas = await db.Database.ExecuteSqlRawAsync(sql, ct);
+                if (afectadas > 0)
+                {
+                    logger.LogInformation(
+                        "Restaurada la FK {Propiedad} en {Tabla} de la base dedicada: {Filas} filas",
+                        propiedad, tabla, afectadas);
+                }
+            }
+        }
+
+        private static string Quote(string identifier) => $"\"{identifier}\"";
 
         private static async Task<long> InvokeBorrarTablaAsync(
             DbContext db,
@@ -455,6 +565,7 @@ SELECT CASE WHEN EXISTS (SELECT 1 FROM pg_roles WHERE rolname = @role)
             Guid tenantId,
             string table,
             bool esCatalogoGlobal,
+            string? fkDelCiclo,
             CancellationToken ct) where TEntity : class
         {
             var consulta = source.Set<TEntity>()
@@ -464,6 +575,20 @@ SELECT CASE WHEN EXISTS (SELECT 1 FROM pg_roles WHERE rolname = @role)
             var filas = esCatalogoGlobal
                 ? await consulta.ToListAsync(ct)
                 : await consulta.Where(PerteneceAlTenantOEsGlobal<TEntity>(tenantId)).ToListAsync(ct);
+
+            // En una tabla metida en ciclo la FK al otro lado no se puede respetar todavia
+            // (aun no se copio). Se anula y se restaura despues con un UPDATE por PK.
+            if (fkDelCiclo != null)
+            {
+                var propiedad = typeof(TEntity).GetProperty(fkDelCiclo);
+                if (propiedad?.CanWrite == true)
+                {
+                    foreach (var fila in filas)
+                    {
+                        propiedad.SetValue(fila, null);
+                    }
+                }
+            }
 
             if (filas.Count > 0)
             {
@@ -569,12 +694,18 @@ SELECT CASE WHEN EXISTS (SELECT 1 FROM pg_roles WHERE rolname = @role)
                 }
             }
 
-            // Un ciclo de claves foraneas no deberia existir. Si aparece, las tablas que
-            // quedaron fuera se procesan al final en vez de omitirlas.
+            // Un ciclo de claves foraneas no se puede ordenar. registro_gestion y
+            // agenda_gestion se referencian entre si (agenda_gestion_id en una,
+            // registro_gestion_id en la otra), asi que no hay orden que satisfaga
+            // ambas. Esas tablas se copian igual, pero la copia va en pasadas: la
+            // primera pasada las deja con su FK al ciclo en null, y una segunda
+            // pasada actualiza esos valores cuando el otro lado ya existe. Por eso
+            // quedan al final: no se pueden copiar del todo en la primera pasada.
             if (orden.Count < tablas.Count)
             {
                 var puestas = new HashSet<TablaACopiar>(orden);
-                orden.AddRange(tablas.Where(t => !puestas.Contains(t)));
+                orden.AddRange(tablas.Where(t => !puestas.Contains(t))
+                                       .Select(t => t with { EnCiclo = true }));
             }
 
             return orden;
