@@ -156,6 +156,12 @@
     private bool _evidenciaGuardadaOffline;
     private bool _conectado = true;
 
+    /// <summary>
+    /// Qué tan vieja se acepta una lectura antes de pedir una nueva. El rastreo de la página
+    /// de ruta corre cada veinte segundos, así que esta lectura ya viene refrescada.
+    /// </summary>
+    private static readonly TimeSpan EdadMaximaPosicion = TimeSpan.FromSeconds(45);
+
     [Parameter] public AgendaGestionDto? Visita { get; set; }
 
     protected override async Task OnInitializedAsync()
@@ -220,11 +226,16 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (firstRender)
-        {
-            _ = _form?.ValidateAsync();
-            await ObtenerUbicacionSilenciosa();
-        }
+        if (!firstRender)
+            return;
+
+        _ = _form?.ValidateAsync();
+
+        // El GPS de cierre no se espera: el gestor sigue llenando la visita mientras el
+        // proveedor resuelve. Antes-awaited, el modal quedaba sin responder hasta diez
+        // segundos, y como la ruta silenciosa no refrescaba la pantalla, el resultado
+        // directamente no se veía.
+        _ = ObtenerUbicacionSilenciosa();
     }
 
     private async Task<List<string>> CargarResultadosAsync()
@@ -276,7 +287,10 @@
         }
         try
         {
-            var gps = await Gps.ObtenerEstadoAsync(pedirPermiso: true);
+            // Silencioso nunca espera al proveedor: lee la cache y la repone en segundo plano.
+            var gps = silencioso
+                ? await Gps.ObtenerPosicionSinBloquearAsync(EdadMaximaPosicion)
+                : await Gps.ObtenerEstadoAsync(pedirPermiso: true);
             if (gps.PosicionObtenida)
             {
                 _model.LatitudFin = gps.Latitud;
@@ -307,7 +321,28 @@
                 _obteniendoGps = false;
                 StateHasChanged();
             }
+            else
+            {
+                // Sin este refresco la captura silenciosa llegaba al modelo pero la pantalla
+                // no se enteraba: el GPS de cierre aparecia magicamente en el guardado.
+                await RefrescarEnSilencioAsync();
+            }
         }
+    }
+
+    private Task RefrescarEnSilencioAsync()
+    {
+        return InvokeAsync(() =>
+        {
+            try
+            {
+                StateHasChanged();
+            }
+            catch (ObjectDisposedException)
+            {
+                // El dialogo se cerro mientras tomabamos la lectura: no hay a quien avisar.
+            }
+        });
     }
 
     private void Cancel() => MudDialog.Cancel();

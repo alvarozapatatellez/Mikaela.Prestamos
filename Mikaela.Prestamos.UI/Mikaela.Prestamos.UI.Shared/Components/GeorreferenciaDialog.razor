@@ -7,20 +7,23 @@
 
 <MudDialog>
     <TitleContent>
-        <MudText Typo="Typo.h5">Georreferencia de la visita</MudText>
+        <MudText Typo="Typo.h5">@(SoloPunto ? "Georreferencia del cliente" : "Georreferencia de la visita")</MudText>
     </TitleContent>
     <DialogContent>
         <MudForm @ref="_form" @bind-IsValid="_formValid">
             <MudStack Spacing="3">
                 <MudPaper Elevation="0" Class="pa-3 mud-theme-primary" Style="border-radius:8px;">
-                    <MudText Typo="Typo.body2">
-                        <strong>Cliente:</strong> @Visita.ClienteNombre
-                    </MudText>
-                    @if (Visita.DireccionCliente is not null)
+                    @if (Visita is not null)
                     {
-                        <MudText Typo="Typo.body2" Class="text-medium-emphasis">
-                            <strong>Dirección:</strong> @Visita.DireccionCliente
+                        <MudText Typo="Typo.body2">
+                            <strong>Cliente:</strong> @Visita.ClienteNombre
                         </MudText>
+                        @if (Visita.DireccionCliente is not null)
+                        {
+                            <MudText Typo="Typo.body2" Class="text-medium-emphasis">
+                                <strong>Dirección:</strong> @Visita.DireccionCliente
+                            </MudText>
+                        }
                     }
                     @if (FechaInicio.HasValue)
                     {
@@ -29,7 +32,14 @@
                         </MudText>
                     }
                     <MudText Typo="Typo.body2" Class="text-medium-emphasis">
-                        Se registrará la actividad <strong>Georreferencia</strong> y se actualizará la ubicación del cliente con el punto que marques.
+                        @if (SoloPunto)
+                        {
+                            <span>Marca el punto en el mapa o usa tu ubicacion actual para guardarlo en la direccion del cliente.</span>
+                        }
+                        else
+                        {
+                            <span>Se registrara la actividad <strong>Georreferencia</strong> y se actualizara la ubicacion del cliente con el punto que marques.</span>
+                        }
                     </MudText>
                 </MudPaper>
 
@@ -72,7 +82,7 @@
     </DialogContent>
     <DialogActions>
         <MudButton Variant="Variant.Text" Color="Color.Default" OnClick="Cancel">Cancelar</MudButton>
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(!_formValid)" OnClick="Save">Guardar georreferencia</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(!_formValid)" OnClick="Save">@(SoloPunto ? "Guardar ubicacion" : "Guardar georreferencia")</MudButton>
     </DialogActions>
 </MudDialog>
 
@@ -88,10 +98,28 @@
     private bool _obteniendoGps;
     private string _gpsStatus = "se captura automáticamente al abrir esta ventana. Puedes ajustarlo en el mapa.";
 
-    [Parameter] public AgendaGestionDto Visita { get; set; } = null!;
+    /// <summary>
+    /// Visita a georreferenciar. Es opcional porque el mismo modal se usa para marcar el
+    /// punto en el registro del cliente, donde todavia no hay ninguna visita.
+    /// </summary>
+    [Parameter] public AgendaGestionDto? Visita { get; set; }
+
     [Parameter] public DateTime? FechaInicio { get; set; }
 
+    /// <summary>
+    /// Cuando es true el modal solo elige el punto: no hay visita de fondo, asi que no se
+    /// registra la actividad Georreferencia ni se actualiza la agenda, solo se devuelven las
+    /// coordenadas al formulario que abrio el modal.
+    /// </summary>
+    [Parameter] public bool SoloPunto { get; set; }
+
     private DotNetObjectReference<GeorreferenciaDialog>? _dotNetRef;
+
+    /// <summary>
+    /// Qué tan vieja se acepta una lectura antes de pedir una nueva. El rastreo de la pagina
+    /// de ruta corre cada veinte segundos, asi que esta lectura ya viene refrescada.
+    /// </summary>
+    private static readonly TimeSpan EdadMaximaPosicion = TimeSpan.FromSeconds(45);
 
     public void Dispose()
     {
@@ -108,10 +136,45 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (firstRender)
+        if (!firstRender)
+            return;
+
+        // El mapa primero. Antes la capturaautomatica se esperaba antes de montar el mapa, asi
+        // que el modal se quedaba vacio hasta diez segundos aunque el mapa no dependiera del
+        // GPS para existir. Ahora se muestra el mapa de inmediato y la ubicacion llega sola.
+        await InicializarMapaAsync();
+
+        _ = CapturarEnSegundoPlanoAsync();
+    }
+
+    /// <summary>
+    /// Captura automatica sin overlay ni espera: lee la cache de la pagina de ruta y la repone
+    /// sola. Si la cache esta fria, el mapa queda igual de usable y el gestor marca el punto
+    /// a mano o aprieta el boton de mi ubicacion.
+    /// </summary>
+    private async Task CapturarEnSegundoPlanoAsync()
+    {
+        try
         {
-            await ObtenerUbicacionSilenciosa();
-            await InicializarMapaAsync();
+            var gps = await Gps.ObtenerPosicionSinBloquearAsync(EdadMaximaPosicion);
+            if (gps.PosicionObtenida && gps.Latitud.HasValue && gps.Longitud.HasValue)
+            {
+                _latitud = gps.Latitud;
+                _longitud = gps.Longitud;
+                _gpsStatus = $"ultima lectura del dispositivo ({gps.Latitud.Value.ToString("0.00000")}, {gps.Longitud.Value.ToString("0.00000")}). Puedes ajustarla en el mapa.";
+                await MoverMarcadorAsync(gps.Latitud.Value, gps.Longitud.Value);
+            }
+            else
+            {
+                _gpsStatus = EstadoGpsMensaje(gps);
+            }
+
+            await InvokeAsync(StateHasChanged);
+        }
+        catch
+        {
+            _gpsStatus = "no se pudo obtener la posicion automaticamente. Usa el mapa para marcar el punto.";
+            await InvokeAsync(StateHasChanged);
         }
     }
 
@@ -150,6 +213,8 @@
         }
         try
         {
+            // Camino manual: el gestor aprieto el boton, asi que aqui si se espera al fix
+            // y el overlay le explica que esta pasando.
             var estado = await Gps.ObtenerPosicionAsync();
             if (estado.PosicionObtenida && estado.Latitud.HasValue && estado.Longitud.HasValue)
             {

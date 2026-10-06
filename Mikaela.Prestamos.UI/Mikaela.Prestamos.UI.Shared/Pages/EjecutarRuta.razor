@@ -886,6 +886,16 @@ else
     private bool _obteniendoGps;
     private DotNetObjectReference<EjecutarRuta>? _dotNetRef;
 
+    /// <summary>
+    /// Qué tan vieja se acepta una lectura antes de pedir una nueva. El rastreo corre cada
+    /// <see cref="IntervaloRastreo"/>, así que en marcha normal esta lectura ya está refrescada.
+    /// </summary>
+    private static readonly TimeSpan EdadMaximaPosicion = TimeSpan.FromSeconds(45);
+
+    private static readonly TimeSpan IntervaloRastreo = TimeSpan.FromSeconds(20);
+
+    private CancellationTokenSource? _ctsRastreo;
+
     private List<AgendaGestionDto> _visitasOrdenadas =>
         _ruta?.Visitas.OrderBy(v => v.FechaProgramada).ToList() ?? new();
 
@@ -1031,6 +1041,11 @@ else
 
     protected override async Task OnInitializedAsync()
     {
+        // El rastreo arranca antes que la carga para que la posición ya se esté calentando
+        // mientras se baja la ruta, y no cuando el gestor intente iniciar la visita.
+        _ctsRastreo = new CancellationTokenSource();
+        _ = RastrearPosicionAsync(_ctsRastreo.Token);
+
         await LoadAsync();
     }
 
@@ -1043,6 +1058,9 @@ else
 
     public void Dispose()
     {
+        _ctsRastreo?.Cancel();
+        _ctsRastreo?.Dispose();
+        _ctsRastreo = null;
         _dotNetRef?.Dispose();
         _dotNetRef = null;
     }
@@ -1147,7 +1165,9 @@ else
 
     private async Task IniciarRuta()
     {
-        var gps = await Gps.ObtenerEstadoAsync(pedirPermiso: true);
+        // Solo permiso y servicios: eso es instantaneo. Pedir un fix aqui congelaba la
+        // pantalla hasta diez segundos sin que el gestor tuviera nada que hacer.
+        var gps = await Gps.ObtenerEstadoRapidoAsync(pedirPermiso: true);
         _gpsEstado = gps;
         _gpsVerificado = true;
 
@@ -1291,10 +1311,12 @@ else
                 ActualizarVisitaLocal(result);
                 await RefrescarMapaAsync();
 
-                if (result.DentroGeocerca == false)
+                // Sin posicion no puede haber geocerca, asi que ese aviso va primero: si no,
+                // el gestor ve "dentro de la geocerca" en una visita que no se valido.
+                if (!gps.PosicionObtenida)
+                    Snackbar.Add("Visita iniciada sin ubicacion: el GPS aun no tiene senal. Se actualizara sola en unos segundos.", Severity.Warning);
+                else if (result.DentroGeocerca == false)
                     Snackbar.Add($"Aviso: fuera de la geocerca ({result.DistanciaGeocercaMts?.ToString("0.#")} m)", Severity.Warning);
-                else if (!gps.PosicionObtenida)
-                    Snackbar.Add("No se pudo obtener el GPS; visita iniciada sin ubicación", Severity.Warning);
             }
         }
         catch (InvalidOperationException ex)
@@ -1747,6 +1769,10 @@ else
     /// <summary>
     /// Todas las tomas de esta página son automáticas (carga de ruta, mapa, inicio de visita):
     /// van silenciosas para no frenar al gestor. Un botón manual debe llamar con silencioso: false.
+    ///
+    /// Silencioso además significa que no espera al proveedor: devolver la posición que ya
+    /// hay y reponer la caché en segundo plano. Antes esperaba igual que la manual, que era
+    /// lo que dejaba la pantalla sin responder hasta diez segundos al iniciar ruta o visita.
     /// </summary>
     private async Task<GpsEstado> ObtenerGpsAsync(bool silencioso = true)
     {
@@ -1757,7 +1783,9 @@ else
         }
         try
         {
-            var gps = await Gps.ObtenerPosicionAsync();
+            var gps = silencioso
+                ? await Gps.ObtenerPosicionSinBloquearAsync(EdadMaximaPosicion)
+                : await Gps.ObtenerPosicionAsync();
             if (gps.PosicionObtenida)
             {
                 _ultimaLat = gps.Latitud;
@@ -1773,6 +1801,44 @@ else
                 _obteniendoGps = false;
                 await InvokeAsync(StateHasChanged);
             }
+        }
+    }
+
+    /// <summary>
+    /// Latido del rastreo: mantiene la posición al día mientras la página está viva, para que
+    /// cuando el gestor pulse "Llegué" ya haya una lectura y el inicio de la visita no espere
+    /// un fix. Va en segundo plano; si falla, el siguiente latido o el botón manual lo resuelven.
+    /// </summary>
+    private async Task RastrearPosicionAsync(CancellationToken ct)
+    {
+        try
+        {
+            while (!ct.IsCancellationRequested)
+            {
+                var estado = await Gps.RastrearEnFondoAsync(ct);
+                var huboCambio = estado is { PosicionObtenida: true }
+                    && (estado.Latitud != _ultimaLat || estado.Longitud != _ultimaLng);
+
+                if (estado is { PosicionObtenida: true })
+                {
+                    _ultimaLat = estado.Latitud;
+                    _ultimaLng = estado.Longitud;
+                }
+
+                // Solo se repinta cuando el punto se movio de verdad. La lista de visitas y el
+                // mapa se ordenan por distancia, asi que redibujar cada veinte segundos
+                // reordenaria la pantalla sola y el gestor perderia el lugar donde estaba.
+                if (huboCambio)
+                    await InvokeAsync(StateHasChanged);
+
+                await Task.Delay(IntervaloRastreo, ct);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch
+        {
         }
     }
 
