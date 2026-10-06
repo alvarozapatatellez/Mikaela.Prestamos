@@ -10,8 +10,8 @@
 
 <MudText Typo="Typo.h5" Class="mb-1">Pagos Realizados</MudText>
 <MudText Typo="Typo.body2" Class="text-medium-emphasis mb-3">
-    Historico de pagos de tus clientes segun el plan de pago: fecha programada, fecha pagada
-    y el saldo que quedo en el momento del pago.
+    Historico de pagos de tus clientes: la fecha de corte, el monto que se debia, lo pagado
+    y el saldo que quedo, para ver como se ha movido el saldo de cada prestamo.
 </MudText>
 
 @if (!Sync.IsOnline)
@@ -46,10 +46,13 @@ else
                 </MudText>
             </MudItem>
             <MudItem xs="6">
-                <MudDatePicker @bind-Date="_desde" Label="Desde" Dense="true" AutoClose="true" />
+                <MudDatePicker @bind-Date="_corte" Label="Fecha de corte" Dense="true" AutoClose="true" />
             </MudItem>
             <MudItem xs="6">
-                <MudDatePicker @bind-Date="_hasta" Label="Hasta" Dense="true" AutoClose="true" />
+                <MudText Typo="Typo.caption" Class="text-medium-emphasis mt-2">
+                    Muestra los pagos hasta esta fecha; el saldo de cada pago se calcula con
+                    todo el historico.
+                </MudText>
             </MudItem>
             <MudItem xs="12" Class="d-flex align-center gap-2 pt-2">
                 <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small"
@@ -61,7 +64,7 @@ else
                 </MudButton>
                 <MudSpacer />
                 <MudText Typo="Typo.caption" Class="text-medium-emphasis">
-                    @_pagosFiltrados.Count pago(s) · @_pagosFiltrados.Sum(p => p.MontoPagado).ToString("N2")
+                    @_pagosFiltrados.Count pago(s) · @_montoFiltrado.ToString("N2")
                 </MudText>
             </MudItem>
         </MudGrid>
@@ -89,22 +92,34 @@ else
                     <div class="flex-grow-1 pago-body">
                         <MudText Typo="Typo.body2" Class="pago-nombre">@p.ClienteNombre</MudText>
                         <MudText Typo="Typo.caption" Class="text-medium-emphasis">
-                            @p.ClienteDocumento · Cuenta @p.CodigoPrestamo · Recibo @p.NumeroRecibo
+                            @p.ClienteDocumento · Cuenta @p.CodigoPrestamo · Préstamo @p.MontoPrestamo.ToString("N2")
                         </MudText>
-                        @if (!string.IsNullOrWhiteSpace(p.MetodoPagoNombre))
-                        {
-                            <MudText Typo="Typo.caption" Class="text-medium-emphasis">
-                                @p.MetodoPagoNombre@(string.IsNullOrWhiteSpace(p.UsuarioRegistra) ? "" : $" · {p.UsuarioRegistra}")
-                            </MudText>
-                        }
-                    </div>
-                    <div class="text-right">
                         <MudText Typo="Typo.caption" Class="text-medium-emphasis">
-                            Pagado el @p.FechaPago.ToString("dd/MM/yyyy")
+                            Recibo @p.NumeroRecibo@(string.IsNullOrWhiteSpace(p.MetodoPagoNombre) ? "" : $" · {p.MetodoPagoNombre}")
                         </MudText>
-                        <MudText Typo="Typo.subtitle2" Class="pago-monto" Color="@(p.Anulado ? Color.Default : Color.Primary)">
-                            @p.MontoPagado.ToString("N2")
-                        </MudText>
+                    </div>
+                    <div class="text-right pago-corte">
+                        <MudText Typo="Typo.caption" Class="text-medium-emphasis">Fecha de corte</MudText>
+                        <MudText Typo="Typo.subtitle2" Class="pago-fecha">@p.FechaPago.ToString("dd/MM/yyyy")</MudText>
+                    </div>
+                </div>
+
+                <div class="pago-mov">
+                    <div class="mov-row">
+                        <span>Saldo anterior</span>
+                        <span>@p.SaldoAntesDelPago.ToString("N2")</span>
+                    </div>
+                    <div class="mov-row">
+                        <span>Monto a la fecha</span>
+                        <span>@p.DebidoEnPago.ToString("N2")</span>
+                    </div>
+                    <div class="mov-row">
+                        <span>Pagado</span>
+                        <span class="c-pagado">@(p.Anulado ? "0.00" : p.MontoPagado.ToString("N2"))</span>
+                    </div>
+                    <div class="mov-row mov-saldo">
+                        <span>Saldo que quedó</span>
+                        <span>@p.SaldoDespuesDelPago.ToString("N2")</span>
                     </div>
                 </div>
 
@@ -118,7 +133,7 @@ else
                                 : "var(--mud-palette-text-secondary)";
                             <div class="pago-cuota d-flex align-center gap-2">
                                 <span class="c-cuota">Cuota #@c.NumeroCuota</span>
-                                <span class="c-fecha">programada @FechaProgramada(c)</span>
+                                <span class="c-fecha">vencía @FechaProgramada(c)</span>
                                 <span class="flex-grow-1"></span>
                                 <span class="c-monto-aplicado">@c.MontoAplicado.ToString("N2")</span>
                                 <span class="c-estado" style="color:@estadoColor;">@c.EstadoNuevo</span>
@@ -158,11 +173,41 @@ else
         font-weight: 600;
         word-break: break-word;
     }
-    .pago-monto {
+    .pago-fecha {
         font-size: 0.9rem;
+        font-weight: 600;
     }
     .pago-body {
         min-width: 0;
+    }
+    /* Movimiento del saldo por pago: filas compactas tipo estado de cuenta. */
+    .pago-mov {
+        margin-top: 6px;
+        border-radius: 8px;
+        background: var(--mud-palette-background-gray);
+        padding: 4px 8px;
+    }
+    .mov-row {
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+        font-size: 0.72rem;
+        padding: 2px 0;
+        color: var(--mud-palette-text-secondary);
+    }
+    .mov-row span:last-child {
+        color: var(--mud-palette-text-primary);
+        font-weight: 600;
+    }
+    .mov-row .c-pagado {
+        color: var(--mud-palette-primary);
+    }
+    .mov-saldo {
+        border-top: 1px dashed var(--mud-palette-lines-default);
+    }
+    .mov-saldo span:last-child {
+        color: var(--mud-palette-success);
+        font-size: 0.78rem;
     }
     /* Cuotas: densidad alta, letra pequena, sin ocupar el ancho de una tarjeta grande. */
     .pago-cuota {
@@ -213,11 +258,10 @@ else
     private List<ClienteFiltro> _clientes = new();
 
     private ClienteFiltro? _clienteFiltro;
-    private DateTime? _desde;
-    private DateTime? _hasta;
+    private DateTime? _corte = DateTime.Today;
 
-    private bool _hayFiltros =>
-        _clienteFiltro is not null || _desde.HasValue || _hasta.HasValue;
+    private bool _hayFiltros => _clienteFiltro is not null || (_corte.HasValue && _corte.Value.Date != DateTime.Today.Date);
+    private decimal _montoFiltrado => _pagosFiltrados.Sum(p => p.Anulado ? 0m : p.MontoPagado);
 
     protected override async Task OnInitializedAsync()
     {
@@ -246,6 +290,7 @@ else
         catch (Exception ex)
         {
             Snackbar.Add($"No se pudo cargar el histórico: {ex.Message}", Severity.Error);
+            _pagosFiltrados = new List<PagoHistorialDto>();
         }
         finally
         {
@@ -274,10 +319,8 @@ else
 
         if (_clienteFiltro is not null)
             items = items.Where(p => p.ClienteId == _clienteFiltro.Id);
-        if (_desde.HasValue)
-            items = items.Where(p => p.FechaPago.Date >= _desde.Value.Date);
-        if (_hasta.HasValue)
-            items = items.Where(p => p.FechaPago.Date <= _hasta.Value.Date);
+        if (_corte.HasValue)
+            items = items.Where(p => p.FechaPago.Date <= _corte.Value.Date);
 
         _pagosFiltrados = items.ToList();
     }
@@ -285,8 +328,7 @@ else
     private void LimpiarFiltros()
     {
         _clienteFiltro = null;
-        _desde = null;
-        _hasta = null;
+        _corte = DateTime.Today;
         AplicarFiltros();
     }
 

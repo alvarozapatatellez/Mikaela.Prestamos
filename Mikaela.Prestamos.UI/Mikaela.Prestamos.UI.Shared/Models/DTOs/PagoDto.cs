@@ -89,10 +89,14 @@ namespace Mikaela.Prestamos.UI.Shared.Models.DTOs
         public string ClienteNombre { get; set; } = string.Empty;
         public string ClienteDocumento { get; set; } = string.Empty;
         public DateTime FechaPago { get; set; }
+        public decimal MontoPrestamo { get; set; }
         public decimal MontoPagado { get; set; }
         public string MetodoPagoNombre { get; set; } = string.Empty;
         public bool Anulado { get; set; }
-        public string UsuarioRegistra { get; set; } = string.Empty;
+        public decimal DebidoEnPago { get; set; }
+        public decimal MontoAplicadoEnPago { get; set; }
+        public decimal SaldoAntesDelPago { get; set; }
+        public decimal SaldoDespuesDelPago { get; set; }
         public List<PagoCuotaHistorialDto> Cuotas { get; set; } = new();
     }
 

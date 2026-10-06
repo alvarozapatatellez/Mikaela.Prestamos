@@ -403,7 +403,7 @@ namespace Mikaela.Prestamos.UI.Services
             return await _api.GenerarRutasCobroAsync(fecha);
         }
 
-        public Task<List<PagoHistorialDto>> GetPagosRealizadosAsync(Guid? clienteId = null, DateTime? desde = null, DateTime? hasta = null)
+        public Task<List<PagoHistorialDto>> GetPagosRealizadosAsync(Guid? clienteId = null, DateTime? corte = null)
         {
             // La pagina del historico de pagos es solo online a proposito: el gestor debe ver
             // el historico completo del servidor, no la copia local, asi que aqui no hay rama
@@ -411,7 +411,7 @@ namespace Mikaela.Prestamos.UI.Services
             if (!_connectivity.IsOnline)
                 throw new InvalidOperationException("El histórico de pagos requiere conexión.");
 
-            return _api.GetPagosRealizadosAsync(clienteId, desde, hasta);
+            return _api.GetPagosRealizadosAsync(clienteId, corte);
         }
     }
 }
