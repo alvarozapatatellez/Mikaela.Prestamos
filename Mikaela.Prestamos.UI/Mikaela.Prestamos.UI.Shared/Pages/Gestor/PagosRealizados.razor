@@ -1,0 +1,301 @@
+@page "/gestor/pagos-realizados"
+@attribute [Authorize]
+@layout GestorLayout
+@inject IRutaVisitaService RutaService
+@inject IOfflineSyncService Sync
+@inject ISnackbar Snackbar
+@inject NavigationManager Navigation
+
+<PageTitle>Pagos Realizados · Gestor</PageTitle>
+
+<MudText Typo="Typo.h5" Class="mb-1">Pagos Realizados</MudText>
+<MudText Typo="Typo.body2" Class="text-medium-emphasis mb-3">
+    Historico de pagos de tus clientes segun el plan de pago: fecha programada, fecha pagada
+    y el saldo que quedo en el momento del pago.
+</MudText>
+
+@if (!Sync.IsOnline)
+{
+    <MudAlert Severity="Severity.Warning" Dense="true" Variant="Variant.Outlined" Class="mb-3">
+        Estás sin conexión. El historico de pagos solo se muestra en línea, porque se lee
+        completo del servidor.
+    </MudAlert>
+}
+else if (_loading)
+{
+    <div class="d-flex justify-center align-center pa-8">
+        <MudProgressCircular Indeterminate="true" />
+    </div>
+}
+else
+{
+    <MudPaper Elevation="0" Outlined="true" Class="pa-3 mb-3 filtros-card">
+        <MudGrid Spacing="1">
+            <MudItem xs="12">
+                <MudAutocomplete T="ClienteFiltro"
+                                 Value="_clienteFiltro"
+                                 ValueChanged="OnClienteCambio"
+                                 SearchFunc="BuscarClientes"
+                                 ToStringFunc="c => c is null ? string.Empty : c.Nombre"
+                                 Placeholder="Filtrar por cliente..."
+                                 Clearable="true"
+                                 Dense="true"
+                                 Immediate="false" />
+                <MudText Typo="Typo.caption" Class="text-medium-emphasis mt-n2 mb-1">
+                    @(string.IsNullOrWhiteSpace(_clienteFiltro?.Nombre) ? "Todos los clientes" : $"Cliente: {_clienteFiltro!.Nombre} — {_clienteFiltro.Documento}")
+                </MudText>
+            </MudItem>
+            <MudItem xs="6">
+                <MudDatePicker @bind-Date="_desde" Label="Desde" Dense="true" AutoClose="true" />
+            </MudItem>
+            <MudItem xs="6">
+                <MudDatePicker @bind-Date="_hasta" Label="Hasta" Dense="true" AutoClose="true" />
+            </MudItem>
+            <MudItem xs="12" Class="d-flex align-center gap-2 pt-2">
+                <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small"
+                           StartIcon="@Icons.Material.Filled.FilterList" OnClick="AplicarFiltros">
+                    Filtrar
+                </MudButton>
+                <MudButton Variant="Variant.Text" Color="Color.Default" Size="Size.Small" OnClick="LimpiarFiltros">
+                    Limpiar
+                </MudButton>
+                <MudSpacer />
+                <MudText Typo="Typo.caption" Class="text-medium-emphasis">
+                    @_pagosFiltrados.Count pago(s) · @_pagosFiltrados.Sum(p => p.MontoPagado).ToString("N2")
+                </MudText>
+            </MudItem>
+        </MudGrid>
+    </MudPaper>
+
+    @if (_pagosFiltrados.Count == 0)
+    {
+        <MudPaper Elevation="1" Class="pa-6 text-center">
+            <MudIcon Icon="@Icons.Material.Filled.Payments" Size="Size.Large" Color="Color.Primary" Class="mb-4" />
+            <MudText Typo="Typo.body2" Class="text-medium-emphasis">
+                @(_hayFiltros ? "Ningún pago coincide con los filtros seleccionados." : "Aún no hay pagos registrados para tus clientes.")
+            </MudText>
+        </MudPaper>
+    }
+    else
+    {
+        @foreach (var p in _pagosFiltrados)
+        {
+            <MudPaper Elevation="0" Outlined="true" Class="mb-2 pago-card pa-3">
+                @if (p.Anulado)
+                {
+                    <span class="c-anulado d-inline-block mb-1">Anulado</span>
+                }
+                <div class="d-flex align-start gap-2">
+                    <div class="flex-grow-1 pago-body">
+                        <MudText Typo="Typo.body2" Class="pago-nombre">@p.ClienteNombre</MudText>
+                        <MudText Typo="Typo.caption" Class="text-medium-emphasis">
+                            @p.ClienteDocumento · Cuenta @p.CodigoPrestamo · Recibo @p.NumeroRecibo
+                        </MudText>
+                        @if (!string.IsNullOrWhiteSpace(p.MetodoPagoNombre))
+                        {
+                            <MudText Typo="Typo.caption" Class="text-medium-emphasis">
+                                @p.MetodoPagoNombre@(string.IsNullOrWhiteSpace(p.UsuarioRegistra) ? "" : $" · {p.UsuarioRegistra}")
+                            </MudText>
+                        }
+                    </div>
+                    <div class="text-right">
+                        <MudText Typo="Typo.caption" Class="text-medium-emphasis">
+                            Pagado el @p.FechaPago.ToString("dd/MM/yyyy")
+                        </MudText>
+                        <MudText Typo="Typo.subtitle2" Class="pago-monto" Color="@(p.Anulado ? Color.Default : Color.Primary)">
+                            @p.MontoPagado.ToString("N2")
+                        </MudText>
+                    </div>
+                </div>
+
+                @if (p.Cuotas.Count > 0)
+                {
+                    <div class="mt-1">
+                        @foreach (var c in p.Cuotas)
+                        {
+                            string estadoColor = c.EstadoNuevo == "Pagada" ? "var(--mud-palette-success)"
+                                : c.EstadoNuevo == "Parcial" ? "var(--mud-palette-warning)"
+                                : "var(--mud-palette-text-secondary)";
+                            <div class="pago-cuota d-flex align-center gap-2">
+                                <span class="c-cuota">Cuota #@c.NumeroCuota</span>
+                                <span class="c-fecha">programada @FechaProgramada(c)</span>
+                                <span class="flex-grow-1"></span>
+                                <span class="c-monto-aplicado">@c.MontoAplicado.ToString("N2")</span>
+                                <span class="c-estado" style="color:@estadoColor;">@c.EstadoNuevo</span>
+                                <span class="c-saldo" title="Saldo de la cuota tras este pago">saldo @c.SaldoCuotaDespuesDelPago.ToString("N2")</span>
+                            </div>
+                        }
+                    </div>
+                }
+            </MudPaper>
+        }
+    }
+}
+
+<div class="d-flex align-center gap-2 mt-3">
+    <MudButton Variant="Variant.Text" Color="Color.Default" StartIcon="@Icons.Material.Filled.ArrowBack" OnClick="Volver">
+        Volver
+    </MudButton>
+    <MudSpacer />
+    <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Refresh" OnClick="Recargar" Disabled="_loading || !Sync.IsOnline">
+        Recargar
+    </MudButton>
+</div>
+
+<style>
+    .filtros-card {
+        border-radius: 12px;
+    }
+    .pago-card {
+        border-radius: 10px;
+        border-left: 3px solid var(--mud-palette-primary);
+    }
+    .pago-card .mud-typography {
+        line-height: 1.25;
+    }
+    .pago-nombre {
+        font-size: 0.85rem;
+        font-weight: 600;
+        word-break: break-word;
+    }
+    .pago-monto {
+        font-size: 0.9rem;
+    }
+    .pago-body {
+        min-width: 0;
+    }
+    /* Cuotas: densidad alta, letra pequena, sin ocupar el ancho de una tarjeta grande. */
+    .pago-cuota {
+        font-size: 0.7rem;
+        color: var(--mud-palette-text-secondary);
+        padding: 3px 0;
+        border-top: 1px dashed var(--mud-palette-lines-default);
+        white-space: nowrap;
+        overflow: hidden;
+    }
+    .pago-cuota:last-child {
+        border-bottom: none;
+    }
+    .c-cuota {
+        color: var(--mud-palette-text-primary);
+        font-weight: 600;
+    }
+    .c-fecha {
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .c-monto-aplicado {
+        color: var(--mud-palette-text-primary);
+        font-weight: 600;
+    }
+    .c-saldo {
+        color: var(--mud-palette-text-secondary);
+    }
+    .c-anulado {
+        font-size: 0.65rem;
+        font-weight: 600;
+        letter-spacing: 0.5px;
+        text-transform: uppercase;
+        color: var(--mud-palette-error);
+        border: 1px solid var(--mud-palette-error);
+        border-radius: 8px;
+        padding: 1px 8px;
+        line-height: 1.4;
+    }
+</style>
+
+@code {
+    private sealed record ClienteFiltro(Guid Id, string Nombre, string Documento);
+
+    private bool _loading = true;
+    private List<PagoHistorialDto> _pagos = new();
+    private List<PagoHistorialDto> _pagosFiltrados = new();
+    private List<ClienteFiltro> _clientes = new();
+
+    private ClienteFiltro? _clienteFiltro;
+    private DateTime? _desde;
+    private DateTime? _hasta;
+
+    private bool _hayFiltros =>
+        _clienteFiltro is not null || _desde.HasValue || _hasta.HasValue;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await CargarAsync();
+    }
+
+    private async Task CargarAsync()
+    {
+        if (!Sync.IsOnline)
+        {
+            _loading = false;
+            return;
+        }
+
+        _loading = true;
+        try
+        {
+            _pagos = await RutaService.GetPagosRealizadosAsync();
+            _clientes = _pagos
+                .GroupBy(p => p.ClienteId)
+                .Select(g => new ClienteFiltro(g.Key, g.First().ClienteNombre, g.First().ClienteDocumento))
+                .OrderBy(c => c.Nombre)
+                .ToList();
+            AplicarFiltros();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"No se pudo cargar el histórico: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private Task<IEnumerable<ClienteFiltro>> BuscarClientes(string texto, CancellationToken ct)
+    {
+        var q = texto?.Trim() ?? string.Empty;
+        return Task.FromResult(_clientes
+            .Where(c => string.IsNullOrWhiteSpace(q)
+                || c.Nombre.Contains(q, StringComparison.OrdinalIgnoreCase)
+                || c.Documento.Contains(q, StringComparison.OrdinalIgnoreCase))
+            .Take(20));
+    }
+
+    private void OnClienteCambio(ClienteFiltro? cliente)
+    {
+        _clienteFiltro = cliente;
+    }
+
+    private void AplicarFiltros()
+    {
+        IEnumerable<PagoHistorialDto> items = _pagos;
+
+        if (_clienteFiltro is not null)
+            items = items.Where(p => p.ClienteId == _clienteFiltro.Id);
+        if (_desde.HasValue)
+            items = items.Where(p => p.FechaPago.Date >= _desde.Value.Date);
+        if (_hasta.HasValue)
+            items = items.Where(p => p.FechaPago.Date <= _hasta.Value.Date);
+
+        _pagosFiltrados = items.ToList();
+    }
+
+    private void LimpiarFiltros()
+    {
+        _clienteFiltro = null;
+        _desde = null;
+        _hasta = null;
+        AplicarFiltros();
+    }
+
+    private async Task Recargar() => await CargarAsync();
+
+    private void Volver() => Navigation.NavigateTo("/gestor");
+
+    private static string FechaProgramada(PagoCuotaHistorialDto c) =>
+        c.FechaProgramada == DateTime.MinValue || c.FechaProgramada.Year < 1900
+            ? "s/fecha"
+            : c.FechaProgramada.ToString("dd/MM/yyyy");
+}

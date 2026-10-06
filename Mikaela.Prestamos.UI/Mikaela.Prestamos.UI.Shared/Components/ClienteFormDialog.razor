@@ -1,8 +1,6 @@
 @using Mikaela.Prestamos.UI.Shared.Models.DTOs
 @inject ICatalogoService CatalogoService
 
-<GpsObteniendoOverlay Visible="_obteniendoGps" />
-
 <MudDialog>
     <TitleContent>
         <MudText Typo="Typo.h5">@(_isEdit ? "Editar Cliente" : "Nuevo Cliente")</MudText>
@@ -155,6 +153,7 @@
 @code {
     [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
     [Inject] private IJSRuntime JSRuntime { get; set; } = null!;
+    [Inject] private IDialogService DialogService { get; set; } = null!;
 
     private MudForm? _form;
     private bool _formValid;
@@ -186,7 +185,8 @@
     private string _address = "";
     private double? _latitud;
     private double? _longitud;
-    private bool _obteniendoGps;
+    // El overlay de GPS se elimino de este dialogo: la captura y la espera ocurren dentro de
+    // GeorreferenciaDialog, que es quien las muestra. Aca no hay nada que esperar.
     private List<CatalogoItemDto>? _tiposDocumento;
     private List<CatalogoItemDto>? _tiposPersona;
     private List<CatalogoItemDto>? _clasificaciones;
@@ -259,22 +259,36 @@
         return null;
     }
 
+    /// <summary>
+    /// Abre el modal de georreferencia para marcar el punto sobre el mapa. Antes este boton
+    /// pedia la posicion por JS y la volcaba directo a los campos, sin mapa ni posibilidad de
+    /// corregirla, y en el celular la llamada al navegador podia no devolver nada.
+    /// El modal ademas tiene su boton de "mi ubicacion actual" para cuando si queremos el GPS.
+    /// </summary>
     private async Task ObtenerUbicacionActual()
     {
-        _obteniendoGps = true;
-        StateHasChanged();
-        try
+        var opciones = new DialogOptions
         {
-            var coords = await JSRuntime.InvokeAsync<GeolocationCoordinates>("window.appInterop.getCurrentPosition");
-            _latitud = coords.Lat;
-            _longitud = coords.Lng;
-        }
-        catch
+            MaxWidth = MaxWidth.Medium,
+            FullWidth = true,
+            CloseButton = false,
+            BackdropClick = false,
+            NoHeader = true,
+        };
+
+        var parameters = new DialogParameters
         {
-        }
-        finally
+            ["Visita"] = null,
+            ["SoloPunto"] = true,
+        };
+
+        var dialogo = await DialogService.ShowAsync<GeorreferenciaDialog>("Georreferencia del cliente", parameters, opciones);
+        var resultado = await dialogo.Result;
+
+        if (resultado is { Canceled: false, Data: GeorreferenciaVisitaRequest punto })
         {
-            _obteniendoGps = false;
+            _latitud = punto.Latitud;
+            _longitud = punto.Longitud;
             StateHasChanged();
         }
     }
@@ -319,9 +333,4 @@
         }
     }
 
-    private class GeolocationCoordinates
-    {
-        public double Lat { get; set; }
-        public double Lng { get; set; }
     }
-}

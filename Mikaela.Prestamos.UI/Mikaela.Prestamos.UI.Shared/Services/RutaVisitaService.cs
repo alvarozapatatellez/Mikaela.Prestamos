@@ -33,5 +33,21 @@ namespace Mikaela.Prestamos.UI.Shared.Services
         public Task<List<RutaCobroSugeridaDto>> ObtenerPendientesCobroAsync(DateOnly fecha) => _api.GetListAsync<RutaCobroSugeridaDto>($"rutasvisita/pendientes-cobro?fecha={fecha:yyyy-MM-dd}");
         public Task<List<RutaVisitaDto>?> GenerarRutasCobroAsync(DateOnly fecha) => _api.PostAsync<List<RutaVisitaDto>>("rutasvisita/generar-cobro", new GenerarRutasCobroRequest { Fecha = fecha });
         public Task<PrestamoDetalleDto?> GetPrestamoDeVisitaAsync(Guid agendaId) => _api.GetAsync<PrestamoDetalleDto>($"rutasvisita/visitas/{agendaId}/prestamo");
+        public Task<List<PagoHistorialDto>> GetPagosRealizadosAsync(Guid? clienteId = null, DateTime? desde = null, DateTime? hasta = null)
+        {
+            var parametros = new List<string>();
+            if (clienteId.HasValue)
+                parametros.Add($"clienteId={clienteId.Value}");
+            if (desde.HasValue)
+                parametros.Add($"desde={desde.Value:yyyy-MM-ddTHH:mm:ss}");
+            if (hasta.HasValue)
+                parametros.Add($"hasta={hasta.Value:yyyy-MM-ddTHH:mm:ss}");
+
+            var url = "rutasvisita/pagos-realizados";
+            if (parametros.Count > 0)
+                url += "?" + string.Join("&", parametros);
+
+            return _api.GetListAsync<PagoHistorialDto>(url);
+        }
     }
 }
