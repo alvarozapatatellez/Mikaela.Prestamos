@@ -157,7 +157,7 @@ namespace Mikaela.Prestamos.UI.Services
             {
                 TipoGestionNombre = "Solicitud de Crédito",
                 PrestamoId = request.PrestamoId,
-                FechaGestion = DateTime.Now,
+                FechaGestion = DateTime.UtcNow,
                 Resultado = "Registrada",
                 Notas = notas,
                 PersonaContacto = request.NombreSolicitante ?? request.NumeroDocumento,

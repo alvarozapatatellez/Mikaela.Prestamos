@@ -186,7 +186,7 @@ else
             await ActividadService.RegistrarAsync(new RegistrarActividadGestorRequest
             {
                 TipoGestionNombre = "Cierre Diario",
-                FechaGestion = DateTime.Now,
+                FechaGestion = DateTime.UtcNow,
                 Resultado = _diferencia == 0 ? "Cuadrado" : (_diferencia > 0 ? "Sobrante" : "Faltante"),
                 Notas = $"Recaudado: {_recaudado:N2} | Contado: {_contado:N2} | Diferencia: {_diferencia:N2}",
                 Monto = _recaudado,

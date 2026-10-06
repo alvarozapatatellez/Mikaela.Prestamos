@@ -64,7 +64,7 @@ namespace Mikaela.Prestamos.UI.Services
             {
                 TipoGestionNombre = "Captación de Cliente",
                 ClienteProspectoId = prospecto.Id,
-                FechaGestion = DateTime.Now,
+                FechaGestion = DateTime.UtcNow,
                 Resultado = "Captado",
                 Notas = $"Prospecto: {prospecto.NombreCompleto} ({prospecto.NumeroDocumento})",
                 PersonaContacto = prospecto.NombreCompleto,
@@ -82,7 +82,7 @@ namespace Mikaela.Prestamos.UI.Services
                 {
                     TipoGestionNombre = "Captación de Cliente",
                     ClienteProspectoId = prospecto.Id,
-                    FechaGestion = DateTime.Now,
+                    FechaGestion = DateTime.UtcNow,
                     Resultado = "Captado",
                     Notas = $"Foto del local: {prospecto.NombreCompleto} ({prospecto.NumeroDocumento})",
                     PersonaContacto = prospecto.NombreCompleto,
