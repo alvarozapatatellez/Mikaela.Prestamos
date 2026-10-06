@@ -15,9 +15,9 @@
 
 @if (IsMaui)
 {
-    <MudBadge Content="Sync.PendingCount" Color="Color.Error" Overlap="true" Visible="Sync.PendingCount > 0">
+    <MudBadge Content="Sync.PendingCount" Color="@ColorBadge" Overlap="true" Visible="Sync.PendingCount > 0">
         <MudIconButton Icon="@Icono"
-                       Color="Color.Inherit"
+                       Color="@ColorIcono"
                        Title="@Titulo"
                        OnClick="OnSyncClick"
                        Class="@ClaseAnimacion" />
@@ -27,17 +27,28 @@
 @code {
     private bool IsMaui => FormFactor.GetFormFactor() == "Maui";
 
+    private bool HayFallos => Sync.PendingErrorCount > 0;
+
+    /// <summary>Rojo cuando algo fallo de verdad; ambar cuando solo falta subir.</summary>
+    private Color ColorBadge => HayFallos ? Color.Error : Color.Warning;
+
+    private Color ColorIcono => HayFallos ? Color.Error : Color.Inherit;
+
     private string Icono => Sync.IsSyncing
         ? Icons.Material.Filled.Sync
-        : Sync.IsOnline
-            ? (Sync.PendingCount > 0 ? Icons.Material.Filled.CloudUpload : Icons.Material.Filled.Cloud)
-            : Icons.Material.Filled.CloudOff;
+        : HayFallos
+            ? Icons.Material.Filled.Warning
+            : Sync.IsOnline
+                ? (Sync.PendingCount > 0 ? Icons.Material.Filled.CloudUpload : Icons.Material.Filled.Cloud)
+                : Icons.Material.Filled.CloudOff;
 
     private string Titulo => Sync.IsSyncing
         ? "Sincronizando..."
-        : Sync.IsOnline
-            ? $"Conectado. Toque para sincronizar. Pendientes: {Sync.PendingCount}"
-            : "Sin conexión";
+        : HayFallos
+            ? $"No se pudo subir ({Sync.PendingErrorCount}). {Sync.LastErrorMessage}"
+            : Sync.IsOnline
+                ? $"Conectado. Toque para sincronizar. Pendientes: {Sync.PendingCount}"
+                : "Sin conexión";
 
     private string ClaseAnimacion => Sync.IsSyncing ? "spin-animation" : string.Empty;
 
@@ -62,6 +73,13 @@
         // El progreso se muestra como texto en la barra inferior (Sync.SyncMessage),
         // no como toasts encima del contenido.
         await Task.Run(() => Sync.RunSyncAsync(null));
+
+        // Si algo quedo sin subir, se dice cual y por que. Antes el badge se quedaba
+        // en rojo sin explicacion y no habia forma de saber si habia subido o no.
+        if (Sync.PendingErrorCount > 0 && !string.IsNullOrWhiteSpace(Sync.LastErrorMessage))
+        {
+            Snackbar.Add($"No se pudo subir: {Sync.LastErrorMessage}", Severity.Error);
+        }
     }
 
     public void Dispose()

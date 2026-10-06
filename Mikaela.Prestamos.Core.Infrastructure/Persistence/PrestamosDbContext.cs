@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Mikaela.Prestamos.Core.Domain.Catalogos;
 using Mikaela.Prestamos.Core.Domain.Common;
 using Mikaela.Prestamos.Core.Domain.Entities;
@@ -582,7 +583,50 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence
                 entity.HasIndex(e => e.TenantId);
                 entity.HasQueryFilter(e => e.TenantId == CurrentTenantId);
             });
+
+            // Se aplica al final, despues de toda la configuracion por entidad, para que
+            // ninguna llamada posterior a Property().HasConversion() lo pise.
+            AplicarConverterUtcEnFechas(modelBuilder);
         }
+
+        /// <summary>
+        /// Npgsql solo escribe DateTime con Kind=Utc en un timestamptz; cualquier otro Kind
+        /// revienta con ArgumentException y la fila nunca se guarda. Eso pasa con las fechas
+        /// que empuja la app movil: SQLite no guarda zona horaria, asi que al releerlas
+        /// vuelven con Kind=Unspecified y se serializan a JSON sin offset.
+        ///
+        /// Convencion que se aplica al escribir:
+        /// - Utc: intacto. Es lo que ya devuelve Postgres al leer, asi que todo lo que hoy
+        ///   funciona sigue exactamente igual.
+        /// - Unspecified: se marca como UTC sin desplazar. Las fechas descargadas del servidor
+        ///   se guardan en la BD offline del movil tal cual (son UTC) y vuelven de SQLite
+        ///   como Unspecified, o sea que esta es la convencion que el movil ya viene usando.
+        /// - Local: se convierte a UTC. Cubre al cliente web y a cualquier codigo del servidor
+        ///   que asigne hora local sin pasar por UtcNow.
+        /// </summary>
+        private static void AplicarConverterUtcEnFechas(ModelBuilder modelBuilder)
+        {
+            foreach (var entityType in modelBuilder.Model.GetEntityTypes())
+            {
+                foreach (var property in entityType.GetProperties())
+                {
+                    // DateOnly mapea a 'date', no a timestamptz: no se toca.
+                    if (property.ClrType != typeof(DateTime) && property.ClrType != typeof(DateTime?))
+                        continue;
+
+                    // No pisar un converter explicito ya configurado para la propiedad.
+                    if (property.GetValueConverter() is not null)
+                        continue;
+
+                    property.SetValueConverter(ConverterUtc);
+                }
+            }
+        }
+
+        private static readonly ValueConverter<DateTime, DateTime> ConverterUtc = new(
+            v => v.Kind == DateTimeKind.Local ? v.ToUniversalTime() : DateTime.SpecifyKind(v, DateTimeKind.Utc),
+            // Al leer, Npgsql ya devuelve Kind=Utc: no hay nada que arreglar.
+            v => v);
 
         private void ApplyCatalogConfig<T>(ModelBuilder modelBuilder) where T : CatalogoBase
         {

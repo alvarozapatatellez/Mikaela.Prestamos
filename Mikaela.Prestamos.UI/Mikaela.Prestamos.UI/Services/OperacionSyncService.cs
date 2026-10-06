@@ -171,6 +171,12 @@ namespace Mikaela.Prestamos.UI.Services
                         case "CierreDiario":
                             await SubirCierreDiarioAsync(db, item, ct);
                             break;
+                        default:
+                            // Un tipo sin sincronizador debe quedarse en la cola, jamas borrarse:
+                            // antes caia al Remove de abajo sin haberse subido y se contaba como
+                            // exito, lo que perdia el dato en silencio.
+                            throw new InvalidOperationException(
+                                $"No hay sincronizador para el tipo '{item.EntityType}'. El item queda en la cola.");
                     }
 
                     db.SyncQueue.Remove(item);

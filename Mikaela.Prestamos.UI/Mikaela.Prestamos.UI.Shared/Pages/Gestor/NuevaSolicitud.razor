@@ -154,13 +154,22 @@
 
     <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center" Class="mb-2">
         <MudText Typo="Typo.body2" Class="text-medium-emphasis">Vista del formulario</MudText>
-        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
-            <MudButton Size="Size.Small"
-                       Variant="@(_modoScroll ? Variant.Filled : Variant.Outlined)"
-                       Color="Color.Primary" OnClick="@(() => CambiarModoAsync(true))">Una pantalla</MudButton>
-            <MudButton Size="Size.Small"
-                       Variant="@(!_modoScroll ? Variant.Filled : Variant.Outlined)"
-                       Color="Color.Primary" OnClick="@(() => CambiarModoAsync(false))">Pestañas</MudButton>
+        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="0">
+            @* Solo iconos: en el celular los botones con etiqueta se comian medio ancho de la
+               barra. El color marca el modo activo y el Title/aria-label conservan el
+               nombre accesible, que es lo unico que identifica el boton sin texto. *@
+            <MudIconButton Icon="@IconoUnaPantalla"
+                           Size="Size.Small"
+                           Color="@(_modoScroll ? Color.Primary : Color.Default)"
+                           Title="Una pantalla"
+                           aria-label="Una pantalla"
+                           OnClick="@(() => CambiarModoAsync(true))" />
+            <MudIconButton Icon="@IconoPestanas"
+                           Size="Size.Small"
+                           Color="@(!_modoScroll ? Color.Primary : Color.Default)"
+                           Title="Pestañas"
+                           aria-label="Pestañas"
+                           OnClick="@(() => CambiarModoAsync(false))" />
         </MudStack>
     </MudStack>
 
@@ -317,6 +326,11 @@
         private bool _modoScroll = true;
         private int _panelActivo;
         private const string ModoVistaStorageKey = "solicitud_modo_vista";
+
+        // Iconos del selector de modo: FormatLineSpacing por la columna de texto seguida sin
+        // cortes, Tab por las pestanas. El nombre accesible va en Title/aria-label.
+        private const string IconoUnaPantalla = Icons.Material.Filled.FormatLineSpacing;
+        private const string IconoPestanas = Icons.Material.Filled.Tab;
 
         // --- Caso 3: secciones del formulario y validación de avance ---
 
