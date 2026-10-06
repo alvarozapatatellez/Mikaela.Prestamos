@@ -27,8 +27,8 @@ namespace Mikaela.Prestamos.UI.Shared.Services
 
         /// <summary>
         /// Historico de pagos del gestor actual, servidor solamente. Filtros opcionales por
-        /// cliente y por fechas de pago aplicados en el API.
+        /// cliente y por fecha de corte (pagos con FechaPago <= corte) aplicados en el API.
         /// </summary>
-        Task<List<PagoHistorialDto>> GetPagosRealizadosAsync(Guid? clienteId = null, DateTime? desde = null, DateTime? hasta = null);
+        Task<List<PagoHistorialDto>> GetPagosRealizadosAsync(Guid? clienteId = null, DateTime? corte = null);
     }
 }
