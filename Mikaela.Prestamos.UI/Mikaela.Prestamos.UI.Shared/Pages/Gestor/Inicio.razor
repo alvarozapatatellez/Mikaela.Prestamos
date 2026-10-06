@@ -191,7 +191,7 @@ else
         _acciones = new List<Accion>
         {
             new("Mi Ruta", Icons.Material.Filled.Route, Color.Primary, IrMisRutas),
-            new("Registrar Pago", Icons.Material.Filled.Payments, Color.Tertiary, IrMisRutas),
+            new("Pagos Realizados", Icons.Material.Filled.Payments, Color.Tertiary, IrPagosRealizados),
             new("Captar Cliente", Icons.Material.Filled.PersonAdd, Color.Secondary, IrCaptarCliente),
             new("Nueva Solicitud", Icons.Material.Filled.ReceiptLong, Color.Info, IrNuevaSolicitud),
             new("Cierre Diario", Icons.Material.Filled.LocalAtm, Color.Warning, IrCierreDiario),
@@ -222,6 +222,7 @@ else
     }
 
     private void IrMisRutas() => Navigation.NavigateTo("/mis-rutas");
+    private void IrPagosRealizados() => Navigation.NavigateTo("/gestor/pagos-realizados");
     private void IrCaptarCliente() => Navigation.NavigateTo("/gestor/captar-cliente");
     private void IrNuevaSolicitud() => Navigation.NavigateTo("/gestor/nueva-solicitud");
     private void IrCierreDiario() => Navigation.NavigateTo("/gestor/cierre-diario");
