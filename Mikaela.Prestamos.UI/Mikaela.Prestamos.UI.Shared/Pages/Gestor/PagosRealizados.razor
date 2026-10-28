@@ -8,11 +8,24 @@
 
 <PageTitle>Pagos Realizados · Gestor</PageTitle>
 
-<MudText Typo="Typo.h5" Class="mb-1">Pagos Realizados</MudText>
-<MudText Typo="Typo.body2" Class="text-medium-emphasis mb-3">
-    Historico de pagos de tus clientes: la fecha de corte, el monto que se debia, lo pagado
-    y el saldo que quedo, para ver como se ha movido el saldo de cada prestamo.
-</MudText>
+<div class="d-flex align-center mb-1">
+    <MudText Typo="Typo.h5" Class="mb-0">Pagos Realizados</MudText>
+    <MudSpacer />
+    <MudIconButton Icon="@Icons.Material.Filled.Info" Size="Size.Small"
+                   Color="@(_mostrarAyuda ? Color.Primary : Color.Default)"
+                   Title="Ayuda" OnClick="AlternarAyuda" aria-label="Ayuda" />
+</div>
+@if (_mostrarAyuda)
+{
+    <MudPaper Elevation="0" Class="pa-2 mb-3" Style="border-radius:8px; border:1px solid var(--mud-palette-lines-default); background: var(--mud-palette-background-grey);">
+        <MudText Typo="Typo.caption" Class="text-medium-emphasis">
+            Historico de pagos de tus clientes: la fecha de corte, el monto que se debia, lo pagado
+            y el saldo que quedo, para ver como se ha movido el saldo de cada prestamo. La fecha de
+            corte muestra los pagos con fecha menor o igual a esa fecha; el saldo de cada pago se
+            calcula con todo el historico.
+        </MudText>
+    </MudPaper>
+}
 
 @if (!Sync.IsOnline)
 {
@@ -48,13 +61,7 @@ else
             <MudItem xs="6">
                 <MudDatePicker @bind-Date="_corte" Label="Fecha de corte" Dense="true" AutoClose="true" />
             </MudItem>
-            <MudItem xs="6">
-                <MudText Typo="Typo.caption" Class="text-medium-emphasis mt-2">
-                    Muestra los pagos hasta esta fecha; el saldo de cada pago se calcula con
-                    todo el historico.
-                </MudText>
-            </MudItem>
-            <MudItem xs="12" Class="d-flex align-center gap-2 pt-2">
+            <MudItem xs="6" Class="d-flex align-center pt-1">
                 <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small"
                            StartIcon="@Icons.Material.Filled.FilterList" OnClick="AplicarFiltros">
                     Filtrar
@@ -62,7 +69,8 @@ else
                 <MudButton Variant="Variant.Text" Color="Color.Default" Size="Size.Small" OnClick="LimpiarFiltros">
                     Limpiar
                 </MudButton>
-                <MudSpacer />
+            </MudItem>
+            <MudItem xs="12" Class="d-flex justify-end">
                 <MudText Typo="Typo.caption" Class="text-medium-emphasis">
                     @_pagosFiltrados.Count pago(s) · @_montoFiltrado.ToString("N2")
                 </MudText>
@@ -259,9 +267,12 @@ else
 
     private ClienteFiltro? _clienteFiltro;
     private DateTime? _corte = DateTime.Today;
+    private bool _mostrarAyuda;
 
     private bool _hayFiltros => _clienteFiltro is not null || (_corte.HasValue && _corte.Value.Date != DateTime.Today.Date);
     private decimal _montoFiltrado => _pagosFiltrados.Sum(p => p.Anulado ? 0m : p.MontoPagado);
+
+    private void AlternarAyuda() => _mostrarAyuda = !_mostrarAyuda;
 
     protected override async Task OnInitializedAsync()
     {
