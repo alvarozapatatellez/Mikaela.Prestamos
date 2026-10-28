@@ -262,6 +262,11 @@ dotnet publish Mikaela.Prestamos.UI/Mikaela.Prestamos.UI/Mikaela.Prestamos.UI.cs
 | **Persistencia de tema oscuro** | `IThemeService.cs`, `MauiThemeService.cs`, `GestorLayout.razor`, `MainLayout.razor` | El modo oscuro/claro se guarda por usuario en `Preferences` y se restaura al iniciar la app. |
 | **UX offline sin errores** | `Dashboard.razor`, `MisSolicitudes.razor`, `MisRutas.razor`, `Rutas.razor`, `CatalogSyncService.cs` | Pantallas que requieren servidor no muestran errores de conexión cuando no hay red; fallback de gestores cuando falta el permiso `Gestores.Read`. |
 | **Build MAUI por ambiente** | `MauiProgram.cs`, `Mikaela.Prestamos.UI.csproj`, `appsettings.*.json`, `Branding/al-instante/appsettings.Branding.*.json`, `AcercaDeDialog.razor`, `IAppInfoService` | Selección automática de URL y entorno (`Staging`/`Production`) según configuración de build; badge visible en "Acerca de". |
+| **Pagos Realizados del gestor** | `Pages/Gestor/PagosRealizados.razor`, `RutasVisitaController.PagosRealizadosDeGestor`, `PagoHistorialDto`, `IRutaVisitaService` | Página `/gestor/pagos-realizados`: solo los pagos del gestor autenticado, una card por pago, filtro por cliente y una sola fecha de corte, saldo reconstruido hacia atrás. Solo online. Ver [PAGOS.md](./PAGOS.md#12-pagos-realizados-vista-del-gestor). |
+| **Normalización UTC** | `PrestamosDbContext` (converter global), `PagoService`, `RutaVisitaService` | Todo `DateTime` se persiste en UTC: un valor `Unspecified` se marca como UTC sin desplazar la hora; un valor con offset se convierte. Corrige la base de fechas de reportes y del ETL del BI. |
+| **GPS no bloqueante** | `EjecutarRuta.razor`, `RutaVisitaService`, `OfflineRutaVisitaService` | La captura de ubicación corre en segundo plano (otro hilo) y no congela el flujo de la visita; el modal de georreferencia se abre solo con pulsación manual. |
+| **Badge de errores de sincronización** | `SyncQueue`, `OperacionSyncService` | Un ítem atascado permanece en la cola y la UI indica el motivo del fallo en lugar de descartarlo silenciosamente. |
+| **Toggle de vistas con iconos** | `NuevaSolicitud.razor` | El selector "formulario / resumen" usa iconos en vez de texto para ahorrar espacio en teléfono. |
 
 Ver detalles en [FASE9-MAUI-OFFLINE.md](./FASE9-MAUI-OFFLINE.md).
 

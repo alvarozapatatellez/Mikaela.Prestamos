@@ -119,6 +119,25 @@ Registrar y consultar los pagos realizados por los clientes a sus préstamos, di
 - Pagos recurrentes / domiciliación.
 - Conciliación bancaria.
 
-## 12. Migración de BD
+## 12. Pagos Realizados (vista del gestor)
+
+Página dedicada para que el gestor consulte **solo sus** pagos, sin pasar por el módulo Administración.
+
+| Campo | Valor |
+|-------|-------|
+| **Ruta** | `/gestor/pagos-realizados` (`GestorLayout`) |
+| **Endpoint** | `GET /api/rutasvisita/pagos-realizados` (`Permissions.Rutas_Read`) |
+| **Alcance** | `Pago.Prestamo.GestorId == usuario actual` |
+
+- **Solo online**: es una consulta de historial; no se encola en `SyncQueue` ni se cachea offline.
+- **Una card por pago**: cliente, préstamo, fecha/hora, método, monto aplicado y número de recibo.
+- **Filtro por cliente**: selector acotado a los clientes con pagos del gestor.
+- **Una sola fecha de corte** (no rango): los pagos posteriores a la fecha se ocultan; los mostrados conservan su saldo real.
+- **Saldo reconstruido hacia atrás**: no existe snapshot histórico, así que la corrida se calcula desde el `Prestamo.SaldoPendiente` actual más el total aplicado de los pagos posteriores. La fecha de corte solo filtra la lista, nunca altera el saldo de las cards visibles.
+- **Pagos anulados**: se muestran marcados y no mueven el saldo.
+- **Card compacta**: la ayuda de pantalla vive detrás del icono `Info` (toggle), igual que en `EjecutarRuta`; no ocupa espacio permanente.
+- El nombre del gestor no se muestra porque vive en Auth y no se resuelve desde la BD de préstamos (`UsuarioRegistra` se retiró del DTO).
+
+## 13. Migración de BD
 
 El app usa `EnsureCreated()` (crea el esquema en BD nuevas desde el modelo). Para bases existentes, aplicar `docs/sql/pago_recibo_anulacion.sql` (nuevas columnas en `pagos` y tabla `pagos_cuotas`). Alternativa en desarrollo: recrear la BD con `DB_RECREATION=true`.
