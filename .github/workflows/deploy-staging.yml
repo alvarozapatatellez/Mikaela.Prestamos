@@ -82,6 +82,11 @@ jobs:
                 dockerfile: Mikaela.Prestamos.Api/Dockerfile
               container_name: ${API_CONTAINER_NAME}
               restart: unless-stopped
+              logging:
+                driver: json-file
+                options:
+                  max-size: "50m"
+                  max-file: "3"
               environment:
                 - TZ=America/Managua
               env_file:
@@ -107,6 +112,11 @@ jobs:
                 dockerfile: Mikaela.Prestamos.UI/Mikaela.Prestamos.UI.Web/Dockerfile
               container_name: ${UI_CONTAINER_NAME}
               restart: unless-stopped
+              logging:
+                driver: json-file
+                options:
+                  max-size: "50m"
+                  max-file: "3"
               environment:
                 - TZ=America/Managua
               env_file:
