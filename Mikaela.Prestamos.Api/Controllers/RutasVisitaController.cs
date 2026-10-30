@@ -8,6 +8,7 @@ using Mikaela.Prestamos.Core.Application.DTOs;
 using Mikaela.Prestamos.Core.Application.Interfaces;
 using Mikaela.Prestamos.Core.Application.Services;
 using Mikaela.Prestamos.Core.Infrastructure.Interfaces;
+using Mikaela.Prestamos.Core.Infrastructure.Persistence;
 
 namespace Mikaela.Prestamos.Api.Controllers
 {
@@ -24,6 +25,7 @@ namespace Mikaela.Prestamos.Api.Controllers
         private readonly IVisitaPagoService _visitaPagoService;
         private readonly IRutaEstadisticasService _estadisticasService;
         private readonly ILogger<RutasVisitaController> _logger;
+        private readonly PrestamosDbContext _context;
 
         public RutasVisitaController(
             IRutaVisitaService rutaService,
@@ -33,7 +35,8 @@ namespace Mikaela.Prestamos.Api.Controllers
             IZonaHorariaService zonaHoraria,
             IVisitaPagoService visitaPagoService,
             IRutaEstadisticasService estadisticasService,
-            ILogger<RutasVisitaController> logger)
+            ILogger<RutasVisitaController> logger,
+            PrestamosDbContext context)
         {
             _rutaService = rutaService;
             _currentUser = currentUser;
@@ -43,6 +46,7 @@ namespace Mikaela.Prestamos.Api.Controllers
             _visitaPagoService = visitaPagoService;
             _estadisticasService = estadisticasService;
             _logger = logger;
+            _context = context;
         }
 
         [Authorize(Policy = Permissions.Rutas_Read)]
@@ -379,6 +383,121 @@ namespace Mikaela.Prestamos.Api.Controllers
             {
                 return BadRequest(ApiResponse.Failure(ex.Message, HttpContext.TraceIdentifier));
             }
+        }
+
+        /// <summary>
+        /// Historial de pagos del gestor actual (solo sus clientes), ordenado del mas reciente
+        /// al mas antiguo. Es el unico camino de lectura de pagos para un gestor: no tiene
+        /// Pagos.Read, asi que la consulta se filtra por el GestorId del prestamo. Solo online:
+        /// el historico completo siempre del servidor, nunca de la copia local del dispositivo.
+        ///
+        /// Cada pago lleva el saldo reconstruido del prestamo antes y despues del pago para
+        /// mostrar como se movio el saldo. La corrida se calcula con el historico COMPLETO
+        /// del prestamo: una fecha de corte solo oculta pagos de la lista, jamas altera el
+        /// saldo de los mostrados. Se reconstruye desde el saldo pendiente actual hacia atras
+        /// (saldo inicial ~= saldo actual + total aplicado) porque no hay snapshot historico.
+        /// </summary>
+        [Authorize(Policy = Permissions.Rutas_Read)]
+        [HttpGet("pagos-realizados")]
+        public async Task<IActionResult> PagosRealizadosDeGestor([FromQuery] Guid? clienteId, [FromQuery] DateTime? corte, CancellationToken cancellationToken)
+        {
+            var gestorId = _currentUser.UserId;
+            if (string.IsNullOrWhiteSpace(gestorId))
+                return Unauthorized(ApiResponse.Failure("Usuario sin identificador", HttpContext.TraceIdentifier));
+
+            var pagos = await _context.Pagos
+                .Include(p => p.MetodoPago)
+                .Include(p => p.PlanPago)
+                .Include(p => p.Distribucion)
+                    .ThenInclude(d => d.PlanPago)
+                .Include(p => p.Prestamo)
+                    .ThenInclude(pr => pr.Cliente)
+                .Where(p => p.Prestamo.GestorId == gestorId)
+                .ToListAsync(cancellationToken);
+
+            // Saldo pendiente actual por prestamo, para reconstruir la corrida hacia atras.
+            var prestamoIds = pagos.Select(p => p.PrestamoId).Distinct().ToList();
+            var saldosActuales = await _context.Prestamos
+                .AsNoTracking()
+                .Where(pr => prestamoIds.Contains(pr.Id))
+                .Select(pr => new { pr.Id, pr.SaldoPendiente })
+                .ToListAsync(cancellationToken);
+            var saldoActualPorPrestamo = saldosActuales.ToDictionary(s => s.Id, s => s.SaldoPendiente);
+
+            var corrida = new Dictionary<Guid, (decimal Antes, decimal Despues)>();
+            foreach (var grupo in pagos.GroupBy(p => p.PrestamoId))
+            {
+                var ordenados = grupo
+                    .OrderBy(p => p.FechaPago)
+                    .ThenBy(p => p.CreatedAt)
+                    .ToList();
+
+                var totalAplicado = ordenados
+                    .Where(p => !p.Anulado)
+                    .SelectMany(p => p.Distribucion)
+                    .Sum(d => d.MontoAplicado);
+
+                saldoActualPorPrestamo.TryGetValue(grupo.Key, out var saldoActual);
+                var running = saldoActual + totalAplicado; // saldo inicial reconstruido
+
+                foreach (var p in ordenados)
+                {
+                    var aplicado = p.Anulado ? 0m : p.Distribucion.Sum(d => d.MontoAplicado);
+                    var despues = Math.Max(0m, running - aplicado);
+                    corrida[p.Id] = p.Anulado ? (running, running) : (running, despues);
+                    if (!p.Anulado)
+                        running = despues;
+                }
+            }
+
+            var dto = pagos
+                .Select(p =>
+                {
+                    corrida.TryGetValue(p.Id, out var saldos);
+                    return new PagoHistorialDto
+                    {
+                        PagoId = p.Id,
+                        NumeroRecibo = p.NumeroRecibo,
+                        PrestamoId = p.PrestamoId,
+                        CodigoPrestamo = p.Prestamo?.Codigo ?? string.Empty,
+                        ClienteId = p.Prestamo?.ClienteId ?? Guid.Empty,
+                        ClienteNombre = p.Prestamo?.Cliente?.NombreCompleto ?? string.Empty,
+                        ClienteDocumento = p.Prestamo?.Cliente?.NumeroDocumento ?? string.Empty,
+                        FechaPago = p.FechaPago,
+                        MontoPrestamo = p.Prestamo?.MontoAprobado ?? 0m,
+                        MontoPagado = p.MontoPagado,
+                        MetodoPagoNombre = p.MetodoPago?.Nombre ?? string.Empty,
+                        Anulado = p.Anulado,
+                        DebidoEnPago = p.Anulado ? 0m : p.Distribucion.Sum(d => d.SaldoRestanteAnterior ?? 0m),
+                        MontoAplicadoEnPago = p.Anulado ? 0m : p.Distribucion.Sum(d => d.MontoAplicado),
+                        SaldoAntesDelPago = saldos.Antes,
+                        SaldoDespuesDelPago = saldos.Despues,
+                        Cuotas = p.Distribucion
+                            .OrderBy(d => d.NumeroCuota)
+                            .Select(d => new PagoCuotaHistorialDto
+                            {
+                                NumeroCuota = d.NumeroCuota,
+                                FechaProgramada = d.PlanPago?.FechaVencimiento
+                                    ?? (p.PlanPago is not null && p.PlanPago.NumeroCuota == d.NumeroCuota
+                                        ? p.PlanPago.FechaVencimiento
+                                        : DateTime.MinValue),
+                                MontoCuota = d.PlanPago?.MontoCuota ?? 0,
+                                MontoAplicado = d.MontoAplicado,
+                                EstadoNuevo = d.EstadoNuevo,
+                                SaldoCuotaDespuesDelPago = d.SaldoRestanteAnterior.HasValue
+                                    ? Math.Max(0, d.SaldoRestanteAnterior.Value - d.MontoAplicado)
+                                    : (d.PlanPago?.SaldoRestante ?? 0),
+                            })
+                            .ToList(),
+                    };
+                })
+                .Where(x => !clienteId.HasValue || x.ClienteId == clienteId.Value)
+                .Where(x => !corte.HasValue || x.FechaPago.Date <= corte.Value.Date)
+                .OrderByDescending(x => x.FechaPago)
+                .ThenByDescending(x => x.PagoId)
+                .ToList();
+
+            return Ok(ApiResponse<List<PagoHistorialDto>>.Ok(dto));
         }
 
         private Guid ObtenerTenantId()

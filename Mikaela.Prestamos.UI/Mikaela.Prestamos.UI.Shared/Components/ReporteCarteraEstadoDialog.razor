@@ -14,12 +14,16 @@
         <div class="d-flex flex-wrap align-center gap-3 mb-3">
             <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="CargarAsync"
                        Loading="_loading" StartIcon="@Icons.Material.Filled.Refresh">Actualizar</MudButton>
-            <MudButton Variant="Variant.Outlined" Color="Color.Secondary" OnClick="ExportarExcelAsync"
-                       Loading="_loadingExcel" StartIcon="@Icons.Material.Filled.TableChart"
-                       Disabled="@(_datos.Count == 0)">Exportar Excel</MudButton>
-            <MudButton Variant="Variant.Outlined" Color="Color.Info" OnClick="ExportarPdfAsync"
-                       Loading="_loadingPdf" StartIcon="@Icons.Material.Filled.PictureAsPdf"
-                       Disabled="@(_datos.Count == 0)">Exportar PDF</MudButton>
+            <PermisoGate Permission="PrestamosReportes.Export">
+                <MudButton Variant="Variant.Outlined" Color="Color.Secondary" OnClick="ExportarExcelAsync"
+                    Loading="_loadingExcel" StartIcon="@Icons.Material.Filled.TableChart"
+                    Disabled="@(_datos.Count == 0)">Exportar Excel</MudButton>
+            </PermisoGate>
+            <PermisoGate Permission="PrestamosReportes.Export">
+                <MudButton Variant="Variant.Outlined" Color="Color.Info" OnClick="ExportarPdfAsync"
+                    Loading="_loadingPdf" StartIcon="@Icons.Material.Filled.PictureAsPdf"
+                    Disabled="@(_datos.Count == 0)">Exportar PDF</MudButton>
+            </PermisoGate>
         </div>
 
         @if (_loading)

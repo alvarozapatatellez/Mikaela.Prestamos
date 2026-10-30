@@ -128,7 +128,10 @@ else
     private List<CatalogoItemDto>? _monedas;
     private CreatePagoRequest _model = new()
     {
-        FechaPago = DateTime.Now,
+        // La BD offline del movil es SQLite, que no guarda zona horaria: al releer el pago
+        // vuelve con Kind=Unspecified y el servidor lo toma como UTC. Guardar la hora local
+        // correria el pago 6 horas (el servidor ya lo marca como UTC en PagoService).
+        FechaPago = DateTime.UtcNow,
     };
 
     private bool EsMaui => FormFactor.GetFormFactor() == "Maui";

@@ -10,6 +10,19 @@ namespace Mikaela.Prestamos.UI.Shared.Services
         bool IsSyncing { get; }
         int PendingCount { get; }
 
+        /// <summary>
+        /// Items de la cola que ya intentaron subir y fallaron. Siguen intentandose en cada
+        /// sincronizacion, asi que un valor mayor que cero significa que hay algo que el
+        /// gestor no va a poder resolver solo.
+        /// </summary>
+        int PendingErrorCount { get; }
+
+        /// <summary>
+        /// Motivo del fallo mas reciente, para que la UI pueda explicar por que el badge
+        /// sigue en rojo en vez de dejar al gestor adivinando.
+        /// </summary>
+        string? LastErrorMessage { get; }
+
         /// <summary>Último mensaje de progreso de la sincronización (texto para la barra inferior).</summary>
         string? SyncMessage { get; }
 
@@ -31,6 +44,8 @@ namespace Mikaela.Prestamos.UI.Shared.Services
         public bool IsOnline => true;
         public bool IsSyncing => false;
         public int PendingCount => 0;
+        public int PendingErrorCount => 0;
+        public string? LastErrorMessage => null;
         public string? SyncMessage => null;
 
 #pragma warning disable CS0067 // El evento solo se usa en la implementación MAUI

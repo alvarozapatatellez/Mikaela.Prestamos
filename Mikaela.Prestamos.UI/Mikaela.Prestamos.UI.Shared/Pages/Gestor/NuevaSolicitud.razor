@@ -152,10 +152,194 @@
         }
     </MudPaper>
 
-    <MudTabs Elevation="1" Rounded="true" Swipeable="true" Scrollable="true" ApplyEffectsToContainer="true" PanelClass="pa-2">
-        @if (RequiereDatosPersona)
+    <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center" Class="mb-2">
+        <MudText Typo="Typo.body2" Class="text-medium-emphasis">Vista del formulario</MudText>
+        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="0">
+            @* Solo iconos: en el celular los botones con etiqueta se comian medio ancho de la
+               barra. El color marca el modo activo y el Title/aria-label conservan el
+               nombre accesible, que es lo unico que identifica el boton sin texto. *@
+            <MudIconButton Icon="@IconoUnaPantalla"
+                           Size="Size.Small"
+                           Color="@(_modoScroll ? Color.Primary : Color.Default)"
+                           Title="Una pantalla"
+                           aria-label="Una pantalla"
+                           OnClick="@(() => CambiarModoAsync(true))" />
+            <MudIconButton Icon="@IconoPestanas"
+                           Size="Size.Small"
+                           Color="@(!_modoScroll ? Color.Primary : Color.Default)"
+                           Title="Pestañas"
+                           aria-label="Pestañas"
+                           OnClick="@(() => CambiarModoAsync(false))" />
+        </MudStack>
+    </MudStack>
+
+    @{
+        var secciones = SeccionesVisibles();
+        if (_panelActivo >= secciones.Count) _panelActivo = secciones.Count - 1;
+        var pendientes = secciones.Where(s => !s.Completa()).Select(s => s.Titulo).ToList();
+    }
+
+    @if (_modoScroll)
+    {
+        @foreach (var seccion in secciones)
         {
-            <MudTabPanel Text="Persona" Icon="@Icons.Material.Filled.Person">
+            <MudPaper Elevation="1" Class="pa-3 mb-2">
+                <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center" Class="mb-2">
+                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
+                        <MudIcon Icon="@seccion.Icono" Size="Size.Small" />
+                        <MudText Typo="Typo.subtitle2">@seccion.Titulo</MudText>
+                    </MudStack>
+                    @if (!seccion.Completa())
+                    {
+                        <MudChip T="string" Size="Size.Small" Color="Color.Error" Variant="Variant.Text">Pendiente</MudChip>
+                    }
+                </MudStack>
+                @seccion.Contenido
+            </MudPaper>
+        }
+    }
+    else
+    {
+        @if (pendientes.Count > 0)
+        {
+            <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-2" Variant="Variant.Outlined">
+                <MudText Typo="Typo.body2">Faltan datos en: @string.Join(" · ", pendientes)</MudText>
+            </MudAlert>
+        }
+
+        <MudTabs Elevation="1" Rounded="true" Scrollable="true" ApplyEffectsToContainer="true" PanelClass="pa-2"
+                 KeepPanelsAlive="true"
+                 ActivePanelIndex="_panelActivo"
+                 ActivePanelIndexChanged="PanelCambiadoAsync">
+            @{ var indicePanel = 0; }
+            @foreach (var seccion in secciones)
+            {
+                var indice = indicePanel++;
+                <MudTabPanel @key="seccion.Titulo" Text="@seccion.Titulo" Icon="@seccion.Icono"
+                             Disabled="@(indice > _panelActivo + 1)">
+                    @seccion.Contenido
+                </MudTabPanel>
+            }
+        </MudTabs>
+
+        <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center" Class="pa-2">
+            <MudButton Variant="Variant.Text" StartIcon="@Icons.Material.Filled.ArrowBack"
+                       Disabled="@(_panelActivo == 0)" OnClick="@(() => _panelActivo--)">Anterior</MudButton>
+            <MudText Typo="Typo.caption">@(_panelActivo + 1) / @secciones.Count</MudText>
+            @if (_panelActivo >= secciones.Count - 1)
+            {
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" EndIcon="@Icons.Material.Filled.Save"
+                           OnClick="GuardarAsync">Guardar</MudButton>
+            }
+            else
+            {
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" EndIcon="@Icons.Material.Filled.ArrowForward"
+                           OnClick="AvanzarAsync">Siguiente</MudButton>
+            }
+        </MudStack>
+    }
+
+    <div style="height: 72px"></div>
+</MudForm>
+
+<MudPaper Elevation="4" Class="gestor-solicitud-acciones d-flex align-center gap-2 px-2 py-1">
+    <MudButton Variant="Variant.Text" Color="Color.Default" StartIcon="@Icons.Material.Filled.ArrowBack" OnClick="Volver" Size="Size.Small">
+        Volver
+    </MudButton>
+    <MudSpacer />
+    @if (_guardando)
+    {
+        <MudProgressCircular Indeterminate="true" Size="Size.Small" Color="Color.Primary" />
+    }
+    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save"
+               Disabled="@(!_formValid || _guardando)" OnClick="GuardarAsync" Size="Size.Small">
+        Guardar
+    </MudButton>
+</MudPaper>
+
+<style>
+    .gestor-solicitud-acciones {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: calc(56px + env(safe-area-inset-bottom));
+        z-index: 1105;
+        background-color: var(--mud-palette-surface);
+        border-top: 1px solid var(--mud-palette-lines-default);
+    }
+</style>
+
+@code {
+    private MudForm? _form;
+    private bool _formValid;
+    private bool _guardando;
+    private bool _calculandoPlan;
+    private bool _buscandoUbicacion;
+    private bool _buscandoUbicacionNegocio;
+    private bool _isOnline = true;
+
+    private string _tipoOperacion = "Nuevo";
+    private bool _esClienteExistente;
+    private ClienteDto? _clienteSeleccionado;
+
+    private List<ClienteDto>? _clientes;
+    private List<PrestamoListDto>? _prestamos;
+    private List<CatalogoItemDto>? _tiposDocumento;
+    private List<TipoPrestamoDto>? _tiposPrestamo;
+    private List<TipoCuotaDto>? _tiposCuota;
+    private List<CatalogoItemDto>? _monedas;
+    private List<decimal> _tasasDisponibles = new();
+
+    private Guid? _tipoPrestamoId;
+    private Guid? _tipoCuotaId;
+    private Guid _monedaId;
+    private string _simboloMoneda = "C$";
+    private int _tipoTasa = (int)TipoTasa.Anual;
+    private int _metodo = (int)MetodoInteres.Frances;
+    private int _frecuencia = (int)FrecuenciaPago.Mensual;
+
+    private string _ubicacionGarantiaActual = "Casa";
+    private bool _garantiaObligatoria = true;
+    private int _garantiasMinimas = 1;
+    private bool _cedulaObligatoria = true;
+    private bool _cedulaFrontalRegistrada;
+    private bool _cedulaPosteriorRegistrada;
+
+    private string? _fotoCedulaFrontal;
+    private string? _fotoCedulaPosterior;
+    private string? _fotoSelfie;
+    private string? _latitud;
+    private string? _longitud;
+    private string? _latitudNegocio;
+    private string? _longitudNegocio;
+
+    private ResultadoSimulacion? _plan;
+    private SolicitudPendienteInfo? _solicitudPendiente;
+
+    private CreateSolicitudCreditoRequest _model = new();
+
+    private TipoPrestamoDto? _tipoPrestamo => _tiposPrestamo?.FirstOrDefault(tp => tp.Id == _tipoPrestamoId);
+    private string _tipoCuotaNombre => _tiposCuota?.FirstOrDefault(tc => tc.Id == _tipoCuotaId)?.Nombre ?? "";
+    private bool RequiereDatosPersona => _tipoOperacion != "Renovacion" && !_esClienteExistente;
+
+        // --- Caso 4: modo de vista (pestañas o una sola pantalla con scroll) ---
+        private bool _modoScroll = true;
+        private int _panelActivo;
+        private const string ModoVistaStorageKey = "solicitud_modo_vista";
+
+        // Iconos del selector de modo: FormatLineSpacing por la columna de texto seguida sin
+        // cortes, Tab por las pestanas. El nombre accesible va en Title/aria-label.
+        private const string IconoUnaPantalla = Icons.Material.Filled.FormatLineSpacing;
+        private const string IconoPestanas = Icons.Material.Filled.Tab;
+
+        // --- Caso 3: secciones del formulario y validación de avance ---
+
+        private sealed record SeccionFormulario(string Titulo, string Icono, RenderFragment Contenido, Func<bool> Completa);
+
+        // Las secciones se definen UNA sola vez: el modo pestañas y el modo una-pantalla
+        // renderizan estos mismos fragmentos.
+
+        private RenderFragment seccionPersona => @<text>
                 <MudGrid Spacing="1">
                     <MudItem xs="12">
                         <MudTextField Dense="true" Margin="Margin.Dense" @bind-Value="_model.NombreSolicitante"
@@ -221,12 +405,9 @@
                                       Placeholder="Ej: 5 años" />
                     </MudItem>
                 </MudGrid>
-            </MudTabPanel>
-        }
+        </text>;
 
-        @if (_tipoOperacion == "Renovacion" || _esClienteExistente)
-        {
-            <MudTabPanel Text="Datos del cliente" Icon="@Icons.Material.Filled.Badge">
+        private RenderFragment seccionDatosCliente => @<text>
                 @if (_clienteSeleccionado is not null)
                 {
                     <ResumenCliente Cliente="_clienteSeleccionado" />
@@ -237,12 +418,9 @@
                         Selecciona el cliente para ver sus datos registrados.
                     </MudAlert>
                 }
-            </MudTabPanel>
-        }
+        </text>;
 
-        @if (_model.EstadoCivil == "Casado")
-        {
-            <MudTabPanel Text="Cónyuge" Icon="@Icons.Material.Filled.People">
+        private RenderFragment seccionConyuge => @<text>
                 <MudGrid Spacing="1">
                     <MudItem xs="12">
                         <MudTextField Dense="true" Margin="Margin.Dense" @bind-Value="_model.NombreConyugue"
@@ -256,10 +434,9 @@
                                       InputType="InputType.Telephone" />
                     </MudItem>
                 </MudGrid>
-            </MudTabPanel>
-        }
+        </text>;
 
-        <MudTabPanel Text="Negocio" Icon="@Icons.Material.Filled.Store">
+        private RenderFragment seccionNegocio => @<text>
             <MudSwitch @bind-Value="_model.TieneNegocio"
                        Color="Color.Primary"
                        Label="¿Tiene negocio?" />
@@ -291,9 +468,60 @@
                     </MudItem>
                 </MudGrid>
             }
-        </MudTabPanel>
+        </text>;
 
-        <MudTabPanel Text="Crédito" Icon="@Icons.Material.Filled.AttachMoney">
+        private RenderFragment seccionAsalariado => @<text>
+            <MudSwitch @bind-Value="_model.EsAsalariado"
+                       Color="Color.Primary"
+                       Label="¿Es asalariado?" />
+            @if (_model.EsAsalariado)
+            {
+                <MudGrid Spacing="1" Class="mt-2">
+                    <MudItem xs="12">
+                        <MudTextField Dense="true" Margin="Margin.Dense" @bind-Value="_model.Empleador"
+                                      Label="Empleador o empresa *"
+                                      Variant="Variant.Outlined"
+                                      Required="true"
+                                      RequiredError="El empleador es requerido" />
+                    </MudItem>
+                    <MudItem xs="12" sm="6">
+                        <MudTextField Dense="true" Margin="Margin.Dense" @bind-Value="_model.Puesto"
+                                      Label="Puesto *"
+                                      Variant="Variant.Outlined"
+                                      Required="true"
+                                      RequiredError="El puesto es requerido" />
+                    </MudItem>
+                    <MudItem xs="12" sm="6">
+                        <MudNumericField Dense="true" Margin="Margin.Dense" @bind-Value="_model.AntiguedadEmpleoMeses"
+                                          Label="Antigüedad en el empleo (meses)"
+                                          Variant="Variant.Outlined"
+                                          Min="0" />
+                    </MudItem>
+                    <MudItem xs="12" sm="6">
+                        <MudNumericField Dense="true" Margin="Margin.Dense" @bind-Value="_model.SalarioMensual"
+                                         Label="Salario mensual *"
+                                         Variant="Variant.Outlined"
+                                         Required="true"
+                                         RequiredError="El salario mensual es requerido"
+                                         Min="0.01m" />
+                    </MudItem>
+                    <MudItem xs="12" sm="6">
+                        <MudTextField Dense="true" Margin="Margin.Dense" @bind-Value="_model.TelefonoEmpleo"
+                                      Label="Teléfono del trabajo"
+                                      Variant="Variant.Outlined"
+                                      InputType="InputType.Telephone" />
+                    </MudItem>
+                    <MudItem xs="12" sm="6">
+                        <MudNumericField Dense="true" Margin="Margin.Dense" @bind-Value="_model.DiaCobro"
+                                          Label="Día del mes en que cobra"
+                                          Variant="Variant.Outlined"
+                                          Min="1" Max="31" />
+                    </MudItem>
+                </MudGrid>
+            }
+        </text>;
+
+        private RenderFragment seccionCredito => @<text>
             <MudGrid Spacing="1">
                 <MudItem xs="12" sm="6">
                     <MudNumericField Dense="true" Margin="Margin.Dense" @bind-Value="_model.MontoSolicitado"
@@ -509,9 +737,9 @@
                     </MudTable>
                 }
             }
-        </MudTabPanel>
+        </text>;
 
-        <MudTabPanel Text="Garantías" Icon="@Icons.Material.Filled.Security">
+        private RenderFragment seccionGarantias => @<text>
             <MudText Typo="Typo.caption" Class="mb-1">
                 Bienes en garantía mobiliaria
                 @if (_garantiaObligatoria)
@@ -589,38 +817,58 @@
                        Size="Size.Small">
                 Agregar bien
             </MudButton>
-        </MudTabPanel>
+        </text>;
 
-        <MudTabPanel Text="Documentos" Icon="@Icons.Material.Filled.PhotoCamera">
+        private RenderFragment seccionDocumentos => @<text>
             <MudText Typo="Typo.caption" Class="mb-2">
                 Fotos de documentos de identidad
-                @if (_cedulaObligatoria)
+                @if (_cedulaObligatoria && (!_cedulaFrontalRegistrada || !_cedulaPosteriorRegistrada))
                 {
                     <span class="mud-error-text">(cédula frontal y posterior requeridas)</span>
                 }
             </MudText>
+            @if (_cedulaFrontalRegistrada && _cedulaPosteriorRegistrada)
+            {
+                <MudAlert Severity="Severity.Success" Dense="true" Class="mb-2" Variant="Variant.Outlined">
+                    Este cliente ya tiene la cédula registrada: la solicitud la reutiliza, no necesitas volver a tomar las fotos.
+                </MudAlert>
+            }
             <MudGrid Spacing="1">
                 <MudItem xs="12">
-                    <EvidenciaFotograficaUpload Label="@($"Cédula frontal {(_cedulaObligatoria ? "*" : "")}")"
-                                                @bind-Value="_fotoCedulaFrontal" />
+                    @if (_cedulaFrontalRegistrada)
+                    {
+                        <MudAlert Severity="Severity.Info" Dense="true" Variant="Variant.Text">Cédula frontal: ya registrada del cliente</MudAlert>
+                    }
+                    else
+                    {
+                        <EvidenciaFotograficaUpload Label="@($"Cédula frontal {(_cedulaObligatoria ? "*" : "")}")"
+                                                    @bind-Value="_fotoCedulaFrontal" />
+                    }
                 </MudItem>
                 <MudItem xs="12">
-                    <EvidenciaFotograficaUpload Label="@($"Cédula posterior {(_cedulaObligatoria ? "*" : "")}")"
-                                                @bind-Value="_fotoCedulaPosterior" />
+                    @if (_cedulaPosteriorRegistrada)
+                    {
+                        <MudAlert Severity="Severity.Info" Dense="true" Variant="Variant.Text">Cédula posterior: ya registrada del cliente</MudAlert>
+                    }
+                    else
+                    {
+                        <EvidenciaFotograficaUpload Label="@($"Cédula posterior {(_cedulaObligatoria ? "*" : "")}")"
+                                                    @bind-Value="_fotoCedulaPosterior" />
+                    }
                 </MudItem>
                 <MudItem xs="12">
                     <EvidenciaFotograficaUpload Label="Selfie con cédula"
                                                 @bind-Value="_fotoSelfie" />
                 </MudItem>
             </MudGrid>
-        </MudTabPanel>
+        </text>;
 
-        <MudTabPanel Text="Firma" Icon="@Icons.Material.Filled.Draw">
+        private RenderFragment seccionFirma => @<text>
             <MudText Typo="Typo.caption" Class="mb-1">Firma del solicitante</MudText>
             <SignaturePad @bind-Base64Value="_model.FirmaBase64" />
-        </MudTabPanel>
+        </text>;
 
-        <MudTabPanel Text="Ubicación" Icon="@Icons.Material.Filled.MyLocation">
+        private RenderFragment seccionUbicacion => @<text>
             <MudAlert Severity="Severity.Info" Dense="true" Class="mb-2">
                 La ubicación queda vinculada al cliente cuando la solicitud se aprueba.
             </MudAlert>
@@ -678,94 +926,133 @@
                     @(_buscandoUbicacionNegocio ? "Obteniendo GPS..." : "Usar mi ubicación actual")
                 </MudButton>
             }
-        </MudTabPanel>
-    </MudTabs>
+        </text>;
 
-    <div style="height: 72px"></div>
-</MudForm>
+        private List<SeccionFormulario> SeccionesVisibles()
+        {
+            var secciones = new List<SeccionFormulario>();
 
-<MudPaper Elevation="4" Class="gestor-solicitud-acciones d-flex align-center gap-2 px-2 py-1">
-    <MudButton Variant="Variant.Text" Color="Color.Default" StartIcon="@Icons.Material.Filled.ArrowBack" OnClick="Volver" Size="Size.Small">
-        Volver
-    </MudButton>
-    <MudSpacer />
-    @if (_guardando)
-    {
-        <MudProgressCircular Indeterminate="true" Size="Size.Small" Color="Color.Primary" />
-    }
-    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save"
-               Disabled="@(!_formValid || _guardando)" OnClick="GuardarAsync" Size="Size.Small">
-        Guardar
-    </MudButton>
-</MudPaper>
+            if (RequiereDatosPersona)
+                secciones.Add(new SeccionFormulario("Persona", Icons.Material.Filled.Person, seccionPersona, CompletaSeccionPersona));
 
-<style>
-    .gestor-solicitud-acciones {
-        position: fixed;
-        left: 0;
-        right: 0;
-        bottom: calc(56px + env(safe-area-inset-bottom));
-        z-index: 1105;
-        background-color: var(--mud-palette-surface);
-        border-top: 1px solid var(--mud-palette-lines-default);
-    }
-</style>
+            if (_tipoOperacion == "Renovacion" || _esClienteExistente)
+                secciones.Add(new SeccionFormulario("Datos del cliente", Icons.Material.Filled.Badge, seccionDatosCliente, CompletaTodo));
 
-@code {
-    private MudForm? _form;
-    private bool _formValid;
-    private bool _guardando;
-    private bool _calculandoPlan;
-    private bool _buscandoUbicacion;
-    private bool _buscandoUbicacionNegocio;
-    private bool _isOnline = true;
+            if (_model.EstadoCivil == "Casado")
+                secciones.Add(new SeccionFormulario("Cónyuge", Icons.Material.Filled.People, seccionConyuge, CompletaTodo));
 
-    private string _tipoOperacion = "Nuevo";
-    private bool _esClienteExistente;
-    private ClienteDto? _clienteSeleccionado;
+            secciones.Add(new SeccionFormulario("Negocio", Icons.Material.Filled.Store, seccionNegocio, CompletaTodo));
+            secciones.Add(new SeccionFormulario("Asalariado", Icons.Material.Filled.Work, seccionAsalariado, CompletaSeccionAsalariado));
+            secciones.Add(new SeccionFormulario("Crédito", Icons.Material.Filled.AttachMoney, seccionCredito, CompletaSeccionCredito));
+            secciones.Add(new SeccionFormulario("Garantías", Icons.Material.Filled.Security, seccionGarantias, CompletaSeccionGarantias));
+            secciones.Add(new SeccionFormulario("Documentos", Icons.Material.Filled.PhotoCamera, seccionDocumentos, CompletaSeccionDocumentos));
+            secciones.Add(new SeccionFormulario("Firma", Icons.Material.Filled.Draw, seccionFirma, CompletaTodo));
+            secciones.Add(new SeccionFormulario("Ubicación", Icons.Material.Filled.MyLocation, seccionUbicacion, CompletaTodo));
 
-    private List<ClienteDto>? _clientes;
-    private List<PrestamoListDto>? _prestamos;
-    private List<CatalogoItemDto>? _tiposDocumento;
-    private List<TipoPrestamoDto>? _tiposPrestamo;
-    private List<TipoCuotaDto>? _tiposCuota;
-    private List<CatalogoItemDto>? _monedas;
-    private List<decimal> _tasasDisponibles = new();
+            return secciones;
+        }
 
-    private Guid? _tipoPrestamoId;
-    private Guid? _tipoCuotaId;
-    private Guid _monedaId;
-    private string _simboloMoneda = "C$";
-    private int _tipoTasa = (int)TipoTasa.Anual;
-    private int _metodo = (int)MetodoInteres.Frances;
-    private int _frecuencia = (int)FrecuenciaPago.Mensual;
+        private static bool CompletaTodo() => true;
 
-    private string _ubicacionGarantiaActual = "Casa";
-    private bool _garantiaObligatoria = true;
-    private int _garantiasMinimas = 1;
-    private bool _cedulaObligatoria = true;
+        private bool CompletaSeccionPersona() =>
+            !string.IsNullOrWhiteSpace(_model.NombreSolicitante)
+            && _model.TipoDocumentoId.HasValue
+            && !string.IsNullOrWhiteSpace(_model.NumeroDocumento);
 
-    private string? _fotoCedulaFrontal;
-    private string? _fotoCedulaPosterior;
-    private string? _fotoSelfie;
-    private string? _latitud;
-    private string? _longitud;
-    private string? _latitudNegocio;
-    private string? _longitudNegocio;
+        private bool CompletaSeccionAsalariado() =>
+            !_model.EsAsalariado
+            || (!string.IsNullOrWhiteSpace(_model.Empleador)
+                && !string.IsNullOrWhiteSpace(_model.Puesto)
+                && _model.SalarioMensual > 0);
 
-    private ResultadoSimulacion? _plan;
-    private SolicitudPendienteInfo? _solicitudPendiente;
+        private bool CompletaSeccionCredito() =>
+            _tipoPrestamoId.HasValue
+            && _tipoCuotaId.HasValue
+            && _monedaId != Guid.Empty
+            && _model.MontoSolicitado > 0
+            && _model.Plazo > 0
+            && _model.TasaInteres > 0;
 
-    private CreateSolicitudCreditoRequest _model = new();
+        private bool CompletaSeccionGarantias() =>
+            !_garantiaObligatoria || _model.BienesGarantia.Count >= _garantiasMinimas;
 
-    private TipoPrestamoDto? _tipoPrestamo => _tiposPrestamo?.FirstOrDefault(tp => tp.Id == _tipoPrestamoId);
-    private string _tipoCuotaNombre => _tiposCuota?.FirstOrDefault(tc => tc.Id == _tipoCuotaId)?.Nombre ?? "";
-    private bool RequiereDatosPersona => _tipoOperacion != "Renovacion" && !_esClienteExistente;
+        private bool CompletaSeccionDocumentos() =>
+            !_cedulaObligatoria
+            || ((_cedulaFrontalRegistrada || !string.IsNullOrWhiteSpace(_fotoCedulaFrontal))
+                && (_cedulaPosteriorRegistrada || !string.IsNullOrWhiteSpace(_fotoCedulaPosterior)));
+
+        /// <summary>
+        /// Cambiar de pestaña es libre hacia atrás; hacia adelante exige la sección
+        /// actual completa. Si falta algo, se marcan en rojo los obligatorios y no se avanza.
+        /// </summary>
+        private async Task PanelCambiadoAsync(int nuevo)
+        {
+            var secciones = SeccionesVisibles();
+            if (_panelActivo >= secciones.Count) _panelActivo = secciones.Count - 1;
+            if (nuevo < 0 || nuevo >= secciones.Count || nuevo == _panelActivo) return;
+
+            if (nuevo > _panelActivo && !secciones[_panelActivo].Completa())
+            {
+                if (_form is not null)
+                    await _form.ValidateAsync();
+                Snackbar.Add("Completa los campos obligatorios de esta sección antes de continuar.", Severity.Warning);
+                StateHasChanged();
+                return;
+            }
+
+            _panelActivo = nuevo;
+        }
+
+        private Task AvanzarAsync() => PanelCambiadoAsync(_panelActivo + 1);
+
+        /// <summary>
+        /// Modo de vista inicial: primero lo que el gestor guardó en este dispositivo,
+        /// luego el default del negocio (parámetro general Solicitud.ModoVista) y por
+        /// defecto la pantalla completa con scroll.
+        /// </summary>
+        private async Task CargarModoVistaAsync()
+        {
+            try
+            {
+                var guardado = await JSRuntime.InvokeAsync<string>("localStorage.getItem", ModoVistaStorageKey);
+                if (string.Equals(guardado, "scroll", StringComparison.OrdinalIgnoreCase)) { _modoScroll = true; return; }
+                if (string.Equals(guardado, "tabs", StringComparison.OrdinalIgnoreCase)) { _modoScroll = false; return; }
+            }
+            catch
+            {
+                // Sin storage disponible: se usa el default del negocio.
+            }
+
+            try
+            {
+                var parametro = await ParametroService.GetByClaveAsync("Solicitud.ModoVista");
+                _modoScroll = !string.Equals(parametro?.Valor, "Pestañas", StringComparison.OrdinalIgnoreCase);
+            }
+            catch
+            {
+                // Sin conexión: se mantiene el scroll.
+            }
+        }
+
+        private async Task CambiarModoAsync(bool scroll)
+        {
+            _modoScroll = scroll;
+            try
+            {
+                await JSRuntime.InvokeVoidAsync("localStorage.setItem", ModoVistaStorageKey, scroll ? "scroll" : "tabs");
+            }
+            catch
+            {
+                // Si el storage falla, la elección vive solo durante la sesión.
+            }
+        }
+
 
     protected override async Task OnInitializedAsync()
     {
         _isOnline = Sync.IsOnline;
         Sync.StateChanged += OnSyncStateChanged;
+        await CargarModoVistaAsync();
 
         var clientesTask = ClienteService.GetAllAsync();
         var tiposDocTask = CatalogoService.GetTiposDocumentoAsync();
@@ -838,6 +1125,7 @@
         _prestamos = null;
         _clienteSeleccionado = null;
         _solicitudPendiente = null;
+        _panelActivo = 0;
         _ = _form?.ValidateAsync();
     }
 
@@ -866,13 +1154,28 @@
         _model.ClienteId = clienteId;
         _clienteSeleccionado = _clientes?.FirstOrDefault(c => c.Id == clienteId);
         _solicitudPendiente = null;
+        _cedulaFrontalRegistrada = false;
+        _cedulaPosteriorRegistrada = false;
 
         if (clienteId.HasValue && _clienteSeleccionado is not null)
         {
+            // Con cliente conocido la pestaña "Persona" no se muestra: sin copiar sus
+            // datos la solicitud viajaba sin nombre y el cliente no aparecía en el
+            // resumen local ni quedaba asociado en el servidor.
+            _model.NombreSolicitante = _clienteSeleccionado.NombreCompleto;
+            _model.TipoDocumentoId = _clienteSeleccionado.TipoDocumentoId;
+            _model.NumeroDocumento = _clienteSeleccionado.NumeroDocumento;
+            _model.Telefono = _clienteSeleccionado.Telefono;
+            _model.Email = _clienteSeleccionado.Email;
+            if (!string.IsNullOrWhiteSpace(_clienteSeleccionado.Direccion))
+                _model.Direccion = _clienteSeleccionado.Direccion;
+
             if (string.IsNullOrWhiteSpace(_latitud) && _clienteSeleccionado.Latitud.HasValue)
                 _latitud = _clienteSeleccionado.Latitud.Value.ToString("F6", CultureInfo.InvariantCulture);
             if (string.IsNullOrWhiteSpace(_longitud) && _clienteSeleccionado.Longitud.HasValue)
                 _longitud = _clienteSeleccionado.Longitud.Value.ToString("F6", CultureInfo.InvariantCulture);
+
+            await CargarCedulasRegistradasAsync(clienteId.Value);
         }
 
         if (_tipoOperacion == "Renovacion")
@@ -915,6 +1218,29 @@
         catch
         {
             // Silently ignore - this is just a warning check
+        }
+    }
+
+    /// <summary>
+    /// Consulta si el cliente ya tiene las fotos de cédula registradas: en renovaciones
+    /// (y clientes existentes) la solicitud las reutiliza en lugar de pedirlas otra vez.
+    /// </summary>
+    private async Task CargarCedulasRegistradasAsync(Guid clienteId)
+    {
+        if (!_isOnline) return;
+
+        try
+        {
+            var registradas = await SolicitudService.ObtenerCedulasRegistradasAsync(clienteId);
+            if (registradas is not null)
+            {
+                _cedulaFrontalRegistrada = registradas.CedulaFrontal;
+                _cedulaPosteriorRegistrada = registradas.CedulaPosterior;
+            }
+        }
+        catch
+        {
+            // Sin datos de cédulas registradas se piden las fotos como siempre.
         }
     }
 
@@ -1165,6 +1491,21 @@
 
     private async Task GuardarAsync()
     {
+        // Caso 3: el guardado también enmarca los pendientes y salta a la primera
+        // sección incompleta, marcando en rojo los obligatorios.
+        var seccionesPendientes = SeccionesVisibles();
+        var indicePendiente = seccionesPendientes.FindIndex(s => !s.Completa());
+        if (indicePendiente >= 0)
+        {
+            if (!_modoScroll)
+                _panelActivo = indicePendiente;
+            if (_form is not null)
+                await _form.ValidateAsync();
+            Snackbar.Add($"Faltan datos obligatorios en: {seccionesPendientes[indicePendiente].Titulo}", Severity.Warning);
+            StateHasChanged();
+            return;
+        }
+
         if (_form is not null)
         {
             await _form.ValidateAsync();
@@ -1214,9 +1555,9 @@
         if (_cedulaObligatoria)
         {
             var faltantes = new List<string>();
-            if (!_model.Documentos.Any(d => string.Equals(d.Tipo, "CedulaFrontal", StringComparison.OrdinalIgnoreCase)))
+            if (!_cedulaFrontalRegistrada && !_model.Documentos.Any(d => string.Equals(d.Tipo, "CedulaFrontal", StringComparison.OrdinalIgnoreCase)))
                 faltantes.Add("cédula frontal");
-            if (!_model.Documentos.Any(d => string.Equals(d.Tipo, "CedulaPosterior", StringComparison.OrdinalIgnoreCase)))
+            if (!_cedulaPosteriorRegistrada && !_model.Documentos.Any(d => string.Equals(d.Tipo, "CedulaPosterior", StringComparison.OrdinalIgnoreCase)))
                 faltantes.Add("cédula posterior");
 
             if (faltantes.Count > 0)
@@ -1259,7 +1600,14 @@
 
             if (result.EsOffline)
             {
-                Snackbar.Add("Solicitud guardada en el dispositivo. Se sincronizará cuando haya conexión.", Severity.Info);
+                if (!string.IsNullOrWhiteSpace(result.ErrorServidor))
+                {
+                    Snackbar.Add($"El servidor rechazó la solicitud ({result.ErrorServidor}). Se guardó en el dispositivo y se reintentará al sincronizar.", Severity.Warning);
+                }
+                else
+                {
+                    Snackbar.Add("Solicitud guardada en el dispositivo. Se sincronizará cuando haya conexión.", Severity.Info);
+                }
             }
             else
             {

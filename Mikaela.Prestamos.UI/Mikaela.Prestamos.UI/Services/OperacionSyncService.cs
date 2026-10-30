@@ -171,6 +171,12 @@ namespace Mikaela.Prestamos.UI.Services
                         case "CierreDiario":
                             await SubirCierreDiarioAsync(db, item, ct);
                             break;
+                        default:
+                            // Un tipo sin sincronizador debe quedarse en la cola, jamas borrarse:
+                            // antes caia al Remove de abajo sin haberse subido y se contaba como
+                            // exito, lo que perdia el dato en silencio.
+                            throw new InvalidOperationException(
+                                $"No hay sincronizador para el tipo '{item.EntityType}'. El item queda en la cola.");
                     }
 
                     db.SyncQueue.Remove(item);
@@ -183,6 +189,17 @@ namespace Mikaela.Prestamos.UI.Services
                     item.ErrorMessage = ex.Message;
                     item.LastAttemptAt = DateTime.UtcNow;
                     result.Errores++;
+
+                    // Que el gestor vea en la lista local por qué su solicitud no sube.
+                    if (item.EntityType == "SolicitudCredito")
+                    {
+                        var solicitudLocal = await db.SolicitudesCreditoLocal.FindAsync(new object[] { item.EntityId }, ct);
+                        if (solicitudLocal is not null)
+                        {
+                            solicitudLocal.ErrorSync = ex.Message.Length > 500 ? ex.Message[..500] : ex.Message;
+                            solicitudLocal.UpdatedAt = DateTime.UtcNow;
+                        }
+                    }
                 }
             }
 
@@ -447,6 +464,13 @@ namespace Mikaela.Prestamos.UI.Services
                 TelefonoNegocio = solicitud.TelefonoNegocio,
                 LatitudNegocio = solicitud.LatitudNegocio,
                 LongitudNegocio = solicitud.LongitudNegocio,
+                EsAsalariado = solicitud.EsAsalariado,
+                Empleador = solicitud.Empleador,
+                Puesto = solicitud.Puesto,
+                AntiguedadEmpleoMeses = solicitud.AntiguedadEmpleoMeses,
+                SalarioMensual = solicitud.SalarioMensual,
+                TelefonoEmpleo = solicitud.TelefonoEmpleo,
+                DiaCobro = solicitud.DiaCobro,
                 MontoSolicitado = solicitud.MontoSolicitado,
                 TipoCuotaId = solicitud.TipoCuotaId,
                 Plazo = solicitud.Plazo,

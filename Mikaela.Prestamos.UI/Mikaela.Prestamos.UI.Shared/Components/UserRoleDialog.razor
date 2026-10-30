@@ -50,7 +50,7 @@
     {
         _userEmail = UserEmail;
 
-        // 1. Primero, asegúrate de inicializar TODOS los switches en falso para evitar nulos
+        // 1. Primero, asegÃºrate de inicializar TODOS los switches en falso para evitar nulos
         if (Roles is not null)
         {
             foreach (var role in Roles)
@@ -68,7 +68,7 @@
                 user = null;
             }
 
-            // Tu JSON muestra que viene en minúsculas en el objeto "data.roles"
+            // Tu JSON muestra que viene en minÃºsculas en el objeto "data.roles"
             var userRoles = user?.Roles ?? new List<string>();
 
             // 2. Mapeamos las coincidencias limpiando espacios

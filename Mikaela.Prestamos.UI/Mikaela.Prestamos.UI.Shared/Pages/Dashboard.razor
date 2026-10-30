@@ -9,6 +9,7 @@
 @inject ICierreDiarioService CierreService
 @inject IOfflineSyncService Sync
 @inject IFormFactor FormFactor
+@inject AuthenticationStateProvider AuthState
 
 <MudContainer MaxWidth="MaxWidth.Large" Class="py-4">
     <MudText Typo="Typo.h4">Dashboard</MudText>
@@ -23,6 +24,7 @@
         <MudTabs @bind-ActivePanelIndex="_tabIndex" Elevation="1" Rounded="true" Class="mb-4" ApplyEffectsToContainer="true">
                 <MudTabPanel Text="Dashboard" Icon="@Icons.Material.Filled.Dashboard">
                     <MudGrid Spacing="3" Class="mb-6">
+            <PermisoGate Permission="Dashboard.Clientes|Dashboard.Read">
             <MudItem xs="12" sm="6" md="4" lg="4">
                 <MudPaper Class="pa-4 d-flex flex-column dash-kpi-card" Elevation="1">
                     <MudText Typo="Typo.body2" Class="text-medium-emphasis">Clientes</MudText>
@@ -30,6 +32,8 @@
                     <MudText Typo="Typo.caption" Class="text-medium-emphasis dash-kpi-sub">@_data.TotalClientes total registrados</MudText>
                 </MudPaper>
             </MudItem>
+            </PermisoGate>
+            <PermisoGate Permission="Dashboard.Cartera|Dashboard.Read">
             <MudItem xs="12" sm="6" md="4" lg="4">
                 <MudPaper Class="pa-4 d-flex flex-column dash-kpi-card" Elevation="1">
                     <MudText Typo="Typo.body2" Class="text-medium-emphasis">Préstamos Activos</MudText>
@@ -37,6 +41,8 @@
                     <MudText Typo="Typo.caption" Class="text-medium-emphasis dash-kpi-sub">@_data.PrestamosEnMora en mora</MudText>
                 </MudPaper>
             </MudItem>
+            </PermisoGate>
+            <PermisoGate Permission="Dashboard.Cartera|Dashboard.Read">
             <MudItem xs="12" sm="6" md="4" lg="4">
                 <MudPaper Class="pa-4 d-flex flex-column dash-kpi-card" Elevation="1">
                     <MudText Typo="Typo.body2" Class="text-medium-emphasis">Finalizados con saldo</MudText>
@@ -44,6 +50,8 @@
                     <MudText Typo="Typo.caption" Class="text-medium-emphasis dash-kpi-sub">@FormatMoney(_data.CarteraFinalizadosConSaldo) por cobrar</MudText>
                 </MudPaper>
             </MudItem>
+            </PermisoGate>
+            <PermisoGate Permission="Dashboard.Cartera|Dashboard.Read">
             <MudItem xs="12" sm="6" md="4" lg="4">
                 <MudPaper Class="pa-4 d-flex flex-column dash-kpi-card" Elevation="1">
                     <MudText Typo="Typo.body2" Class="text-medium-emphasis">En Mora</MudText>
@@ -51,6 +59,8 @@
                     <MudText Typo="Typo.caption" Class="text-medium-emphasis dash-kpi-sub">@FormatMoney(_data.CarteraEnMora)</MudText>
                 </MudPaper>
             </MudItem>
+            </PermisoGate>
+            <PermisoGate Permission="Dashboard.Solicitudes|Dashboard.Read">
             <MudItem xs="12" sm="6" md="4" lg="4">
                 <MudPaper Class="pa-4 d-flex flex-column dash-kpi-card" Elevation="1">
                     <MudText Typo="Typo.body2" Class="text-medium-emphasis">Solicitudes Pendientes</MudText>
@@ -58,6 +68,8 @@
                     <MudButton Variant="Variant.Text" Color="Color.Primary" Size="Size.Small" Class="mt-auto align-self-start pa-0" OnClick="@GoToSolicitudes">Ver todas</MudButton>
                 </MudPaper>
             </MudItem>
+            </PermisoGate>
+            <PermisoGate Permission="Dashboard.Cartera|Dashboard.Read">
             <MudItem xs="12" sm="6" md="4" lg="4">
                 <MudPaper Class="pa-4 d-flex flex-column dash-kpi-card" Elevation="1">
                     <MudText Typo="Typo.body2" Class="text-medium-emphasis">Cartera Total</MudText>
@@ -65,6 +77,8 @@
                     <MudText Typo="Typo.caption" Class="text-medium-emphasis dash-kpi-sub">@FormatMoney(_data.CarteraEnMora) en mora</MudText>
                 </MudPaper>
             </MudItem>
+            </PermisoGate>
+            <PermisoGate Permission="Dashboard.Cobranza|Dashboard.Read">
             <MudItem xs="12" sm="6" md="4" lg="4">
                 <MudPaper Class="pa-4 d-flex flex-column dash-kpi-card" Elevation="1">
                     <MudText Typo="Typo.body2" Class="text-medium-emphasis">Pagos del Mes</MudText>
@@ -72,6 +86,8 @@
                     <MudText Typo="Typo.caption" Class="text-medium-emphasis dash-kpi-sub">@_data.PagosDelMesCount transacciones</MudText>
                 </MudPaper>
             </MudItem>
+            </PermisoGate>
+            <PermisoGate Permission="Dashboard.Cobranza|Dashboard.Read">
             <MudItem xs="12" sm="6" md="4" lg="4">
                 <MudPaper Class="pa-4 d-flex flex-column dash-kpi-card" Elevation="1">
                     <MudText Typo="Typo.body2" Class="text-medium-emphasis">Gestiones del Día</MudText>
@@ -79,6 +95,8 @@
                     <MudText Typo="Typo.caption" Class="text-medium-emphasis dash-kpi-sub">registros de gestión hoy</MudText>
                 </MudPaper>
             </MudItem>
+            </PermisoGate>
+            <PermisoGate Permission="Dashboard.Cobranza|Dashboard.Read">
             <MudItem xs="12" sm="6" md="4" lg="4">
                 <MudPaper Class="pa-4 d-flex flex-column dash-kpi-card" Elevation="1">
                     <MudText Typo="Typo.body2" Class="text-medium-emphasis">Desembolsos Pendientes</MudText>
@@ -86,8 +104,10 @@
                     <MudButton Variant="Variant.Text" Color="Color.Primary" Size="Size.Small" Class="mt-auto align-self-start pa-0" OnClick="@GoToCobranza">Ir a Cobranza</MudButton>
                 </MudPaper>
             </MudItem>
+            </PermisoGate>
         </MudGrid>
 
+        <PermisoGate Permission="Dashboard.Cartera|Dashboard.Read">
         <MudGrid Spacing="3" Class="mb-6">
             <MudItem xs="12" md="7">
                 <MudPaper Class="pa-4" Elevation="1">
@@ -126,8 +146,10 @@
                 </MudPaper>
             </MudItem>
         </MudGrid>
+        </PermisoGate>
 
         <MudGrid Spacing="3" Class="mb-6">
+            <PermisoGate Permission="Dashboard.Solicitudes|Dashboard.Read">
             <MudItem xs="12" md="6">
                 <MudPaper Class="pa-4" Elevation="1">
                     <MudText Typo="Typo.subtitle1" Class="mb-2">Solicitudes Pendientes</MudText>
@@ -152,6 +174,8 @@
                     }
                 </MudPaper>
             </MudItem>
+            </PermisoGate>
+            <PermisoGate Permission="Dashboard.Cobranza|Dashboard.Read">
             <MudItem xs="12" md="6">
                 <MudPaper Class="pa-4" Elevation="1">
                     <MudText Typo="Typo.subtitle1" Class="mb-2">Últimos Pagos</MudText>
@@ -176,8 +200,10 @@
                     }
                 </MudPaper>
             </MudItem>
+            </PermisoGate>
         </MudGrid>
 
+        <PermisoGate Permission="Dashboard.Cobranza|Dashboard.Read">
         @if (_data.GestionesRecientes.Count > 0)
         {
             <MudPaper Class="pa-4 mb-4" Elevation="1">
@@ -205,7 +231,9 @@
                 </MudTable>
             </MudPaper>
         }
+        </PermisoGate>
 
+        <PermisoGate Permission="Dashboard.Cartera|Dashboard.Read">
         @if (_data.MoraAlertas.Count > 0)
         {
             <MudPaper Class="pa-4 mb-4" Elevation="1">
@@ -231,7 +259,9 @@
                 </MudTable>
             </MudPaper>
         }
+        </PermisoGate>
 
+        <PermisoGate Permission="Dashboard.Cartera|Dashboard.Read">
         @if (_data.CuotasProximasMora.Count > 0)
         {
             <MudPaper Class="pa-4 mb-4" Elevation="1">
@@ -265,9 +295,12 @@
                 </MudTable>
             </MudPaper>
         }
+        </PermisoGate>
 
                 </MudTabPanel>
+                <PermisoGate Permission="Visitas.ControlTower|Dashboard.Gestores|Dashboard.Read">
                 <MudTabPanel Text="Reportes" Icon="@Icons.Material.Filled.Assessment">
+                    <PermisoGate Permission="Visitas.ControlTower">
                     <MudGrid Spacing="3" Class="mb-4">
                         <MudItem xs="12" sm="6" md="4" lg="3">
                             <MudPaper Class="pa-4 d-flex flex-column dash-kpi-card" Elevation="1">
@@ -284,8 +317,10 @@
                             </MudPaper>
                         </MudItem>
                     </MudGrid>
+                    </PermisoGate>
 
                     <MudGrid Spacing="3">
+                        <PermisoGate Permission="Visitas.ControlTower">
                         <MudItem xs="12" sm="6" lg="4">
                             <MudPaper Class="pa-4 d-flex flex-column" Elevation="1" Style="height:100%">
                                 <div class="d-flex align-center gap-3 mb-2">
@@ -301,6 +336,8 @@
                                 </MudButton>
                             </MudPaper>
                         </MudItem>
+                        </PermisoGate>
+                        <PermisoGate Permission="Visitas.ControlTower">
                         <MudItem xs="12" sm="6" lg="4">
                             <MudPaper Class="pa-4 d-flex flex-column" Elevation="1" Style="height:100%">
                                 <div class="d-flex align-center gap-3 mb-2">
@@ -316,6 +353,8 @@
                                 </MudButton>
                             </MudPaper>
                         </MudItem>
+                        </PermisoGate>
+                        <PermisoGate Permission="Dashboard.Gestores|Dashboard.Read">
                         <MudItem xs="12" sm="6" lg="4">
                             <MudPaper Class="pa-4 d-flex flex-column" Elevation="1" Style="height:100%">
                                 <div class="d-flex align-center gap-3 mb-2">
@@ -331,8 +370,10 @@
                                 </MudButton>
                             </MudPaper>
                         </MudItem>
+                        </PermisoGate>
                     </MudGrid>
                 </MudTabPanel>
+                </PermisoGate>
         </MudTabs>
     }
     else
@@ -371,6 +412,10 @@
 @code {
     private DashboardDto? _data;
     private bool _loading = true;
+    private HashSet<string> _perms = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>El propietario de la plataforma ve todos los bloques, sin importar sus permisos.</summary>
+    private bool _esPropietario;
 
     private string[] _desembolsosLabels = [];
     private List<ChartSeries<double>> _desembolsosSeries = [];
@@ -392,6 +437,13 @@
 
     protected override async Task OnInitializedAsync()
     {
+        var authState = await AuthState.GetAuthenticationStateAsync();
+        _esPropietario = PlatformOwner.HasAccess(authState.User);
+        _perms = authState.User.Claims
+            .Where(c => c.Type == "permission")
+            .Select(c => c.Value)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
         try
         {
             _data = await DashboardService.GetDashboardAsync();
@@ -425,10 +477,16 @@
 
         _loading = false;
 
-        var hoy = DateTime.Today;
-        _ = CargarCierresDiariosAsync(hoy, hoy);
-        _ = CargarResumenMensualAsync(hoy.Year, hoy.Month);
+        // Los cierres exigen Visitas.ControlTower en el API: no se piden si el rol no lo tiene.
+        if (PuedeVer("Visitas.ControlTower"))
+        {
+            var hoy = DateTime.Today;
+            _ = CargarCierresDiariosAsync(hoy, hoy);
+            _ = CargarResumenMensualAsync(hoy.Year, hoy.Month);
+        }
     }
+
+    private bool PuedeVer(string permiso) => _esPropietario || _perms.Contains(permiso);
 
     private async Task CargarCierresDiariosAsync(DateTime desde, DateTime hasta)
     {

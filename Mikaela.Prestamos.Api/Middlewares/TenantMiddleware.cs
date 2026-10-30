@@ -14,7 +14,11 @@ namespace Mikaela.Prestamos.Api.Middlewares
             _next = next;
         }
 
-        public async Task InvokeAsync(HttpContext context, ITenantContext tenantContext, PrestamosDbContext db, ILogger<TenantMiddleware> logger)
+        public async Task InvokeAsync(
+            HttpContext context,
+            ITenantContext tenantContext,
+            ITenantConnectionResolver connectionResolver,
+            ILogger<TenantMiddleware> logger)
         {
             if (context.User?.Identity?.IsAuthenticated == true)
             {
@@ -33,6 +37,11 @@ namespace Mikaela.Prestamos.Api.Middlewares
                         }
                     }
 
+                    // Antes de construir el DbContext: la fabrica elige la base segun la
+                    // conexion que se deja cacheada para este tenant (dedicada o compartida).
+                    await WarmConnectionAsync(connectionResolver, tenantId, context.RequestAborted, logger);
+
+                    var db = context.RequestServices.GetRequiredService<PrestamosDbContext>();
                     await EnsureTenantDefaultsAsync(db, tenantId, logger);
                 }
                 else
@@ -46,6 +55,26 @@ namespace Mikaela.Prestamos.Api.Middlewares
             }
 
             await _next(context);
+        }
+
+        /// <summary>
+        /// Deja cacheada la conexion del tenant. El resolver nunca lanza: si Auth no responde
+        /// se sigue con la base compartida.
+        /// </summary>
+        private static async Task WarmConnectionAsync(
+            ITenantConnectionResolver connectionResolver,
+            Guid tenantId,
+            CancellationToken cancellationToken,
+            ILogger<TenantMiddleware> logger)
+        {
+            try
+            {
+                await connectionResolver.GetDedicatedConnectionAsync(tenantId, cancellationToken);
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "TenantMiddleware: fallo al resolver la conexion del tenant {TenantId}", tenantId);
+            }
         }
 
         /// <summary>

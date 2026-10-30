@@ -24,12 +24,16 @@
             </MudSelect>
             <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="CargarAsync"
                        Loading="_loading" StartIcon="@Icons.Material.Filled.Refresh">Cargar</MudButton>
-            <MudButton Variant="Variant.Outlined" Color="Color.Secondary" OnClick="ExportarExcelAsync"
-                       Loading="_loadingExcel" StartIcon="@Icons.Material.Filled.TableChart"
-                       Disabled="@(_filas.Count == 0)">Exportar Excel</MudButton>
-            <MudButton Variant="Variant.Outlined" Color="Color.Info" OnClick="ExportarPdfAsync"
-                       Loading="_loadingPdf" StartIcon="@Icons.Material.Filled.PictureAsPdf"
-                       Disabled="@(_filas.Count == 0)">Exportar PDF</MudButton>
+            <PermisoGate Permission="PrestamosReportes.Export">
+                <MudButton Variant="Variant.Outlined" Color="Color.Secondary" OnClick="ExportarExcelAsync"
+                    Loading="_loadingExcel" StartIcon="@Icons.Material.Filled.TableChart"
+                    Disabled="@(_filas.Count == 0)">Exportar Excel</MudButton>
+            </PermisoGate>
+            <PermisoGate Permission="PrestamosReportes.Export">
+                <MudButton Variant="Variant.Outlined" Color="Color.Info" OnClick="ExportarPdfAsync"
+                    Loading="_loadingPdf" StartIcon="@Icons.Material.Filled.PictureAsPdf"
+                    Disabled="@(_filas.Count == 0)">Exportar PDF</MudButton>
+            </PermisoGate>
         </div>
 
         @if (_loading)

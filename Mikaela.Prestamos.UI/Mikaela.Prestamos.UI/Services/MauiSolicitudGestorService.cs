@@ -53,16 +53,19 @@ namespace Mikaela.Prestamos.UI.Services
                         };
                     }
                 }
-                catch
+                catch (Exception ex)
                 {
-                    // Si el servidor no responde, caer a modo offline sin perder el trabajo del gestor.
+                    // El servidor rechazó la solicitud o no respondió: guardar el trabajo
+                    // del gestor en el dispositivo dejando registro del motivo para
+                    // que lo vea en vez de que la solicitud "se quede pegada".
+                    return await GuardarOfflineAsync(request, ex.Message);
                 }
             }
 
             return await GuardarOfflineAsync(request);
         }
 
-        private async Task<SolicitudGestorResult> GuardarOfflineAsync(CreateSolicitudCreditoRequest request)
+        private async Task<SolicitudGestorResult> GuardarOfflineAsync(CreateSolicitudCreditoRequest request, string? errorServidor = null)
         {
             var user = await _auth.GetCurrentUserAsync();
 
@@ -91,6 +94,13 @@ namespace Mikaela.Prestamos.UI.Services
                 TelefonoNegocio = request.TelefonoNegocio,
                 LatitudNegocio = request.LatitudNegocio,
                 LongitudNegocio = request.LongitudNegocio,
+                EsAsalariado = request.EsAsalariado,
+                Empleador = request.Empleador,
+                Puesto = request.Puesto,
+                AntiguedadEmpleoMeses = request.AntiguedadEmpleoMeses,
+                SalarioMensual = request.SalarioMensual,
+                TelefonoEmpleo = request.TelefonoEmpleo,
+                DiaCobro = request.DiaCobro,
                 MontoSolicitado = request.MontoSolicitado,
                 TipoCuotaId = request.TipoCuotaId,
                 Plazo = request.Plazo,
@@ -131,6 +141,7 @@ namespace Mikaela.Prestamos.UI.Services
             {
                 Id = solicitud.Id,
                 EsOffline = true,
+                ErrorServidor = errorServidor,
             };
         }
 
@@ -146,7 +157,7 @@ namespace Mikaela.Prestamos.UI.Services
             {
                 TipoGestionNombre = "Solicitud de Crédito",
                 PrestamoId = request.PrestamoId,
-                FechaGestion = DateTime.Now,
+                FechaGestion = DateTime.UtcNow,
                 Resultado = "Registrada",
                 Notas = notas,
                 PersonaContacto = request.NombreSolicitante ?? request.NumeroDocumento,
@@ -232,6 +243,13 @@ namespace Mikaela.Prestamos.UI.Services
                 TelefonoNegocio = s.TelefonoNegocio,
                 LatitudNegocio = s.LatitudNegocio,
                 LongitudNegocio = s.LongitudNegocio,
+                EsAsalariado = s.EsAsalariado,
+                Empleador = s.Empleador,
+                Puesto = s.Puesto,
+                AntiguedadEmpleoMeses = s.AntiguedadEmpleoMeses,
+                SalarioMensual = s.SalarioMensual,
+                TelefonoEmpleo = s.TelefonoEmpleo,
+                DiaCobro = s.DiaCobro,
                 MontoSolicitado = s.MontoSolicitado,
                 TipoCuotaId = s.TipoCuotaId,
                 Plazo = s.Plazo,

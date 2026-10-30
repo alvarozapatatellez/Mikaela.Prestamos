@@ -13,6 +13,13 @@ namespace Mikaela.Prestamos.UI.Shared.Services
 
         /// <summary>True si quedó pendiente de sincronizar en el dispositivo.</summary>
         public bool EsOffline { get; set; }
+
+        /// <summary>
+        /// Motivo por el que el servidor rechazó la creación (null cuando se guardó
+        /// offline por pura falta de conexión). Se muestra al gestor para que sepa
+        /// qué corregir antes de sincronizar.
+        /// </summary>
+        public string? ErrorServidor { get; set; }
     }
 
     /// <summary>

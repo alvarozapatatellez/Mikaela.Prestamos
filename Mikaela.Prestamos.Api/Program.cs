@@ -16,7 +16,9 @@ using Mikaela.Prestamos.Core.Application.DependencyInjection;
 using Mikaela.Prestamos.Core.Application.Interfaces;
 using Mikaela.Prestamos.Core.Application.Services;
 using Mikaela.Prestamos.Core.Infrastructure.DependencyInjection;
+using Mikaela.Prestamos.Core.Infrastructure.Interfaces;
 using Mikaela.Prestamos.Core.Infrastructure.Persistence;
+using Mikaela.Prestamos.Core.Infrastructure.Services;
 using Mikaela.Prestamos.Api.Swagger;
 using System.Security.Claims;
 using System.Text;
@@ -138,6 +140,23 @@ builder.Services.AddHttpClient<AuthApiSubscriptionLimitService>(client =>
 
 builder.Services.AddScoped<ISubscriptionLimitService>(sp => sp.GetRequiredService<AuthApiSubscriptionLimitService>());
 
+// Llamadas internas a Auth (sin token de usuario, con X-Internal-Key): resolver la BD
+// dedicada del tenant y ejecutar el aprovisionamiento. El header lo agrega el cliente.
+var internalApiKey = Environment.GetEnvironmentVariable("INTERNAL_API_KEY");
+builder.Services.AddHttpClient<AuthApiTenantConnectionResolver>(client =>
+{
+    client.BaseAddress = new Uri(authApiUrl);
+    client.Timeout = TimeSpan.FromSeconds(10);
+    if (!string.IsNullOrWhiteSpace(internalApiKey))
+        client.DefaultRequestHeaders.Add("X-Internal-Key", internalApiKey);
+});
+
+builder.Services.AddScoped<ITenantConnectionResolver>(sp => sp.GetRequiredService<AuthApiTenantConnectionResolver>());
+
+// El aprovisionamiento de la BD dedicada lo ejecuta Prestamos (tiene el esquema y los
+// datos) cuando Auth se lo pide por la API interna.
+builder.Services.AddScoped<ITenantDatabaseProvisioner, TenantDatabaseProvisioner>();
+
 builder.Services.AddHostedService<SolicitudVencimientoBackgroundService>();
 builder.Services.AddHostedService<MoraBackgroundService>();
 builder.Services.AddHostedService<RutaCobroBackgroundService>();
@@ -228,33 +247,46 @@ app.UseCors("AllowBlazor");
 
 app.UseMiddleware<GlobalExceptionMiddleware>();
 // No usar UseHttpsRedirection ni HSTS: Traefik termina TLS y se comunica por HTTP con el contenedor.
+
+// Las rutas internas (/api/internal*) las invoca Auth con X-Internal-Key y sin token de
+// usuario. Se validan antes de la autenticacion para que un secret mal configurado no
+// las deje abiertas.
+app.UseMiddleware<InternalApiKeyMiddleware>();
+
 app.UseAuthentication();
 app.UseMiddleware<TenantMiddleware>();
 app.UseAuthorization();
 app.MapControllers();
 app.MapHub<VisitaHub>("/hubs/visitas");
 
-// En producción NO se usa EnsureCreated; las migraciones se aplican desde el pipeline de despliegue.
+// En producción y staging NO se usa EnsureCreated; las migraciones se aplican desde el pipeline de despliegue (deploy-production.yml / deploy-staging.yml).
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<PrestamosDbContext>();
 
     var environment = (Environment.GetEnvironmentVariable("ENVIRONMENT") ?? Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT"))?.ToLowerInvariant();
 
-    if (environment == "production")
+    if (environment == "production" || environment == "staging")
     {
         var loggerFactory = scope.ServiceProvider.GetRequiredService<ILoggerFactory>();
         var logger = loggerFactory.CreateLogger("Program.DBInit");
-        logger.LogInformation("Production environment detected. Skipping EnsureCreated; database migrations are applied by the deployment pipeline.");
+        logger.LogInformation("{Environment} environment detected. Skipping EnsureCreated; database migrations are applied by the deployment pipeline.", environment);
 
         // En producción el seed solo corre si RUN_SEED=true (útil para el primer despliegue).
         var runSeed = Environment.GetEnvironmentVariable("RUN_SEED")?.ToLowerInvariant();
         if (runSeed == "true")
         {
-            logger.LogInformation("Running seed in production (RUN_SEED=true).");
+            logger.LogInformation("Running seed with RUN_SEED=true (environment={Environment}).", environment);
             try
             {
                 DbInitializer.Initialize(db);
+
+                // Datos demo del tenant "Prestamos Mikaela" (solo staging).
+                if (environment == "staging")
+                {
+                    DemoDataSeeder.Seed(db);
+                }
+
                 logger.LogInformation("Seed completed successfully.");
             }
             catch (Exception ex)

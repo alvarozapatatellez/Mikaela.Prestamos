@@ -46,16 +46,23 @@
     private List<NavigationModuleDto>? _modules;
     private List<NavigationModuleDto>? _filteredModules;
 
+    /// <summary>El propietario de la plataforma ve todos los menus, sin importar sus permisos.</summary>
+    private bool _esPropietario;
+
     protected override async Task OnInitializedAsync()
     {
         _modules = await MenuService.GetNavigationAsync();
         var userPerms = await GetUserPermissionsAsync();
-        _filteredModules = FilterModules(_modules, userPerms);
+        // El propietario de la plataforma ve todos los menus, sin filtrar por permisos.
+        _filteredModules = _esPropietario || _modules is null
+            ? _modules ?? new List<NavigationModuleDto>()
+            : FilterModules(_modules, userPerms);
     }
 
     private async Task<HashSet<string>> GetUserPermissionsAsync()
     {
         var authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+        _esPropietario = PlatformOwner.HasAccess(authState.User);
         return authState.User.Claims
             .Where(c => c.Type == "permission")
             .Select(c => c.Value)

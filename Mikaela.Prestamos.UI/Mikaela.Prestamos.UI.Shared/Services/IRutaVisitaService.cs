@@ -24,5 +24,11 @@ namespace Mikaela.Prestamos.UI.Shared.Services
         Task<List<RutaCobroSugeridaDto>> ObtenerPendientesCobroAsync(DateOnly fecha);
         Task<List<RutaVisitaDto>?> GenerarRutasCobroAsync(DateOnly fecha);
         Task<PrestamoDetalleDto?> GetPrestamoDeVisitaAsync(Guid agendaId);
+
+        /// <summary>
+        /// Historico de pagos del gestor actual, servidor solamente. Filtros opcionales por
+        /// cliente y por fecha de corte (pagos con FechaPago <= corte) aplicados en el API.
+        /// </summary>
+        Task<List<PagoHistorialDto>> GetPagosRealizadosAsync(Guid? clienteId = null, DateTime? corte = null);
     }
 }

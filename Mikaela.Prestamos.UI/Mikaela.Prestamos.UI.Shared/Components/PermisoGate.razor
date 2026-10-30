@@ -1,0 +1,34 @@
+@inject AuthenticationStateProvider AuthState
+
+@* Muestra el contenido solo si el usuario tiene alguno de los permisos indicados.
+   Separalos con "|" para un OR (p.ej. "PrestamosReportes.CarteraEstado|PrestamosReportes.Read").
+   El propietario de la plataforma ve todo. *@
+@if (_permitido)
+{
+    @ChildContent
+}
+
+@code {
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Permiso requerido. Varios separados por "|" equivalen a un OR.</summary>
+    [Parameter] public string Permission { get; set; } = string.Empty;
+
+    private bool _permitido;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var authState = await AuthState.GetAuthenticationStateAsync();
+        var user = authState.User;
+
+        if (user.Identity?.IsAuthenticated != true)
+        {
+            _permitido = false;
+        }
+        else
+        {
+            _permitido = PlatformOwner.HasAnyPermission(user,
+                Permission.Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+        }
+    }
+}

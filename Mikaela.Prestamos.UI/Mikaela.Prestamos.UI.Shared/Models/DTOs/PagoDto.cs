@@ -77,4 +77,37 @@ namespace Mikaela.Prestamos.UI.Shared.Models.DTOs
         public string Titulo { get; set; } = string.Empty;
         public string ContenidoHtml { get; set; } = string.Empty;
     }
+
+    /// <summary>Pago del historico del gestor (rutasvisita/pagos-realizados).</summary>
+    public class PagoHistorialDto
+    {
+        public Guid PagoId { get; set; }
+        public string NumeroRecibo { get; set; } = string.Empty;
+        public Guid PrestamoId { get; set; }
+        public string CodigoPrestamo { get; set; } = string.Empty;
+        public Guid ClienteId { get; set; }
+        public string ClienteNombre { get; set; } = string.Empty;
+        public string ClienteDocumento { get; set; } = string.Empty;
+        public DateTime FechaPago { get; set; }
+        public decimal MontoPrestamo { get; set; }
+        public decimal MontoPagado { get; set; }
+        public string MetodoPagoNombre { get; set; } = string.Empty;
+        public bool Anulado { get; set; }
+        public decimal DebidoEnPago { get; set; }
+        public decimal MontoAplicadoEnPago { get; set; }
+        public decimal SaldoAntesDelPago { get; set; }
+        public decimal SaldoDespuesDelPago { get; set; }
+        public List<PagoCuotaHistorialDto> Cuotas { get; set; } = new();
+    }
+
+    /// <summary>Cuota cubierta por un pago del historico del gestor.</summary>
+    public class PagoCuotaHistorialDto
+    {
+        public int NumeroCuota { get; set; }
+        public DateTime FechaProgramada { get; set; }
+        public decimal MontoCuota { get; set; }
+        public decimal MontoAplicado { get; set; }
+        public string EstadoNuevo { get; set; } = string.Empty;
+        public decimal SaldoCuotaDespuesDelPago { get; set; }
+    }
 }

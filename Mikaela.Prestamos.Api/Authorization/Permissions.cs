@@ -82,6 +82,23 @@ namespace Mikaela.Prestamos.Api.Authorization
 
         public const string Cartera_Import = "Cartera.Import";
 
+        public const string PrestamosReportes_MenuView = "PrestamosReportes.MenuView";
         public const string PrestamosReportes_Read = "PrestamosReportes.Read";
+        public const string PrestamosReportes_CarteraEstado = "PrestamosReportes.CarteraEstado";
+        public const string PrestamosReportes_Mora = "PrestamosReportes.Mora";
+        public const string PrestamosReportes_DesembolsosPagos = "PrestamosReportes.DesembolsosPagos";
+        public const string PrestamosReportes_VencimientoClientes = "PrestamosReportes.VencimientoClientes";
+        public const string PrestamosReportes_RankingGestores = "PrestamosReportes.RankingGestores";
+        public const string PrestamosReportes_CarteraGestor = "PrestamosReportes.CarteraGestor";
+        public const string PrestamosReportes_CobranzaDiaria = "PrestamosReportes.CobranzaDiaria";
+        public const string PrestamosReportes_Export = "PrestamosReportes.Export";
+
+        public const string Dashboard_MenuView = "Dashboard.MenuView";
+        public const string Dashboard_Read = "Dashboard.Read";
+        public const string Dashboard_Clientes = "Dashboard.Clientes";
+        public const string Dashboard_Cartera = "Dashboard.Cartera";
+        public const string Dashboard_Solicitudes = "Dashboard.Solicitudes";
+        public const string Dashboard_Cobranza = "Dashboard.Cobranza";
+        public const string Dashboard_Gestores = "Dashboard.Gestores";
     }
 }

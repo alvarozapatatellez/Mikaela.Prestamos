@@ -48,6 +48,14 @@ namespace Mikaela.Prestamos.UI.Data.Entities
         public double? LatitudNegocio { get; set; }
         public double? LongitudNegocio { get; set; }
 
+        public bool EsAsalariado { get; set; }
+        public string? Empleador { get; set; }
+        public string? Puesto { get; set; }
+        public int? AntiguedadEmpleoMeses { get; set; }
+        public decimal? SalarioMensual { get; set; }
+        public string? TelefonoEmpleo { get; set; }
+        public int? DiaCobro { get; set; }
+
         public decimal MontoSolicitado { get; set; }
         public Guid TipoCuotaId { get; set; }
         public string? TipoCuotaNombre { get; set; }

@@ -19,6 +19,8 @@ namespace Mikaela.Prestamos.UI.Services
         public bool IsOnline => _connectivity.IsOnline;
         public bool IsSyncing { get; private set; }
         public int PendingCount { get; private set; }
+        public int PendingErrorCount { get; private set; }
+        public string? LastErrorMessage { get; private set; }
         public string? SyncMessage { get; private set; }
 
         public event EventHandler? StateChanged;
@@ -222,11 +224,29 @@ namespace Mikaela.Prestamos.UI.Services
                 PendingCount = await db.SyncQueue.CountAsync(CancellationToken.None)
                     + await db.Visitas.CountAsync(v => !v.IsSynced, CancellationToken.None)
                     + await db.Pagos.CountAsync(p => !p.IsSynced, CancellationToken.None);
+
+                // Los items que fallaron se quedan en la cola y se reintentan en cada
+                // sincronizacion. Sin esto el badge queda en rojo sin explicar por que,
+                // que es como se descubre un fallo semanas despues.
+                PendingErrorCount = await db.SyncQueue.CountAsync(
+                    q => q.ErrorMessage != null, CancellationToken.None);
+
+                var fallido = await db.SyncQueue
+                    .Where(q => q.ErrorMessage != null)
+                    .OrderByDescending(q => q.LastAttemptAt ?? DateTime.MinValue)
+                    .Select(q => new { q.EntityType, q.ErrorMessage, q.RetryCount })
+                    .FirstOrDefaultAsync(CancellationToken.None);
+
+                LastErrorMessage = fallido is null
+                    ? null
+                    : $"{fallido.EntityType} - intento {fallido.RetryCount}: {fallido.ErrorMessage}";
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error contando pendientes");
                 PendingCount = 0;
+                PendingErrorCount = 0;
+                LastErrorMessage = null;
             }
             RaiseStateChanged();
         }

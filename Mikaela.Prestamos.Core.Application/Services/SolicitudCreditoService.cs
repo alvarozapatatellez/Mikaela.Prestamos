@@ -30,6 +30,16 @@ namespace Mikaela.Prestamos.Core.Application.Services
         private readonly IZonaHorariaService _zonaHoraria;
         private readonly INotificacionService _notificacionService;
         private readonly IFileStorageService _fileStorage;
+        private readonly IBaseRepository<ClienteDocumento> _clienteDocRepo;
+        private readonly ISubscriptionLimitService _limitService;
+
+        /// <summary>Tipos de documento que pertenecen a la persona, no a un tramite puntual.</summary>
+        private static readonly string[] TiposDocumentosPersonales =
+        {
+            "CedulaFrontal",
+            "CedulaPosterior",
+            "Selfie",
+        };
 
         public SolicitudCreditoService(
             ISolicitudCreditoRepository solicitudRepo,
@@ -48,7 +58,9 @@ namespace Mikaela.Prestamos.Core.Application.Services
             IContratoTemplateRepository contratoTemplateRepo,
             IZonaHorariaService zonaHoraria,
             INotificacionService notificacionService,
-            IFileStorageService fileStorage)
+            IFileStorageService fileStorage,
+            IBaseRepository<ClienteDocumento> clienteDocRepo,
+            ISubscriptionLimitService limitService)
         {
             _solicitudRepo = solicitudRepo;
             _clienteRepo = clienteRepo;
@@ -67,6 +79,8 @@ namespace Mikaela.Prestamos.Core.Application.Services
             _zonaHoraria = zonaHoraria;
             _notificacionService = notificacionService;
             _fileStorage = fileStorage;
+            _clienteDocRepo = clienteDocRepo;
+            _limitService = limitService;
         }
 
         public async Task<List<SolicitudCreditoDto>> GetAllAsync(CancellationToken cancellationToken = default)
@@ -96,7 +110,12 @@ namespace Mikaela.Prestamos.Core.Application.Services
             var tipoOperacion = request.TipoOperacion ?? SolicitudCreditoTipoOperacion.Nuevo;
 
             await ValidarDatosCreacionAsync(request, tipoOperacion, cancellationToken);
-            await ValidarDocumentosRequeridosAsync(request.Documentos?.Select(d => d.Tipo), cancellationToken);
+
+            // Fotos de cedula ya registradas del cliente: una renovacion las reutiliza
+            // en lugar de pedirle al gestor que las tome otra vez.
+            var cedulasRegistradas = await ObtenerCedulasRegistradasAsync(request.ClienteId, cancellationToken);
+
+            await ValidarDocumentosRequeridosAsync(request.Documentos?.Select(d => d.Tipo), cedulasRegistradas, cancellationToken);
             ValidarDocumentos(request.Documentos);
 
             var estadoBorrador = await _catalogoLookup.GetByNameAsync<EstadoSolicitud>("Borrador", cancellationToken);
@@ -127,6 +146,13 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 DireccionNegocio = request.DireccionNegocio,
                 TelefonoNegocio = request.TelefonoNegocio,
                 UbicacionNegocio = GeoExtensions.ToPoint(request.LatitudNegocio, request.LongitudNegocio),
+                EsAsalariado = request.EsAsalariado,
+                Empleador = request.Empleador,
+                Puesto = request.Puesto,
+                AntiguedadEmpleoMeses = request.AntiguedadEmpleoMeses,
+                SalarioMensual = request.SalarioMensual,
+                TelefonoEmpleo = request.TelefonoEmpleo,
+                DiaCobro = request.DiaCobro,
                 MontoSolicitado = request.MontoSolicitado,
                 TipoCuotaId = request.TipoCuotaId,
                 Plazo = request.Plazo,
@@ -210,6 +236,27 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 }
             }
 
+            // Renovacion: presentar en la solicitud la cedula que el cliente ya tiene
+            // registrada (misma foto de Garage, sin volver a pedirla al gestor).
+            foreach (var registrada in cedulasRegistradas)
+            {
+                if (solicitud.Documentos.Any(d => string.Equals(d.Tipo, registrada.Tipo, StringComparison.OrdinalIgnoreCase)))
+                    continue;
+
+                solicitud.Documentos.Add(new SolicitudDocumento
+                {
+                    TenantId = tenantId,
+                    Tipo = registrada.Tipo,
+                    NombreArchivo = registrada.NombreArchivo,
+                    ContentType = registrada.ContentType,
+                    Base64Contenido = string.Empty,
+                    TamanioBytes = registrada.TamanioBytes,
+                    ObjectKey = registrada.ObjectKey,
+                    PublicUrl = registrada.PublicUrl,
+                    CreatedBy = userId,
+                });
+            }
+
             await _solicitudRepo.AddAsync(solicitud, cancellationToken);
 
             string? advertencia = null;
@@ -217,6 +264,12 @@ namespace Mikaela.Prestamos.Core.Application.Services
             {
                 advertencia = $"Se vinculó la solicitud al cliente existente con documento {solicitud.NumeroDocumento}.";
             }
+
+            // Los documentos personales (cedula, selfie) quedan asociados al cliente:
+            // son de la persona y deben seguir disponibles aunque esta solicitud o el
+            // prestamo que la originaron cambien o desaparezcan.
+            if (solicitud.ClienteId.HasValue)
+                await VincularDocumentosPersonalesAsync(solicitud, solicitud.ClienteId.Value, userId, cancellationToken);
 
             await _unitOfWork.SaveChangesAsync(cancellationToken);
 
@@ -259,7 +312,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
 
             var tipoOperacion = request.TipoOperacion ?? solicitud.TipoOperacion;
             await ValidarDatosActualizacionAsync(request, solicitud, tipoOperacion, cancellationToken);
-            await ValidarDocumentosRequeridosAsync(request.Documentos?.Select(d => d.Tipo), cancellationToken);
+            await ValidarDocumentosRequeridosAsync(request.Documentos?.Select(d => d.Tipo), request.ClienteId ?? solicitud.ClienteId, cancellationToken);
             ValidarDocumentos(request.Documentos);
 
             if (request.TipoOperacion is not null) solicitud.TipoOperacion = request.TipoOperacion;
@@ -287,6 +340,13 @@ namespace Mikaela.Prestamos.Core.Application.Services
             if (request.TelefonoNegocio is not null) solicitud.TelefonoNegocio = request.TelefonoNegocio;
             if (request.LatitudNegocio.HasValue || request.LongitudNegocio.HasValue)
                 solicitud.UbicacionNegocio = GeoExtensions.ToPoint(request.LatitudNegocio, request.LongitudNegocio);
+            if (request.EsAsalariado.HasValue) solicitud.EsAsalariado = request.EsAsalariado.Value;
+            if (request.Empleador is not null) solicitud.Empleador = request.Empleador;
+            if (request.Puesto is not null) solicitud.Puesto = request.Puesto;
+            if (request.AntiguedadEmpleoMeses.HasValue) solicitud.AntiguedadEmpleoMeses = request.AntiguedadEmpleoMeses.Value;
+            if (request.SalarioMensual.HasValue) solicitud.SalarioMensual = request.SalarioMensual.Value;
+            if (request.TelefonoEmpleo is not null) solicitud.TelefonoEmpleo = request.TelefonoEmpleo;
+            if (request.DiaCobro.HasValue) solicitud.DiaCobro = request.DiaCobro.Value;
             if (request.MontoSolicitado.HasValue) solicitud.MontoSolicitado = request.MontoSolicitado.Value;
             if (request.TipoCuotaId.HasValue) solicitud.TipoCuotaId = request.TipoCuotaId.Value;
             if (request.Plazo.HasValue) solicitud.Plazo = request.Plazo.Value;
@@ -434,7 +494,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
 
         private async Task<SolicitudCreditoDto?> ApplySubmitAsync(SolicitudCredito solicitud, CancellationToken cancellationToken)
         {
-            await ValidarDocumentosRequeridosAsync(solicitud.Documentos.Select(d => d.Tipo), cancellationToken);
+            await ValidarDocumentosRequeridosAsync(solicitud.Documentos.Select(d => d.Tipo), solicitud.ClienteId, cancellationToken);
 
             string? advertencia = null;
             if (await VincularClienteExistentePorDocumentoAsync(solicitud, cancellationToken))
@@ -470,6 +530,18 @@ namespace Mikaela.Prestamos.Core.Application.Services
             if (request.MontoAprobado > solicitud.MontoSolicitado)
                 throw new InvalidOperationException("El monto aprobado no puede exceder el monto solicitado");
 
+            // Límite del plan: créditos activos del tenant (ausente = sin límite). Las
+            // renovaciones liberan cupo porque el préstamo anterior pasa a Refinanciado.
+            var maxPrestamos = await _limitService.GetLimitAsync("Prestamos.LoanManagement");
+            if (maxPrestamos.HasValue)
+            {
+                var prestamosActivos = await _prestamoRepo.GetAllAsync(
+                    p => p.Estado.Nombre == "Activo" || p.Estado.Nombre == "Mora",
+                    cancellationToken);
+                if (prestamosActivos.Count >= maxPrestamos.Value)
+                    throw new InvalidOperationException($"El plan actual permite hasta {maxPrestamos.Value} préstamos activos. Actualiza el plan para aprobar más créditos.");
+            }
+
             using var transaction = await _unitOfWork.BeginTransactionAsync(cancellationToken);
             try
             {
@@ -490,6 +562,11 @@ namespace Mikaela.Prestamos.Core.Application.Services
 
                     await ValidarSinPrestamoActivoAsync(cliente.Id, cancellationToken);
                 }
+
+                // Los documentos personales de la solicitud (cedula, selfie) quedan
+                // asociados al cliente definitivo: aqui se resuelve o se crea, y la
+                // relacion no debe depender de la solicitud ni del prestamo.
+                await VincularDocumentosPersonalesAsync(solicitud, cliente.Id, userId, cancellationToken);
 
                 var estadoAprobado = await _catalogoLookup.GetByNameAsync<EstadoSolicitud>("Aprobado", cancellationToken);
                 var estadoActivo = await _catalogoLookup.GetByNameAsync<EstadoPrestamo>("Activo", cancellationToken);
@@ -774,6 +851,16 @@ namespace Mikaela.Prestamos.Core.Application.Services
 
         private async Task ValidarDatosCreacionAsync(CreateSolicitudCreditoRequest request, string tipoOperacion, CancellationToken cancellationToken)
         {
+            if (request.EsAsalariado)
+            {
+                if (string.IsNullOrWhiteSpace(request.Empleador))
+                    throw new InvalidOperationException("Si el cliente es asalariado, indique el empleador");
+                if (string.IsNullOrWhiteSpace(request.Puesto))
+                    throw new InvalidOperationException("Si el cliente es asalariado, indique el puesto");
+                if (request.SalarioMensual is not > 0)
+                    throw new InvalidOperationException("Si el cliente es asalariado, indique el salario mensual");
+            }
+
             if (tipoOperacion == SolicitudCreditoTipoOperacion.Renovacion)
             {
                 if (!request.ClienteId.HasValue || !request.PrestamoId.HasValue)
@@ -1117,12 +1204,24 @@ namespace Mikaela.Prestamos.Core.Application.Services
             return (payload.Length * 3 / 4) - padding;
         }
 
-        private async Task ValidarDocumentosRequeridosAsync(IEnumerable<string>? tipos, CancellationToken cancellationToken)
+        private async Task ValidarDocumentosRequeridosAsync(IEnumerable<string>? tipos, Guid? clienteId, CancellationToken cancellationToken)
+        {
+            var cedulasRegistradas = await ObtenerCedulasRegistradasAsync(clienteId, cancellationToken);
+            await ValidarDocumentosRequeridosAsync(tipos, cedulasRegistradas, cancellationToken);
+        }
+
+        private async Task ValidarDocumentosRequeridosAsync(IEnumerable<string>? tipos, List<SolicitudDocumento> cedulasRegistradas, CancellationToken cancellationToken)
         {
             var cedulaObligatoria = await _reglaNegocioService.ObtenerValorAsync<bool?>(null, "Solicitud", "CedulaObligatoria", true, cancellationToken);
             if (cedulaObligatoria != true) return;
 
             var presentes = tipos?.ToHashSet(StringComparer.OrdinalIgnoreCase) ?? new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            // Las fotos que el cliente ya tiene registradas cuentan como presentes:
+            // en renovaciones no se le pide otra vez lo que ya esta en Garage.
+            foreach (var registrada in cedulasRegistradas)
+                presentes.Add(registrada.Tipo);
+
             var faltantes = new List<string>();
             if (!presentes.Contains("CedulaFrontal")) faltantes.Add("cédula frontal");
             if (!presentes.Contains("CedulaPosterior")) faltantes.Add("cédula posterior");
@@ -1133,6 +1232,116 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 ? $"Debe adjuntar la foto de la {faltantes[0]}"
                 : $"Debe adjuntar las fotos de la {string.Join(" y la ", faltantes)}";
             throw new InvalidOperationException(mensaje);
+        }
+
+        /// <summary>
+        /// Tipos de foto de cedula (CedulaFrontal/CedulaPosterior) que el cliente ya tiene
+        /// registrados en solicitudes anteriores. Las renovaciones los reutilizan en lugar
+        /// de pedirle al gestor que vuelva a tomar las fotos.
+        /// </summary>
+        public async Task<List<string>> ObtenerTiposCedulaRegistradosAsync(Guid clienteId, CancellationToken cancellationToken = default)
+        {
+            var cedulas = await ObtenerCedulasRegistradasAsync(clienteId, cancellationToken);
+            return cedulas.Select(c => c.Tipo).ToList();
+        }
+
+        /// <summary>
+        /// Fotos de cedula que el cliente ya tiene registradas: primero sus documentos
+        /// personales (relacion directa con el cliente, para siempre) y como fallback
+        /// para datos capturados antes de que existiera ese repositorio, la ultima de
+        /// sus solicitudes anteriores. Una renovacion las presenta en la solicitud
+        /// nueva en lugar de pedir las fotos otra vez.
+        /// </summary>
+        private async Task<List<SolicitudDocumento>> ObtenerCedulasRegistradasAsync(Guid? clienteId, CancellationToken cancellationToken)
+        {
+            if (!clienteId.HasValue)
+                return new List<SolicitudDocumento>();
+
+            var resultado = new List<SolicitudDocumento>();
+
+            // 1. Documentos propios del cliente: la relacion directa y permanente.
+            var documentosCliente = await _clienteDocRepo.GetAllAsync(d => d.ClienteId == clienteId.Value, cancellationToken);
+            foreach (var doc in documentosCliente.Where(d =>
+                         string.Equals(d.Tipo, "CedulaFrontal", StringComparison.OrdinalIgnoreCase)
+                      || string.Equals(d.Tipo, "CedulaPosterior", StringComparison.OrdinalIgnoreCase)))
+            {
+                resultado.Add(new SolicitudDocumento
+                {
+                    Tipo = doc.Tipo,
+                    NombreArchivo = doc.NombreArchivo,
+                    ContentType = doc.ContentType,
+                    TamanioBytes = doc.TamanioBytes,
+                    ObjectKey = doc.ObjectKey,
+                    PublicUrl = doc.PublicUrl,
+                    CreatedAt = doc.CreatedAt,
+                });
+            }
+
+            // 2. Fallback historico: la ultima cedula de sus solicitudes anteriores,
+            //    para clientes fotografiados antes de esta tabla.
+            var previas = await _solicitudRepo.GetAllWithDetailsAsync(s => s.ClienteId == clienteId.Value, cancellationToken);
+            resultado.AddRange(
+                previas.SelectMany(s => s.Documentos)
+                    .Where(d => (string.Equals(d.Tipo, "CedulaFrontal", StringComparison.OrdinalIgnoreCase)
+                              || string.Equals(d.Tipo, "CedulaPosterior", StringComparison.OrdinalIgnoreCase))
+                             && !string.IsNullOrWhiteSpace(d.ObjectKey)));
+
+            return resultado
+                .Where(d => !string.IsNullOrWhiteSpace(d.ObjectKey))
+                .GroupBy(d => d.Tipo, StringComparer.OrdinalIgnoreCase)
+                .Select(g => g.OrderByDescending(d => d.CreatedAt).First())
+                .ToList();
+        }
+
+        /// <summary>
+        /// Deja los documentos personales de la solicitud (cedula, selfie) asociados al
+        /// cliente. Idempotente por tipo: la captura mas reciente reemplaza a la
+        /// anterior, asi el cliente siempre tiene disponible su ultima version sin
+        /// depender de la solicitud que la capturo.
+        /// </summary>
+        private async Task VincularDocumentosPersonalesAsync(SolicitudCredito solicitud, Guid clienteId, string userId, CancellationToken cancellationToken)
+        {
+            var personales = solicitud.Documentos
+                .Where(d => TiposDocumentosPersonales.Contains(d.Tipo, StringComparer.OrdinalIgnoreCase)
+                            && !string.IsNullOrWhiteSpace(d.ObjectKey))
+                .ToList();
+
+            if (personales.Count == 0)
+                return;
+
+            var actuales = await _clienteDocRepo.GetAllAsync(d => d.ClienteId == clienteId, cancellationToken);
+
+            foreach (var doc in personales)
+            {
+                var existente = actuales.FirstOrDefault(a => string.Equals(a.Tipo, doc.Tipo, StringComparison.OrdinalIgnoreCase));
+                if (existente is not null)
+                {
+                    existente.NombreArchivo = doc.NombreArchivo;
+                    existente.ContentType = doc.ContentType;
+                    existente.TamanioBytes = doc.TamanioBytes;
+                    existente.ObjectKey = doc.ObjectKey;
+                    existente.PublicUrl = doc.PublicUrl;
+                    existente.SolicitudCreditoId = solicitud.Id;
+                    existente.UpdatedBy = userId;
+                    existente.UpdatedAt = DateTime.UtcNow;
+                }
+                else
+                {
+                    await _clienteDocRepo.AddAsync(new ClienteDocumento
+                    {
+                        TenantId = solicitud.TenantId,
+                        ClienteId = clienteId,
+                        Tipo = doc.Tipo,
+                        NombreArchivo = doc.NombreArchivo,
+                        ContentType = doc.ContentType,
+                        TamanioBytes = doc.TamanioBytes,
+                        ObjectKey = doc.ObjectKey,
+                        PublicUrl = doc.PublicUrl,
+                        SolicitudCreditoId = solicitud.Id,
+                        CreatedBy = userId,
+                    }, cancellationToken);
+                }
+            }
         }
 
         private static void ValidarDocumentos(List<SolicitudDocumentoDto>? documentos)
@@ -1192,6 +1401,13 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 TelefonoNegocio = s.TelefonoNegocio,
                 LatitudNegocio = s.UbicacionNegocio?.Y,
                 LongitudNegocio = s.UbicacionNegocio?.X,
+                EsAsalariado = s.EsAsalariado,
+                Empleador = s.Empleador,
+                Puesto = s.Puesto,
+                AntiguedadEmpleoMeses = s.AntiguedadEmpleoMeses,
+                SalarioMensual = s.SalarioMensual,
+                TelefonoEmpleo = s.TelefonoEmpleo,
+                DiaCobro = s.DiaCobro,
                 MontoSolicitado = s.MontoSolicitado,
                 TipoCuotaId = s.TipoCuotaId,
                 TipoCuotaNombre = s.TipoCuota?.Nombre ?? string.Empty,

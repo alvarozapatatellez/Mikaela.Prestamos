@@ -20,9 +20,11 @@
                            Class="reporte-picker-ancho" />
             <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="CargarIndicadoresAsync"
                        Loading="_loading" StartIcon="@Icons.Material.Filled.Refresh">Cargar</MudButton>
-            <MudButton Variant="Variant.Outlined" Color="Color.Secondary" OnClick="ExportarIndicadoresExcel"
-                       Loading="_loadingExcel" StartIcon="@Icons.Material.Filled.TableChart"
-                       Disabled="@(_indicadores is not { Filas.Count: > 0 })">Exportar Excel</MudButton>
+            <PermisoGate Permission="PrestamosReportes.Export">
+                <MudButton Variant="Variant.Outlined" Color="Color.Secondary" OnClick="ExportarIndicadoresExcel"
+                    Loading="_loadingExcel" StartIcon="@Icons.Material.Filled.TableChart"
+                    Disabled="@(_indicadores is not { Filas.Count: > 0 })">Exportar Excel</MudButton>
+            </PermisoGate>
         </div>
 
         @if (_indicadores is { Filas.Count: > 0 })

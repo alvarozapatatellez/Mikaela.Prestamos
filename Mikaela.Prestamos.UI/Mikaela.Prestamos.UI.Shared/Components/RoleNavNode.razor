@@ -7,11 +7,20 @@
     }
     else
     {
-        <MudCheckBox T="bool"
-                     Value="@_isChecked"
-                     ValueChanged="@(v => Toggle(v))"
-                     Dense="true" />
-        <MudText Typo="Typo.body2">@Node.Name</MudText>
+        <MudTooltip Text="@(_sinPermisos
+            ? "Este menú no tiene permisos vinculados: su recurso no tiene el permiso MenuView en el catálogo. Asignalo desde la pestaña Lista detallada."
+            : "Marca la ruta para otorgar o quitar todos los permisos asociados a esta rama")">
+            <MudCheckBox T="bool"
+                         Value="@_isChecked"
+                         ValueChanged="@(v => Toggle(v))"
+                         Disabled="@_sinPermisos"
+                         Dense="true" />
+        </MudTooltip>
+        <MudText Typo="Typo.body2" Class="@(_sinPermisos ? "mud-text-disabled" : null)">@Node.Name</MudText>
+        @if (_sinPermisos)
+        {
+            <MudIcon Icon="@Icons.Material.Filled.LockOpen" Size="Size.Small" Color="Color.Warning" Class="ml-1" />
+        }
         @if (!string.IsNullOrEmpty(Node.Path))
         {
             <MudText Typo="Typo.caption" Color="Color.Secondary" Class="ml-1">@Node.Path</MudText>
@@ -37,9 +46,13 @@
 
     private bool _isChecked
     {
-        get => Node.PermissionIds.Count > 0 && Node.PermissionIds.All(id => SelectedIds.Contains(id));
+        get => !_sinPermisos && Node.PermissionIds.All(id => SelectedIds.Contains(id));
         set { }
     }
+
+    // Un menu sin permisos vinculados no tiene nada que asignar: se muestra deshabilitado
+    // para que quede claro, en vez de aceptar el clic sin cambiar nada.
+    private bool _sinPermisos => Node.PermissionIds is null || Node.PermissionIds.Count == 0;
 
     private async Task Toggle(bool selected)
     {

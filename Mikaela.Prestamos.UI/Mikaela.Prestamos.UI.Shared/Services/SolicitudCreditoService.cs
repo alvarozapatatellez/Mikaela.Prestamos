@@ -26,6 +26,11 @@ namespace Mikaela.Prestamos.UI.Shared.Services
             return result;
         }
 
+        public async Task<CedulasRegistradasResponse?> ObtenerCedulasRegistradasAsync(Guid clienteId)
+        {
+            return await _api.GetAsync<CedulasRegistradasResponse>($"solicitudescredito/cliente/{clienteId}/cedulas-registradas");
+        }
+
         public Task<List<SolicitudDocumentoDto>> GetDocumentosAsync(Guid solicitudId) =>
             _api.GetListAsync<SolicitudDocumentoDto>($"solicitudescredito/{solicitudId}/documentos");
 

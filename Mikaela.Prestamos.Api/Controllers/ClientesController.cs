@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Mikaela.Prestamos.Api.Authorization;
 using Mikaela.Prestamos.Api.DTOs;
 using Mikaela.Prestamos.Core.Application.DTOs;
+using Mikaela.Prestamos.Core.Application.Interfaces;
 using Mikaela.Prestamos.Core.Application.Services;
 
 namespace Mikaela.Prestamos.Api.Controllers
@@ -13,10 +14,12 @@ namespace Mikaela.Prestamos.Api.Controllers
     public class ClientesController : ControllerBase
     {
         private readonly IClienteService _clienteService;
+        private readonly ISubscriptionLimitService _limitService;
 
-        public ClientesController(IClienteService clienteService)
+        public ClientesController(IClienteService clienteService, ISubscriptionLimitService limitService)
         {
             _clienteService = clienteService;
+            _limitService = limitService;
         }
 
         [HttpGet]
@@ -43,6 +46,15 @@ namespace Mikaela.Prestamos.Api.Controllers
         {
             try
             {
+                // Límite del plan: clientes registrados del tenant (ausente = sin límite).
+                var maxClientes = await _limitService.GetLimitAsync("Prestamos.ClientManagement");
+                if (maxClientes.HasValue)
+                {
+                    var clientes = await _clienteService.GetAllAsync(cancellationToken);
+                    if (clientes.Count >= maxClientes.Value)
+                        return BadRequest(ApiResponse.Failure($"El plan actual permite hasta {maxClientes.Value} clientes. Actualiza el plan para registrar más.", HttpContext.TraceIdentifier));
+                }
+
                 var cliente = await _clienteService.CreateAsync(request, cancellationToken);
                 return CreatedAtAction(nameof(GetById), new { id = cliente.Id },
                     ApiResponse<ClienteDto>.Ok(cliente, "Cliente creado exitosamente"));

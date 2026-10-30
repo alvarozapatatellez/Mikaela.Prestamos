@@ -26,7 +26,18 @@ namespace Mikaela.Prestamos.UI.Shared.Authorization
 
             var policy = new AuthorizationPolicyBuilder();
             policy.RequireAuthenticatedUser();
-            policy.RequireClaim("permission", policyName);
+
+            // Un nombre con "|" es un OR: basta con tener cualquiera de los permisos.
+            if (policyName.Contains('|'))
+            {
+                var required = policyName.Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+                policy.RequireAssertion(context => PlatformOwner.HasAccess(context.User)
+                    || required.Any(permission => PlatformOwner.HasPermission(context.User, permission)));
+                return policy.Build();
+            }
+
+            policy.RequireAssertion(context => PlatformOwner.HasAccess(context.User)
+                || PlatformOwner.HasPermission(context.User, policyName));
             return policy.Build();
         }
     }

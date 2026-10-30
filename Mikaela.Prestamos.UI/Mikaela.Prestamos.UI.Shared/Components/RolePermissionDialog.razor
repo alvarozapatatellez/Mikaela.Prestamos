@@ -2,6 +2,7 @@
 @using MudBlazor
 @inject IMenuService MenuService
 @inject IApiService Api
+@inject ISnackbar Snackbar
 <MudDialog>
     <TitleContent>
         <MudText Typo="Typo.h5">Asignar Permisos - @Role?.Name</MudText>
@@ -101,6 +102,15 @@
                         <MudText Typo="Typo.caption" Color="Color.Secondary">
                             Marca una ruta para otorgar o quitar todos los permisos asociados a esa rama (los mismos que en la lista detallada).
                         </MudText>
+                        @if (_menuSinPermisos.Any())
+                        {
+                            <MudAlert Severity="Severity.Warning" Dense="true" Variant="Variant.Outlined">
+                                Estas rutas no tienen permisos vinculados, así que no se pueden asignar desde acá:
+                                @string.Join(", ", _menuSinPermisos).
+                                Sus recursos no tienen el permiso <strong>MenuView</strong> en el catálogo;
+                                asignalos desde la pestaña <strong>Lista detallada</strong>.
+                            </MudAlert>
+                        }
                         @if (_productGroups == null || _productGroups.Count == 0)
                         {
                             <MudAlert Severity="Severity.Info" Dense="true">No hay árbol de menú para esta empresa o no se pudo cargar.</MudAlert>
@@ -192,6 +202,9 @@
             .ToList();
     private List<NavigationProductGroupDto> _productGroups = new();
 
+    /// <summary>Nombres de las rutas del árbol que no tienen ningun permiso vinculado.</summary>
+    private List<string> _menuSinPermisos = new();
+
     [Parameter] public RoleDto? Role { get; set; }
     [Parameter] public List<PermissionDto>? Permissions { get; set; }
 
@@ -226,6 +239,7 @@
             }
 
             BuildGroups(allPerms);
+            CollectMenusWithoutPermissions();
         }
         catch
         {
@@ -308,6 +322,28 @@
         }
     }
 
+    private void CollectMenusWithoutPermissions()
+    {
+        var sinPermisos = new List<string>();
+
+        void Walk(List<NavigationNodeDto> nodes)
+        {
+            foreach (var node in nodes)
+            {
+                if (!node.IsGroup && (node.PermissionIds is null || node.PermissionIds.Count == 0))
+                    sinPermisos.Add(node.Name);
+                if (node.Children.Count > 0)
+                    Walk(node.Children);
+            }
+        }
+
+        foreach (var group in _productGroups)
+            foreach (var module in group.Modules)
+                Walk(module.Items);
+
+        _menuSinPermisos = sinPermisos;
+    }
+
     private Task OnSearchChanged(string value)
     {
         _searchTerm = value;
@@ -377,10 +413,13 @@
         try
         {
             await Api.PostAsync<object>($"roles/{Role!.RoleId}/permissions", new { permissionIds = _selectedIds.ToList() });
+            Snackbar.Add("Permisos actualizados correctamente", Severity.Success);
             MudDialog.Close(DialogResult.Ok(_selectedIds.ToList()));
         }
-        catch
+        catch (Exception ex)
         {
+            // Antes el error se tragaba en silencio y el usuario solo veia que "no guardaba".
+            Snackbar.Add($"No se pudieron guardar los permisos: {ex.Message}", Severity.Error);
         }
         finally
         {

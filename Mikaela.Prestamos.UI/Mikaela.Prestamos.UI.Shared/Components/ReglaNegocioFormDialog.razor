@@ -148,7 +148,7 @@
 
     protected override void OnInitialized()
     {
-        // 1. Asignación SÍNCRONA e INMEDIATA antes de cualquier await.
+        // 1. AsignaciÃ³n SÃNCRONA e INMEDIATA antes de cualquier await.
         // Esto evita el parpadeo de la UI al abrir.
         if (Item is not null)
         {
@@ -173,7 +173,7 @@
 
     protected override async Task OnInitializedAsync()
     {
-        // 2. Las llamadas asíncronas lentas ocurren después, sin bloquear la UI inicial.
+        // 2. Las llamadas asÃ­ncronas lentas ocurren despuÃ©s, sin bloquear la UI inicial.
         _clasificaciones = (await ClasificacionService.GetAllAsync()).Where(c => c.IsActive).ToList();
         await LoadCategoriasAsync();
     }
