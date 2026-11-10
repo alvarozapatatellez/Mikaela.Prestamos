@@ -101,6 +101,7 @@ builder.Services.AddSingleton<IAuthorizationPolicyProvider, DynamicPermissionAut
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUserService, CurrentUserService>();
 builder.Services.AddScoped<ICurrentUserContext, CurrentUserContext>();
+builder.Services.AddScoped<IGestorDirectorio, GestorDirectorio>();
 builder.Services.AddTransient<ForwardTokenHandler>();
 
 var authApiUrl = Environment.GetEnvironmentVariable("AUTH_API_URL") ?? "http://localhost:3030";
