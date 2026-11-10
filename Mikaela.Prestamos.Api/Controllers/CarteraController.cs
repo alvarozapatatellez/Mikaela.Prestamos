@@ -14,12 +14,41 @@ namespace Mikaela.Prestamos.Api.Controllers
     public class CarteraController : ControllerBase
     {
         private readonly ICarteraImportService _importService;
+        private readonly IGestorDirectorio _gestorDirectorio;
         private readonly ILogger<CarteraController> _logger;
 
-        public CarteraController(ICarteraImportService importService, ILogger<CarteraController> logger)
+        public CarteraController(
+            ICarteraImportService importService,
+            IGestorDirectorio gestorDirectorio,
+            ILogger<CarteraController> logger)
         {
             _importService = importService;
+            _gestorDirectorio = gestorDirectorio;
             _logger = logger;
+        }
+
+        /// <summary>
+        /// Gestores disponibles para la carga: ya existen y están vinculados a un usuario
+        /// de Auth activo. Se muestran al usuario para que escriba el código correcto.
+        /// </summary>
+        [HttpGet("gestores")]
+        [Authorize(Policy = Permissions.Cartera_Import)]
+        public async Task<IActionResult> Gestores(CancellationToken cancellationToken)
+        {
+            try
+            {
+                var gestores = await _gestorDirectorio.ObtenerDisponiblesAsync(cancellationToken);
+                return Ok(ApiResponse<List<CarteraGestorDisponibleDto>>.Ok(gestores.ToList()));
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(ApiResponse.Failure(ex.Message, HttpContext.TraceIdentifier));
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error al obtener los gestores disponibles para la carga de cartera");
+                return StatusCode(500, ApiResponse.Failure(MensajeError(ex, "Error interno al obtener los gestores disponibles."), HttpContext.TraceIdentifier));
+            }
         }
 
         [HttpPost("validar")]
