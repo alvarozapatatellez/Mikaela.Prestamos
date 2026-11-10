@@ -25,7 +25,7 @@
     </MudStack>
     <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Wrap="Wrap.Wrap">
         <AuthorizeView Policy="Cartera.Import">
-            <MudTooltip Text="Carga inicial de cartera desde Excel (una sola vez)">
+            <MudTooltip Text="Carga incremental de cartera desde Excel (de 1 a 5 prestamos por archivo)">
                 <MudButton Variant="Variant.Filled" Color="Color.Primary"
                            StartIcon="@Icons.Material.Filled.CloudUpload" OnClick="OpenCarteraImportDialog">
                     Cargar cartera

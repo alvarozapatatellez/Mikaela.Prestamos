@@ -4,33 +4,100 @@
 
 <MudDialog>
     <TitleContent>
-        <MudText Typo="Typo.h5">Carga inicial de cartera</MudText>
+        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
+            <MudText Typo="Typo.h5">Carga de cartera</MudText>
+            <MudTooltip Text="Cómo funciona la carga">
+                <MudIconButton Icon="@Icons.Material.Filled.Info" Size="Size.Small" Color="Color.Primary"
+                               OnClick="@(() => _mostrarAyuda = !_mostrarAyuda)" />
+            </MudTooltip>
+        </MudStack>
     </TitleContent>
     <DialogContent>
-        <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Class="mb-4">
-            Esta operación se realiza <strong>una sola vez</strong> para cargar la cartera inicial de la empresa.
-            Suba el archivo Excel (.xlsx) con la plantilla de carga inicial. El sistema creará los gestores,
-            clientes, préstamos, plan de pagos y pagos históricos.
-        </MudAlert>
-        <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Class="mb-4">
-            <MudStack Spacing="2">
-                <MudText>
-                    Descargue la plantilla, llene las hojas <strong>Préstamos</strong>,
-                    <strong>Pagos Históricos</strong> y <strong>Gestores</strong>, bórre la fila de
-                    ejemplo y suba el archivo aquí.
+        @if (_mostrarAyuda)
+        {
+            <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Class="mb-4">
+                <MudText Typo="Typo.body2" Class="mb-2">
+                    Cargue <strong>de 1 a 5 préstamos</strong> por archivo. El sistema valida todo antes de
+                    escribir y no deja datos a medias.
                 </MudText>
-                <MudButton Variant="Variant.Text" Color="Color.Primary"
-                           Href="/plantilla_carga_cartera.xlsx" Target="_blank"
-                           StartIcon="@Icons.Material.Filled.CloudDownload">
-                    Descargar plantilla (.xlsx)
-                </MudButton>
-            </MudStack>
-        </MudAlert>
+                <ul class="ml-4 mb-0">
+                    <li><strong>Gestor:</strong> debe existir previamente y estar vinculado a un usuario activo.
+                        Escriba su <strong>código de usuario</strong> (ej. <em>jperez</em>). No se crean gestores.</li>
+                    <li><strong>Cliente:</strong> se reutiliza por número de documento. Si ya existe, el nombre
+                        debe coincidir exactamente (sin importar mayúsculas ni tildes).</li>
+                    <li><strong>Saldo pendiente:</strong> si no registra pagos históricos, el sistema reconstruye
+                        un pago por cuota en su fecha de vencimiento.</li>
+                    <li><strong>Pagos históricos:</strong> son opcionales; si los registra, deben cuadrar con el
+                        saldo pendiente declarado.</li>
+                    <li><strong>Estados cerrados</strong> (Pagado, Cancelado, Castigado, Refinanciado) se cargan
+                        con saldo 0.</li>
+                </ul>
+            </MudAlert>
+        }
 
-        <InputFile OnChange="OnInputFileChange" accept=".xlsx" class="mb-4" />
+        <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Class="mb-4">
+            <MudButton Variant="Variant.Outlined" Color="Color.Primary"
+                       Href="/plantilla_carga_cartera.xlsx" Target="_blank"
+                       StartIcon="@Icons.Material.Filled.CloudDownload">
+                Descargar plantilla (.xlsx)
+            </MudButton>
+            <MudButton Variant="Variant.Text" Color="Color.Secondary"
+                       StartIcon="@Icons.Material.Filled.Group"
+                       OnClick="ToggleGestores" Loading="_cargandoGestores">
+                Ver gestores disponibles
+            </MudButton>
+        </MudStack>
+
+        @if (_mostrarGestores)
+        {
+            @if (_gestores is null)
+            {
+                <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Class="mb-4">
+                    No se pudo obtener la lista de gestores. Use el código de usuario que aparece en el módulo de Gestores.
+                </MudAlert>
+            }
+            else if (_gestores.Count == 0)
+            {
+                <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Class="mb-4">
+                    No hay gestores configurados. Cree al menos un gestor vinculado a un usuario antes de cargar cartera.
+                </MudAlert>
+            }
+            else
+            {
+                <MudTable Items="_gestores" Dense="true" Hover="true" Striped="true" Class="mb-4">
+                    <HeaderContent>
+                        <MudTh>Código</MudTh>
+                        <MudTh>Nombre</MudTh>
+                        <MudTh>Email</MudTh>
+                        <MudTh>Estado</MudTh>
+                    </HeaderContent>
+                    <RowTemplate Context="g">
+                        <MudTd>@g.Codigo</MudTd>
+                        <MudTd>@g.NombreCompleto</MudTd>
+                        <MudTd>@g.Email</MudTd>
+                        <MudTd>
+                            @if (g.Vinculado && g.Activo)
+                            {
+                                <MudChip T="string" Color="Color.Success" Size="Size.Small">Disponible</MudChip>
+                            }
+                            else
+                            {
+                                <MudTooltip Text="@g.Mensaje">
+                                    <MudChip T="string" Color="Color.Error" Size="Size.Small">No disponible</MudChip>
+                                </MudTooltip>
+                            }
+                        </MudTd>
+                    </RowTemplate>
+                </MudTable>
+            }
+        }
+
+        <InputFile OnChange="OnInputFileChange" accept=".xlsx" class="mb-3" />
         @if (_archivoName != null)
         {
-            <MudText Typo="Typo.body2" Class="mb-2">Archivo seleccionado: <strong>@_archivoName</strong></MudText>
+            <MudText Typo="Typo.body2" Class="mb-3">
+                Archivo seleccionado: <strong>@_archivoName</strong>
+            </MudText>
         }
 
         @if (_errorImport != null)
@@ -40,32 +107,118 @@
 
         @if (_resultado != null)
         {
-            <MudAlert Severity="@(_resultado.Errores.Count == 0 ? Severity.Success : Severity.Warning)"
-                      Variant="Variant.Filled" Class="mb-4">
-                @if (_validando)
+            <MudAlert Severity="@SeverityFinal" Variant="Variant.Filled" Class="mb-3">
+                @if (_importado)
                 {
-                    <span>Validación completada:</span>
+                    <span>Carga completada: @_resultado.PrestamosCreados préstamo(s), @_resultado.CuotasGeneradas cuota(s) y @_resultado.PagosReconstruidos pago(s) reconstruido(s).</span>
+                }
+                else if (_resultado.PuedeImportar)
+                {
+                    <span>Todo listo para importar: @_resultado.PrestamosCreados préstamo(s), @_resultado.CuotasGeneradas cuota(s) y @_resultado.PagosReconstruidos pago(s) reconstruido(s).</span>
+                }
+                else if (_resultado.Errores.Count > 0)
+                {
+                    <span>El archivo tiene @_resultado.Errores.Count error(es). No se importará nada hasta corregirlos.</span>
                 }
                 else
                 {
-                    <span>Procesados</span>
+                    <span>El archivo no contiene préstamos para cargar.</span>
                 }
-                @(_resultado.PrestamosCreados) préstamos con @(_resultado.CuotasGeneradas) cuotas y
-                @(_resultado.PagosImportados) pagos históricos.
             </MudAlert>
 
-            <MudGrid>
-                <MudItem xs="6" md="3"><MudText Typo="Typo.body2">Gestores a crear</MudText><MudText Typo="Typo.h6">@_resultado.GestoresCreados</MudText></MudItem>
-                <MudItem xs="6" md="3"><MudText Typo="Typo.body2">Clientes a crear</MudText><MudText Typo="Typo.h6">@_resultado.ClientesCreados</MudText></MudItem>
-                <MudItem xs="6" md="3"><MudText Typo="Typo.body2">Clientes existentes</MudText><MudText Typo="Typo.h6">@_resultado.ClientesExistentes</MudText></MudItem>
-                <MudItem xs="6" md="3"><MudText Typo="Typo.body2">Préstamos a importar</MudText><MudText Typo="Typo.h6">@_resultado.PrestamosCreados</MudText></MudItem>
+            <MudGrid Class="mb-2">
+                <MudItem xs="6" md="3">
+                    <MudText Typo="Typo.caption">Préstamos</MudText>
+                    <MudText Typo="Typo.h6">@_resultado.PrestamosCreados</MudText>
+                </MudItem>
+                <MudItem xs="6" md="3">
+                    <MudText Typo="Typo.caption">Clientes nuevos</MudText>
+                    <MudText Typo="Typo.h6">@_resultado.ClientesCreados</MudText>
+                </MudItem>
+                <MudItem xs="6" md="3">
+                    <MudText Typo="Typo.caption">Clientes existentes</MudText>
+                    <MudText Typo="Typo.h6">@_resultado.ClientesExistentes</MudText>
+                </MudItem>
+                <MudItem xs="6" md="3">
+                    <MudText Typo="Typo.caption">Pagos históricos</MudText>
+                    <MudText Typo="Typo.h6">@_resultado.PagosImportados</MudText>
+                </MudItem>
             </MudGrid>
+
+            @if (_resultado.Filas.Count > 0)
+            {
+                <MudTable Items="_resultado.Filas" Dense="true" Hover="true" Striped="true" Class="mb-3">
+                    <HeaderContent>
+                        <MudTh>Fila</MudTh>
+                        <MudTh>Código</MudTh>
+                        <MudTh>Cliente</MudTh>
+                        <MudTh>Gestor</MudTh>
+                        <MudTh>Saldo</MudTh>
+                        <MudTh>Cuotas</MudTh>
+                        <MudTh>Pagos</MudTh>
+                        <MudTh>Estado</MudTh>
+                    </HeaderContent>
+                    <RowTemplate Context="fila">
+                        <MudTd>@fila.Fila</MudTd>
+                        <MudTd>@fila.CodigoPrestamo</MudTd>
+                        <MudTd>
+                            @fila.Cliente
+                            @if (fila.ClienteExistente)
+                            {
+                                <MudChip T="string" Size="Size.Small" Color="Color.Info" Class="ml-1">existente</MudChip>
+                            }
+                            else
+                            {
+                                <MudChip T="string" Size="Size.Small" Color="Color.Secondary" Class="ml-1">nuevo</MudChip>
+                            }
+                        </MudTd>
+                        <MudTd>
+                            @if (!string.IsNullOrWhiteSpace(fila.CodigoGestor))
+                            {
+                                <div>@fila.CodigoGestor</div>
+                                <MudText Typo="Typo.caption">@fila.GestorNombre</MudText>
+                            }
+                        </MudTd>
+                        <MudTd>@fila.SaldoPendiente.ToString("N2")</MudTd>
+                        <MudTd>@fila.Cuotas</MudTd>
+                        <MudTd>
+                            @fila.Pagos
+                            @if (fila.PagosReconstruidos)
+                            {
+                                <MudChip T="string" Size="Size.Small" Color="Color.Warning" Class="ml-1">auto</MudChip>
+                            }
+                        </MudTd>
+                        <MudTd>
+                            @if (fila.Estado == "Error")
+                            {
+                                <MudTooltip Text="@fila.Mensaje">
+                                    <MudChip T="string" Size="Size.Small" Color="Color.Error">Error</MudChip>
+                                </MudTooltip>
+                            }
+                            else
+                            {
+                                <MudChip T="string" Size="Size.Small" Color="Color.Success">OK</MudChip>
+                            }
+                        </MudTd>
+                    </RowTemplate>
+                </MudTable>
+            }
+
+            @if (_resultado.Advertencias.Count > 0)
+            {
+                <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Class="mb-3">
+                    @foreach (var advertencia in _resultado.Advertencias)
+                    {
+                        <div>@advertencia</div>
+                    }
+                </MudAlert>
+            }
 
             @if (_resultado.Errores.Count > 0)
             {
-                <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Class="mt-4 mb-2">
-                    <strong>@_resultado.Errores.Count</strong> filas con observaciones. Revíselas antes de importar;
-                    las filas con error no serán procesadas.
+                <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Class="mb-2">
+                    <strong>@_resultado.Errores.Count</strong> fila(s) con errores. Corrija el archivo y vuelva a validar;
+                    no se importará nada hasta que todo esté correcto.
                 </MudAlert>
                 <MudTable Items="_resultado.Errores" Dense="true" Hover="true" Striped="true">
                     <HeaderContent>
@@ -74,11 +227,11 @@
                         <MudTh>Código</MudTh>
                         <MudTh>Mensaje</MudTh>
                     </HeaderContent>
-                    <RowTemplate>
-                        <MudTd Data="@context.Fila">@context.Fila</MudTd>
-                        <MudTd Data="@context.Hoja">@context.Hoja</MudTd>
-                        <MudTd Data="@context.CodigoPrestamo">@context.CodigoPrestamo</MudTd>
-                        <MudTd Data="@context.Mensaje">@context.Mensaje</MudTd>
+                    <RowTemplate Context="error">
+                        <MudTd>@error.Fila</MudTd>
+                        <MudTd>@error.Hoja</MudTd>
+                        <MudTd>@error.CodigoPrestamo</MudTd>
+                        <MudTd>@error.Mensaje</MudTd>
                     </RowTemplate>
                 </MudTable>
             }
@@ -87,12 +240,12 @@
     <DialogActions>
         <MudButton Variant="Variant.Text" Color="Color.Default" OnClick="Cancel">Cerrar</MudButton>
         <MudButton Variant="Variant.Text" Color="Color.Primary" StartIcon="@Icons.Material.Filled.FactCheck"
-                   Disabled="@(_bytes is null || _procesando)" OnClick="ValidarAsync" Loading="@_validando">
+                   Disabled="@(_bytes is null || _procesando)" OnClick="ValidarAsync" Loading="_validando">
             Validar
         </MudButton>
         <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.CloudUpload"
-                   Disabled="@(_bytes is null || _procesando || _resultado != null && !_validarOk)"
-                   OnClick="ImportarAsync" Loading="@_importando">
+                   Disabled="@(_bytes is null || _procesando || !(_resultado?.PuedeImportar ?? false))"
+                   OnClick="ImportarAsync" Loading="_importando">
             Importar cartera
         </MudButton>
     </DialogActions>
@@ -105,21 +258,34 @@
     private string? _archivoName;
     private bool _validando;
     private bool _importando;
+    private bool _importado;
     private bool _procesando => _validando || _importando;
-    private bool _validarOk;
+    private bool _mostrarAyuda;
+    private bool _mostrarGestores;
+    private bool _cargandoGestores;
     private CarteraImportResultDto? _resultado;
+    private List<CarteraGestorDisponibleDto>? _gestores;
     private string? _errorImport;
+
+    private Severity SeverityFinal =>
+        _resultado is null ? Severity.Info
+        : _resultado.Errores.Count > 0 ? Severity.Error
+        : _importado ? Severity.Success
+        : Severity.Info;
 
     private async Task OnInputFileChange(InputFileChangeEventArgs e)
     {
         _resultado = null;
         _errorImport = null;
-        _validarOk = false;
+        _importado = false;
+
         var file = e.File;
         _archivoName = file.Name;
         using var ms = new MemoryStream();
         await file.OpenReadStream(maxAllowedSize: 50 * 1024 * 1024).CopyToAsync(ms);
         _bytes = ms.ToArray();
+
+        await ValidarAsync();
     }
 
     private async Task ValidarAsync()
@@ -127,12 +293,14 @@
         if (_bytes is null) return;
         _validando = true;
         _errorImport = null;
+        _importado = false;
         try
         {
             _resultado = await CarteraService.ValidarAsync(_bytes, _archivoName ?? "cartera.xlsx");
-            _validarOk = _resultado is { Errores.Count: 0 };
-            if (_validarOk)
+            if (_resultado?.PuedeImportar == true)
                 Snackbar.Add("El archivo es válido. Puede importar la cartera.", Severity.Success);
+            else if (_resultado is not null)
+                Snackbar.Add("El archivo tiene errores. Revise la previsualización.", Severity.Warning);
         }
         catch (Exception ex)
         {
@@ -152,11 +320,14 @@
         try
         {
             _resultado = await CarteraService.ImportarAsync(_bytes, _archivoName ?? "cartera.xlsx");
-            _validarOk = _resultado is { Errores.Count: 0 };
-            if (_resultado != null)
+            _importado = _resultado?.Success == true;
+            if (_resultado is not null)
             {
-                Snackbar.Add($"Carga completada: {_resultado.PrestamosCreados} préstamos importados",
-                    _resultado.Errores.Count == 0 ? Severity.Success : Severity.Warning);
+                Snackbar.Add(
+                    _importado
+                        ? $"Carga completada: {_resultado.PrestamosCreados} préstamo(s) importado(s)"
+                        : "No se importó ningún dato. Revise los errores.",
+                    _importado ? Severity.Success : Severity.Error);
             }
         }
         catch (Exception ex)
@@ -166,6 +337,27 @@
         finally
         {
             _importando = false;
+        }
+    }
+
+    private async Task ToggleGestores()
+    {
+        _mostrarGestores = !_mostrarGestores;
+        if (!_mostrarGestores || _gestores is not null) return;
+
+        _cargandoGestores = true;
+        try
+        {
+            _gestores = await CarteraService.ObtenerGestoresAsync();
+        }
+        catch (Exception ex)
+        {
+            _errorImport = ex.Message;
+            _gestores = null;
+        }
+        finally
+        {
+            _cargandoGestores = false;
         }
     }
 
