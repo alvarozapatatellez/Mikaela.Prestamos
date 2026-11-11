@@ -374,6 +374,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
                     var claveCliente = ClaveCliente(tipoDoc.Id, row.NumeroDocumento.Trim());
                     Cliente cliente;
                     var clienteEsNuevo = false;
+                    var clienteCreadoEnArchivo = false;
                     if (clientePorDocTipo.TryGetValue(claveCliente, out var existente))
                     {
                         if (!NombreCoincide(existente.NombreCompleto, row.NombreCompleto))
@@ -391,6 +392,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
                                 $"El documento '{row.NumeroDocumento}' aparece dos veces en el archivo con nombres distintos ('{nuevo.NombreCompleto}' y '{row.NombreCompleto}').");
 
                         cliente = nuevo;
+                        clienteCreadoEnArchivo = true;
                     }
                     else
                     {
@@ -561,9 +563,14 @@ namespace Mikaela.Prestamos.Core.Application.Services
                     dto.Pagos = pagos.Count;
                     dto.PagosReconstruidos = pagosReconstruidos;
                     dto.Estado = "OK";
-                    dto.Mensaje = clienteEsNuevo
-                        ? "Cliente nuevo. Pagos reconstruidos según el saldo."
-                        : "Cliente existente reutilizado.";
+                    var origenCliente = clienteEsNuevo
+                        ? "Cliente nuevo."
+                        : clienteCreadoEnArchivo
+                            ? "Cliente creado en este archivo (reutilizado)."
+                            : "Cliente existente reutilizado.";
+                    dto.Mensaje = pagosReconstruidos
+                        ? origenCliente + " Pagos reconstruidos según el saldo."
+                        : origenCliente + " Pagos tomados de la hoja de pagos históricos.";
                     resultado.Filas.Add(dto);
                 }
                 catch (Exception ex)
