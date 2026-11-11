@@ -7,6 +7,20 @@ sueltos sin volver a cargar el resto de la cartera.
 La carga es **todo o nada**: primero valida el archivo completo (solo lectura) y solo escribe si
 todas las filas son correctas. Cualquier error en una fila detiene la importación completa.
 
+## Antes de la primera carga (prerrequisito)
+
+La empresa debe configurar primero sus usuarios y gestores; la carga **no los crea**:
+
+1. **Usuarios**: crear en Auth los usuarios del equipo de cobranza con rol `Gestor`.
+2. **Gestores**: en **Gestión General → Gestores**, crear cada gestor y vincularlo a su usuario
+   de Auth (o crear el usuario desde el mismo formulario). El **código de gestor** que se escribe
+   en el Excel es el `userName` de Auth (por ejemplo `jperez`).
+3. **Verificar**: en el modal de carga, "Ver gestores disponibles" debe listar el gestor como
+   `Disponible`. Si la lista está vacía, la importación se bloquea: no hay a quién asignar la
+   cartera.
+
+Producción arranca con **0 gestores**; hay que crearlos antes de la primera carga real.
+
 ## Plantilla
 
 La plantilla se descarga desde la propia app: **`/plantilla_carga_cartera.xlsx`**
