@@ -46,6 +46,19 @@ Hojas:
 5. El botón "Importar cartera" permanece bloqueado hasta que la previsualización marque
    `PuedeImportar = true`.
 
+### Mensajes de la previsualización
+
+- `Cliente nuevo.` — el documento no existía en la base ni en el archivo.
+- `Cliente creado en este archivo (reutilizado).` — ya apareció en una fila anterior del mismo
+  archivo (el chip sigue diciendo "nuevo" porque el cliente aún no existía en la base).
+- `Cliente existente reutilizado.` — ya estaba en la base y el nombre coincide.
+
+El mensaje también indica si los pagos se **reconstruyeron según el saldo** o se **tomaron de la
+hoja de pagos históricos**.
+
+Para comprobar los pagos creados: `GET api/pagos/prestamo/{prestamoId}` (la ruta
+`api/pagos?prestamoId=...` no existe y devuelve 404).
+
 ## Vinculación estricta
 
 - **Gestor**: debe existir previamente en `GestorCobranza` y estar vinculado a un usuario real de
@@ -144,10 +157,12 @@ mensaje claro antes de escribir.
   endpoints (`gestores`, `validar`, `importar`).
 - Se declara en `Api/Authorization/Permissions.cs` (constante `Cartera.Import`) y se referencia
   directo en los endpoints y en el `AuthorizeView` del botón.
-- **Seed de Auth (producción):** el permiso se añadió a
-  `Merakodesoft.Auth.Controller.Api/SeedData/seed-tenant.json` (sección `permissions`). El rol
-  **Admin** lo obtiene automáticamente por `assignAllPermissions: true`; si otro rol debe verlo,
-  hay que añadirlo explícito en su `permissionNames` (o por la UI de Permisos).
+- **Seed de Auth (producción):** el permiso está en
+  `Merakodesoft.Auth.Controller.Api/SeedData/seed-tenant.json` (sección `permissions`).
+  Ojo: el rol **Admin del tenant de Préstamos** usa una lista explícita
+  (`permissionNames`), no `assignAllPermissions`, así que el permiso debe estar
+  también en esa lista. Si otro rol debe verlo, hay que añadirlo explícito en su
+  `permissionNames` (o por la UI de Permisos).
 - **En prueba (manual):** crear el permiso `Cartera.Import` desde la UI del módulo de Permisos del
   Auth y asignarlo al rol deseado.
 - **No requiere nodo de menú**: es un botón dentro de la página de Préstamos, no una ruta propia.
