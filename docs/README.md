@@ -253,10 +253,14 @@ dotnet publish Mikaela.Prestamos.UI/Mikaela.Prestamos.UI/Mikaela.Prestamos.UI.cs
 
 ## Mejoras recientes
 
-Últimos cambios consolidados en la rama `develop-azapata`:
+Últimos cambios consolidados en la rama `develop-azapata` (estado 2026-11-10):
 
 | Tema | Archivos clave | Descripción |
 |------|----------------|-------------|
+| **Carga incremental de cartera** | `CarteraImportService.cs`, `GestorDirectorio.cs`, `CarteraController.cs`, `CarteraImportDialog.razor`, `plantilla_carga_cartera.xlsx` | Importar 1–5 préstamos/archivo, validación todo-o-nada, gestor estricto (usuario Auth activo), cliente por documento, duplicados, reconstrucción de pagos según saldo, `GestionCobranza` automática, consecutivo de recibos, previsualización fila a fila con bloqueo de importar. Ver [CARGA-CARTERA.md](./CARGA-CARTERA.md). |
+| **Permiso `Cartera.Import`** | `seed-tenant.json` (Auth), `Permissions.cs`, API roles | Agregado al seed del rol Admin del tenant de Prestamos; asignado por API en staging/prod (149 permisos). PRs Auth #47/#48, Prestamos #150/#151. |
+| **Mensajes de previsualización** | `CarteraImportService.cs`, `CarteraImportDialog.razor` | Tres estados: "Cliente nuevo", "Cliente creado en este archivo (reutilizado)", "Cliente existente reutilizado" + indicación de pagos reconstruidos vs históricos. |
+| **Plantilla actualizada** | `plantilla_carga_cartera.xlsx` (regla 5) | Registrar usuario (rol Gestor) + gestor antes de cargar; sin gestores la carga se bloquea. |
 | **Solicitudes de crédito offline** | `NuevaSolicitud.razor`, `MisSolicitudes.razor`, `VerSolicitud.razor`, `MauiSolicitudGestorService.cs`, `OperacionSyncService.cs` | El gestor puede crear solicitudes sin conexión, con bienes de garantía y fotos de documentos; se sincronizan al recuperar red. |
 | **Backup de solicitudes locales** | `MauiSolicitudGestorService.cs`, `LocalDbMigrationHelper.cs` | Exportar/importar solicitudes locales a JSON (Share/FilePicker) y migración idempotente del esquema SQLite. |
 | **Persistencia de tema oscuro** | `IThemeService.cs`, `MauiThemeService.cs`, `GestorLayout.razor`, `MainLayout.razor` | El modo oscuro/claro se guarda por usuario en `Preferences` y se restaura al iniciar la app. |
@@ -268,7 +272,7 @@ dotnet publish Mikaela.Prestamos.UI/Mikaela.Prestamos.UI/Mikaela.Prestamos.UI.cs
 | **Badge de errores de sincronización** | `SyncQueue`, `OperacionSyncService` | Un ítem atascado permanece en la cola y la UI indica el motivo del fallo en lugar de descartarlo silenciosamente. |
 | **Toggle de vistas con iconos** | `NuevaSolicitud.razor` | El selector "formulario / resumen" usa iconos en vez de texto para ahorrar espacio en teléfono. |
 
-Ver detalles en [FASE9-MAUI-OFFLINE.md](./FASE9-MAUI-OFFLINE.md).
+Ver detalles en [FASE9-MAUI-OFFLINE.md](./FASE9-MAUI-OFFLINE.md) y [CARGA-CARTERA.md](./CARGA-CARTERA.md).
 
 ## Leyenda de Estados
 
