@@ -93,13 +93,23 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Services
                 // 2. Esquema en la base nueva.
                 await using (var dedicated = CreateDedicatedContext(connectionDedicada, request.TenantId))
                 {
-                    // Create prestamos schema and grant permissions BEFORE migrations
-                    // so the owner can create tables in it during migrations.
+                    // Ensure prestamos schema exists with correct owner and permissions
+                    // This must happen BEFORE migrations run, as migrations create tables in this schema.
                     await dedicated.Database.ExecuteSqlRawAsync(
-                        "CREATE SCHEMA IF NOT EXISTS prestamos AUTHORIZATION @owner",
-                        new NpgsqlParameter("@owner", request.Username), ct);
-                    await dedicated.Database.ExecuteSqlRawAsync(
-                        "GRANT ALL ON SCHEMA prestamos TO @owner",
+                        @"
+                        DO $$
+                        BEGIN
+                            -- Create schema if it doesn't exist, with correct owner
+                            IF NOT EXISTS (SELECT 1 FROM information_schema.schemata WHERE schema_name = 'prestamos') THEN
+                                EXECUTE 'CREATE SCHEMA prestamos AUTHORIZATION ' || quote_ident(@owner);
+                            ELSE
+                                -- Schema exists, ensure correct owner
+                                EXECUTE 'ALTER SCHEMA prestamos OWNER TO ' || quote_ident(@owner);
+                            END IF;
+                            
+                            -- Grant all permissions on schema to owner
+                            EXECUTE 'GRANT ALL ON SCHEMA prestamos TO ' || quote_ident(@owner);
+                        END $$;",
                         new NpgsqlParameter("@owner", request.Username), ct);
 
                     await dedicated.Database.MigrateAsync(ct);
