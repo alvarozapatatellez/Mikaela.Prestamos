@@ -93,6 +93,25 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Services
                 // 2. Esquema en la base nueva.
                 await using (var dedicated = CreateDedicatedContext(connectionDedicada, request.TenantId))
                 {
+                    // Ensure prestamos schema exists with correct owner and permissions
+                    // This must happen BEFORE migrations run, as migrations create tables in this schema.
+                    await dedicated.Database.ExecuteSqlRawAsync(
+                        @"
+                        DO $$
+                        BEGIN
+                            -- Create schema if it doesn't exist, with correct owner
+                            IF NOT EXISTS (SELECT 1 FROM information_schema.schemata WHERE schema_name = 'prestamos') THEN
+                                EXECUTE 'CREATE SCHEMA prestamos AUTHORIZATION ' || quote_ident(@owner);
+                            ELSE
+                                -- Schema exists, ensure correct owner
+                                EXECUTE 'ALTER SCHEMA prestamos OWNER TO ' || quote_ident(@owner);
+                            END IF;
+                            
+                            -- Grant all permissions on schema to owner
+                            EXECUTE 'GRANT ALL ON SCHEMA prestamos TO ' || quote_ident(@owner);
+                        END $$;",
+                        new NpgsqlParameter("@owner", request.Username), ct);
+
                     await dedicated.Database.MigrateAsync(ct);
                     result.SchemaMigrated = true;
 
@@ -389,11 +408,18 @@ SELECT CASE WHEN EXISTS (SELECT 1 FROM pg_roles WHERE rolname = @role)
             grant.Parameters.AddWithValue("owner", owner);
             await grant.ExecuteNonQueryAsync(ct);
 
-            // Also grant on 'prestamos' schema if it exists (for existing DBs that failed before this fix)
-            await using var grantPrestamos = new NpgsqlCommand(
-                "DO $$ BEGIN IF EXISTS (SELECT 1 FROM information_schema.schemata WHERE schema_name = 'prestamos') THEN GRANT CREATE ON SCHEMA prestamos TO @owner; END IF; END $$;", admin);
-            grantPrestamos.Parameters.AddWithValue("owner", owner);
-            await grantPrestamos.ExecuteNonQueryAsync(ct);
+            // Also grant CREATE on 'prestamos' schema if it exists (for existing DBs that failed before this fix)
+            // Use separate command to avoid DO block issues
+            await using var checkSchema = new NpgsqlCommand(
+                "SELECT 1 FROM information_schema.schemata WHERE schema_name = 'prestamos'", admin);
+            var schemaExists = await checkSchema.ExecuteScalarAsync(ct);
+            if (schemaExists != null)
+            {
+                await using var grantPrestamos = new NpgsqlCommand(
+                    "GRANT CREATE ON SCHEMA prestamos TO @owner", admin);
+                grantPrestamos.Parameters.AddWithValue("owner", owner);
+                await grantPrestamos.ExecuteNonQueryAsync(ct);
+            }
 
             return duenoActual == null;
         }
