@@ -389,6 +389,12 @@ SELECT CASE WHEN EXISTS (SELECT 1 FROM pg_roles WHERE rolname = @role)
             grant.Parameters.AddWithValue("owner", owner);
             await grant.ExecuteNonQueryAsync(ct);
 
+            // Also grant on 'prestamos' schema if it exists (for existing DBs that failed before this fix)
+            await using var grantPrestamos = new NpgsqlCommand(
+                "DO $$ BEGIN IF EXISTS (SELECT 1 FROM information_schema.schemata WHERE schema_name = 'prestamos') THEN GRANT CREATE ON SCHEMA prestamos TO @owner; END IF; END $$;", admin);
+            grantPrestamos.Parameters.AddWithValue("owner", owner);
+            await grantPrestamos.ExecuteNonQueryAsync(ct);
+
             return duenoActual == null;
         }
 
