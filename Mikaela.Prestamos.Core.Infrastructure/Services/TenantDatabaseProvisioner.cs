@@ -382,6 +382,13 @@ SELECT CASE WHEN EXISTS (SELECT 1 FROM pg_roles WHERE rolname = @role)
             await using var execute = new NpgsqlCommand(ddl, admin);
             await execute.ExecuteNonQueryAsync(ct);
 
+            // Grant CREATE on public schema to the owner so they can create schemas (e.g. 'prestamos')
+            // during migrations. Without this, non-superuser owners get "permission denied for schema".
+            await using var grant = new NpgsqlCommand(
+                "GRANT CREATE ON SCHEMA public TO @owner", admin);
+            grant.Parameters.AddWithValue("owner", owner);
+            await grant.ExecuteNonQueryAsync(ct);
+
             return duenoActual == null;
         }
 
