@@ -110,7 +110,7 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Services
                             -- Grant all permissions on schema to owner
                             EXECUTE 'GRANT ALL ON SCHEMA prestamos TO ' || quote_ident(@owner);
                         END $$;",
-                        new NpgsqlParameter("@owner", request.Username), ct);
+                        new NpgsqlParameter("@owner", request.Username));
 
                     await dedicated.Database.MigrateAsync(ct);
                     result.SchemaMigrated = true;
@@ -127,7 +127,7 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Services
                     foreach (var fk in fks)
                     {
                         await dedicated.Database.ExecuteSqlRawAsync(
-                            $"ALTER TABLE {fk.Tabla} DROP CONSTRAINT IF EXISTS {fk.Nombre}", ct);
+                            $"ALTER TABLE {fk.Tabla} DROP CONSTRAINT IF EXISTS {fk.Nombre}");
                     }
 
                     var tablas = GetTablasACopiar();
@@ -185,7 +185,7 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Services
                     foreach (var fk in fks)
                     {
                         await dedicated.Database.ExecuteSqlRawAsync(
-                            $"ALTER TABLE {fk.Tabla} ADD CONSTRAINT {fk.Nombre} {fk.Definicion}", ct);
+                            $"ALTER TABLE {fk.Tabla} ADD CONSTRAINT {fk.Nombre} {fk.Definicion}");
                     }
 
                     // 5. Verificacion: cada tabla debe tener en la base nueva exactamente
@@ -920,7 +920,7 @@ ORDER BY conrelid::regclass::text, conname";
 
                 await db.Database.ExecuteSqlRawAsync(
                     $"UPDATE {esquema}.{nombreTabla} SET {columna} = NULL WHERE {columnaTenant} = @tenant",
-                    new NpgsqlParameter("tenant", tenantId), ct);
+                    new NpgsqlParameter("tenant", tenantId));
             }
         }
 
