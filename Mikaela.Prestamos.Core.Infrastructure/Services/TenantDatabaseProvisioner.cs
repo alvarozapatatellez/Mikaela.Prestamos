@@ -110,7 +110,7 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Services
                             -- Grant all permissions on schema to owner
                             EXECUTE 'GRANT ALL ON SCHEMA prestamos TO ' || quote_ident(@owner);
                         END $$;",
-                        new NpgsqlParameter("@owner", request.Username), ct);
+                        new NpgsqlParameter("@owner", request.Username));
 
                     await dedicated.Database.MigrateAsync(ct);
                     result.SchemaMigrated = true;
