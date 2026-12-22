@@ -31,13 +31,13 @@ namespace Mikaela.Prestamos.Core.Application.Services
             _zonaHoraria = zonaHoraria;
         }
 
-        /// <summary>Días que la empresa no cobra (Cartera.DiasNoCobro, 0=Domingo..6=Sábado). Vacío = se cobra todos los días.</summary>
+        /// <summary>Días que la empresa no cobra (Cartera.DiasNoCobro, 0=Domingo..6=Sábado, acepta 7 como domingo). Vacío = se cobra todos los días.</summary>
         private async Task<List<int>> LeerDiasNoCobroAsync(Guid tenantId, CancellationToken cancellationToken)
         {
             var parametro = await _context.ParametrosGenerales
                 .AsNoTracking()
                 .FirstOrDefaultAsync(p => p.TenantId == tenantId && p.Clave == "Cartera.DiasNoCobro", cancellationToken);
-            return AmortizacionHelper.DeserializarDias(parametro?.Valor) ?? new List<int>();
+            return AmortizacionHelper.LeerDiasNoCobro(parametro?.Valor);
         }
 
         public async Task<List<RutaCobroSugeridaDto>> ObtenerSugerenciasAsync(Guid tenantId, DateOnly fecha, CancellationToken cancellationToken = default)        {

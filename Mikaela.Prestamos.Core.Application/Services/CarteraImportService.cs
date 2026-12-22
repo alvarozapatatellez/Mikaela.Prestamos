@@ -191,10 +191,10 @@ namespace Mikaela.Prestamos.Core.Application.Services
             var metodoInteres = ParseCarteraInt(parametrosEmpresa, "Cartera.MetodoInteres", 1);
             var tipoTasa = ParseCarteraIntNullable(parametrosEmpresa, "Cartera.TipoTasa");
 
-            // Días que la empresa no cobra (0=Domingo..6=Sábado). La cartera importada no
-            // pasa por la solicitud, así que su único valor posible es el parámetro general;
-            // cada préstamo puede sobrescribirlo después desde su detalle.
-            var diasNoCobro = AmortizacionHelper.DeserializarDias(ValorParam(parametrosEmpresa, "Cartera.DiasNoCobro", string.Empty));
+            // Días que la empresa no cobra (0=Domingo..6=Sábado, acepta 7 como domingo). La
+            // cartera importada no pasa por la solicitud, así que su único valor posible es
+            // el parámetro general; cada préstamo puede sobrescribirlo después desde su detalle.
+            var diasNoCobro = AmortizacionHelper.LeerDiasNoCobro(ValorParam(parametrosEmpresa, "Cartera.DiasNoCobro", string.Empty));
 
             Dictionary<string, List<List<string?>>> hojas;
             try

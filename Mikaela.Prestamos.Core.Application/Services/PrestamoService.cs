@@ -407,7 +407,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
                     ? solicitud.DiasExcluidosJson
                     : (await _context.ParametrosGenerales.AsNoTracking()
                         .FirstOrDefaultAsync(p => p.TenantId == tenantId && p.Clave == "Cartera.DiasNoCobro", cancellationToken))?.Valor;
-            var diasNoCobro = AmortizacionHelper.DeserializarDias(diasJson);
+            var diasNoCobro = AmortizacionHelper.LeerDiasNoCobro(diasJson);
 
             var estadoPendiente = await _catalogoLookup.GetByNameAsync<EstadoCuota>("Pendiente", cancellationToken);
             var estadoPagada = await _catalogoLookup.GetByNameAsync<EstadoCuota>("Pagada", cancellationToken);
