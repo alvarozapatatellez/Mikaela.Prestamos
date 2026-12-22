@@ -7,7 +7,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
 {
     public class ZonaHorariaService : IZonaHorariaService
     {
-        private const string ZonaHorariaDefault = "America/Costa_Rica";
+        private const string ZonaHorariaDefault = "America/Managua";
         private const string ParamZonaHoraria = "Sistema.ZonaHoraria";
 
         private readonly PrestamosDbContext _context;

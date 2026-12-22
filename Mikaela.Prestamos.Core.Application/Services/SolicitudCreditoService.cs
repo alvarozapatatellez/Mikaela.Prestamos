@@ -111,6 +111,12 @@ namespace Mikaela.Prestamos.Core.Application.Services
 
             await ValidarDatosCreacionAsync(request, tipoOperacion, cancellationToken);
 
+            // El método de interés y el tipo de tasa los definen los parámetros de la
+            // empresa (modelo informal = Flat fijo + tasa flat), no lo que traiga el
+            // cliente; así ninguna versión vieja de la APK o de la web los salta.
+            var clasificacionCreacionId = await ObtenerClasificacionClienteIdAsync(request.ClienteId, request.PrestamoId, cancellationToken);
+            (request.MetodoInteres, request.TipoTasa) = await ResolverParametrosCalculoAsync(request.TasaInteres, clasificacionCreacionId, cancellationToken);
+
             // Fotos de cedula ya registradas del cliente: una renovacion las reutiliza
             // en lugar de pedirle al gestor que las tome otra vez.
             var cedulasRegistradas = await ObtenerCedulasRegistradasAsync(request.ClienteId, cancellationToken);
@@ -312,6 +318,13 @@ namespace Mikaela.Prestamos.Core.Application.Services
 
             var tipoOperacion = request.TipoOperacion ?? solicitud.TipoOperacion;
             await ValidarDatosActualizacionAsync(request, solicitud, tipoOperacion, cancellationToken);
+
+            // Igual que al crear: los parámetros de cálculo mandan aunque la edición no
+            // los traiga, y la tasa se valida contra la lista disponible.
+            var clasificacionEdicionId = await ObtenerClasificacionClienteIdAsync(
+                request.ClienteId ?? solicitud.ClienteId, request.PrestamoId ?? solicitud.PrestamoId, cancellationToken);
+            (request.MetodoInteres, request.TipoTasa) = await ResolverParametrosCalculoAsync(
+                request.TasaInteres ?? solicitud.TasaInteres, clasificacionEdicionId, cancellationToken);
             await ValidarDocumentosRequeridosAsync(request.Documentos?.Select(d => d.Tipo), request.ClienteId ?? solicitud.ClienteId, cancellationToken);
             ValidarDocumentos(request.Documentos);
 
@@ -599,6 +612,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
                     MonedaId = solicitud.MonedaId,
                     EstadoId = estadoActivo.Id,
                     PrestamoAnteriorId = prestamoAnterior?.Id,
+                    DiasExcluidosJson = solicitud.DiasExcluidosJson,
                     CreatedBy = userId,
                 };
 
@@ -982,6 +996,26 @@ namespace Mikaela.Prestamos.Core.Application.Services
 
             if (montoMaximo > 0 && montoSolicitado > montoMaximo)
                 throw new InvalidOperationException($"El monto solicitado excede el límite permitido de {montoMaximo:C}");
+        }
+
+        /// <summary>
+        /// Resuelve método de interés y tipo de tasa a partir de los parámetros de la empresa
+        /// (o de la regla por clasificación del cliente si la tiene) y valida que la tasa
+        /// enviada esté en la lista de tasas disponibles.
+        /// </summary>
+        private async Task<(int MetodoInteres, int TipoTasa)> ResolverParametrosCalculoAsync(
+            decimal tasaInteres, Guid? clasificacionId, CancellationToken cancellationToken)
+        {
+            var modelo = await _reglaNegocioService.ObtenerValorAsync<string?>(clasificacionId, "Cartera", "ModeloAmortizacion", null, cancellationToken);
+            var metodo = await _reglaNegocioService.ObtenerValorAsync<string?>(clasificacionId, "Cartera", "MetodoInteres", null, cancellationToken);
+            var tipo = await _reglaNegocioService.ObtenerValorAsync<string?>(clasificacionId, "Cartera", "TipoTasa", null, cancellationToken);
+
+            var tasasTexto = await _reglaNegocioService.ObtenerValorAsync<string?>(clasificacionId, "Solicitud", "TasasDisponibles", null, cancellationToken);
+            var tasasDisponibles = ParametrosCalculo.LeerTasas(tasasTexto);
+            if (!ParametrosCalculo.EsTasaDisponible(tasaInteres, tasasDisponibles))
+                throw new InvalidOperationException($"La tasa {tasaInteres}% no está en la lista de tasas disponibles");
+
+            return ParametrosCalculo.Resolver(modelo, metodo, tipo);
         }
 
         private async Task<Guid?> ObtenerClasificacionClienteIdAsync(Guid? clienteId, Guid? prestamoId, CancellationToken cancellationToken)

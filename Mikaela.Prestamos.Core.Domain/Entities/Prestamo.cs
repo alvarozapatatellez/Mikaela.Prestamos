@@ -41,6 +41,14 @@ namespace Mikaela.Prestamos.Core.Domain.Entities
 
         public string? GestorId { get; set; }
 
+        /// <summary>
+        /// Días de la semana en que no se cobra (JSON de ints DayOfWeek, 0=Domingo..6=Sábado).
+        /// Configuración propia del préstamo; cuando es null el plan usa el parámetro
+        /// general Cartera.DiasNoCobro. Solo afecta la generación/recalculo del plan:
+        /// el pago se puede recibir cualquier día.
+        /// </summary>
+        public string? DiasExcluidosJson { get; set; }
+
         public Contrato? Contrato { get; set; }
         public ICollection<PlanPago> PlanPagos { get; set; } = new List<PlanPago>();
         public ICollection<Pago> Pagos { get; set; } = new List<Pago>();

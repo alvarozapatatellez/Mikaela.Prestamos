@@ -32,8 +32,23 @@ namespace Mikaela.Prestamos.UI.Shared.Services
                 .Where(c => c.FechaVencimiento.Date < hoy)
                 .ToList();
 
-            var cuotaDelDia = cuotasPendientes.FirstOrDefault()?.MontoCuota;
-            var montoAtrasado = cuotasVencidas.Sum(c => c.SaldoRestante > 0 ? c.SaldoRestante : c.MontoCuota);
+            // La cuota del día es la primera pendiente que aún no está vencida. Si se
+            // tomara la primera pendiente a secas, en mora sería una vencida y se
+            // contaría dos veces: una en el atrasado y otra en el total a pagar.
+            var cuotaDelDia = cuotasPendientes
+                .FirstOrDefault(c => c.FechaVencimiento.Date >= hoy)?
+                .MontoCuota;
+
+            // Lo que se debe de las cuotas vencidas: la cuota completa si no recibió
+            // abono, o lo que falta si quedó parcial. En el plan generado SaldoRestante
+            // es el saldo del préstamo después de pagar la cuota, no lo que falta de
+            // ella; solo en las parciales PagoService lo reescribe como pendiente de
+            // la cuota. Sumar SaldoRestante a secas mezclaba ambos significados y
+            // disparaba el monto atrasado del recibo.
+            var montoAtrasado = cuotasVencidas.Sum(c =>
+                string.Equals(c.EstadoCuotaNombre, "Parcial", StringComparison.OrdinalIgnoreCase)
+                    ? (c.SaldoRestante > 0 ? c.SaldoRestante : c.MontoCuota)
+                    : c.MontoCuota);
             var diasMora = cuotasVencidas.Count != 0
                 ? Math.Max(0, (hoy - cuotasVencidas.Min(c => c.FechaVencimiento.Date)).Days)
                 : 0;

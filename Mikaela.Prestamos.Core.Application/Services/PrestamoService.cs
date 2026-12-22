@@ -101,6 +101,10 @@ namespace Mikaela.Prestamos.Core.Application.Services
             var codigoSolicitud = await _consecutivoService.GenerarSiguienteParaEntidadAsync("SolicitudCredito", cancellationToken);
             var diasVencimiento = await _reglaNegocioService.ObtenerValorAsync(cliente.ClasificacionId, "Solicitud", "DiasVencimiento", 7, cancellationToken);
 
+            // El método y el tipo de tasa de la renovación los definen los parámetros
+            // de cálculo de la empresa, igual que en una solicitud nueva.
+            var (metodoInteresResuelto, tipoTasaResuelta) = await ResolverParametrosCalculoAsync(request.TasaInteres, cliente.ClasificacionId, cancellationToken);
+
             var solicitud = new SolicitudCredito
             {
                 TenantId = tenantId,
@@ -118,8 +122,8 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 TipoCuotaId = request.TipoCuotaId,
                 Plazo = request.Plazo,
                 TasaInteres = request.TasaInteres,
-                TipoTasa = prestamo.TipoCuota?.DiasPeriodo == 30 ? 1 : 2,
-                MetodoInteres = request.MetodoInteres,
+                TipoTasa = tipoTasaResuelta,
+                MetodoInteres = metodoInteresResuelto,
                 FrecuenciaPago = ObtenerFrecuenciaPagoDesdeDiasPeriodo(prestamo.TipoCuota?.DiasPeriodo),
                 MonedaId = request.MonedaId,
                 TipoPrestamoId = request.TipoPrestamoId,
@@ -290,7 +294,22 @@ namespace Mikaela.Prestamos.Core.Application.Services
             return true;
         }
 
-        public async Task<PrestamoDetalleDto?> RecalcularPlanPagoAsync(Guid id, CancellationToken cancellationToken = default)
+        /// <summary>
+        /// Recalcula el plan de pago de un préstamo.
+        ///
+        /// Con solicitud de crédito: regenera el plan completo con el modelo de la solicitud
+        /// y vuelve a aplicar los pagos en orden (comportamiento original).
+        ///
+        /// Sin solicitud (cartera importada): solo mueve las fechas de las cuotas no pagadas
+        /// saltando los días que no se cobra, sin tocar montos ni pagos; las cuotas pagadas
+        /// conservan su fecha histórica.
+        ///
+        /// Los días que no se cobra se resuelven con precedencia: valor propio del préstamo
+        /// (DiasExcluidosJson) → solicitud → parámetro general Cartera.DiasNoCobro.
+        /// El parámetro opcional <paramref name="diasExcluidos"/> escribe el valor propio
+        /// del préstamo (una lista vacía significa explícitamente "no excluye ningún día").
+        /// </summary>
+        public async Task<PrestamoDetalleDto?> RecalcularPlanPagoAsync(Guid id, List<int>? diasExcluidos = null, bool limpiarDiasPropios = false, CancellationToken cancellationToken = default)
         {
             var prestamo = await _context.Prestamos
                 .Include(p => p.PlanPagos)
@@ -300,20 +319,38 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 .Include(p => p.Cliente)
                 .Include(p => p.Estado)
                 .Include(p => p.Moneda)
+                .Include(p => p.TipoCuota)
                 .FirstOrDefaultAsync(p => p.Id == id, cancellationToken);
 
             if (prestamo is null) return null;
 
-            var solicitud = await _context.SolicitudesCredito
-                .Include(s => s.TipoPrestamo)
-                .Include(s => s.BienesGarantia)
-                .FirstOrDefaultAsync(s => s.Id == prestamo.SolicitudCreditoId, cancellationToken)
-                ?? throw new InvalidOperationException("Solicitud de crédito no encontrada");
+            var solicitud = prestamo.SolicitudCreditoId.HasValue
+                ? await _context.SolicitudesCredito
+                    .Include(s => s.TipoPrestamo)
+                    .Include(s => s.BienesGarantia)
+                    .FirstOrDefaultAsync(s => s.Id == prestamo.SolicitudCreditoId, cancellationToken)
+                : null;
+
+            // El valor propio del préstamo manda; "[]" (lista vacía) significa explícitamente
+            // que este préstamo no excluye ningún día aunque el parámetro general diga otra cosa.
+            if (limpiarDiasPropios)
+                prestamo.DiasExcluidosJson = null;
+            else if (diasExcluidos is not null)
+                prestamo.DiasExcluidosJson = System.Text.Json.JsonSerializer.Serialize(
+                    diasExcluidos.Distinct().OrderBy(d => d).ToList());
+
+            var tenantId = _tenantContext.TenantId ?? throw new InvalidOperationException("TenantId no disponible");
+            var diasJson = !string.IsNullOrWhiteSpace(prestamo.DiasExcluidosJson)
+                ? prestamo.DiasExcluidosJson
+                : !string.IsNullOrWhiteSpace(solicitud?.DiasExcluidosJson)
+                    ? solicitud.DiasExcluidosJson
+                    : (await _context.ParametrosGenerales.AsNoTracking()
+                        .FirstOrDefaultAsync(p => p.TenantId == tenantId && p.Clave == "Cartera.DiasNoCobro", cancellationToken))?.Valor;
+            var diasNoCobro = AmortizacionHelper.DeserializarDias(diasJson);
 
             var estadoPendiente = await _catalogoLookup.GetByNameAsync<EstadoCuota>("Pendiente", cancellationToken);
             var estadoPagada = await _catalogoLookup.GetByNameAsync<EstadoCuota>("Pagada", cancellationToken);
             var estadoParcial = await _catalogoLookup.GetByNameAsync<EstadoCuota>("Parcial", cancellationToken);
-            var tenantId = _tenantContext.TenantId ?? throw new InvalidOperationException("TenantId no disponible");
 
             var tipoCuota = prestamo.TipoCuotaId is not null
                 ? await _context.Set<TipoCuota>().FindAsync([prestamo.TipoCuotaId], cancellationToken)
@@ -325,6 +362,12 @@ namespace Mikaela.Prestamos.Core.Application.Services
 
             try
             {
+                if (solicitud is null)
+                {
+                    RecalcularFechasPlanImportado(prestamo, diasPorPeriodo, diasNoCobro, estadoPagada.Id);
+                }
+                else
+                {
                 var planesViejos = prestamo.PlanPagos.ToList();
                 var pagoCuotasViejos = await _context.Set<PagoCuota>()
                     .Where(pc => planesViejos.Select(pp => pp.Id).Contains(pc.PlanPagoId))
@@ -349,7 +392,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
                     estadoPendiente.Id,
                     solicitud.MetodoInteres,
                     solicitud.TipoTasa,
-                    AmortizacionHelper.DeserializarDias(solicitud.DiasExcluidosJson),
+                    diasNoCobro,
                     AmortizacionHelper.DeserializarDias(solicitud.DiasEspecificosJson)
                 );
 
@@ -428,6 +471,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
                     prestamo.Contrato.ContenidoHtml = nuevoContratoHtml;
                     prestamo.Contrato.UpdatedAt = DateTime.UtcNow;
                 }
+                }
 
                 await _context.SaveChangesAsync(cancellationToken);
                 await _unitOfWork.CommitAsync(transaction, cancellationToken);
@@ -439,6 +483,77 @@ namespace Mikaela.Prestamos.Core.Application.Services
             }
 
             return await GetByIdAsync(id, cancellationToken);
+        }
+
+        /// <summary>
+        /// Recalcula solo las fechas del plan de un préstamo importado (sin solicitud):
+        /// reconstruye la secuencia de vencimientos desde el desembolso saltando los días
+        /// que no se cobra y la asigna por posición. Las cuotas pagadas conservan su fecha
+        /// histórica; a las demás se les garantiza una fecha posterior a la última asignada
+        /// para que el plan no quede desordenado. Los montos, pagos y saldos no se tocan.
+        /// </summary>
+        private static void RecalcularFechasPlanImportado(Prestamo prestamo, int diasPorPeriodo, List<int>? diasExcluidos, Guid estadoPagadaId)
+        {
+            var cuotas = prestamo.PlanPagos.OrderBy(c => c.NumeroCuota).ToList();
+            if (cuotas.Count == 0)
+                return;
+
+            // Igual que AmortizacionHelper.CalcularFechas: los días excluidos solo aplican
+            // a cuotas diarias.
+            var excluidos = diasPorPeriodo == 1 ? diasExcluidos : null;
+
+            var fechas = new DateTime[cuotas.Count];
+            var fecha = prestamo.FechaDesembolso;
+            for (var i = 0; i < cuotas.Count; i++)
+            {
+                fecha = AvanzarPeriodo(fecha, diasPorPeriodo);
+                if (excluidos is { Count: > 0 })
+                    while (excluidos.Contains((int)fecha.DayOfWeek))
+                        fecha = fecha.AddDays(1);
+                fechas[i] = fecha;
+            }
+
+            var ultimaAsignada = DateTime.MinValue;
+            for (var i = 0; i < cuotas.Count; i++)
+            {
+                var cuota = cuotas[i];
+
+                if (cuota.EstadoCuotaId == estadoPagadaId)
+                {
+                    if (cuota.FechaVencimiento > ultimaAsignada)
+                        ultimaAsignada = cuota.FechaVencimiento;
+                    continue;
+                }
+
+                var nueva = fechas[i];
+                if (nueva <= ultimaAsignada)
+                    nueva = SiguienteVencimiento(ultimaAsignada, diasPorPeriodo, excluidos);
+
+                cuota.FechaVencimiento = nueva;
+                ultimaAsignada = nueva;
+            }
+
+            prestamo.FechaVencimiento = ultimaAsignada != DateTime.MinValue ? ultimaAsignada : prestamo.FechaVencimiento;
+            prestamo.UpdatedAt = DateTime.UtcNow;
+        }
+
+        private static DateTime AvanzarPeriodo(DateTime fecha, int diasPorPeriodo) => diasPorPeriodo switch
+        {
+            1 => fecha.AddDays(1),
+            7 => fecha.AddDays(7),
+            15 => fecha.AddDays(15),
+            30 => fecha.AddMonths(1),
+            _ => fecha.AddDays(diasPorPeriodo > 0 ? diasPorPeriodo : 30),
+        };
+
+        /// <summary>Un período hacia adelante desde una fecha dada, saltando los días excluidos.</summary>
+        private static DateTime SiguienteVencimiento(DateTime fecha, int diasPorPeriodo, List<int>? excluidos)
+        {
+            var siguiente = AvanzarPeriodo(fecha, diasPorPeriodo);
+            if (excluidos is { Count: > 0 } && diasPorPeriodo == 1)
+                while (excluidos.Contains((int)siguiente.DayOfWeek))
+                    siguiente = siguiente.AddDays(1);
+            return siguiente;
         }
 
         private async Task<string> GenerarContratoHtmlParaRecalculoAsync(SolicitudCredito solicitud, Prestamo prestamo, List<PlanPago> planPagos, CancellationToken cancellationToken)
@@ -558,6 +673,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 MonedaCodigo = p.Moneda?.Codigo ?? string.Empty,
                 MonedaSimbolo = p.Moneda?.Simbolo ?? string.Empty,
                 GestorId = p.GestorId,
+                DiasExcluidosJson = p.DiasExcluidosJson,
                 Contrato = p.Contrato is null ? null : new ContratoDto
                 {
                     Id = p.Contrato.Id,
@@ -613,6 +729,25 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 }).ToList(),
                 CreatedAt = p.CreatedAt,
             };
+        }
+
+        /// <summary>
+        /// Resuelve método de interés y tipo de tasa desde los parámetros de cálculo
+        /// (misma lógica que SolicitudCreditoService, con ParametrosCalculo como base).
+        /// </summary>
+        private async Task<(int MetodoInteres, int TipoTasa)> ResolverParametrosCalculoAsync(
+            decimal tasaInteres, Guid? clasificacionId, CancellationToken cancellationToken)
+        {
+            var modelo = await _reglaNegocioService.ObtenerValorAsync<string?>(clasificacionId, "Cartera", "ModeloAmortizacion", null, cancellationToken);
+            var metodo = await _reglaNegocioService.ObtenerValorAsync<string?>(clasificacionId, "Cartera", "MetodoInteres", null, cancellationToken);
+            var tipo = await _reglaNegocioService.ObtenerValorAsync<string?>(clasificacionId, "Cartera", "TipoTasa", null, cancellationToken);
+
+            var tasasTexto = await _reglaNegocioService.ObtenerValorAsync<string?>(clasificacionId, "Solicitud", "TasasDisponibles", null, cancellationToken);
+            var tasasDisponibles = ParametrosCalculo.LeerTasas(tasasTexto);
+            if (!ParametrosCalculo.EsTasaDisponible(tasaInteres, tasasDisponibles))
+                throw new InvalidOperationException($"La tasa {tasaInteres}% no está en la lista de tasas disponibles");
+
+            return ParametrosCalculo.Resolver(modelo, metodo, tipo);
         }
 
         private static int? ObtenerFrecuenciaPagoDesdeDiasPeriodo(int? diasPeriodo)

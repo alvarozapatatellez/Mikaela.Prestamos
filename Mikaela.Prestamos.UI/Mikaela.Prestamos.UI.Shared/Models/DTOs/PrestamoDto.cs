@@ -56,6 +56,8 @@ namespace Mikaela.Prestamos.UI.Shared.Models.DTOs
         public string MonedaSimbolo { get; set; } = string.Empty;
         public string? GestorId { get; set; }
         public string? GestorNombre { get; set; }
+        /// <summary>Días que no se cobra propios del préstamo (JSON ints); null usa el parámetro Cartera.DiasNoCobro.</summary>
+        public string? DiasExcluidosJson { get; set; }
         public ContratoDto? Contrato { get; set; }
         public List<PlanPagoDto> PlanPagos { get; set; } = new();
         public bool PlanPagosResumido { get; set; }

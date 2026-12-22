@@ -76,11 +76,11 @@ namespace Mikaela.Prestamos.UI.Services
             return _api.CancelAsync(id);
         }
 
-        public Task<PrestamoDetalleDto?> RecalcularPlanPagoAsync(Guid id)
+        public Task<PrestamoDetalleDto?> RecalcularPlanPagoAsync(Guid id, List<int>? diasExcluidos = null, bool usarParametroGeneral = false)
         {
             if (!_connectivity.IsOnline)
                 throw new InvalidOperationException("Recalcular el plan de pagos requiere conexión en este momento.");
-            return _api.RecalcularPlanPagoAsync(id);
+            return _api.RecalcularPlanPagoAsync(id, diasExcluidos, usarParametroGeneral);
         }
 
         public Task<SolicitudCreditoDto?> RefinanciarAsync(Guid id, CrearRefinanciacionRequest request)
