@@ -1,6 +1,7 @@
 @using System.Net
 @using System.Threading.Tasks
 @using Mikaela.Prestamos.UI.Shared.Services
+@using Mikaela.Prestamos.UI.Shared.Helpers
 @inject IRutaVisitaService RutaService
 @inject IPrestamoService PrestamoApi
 @inject IPagoService PagoService
@@ -276,6 +277,7 @@
             {
                 _estado = CarteraEstadoService.Calcular(_prestamo);
                 CargarDiasNoCobro();
+                await CargarTextoParametroAsync();
             }
         }
         catch (Exception ex)
@@ -317,10 +319,6 @@
                 // JSON inválido: se parte de ningún día marcado.
             }
         }
-
-        // Muestra el valor real del parámetro: si está vacío, "usar el parámetro general"
-        // no excluye ningún día y el recálculo no cambia el plan.
-        _ = CargarTextoParametroAsync();
     }
 
     private async Task CargarTextoParametroAsync()
@@ -328,21 +326,8 @@
         try
         {
             var parametro = await ParametroGeneralService.GetByClaveAsync("Cartera.DiasNoCobro");
-            List<int>? dias = null;
-            try
-            {
-                if (!string.IsNullOrWhiteSpace(parametro?.Valor))
-                    dias = System.Text.Json.JsonSerializer.Deserialize<List<int>>(parametro.Valor);
-            }
-            catch
-            {
-                // Valor inválido: se trata como vacío.
-            }
-
-            _diasDelParametro = dias ?? new List<int>();
-            _textoParametroDias = _diasDelParametro.Count == 0
-                ? "sin exclusión (cobra todos los días)"
-                : string.Join(", ", _diasDelParametro.Select(DiaNombre).OrderBy(d => d));
+            _diasDelParametro = DiasSemanaHelper.LeerDias(parametro?.Valor);
+            _textoParametroDias = DiasSemanaHelper.Describir(_diasDelParametro);
         }
         catch
         {
@@ -351,18 +336,6 @@
         }
         await InvokeAsync(StateHasChanged);
     }
-
-    private static string DiaNombre(int dia) => dia switch
-    {
-        0 => "Domingo",
-        1 => "Lunes",
-        2 => "Martes",
-        3 => "Miércoles",
-        4 => "Jueves",
-        5 => "Viernes",
-        6 => "Sábado",
-        _ => dia.ToString(),
-    };
 
     private void AlternarDia(int dia)
     {
@@ -395,6 +368,7 @@
             _prestamo = actualizado;
             _estado = CarteraEstadoService.Calcular(_prestamo);
             CargarDiasNoCobro();
+            await CargarTextoParametroAsync();
 
             if (_usarParametroGeneral && _diasDelParametro.Count == 0)
             {

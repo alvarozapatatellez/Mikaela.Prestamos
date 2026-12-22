@@ -237,6 +237,38 @@ namespace Mikaela.Prestamos.Core.Application.Helpers
                 : monto * tasaPeriodica * factor / (factor - 1);
         }
 
+        /// <summary>
+        /// Lee los días que no se cobra tolerando formatos: JSON de números o de textos
+        /// ([0,6], ["6","0"]) y lista separada por comas ("6,0"). Normaliza 7 a 0
+        /// (convención ISO donde 7 = domingo) e ignora valores fuera de 0..6.
+        /// Nunca devuelve null: una lista vacía significa "no excluye ningún día".
+        /// </summary>
+        public static List<int> LeerDiasNoCobro(string? valor)
+        {
+            if (string.IsNullOrWhiteSpace(valor))
+                return [];
+
+            var resultado = new List<int>();
+            var limpio = valor.Trim().TrimStart('[').TrimEnd(']').Replace("\"", string.Empty);
+
+            foreach (var parte in limpio.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            {
+                if (!int.TryParse(parte, out var dia))
+                    continue;
+
+                if (dia == 7)
+                    dia = 0;
+
+                if (dia < 0 || dia > 6)
+                    continue;
+
+                if (!resultado.Contains(dia))
+                    resultado.Add(dia);
+            }
+
+            return resultado;
+        }
+
         private static List<DateTime> CalcularFechas(
             DateTime inicio,
             int cantidad,
@@ -302,8 +334,7 @@ namespace Mikaela.Prestamos.Core.Application.Helpers
         /// Devuelve null si no hay datos o el JSON no es válido.
         /// </summary>
         public static List<int>? DeserializarDias(string? json)
-        {
-            if (string.IsNullOrWhiteSpace(json)) return null;
+        {            if (string.IsNullOrWhiteSpace(json)) return null;
 
             try
             {
