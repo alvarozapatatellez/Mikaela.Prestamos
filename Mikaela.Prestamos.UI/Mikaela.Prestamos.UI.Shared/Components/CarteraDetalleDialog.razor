@@ -3,6 +3,10 @@
 @using Mikaela.Prestamos.UI.Shared.Services
 @inject IRutaVisitaService RutaService
 @inject IPrestamoService PrestamoApi
+@inject IPagoService PagoService
+@inject IFormFactor FormFactor
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
 
 <MudDialog Style="max-height: 100vh; height: auto;">
     <TitleContent>
@@ -219,6 +223,14 @@
         </div>
     </DialogContent>
     <DialogActions>
+        @if (TieneCuotasPendientes() && _prestamo is not null)
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                       StartIcon="@Icons.Material.Filled.Payments"
+                       OnClick="@( () => ShowPagoDialog(_prestamo.Id) )">
+                Registrar pago
+            </MudButton>
+        }
         <MudButton Variant="Variant.Text" Color="Color.Default" OnClick="Cerrar">Cerrar</MudButton>
     </DialogActions>
 </MudDialog>
@@ -345,6 +357,51 @@
         finally
         {
             _aplicandoDias = false;
+        }
+    }
+
+    private async Task ShowPagoDialog(Guid prestamoId)
+    {
+        var options = new DialogOptions { FullScreen = true, CloseButton = true, CloseOnEscapeKey = true };
+        var dialog = await DialogService.ShowAsync<PagoFormDialog>(
+            "Registrar pago",
+            new DialogParameters { ["PrestamoId"] = prestamoId },
+            options);
+        var result = await dialog.Result;
+        if (result is { Canceled: false } && result.Data is CreatePagoRequest request)
+        {
+            try
+            {
+                var pagoResult = await PagoService.RegistrarAsync(request);
+                if (pagoResult is not null)
+                {
+                    Snackbar.Add(
+                        $"Pago registrado: {pagoResult.Pago?.MontoPagado:N2}. Saldo pendiente: {pagoResult.NuevoSaldoPendiente:N2}",
+                        Severity.Success);
+
+                    if (pagoResult.Pago is not null)
+                    {
+                        var reciboOptions = Dialogo.Accion(FormFactor.GetFormFactor() == "Maui", MaxWidth.Medium);
+                        await DialogService.ShowAsync<ReciboPagoDialog>(
+                            "Recibo de Pago",
+                            new DialogParameters { ["PagoId"] = pagoResult.Pago.Id },
+                            reciboOptions);
+                    }
+
+                    // El detalle queda desactualizado tras el pago: se recarga.
+                    _prestamo = Prestamo ?? await RutaService.GetPrestamoDeVisitaAsync(AgendaId);
+                    if (_prestamo is not null)
+                        _estado = CarteraEstadoService.Calcular(_prestamo);
+                }
+            }
+            catch (InvalidOperationException ex)
+            {
+                Snackbar.Add(ex.Message, Severity.Error);
+            }
+            catch (Exception ex)
+            {
+                Snackbar.Add($"Error al registrar el pago: {ex.Message}", Severity.Error);
+            }
         }
     }
 
