@@ -7,6 +7,7 @@
 @inject IFormFactor FormFactor
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
+@inject IParametroGeneralService ParametroGeneralService
 
 <MudDialog Style="max-height: 100vh; height: auto;">
     <TitleContent>
@@ -169,6 +170,9 @@
                                        ValueChanged="@((bool v) => { _usarParametroGeneral = v; })"
                                        Label="Usar el parámetro general (Cartera.DiasNoCobro)"
                                        Color="Color.Primary" />
+                            <MudText Typo="Typo.caption" Class="mud-text-secondary mb-1">
+                                Parámetro general actual: @(_textoParametroDias ?? "...")
+                            </MudText>
                             @if (!_usarParametroGeneral)
                             {
                                 <MudText Typo="Typo.caption" Class="mb-1">Días propios de este préstamo (toque para marcar o desmarcar):</MudText>
@@ -251,6 +255,8 @@
     private bool _usarParametroGeneral = true;
     private HashSet<int> _diasSeleccionados = new();
     private bool _aplicandoDias;
+    private string? _textoParametroDias;
+    private List<int> _diasDelParametro = new();
 
     private static readonly (string Etiqueta, int Dia)[] DiasSemana = new[]
     {
@@ -311,12 +317,58 @@
                 // JSON inválido: se parte de ningún día marcado.
             }
         }
+
+        // Muestra el valor real del parámetro: si está vacío, "usar el parámetro general"
+        // no excluye ningún día y el recálculo no cambia el plan.
+        _ = CargarTextoParametroAsync();
     }
+
+    private async Task CargarTextoParametroAsync()
+    {
+        try
+        {
+            var parametro = await ParametroGeneralService.GetByClaveAsync("Cartera.DiasNoCobro");
+            List<int>? dias = null;
+            try
+            {
+                if (!string.IsNullOrWhiteSpace(parametro?.Valor))
+                    dias = System.Text.Json.JsonSerializer.Deserialize<List<int>>(parametro.Valor);
+            }
+            catch
+            {
+                // Valor inválido: se trata como vacío.
+            }
+
+            _diasDelParametro = dias ?? new List<int>();
+            _textoParametroDias = _diasDelParametro.Count == 0
+                ? "sin exclusión (cobra todos los días)"
+                : string.Join(", ", _diasDelParametro.Select(DiaNombre).OrderBy(d => d));
+        }
+        catch
+        {
+            _diasDelParametro = new List<int>();
+            _textoParametroDias = "no disponible";
+        }
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private static string DiaNombre(int dia) => dia switch
+    {
+        0 => "Domingo",
+        1 => "Lunes",
+        2 => "Martes",
+        3 => "Miércoles",
+        4 => "Jueves",
+        5 => "Viernes",
+        6 => "Sábado",
+        _ => dia.ToString(),
+    };
 
     private void AlternarDia(int dia)
     {
         if (!_diasSeleccionados.Remove(dia))
             _diasSeleccionados.Add(dia);
+        StateHasChanged();
     }
 
     private bool TieneCuotasPendientes() =>
@@ -343,7 +395,16 @@
             _prestamo = actualizado;
             _estado = CarteraEstadoService.Calcular(_prestamo);
             CargarDiasNoCobro();
-            _planMensaje = $"Plan recalculado. Nueva fecha de fin: {_prestamo.FechaVencimiento:dd/MM/yyyy}.";
+
+            if (_usarParametroGeneral && _diasDelParametro.Count == 0)
+            {
+                _planMensaje = "El parámetro general no excluye ningún día, así que el plan no cambió. " +
+                              "Marque días propios en este préstamo, o configure Cartera.DiasNoCobro en Parámetros Generales.";
+            }
+            else
+            {
+                _planMensaje = $"Plan recalculado. Nueva fecha de fin: {_prestamo.FechaVencimiento:dd/MM/yyyy}.";
+            }
         }
         catch (Exception ex)
         {
