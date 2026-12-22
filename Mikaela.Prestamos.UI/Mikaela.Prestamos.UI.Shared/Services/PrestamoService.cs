@@ -9,6 +9,21 @@ namespace Mikaela.Prestamos.UI.Shared.Services
         public PrestamoService(IApiService api) => _api = api;
 
         public Task<List<PrestamoListDto>> GetAllAsync() => _api.GetListAsync<PrestamoListDto>("prestamos");
+
+        public async Task<PrestamoListPagedDto?> GetAllPagedAsync(string? buscar = null, Guid? estadoId = null, int page = 1, int pageSize = 20)
+        {
+            var query = new List<string>
+            {
+                $"page={page}",
+                $"pageSize={pageSize}",
+            };
+            if (!string.IsNullOrWhiteSpace(buscar))
+                query.Add($"buscar={Uri.EscapeDataString(buscar.Trim())}");
+            if (estadoId.HasValue)
+                query.Add($"estadoId={estadoId.Value}");
+
+            return await _api.GetAsync<PrestamoListPagedDto>($"prestamos/paged?{string.Join("&", query)}");
+        }
         public Task<PrestamoDetalleDto?> GetByIdAsync(Guid id) => _api.GetAsync<PrestamoDetalleDto>($"prestamos/{id}");
         public Task<List<PrestamoListDto>> GetByClienteAsync(Guid clienteId) => _api.GetListAsync<PrestamoListDto>($"prestamos/cliente/{clienteId}");
         public Task<bool> AssignGestorAsync(Guid id, AsignarGestorRequest request) => _api.PostAsync<bool>($"prestamos/{id}/assign", request);

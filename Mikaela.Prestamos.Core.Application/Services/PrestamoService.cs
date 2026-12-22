@@ -79,6 +79,67 @@ namespace Mikaela.Prestamos.Core.Application.Services
             return prestamos.Select(MapToListDto).ToList();
         }
 
+        /// <summary>
+        /// Listado paginado y filtrado para la interfaz de administración. La búsqueda
+        /// coincide con código, nombre del cliente o documento (ILIKE en base de datos,
+        /// no en memoria). El recorte por permisos es el mismo del listado completo.
+        /// </summary>
+        public async Task<PrestamoListPagedDto> GetAllPagedAsync(PrestamoFiltrosDto filtros, CancellationToken cancellationToken = default)
+        {
+            var query = _context.Prestamos
+                .Include(p => p.Cliente)
+                .Include(p => p.TipoPrestamo)
+                .Include(p => p.Estado)
+                .Include(p => p.Contrato)
+                .Include(p => p.Moneda)
+                .Include(p => p.GestionCobranza)
+                    .ThenInclude(g => g!.Estado)
+                .AsQueryable();
+
+            if (!_currentUser.Permissions.Contains("Prestamos.ReadAll"))
+            {
+                var ids = await _supervisorRepo.GetAllSubordinateAuthUserIdsRecursiveAsync(_currentUser.UserId, cancellationToken);
+                query = query.Where(p => p.GestorId == _currentUser.UserId || (p.GestorId != null && ids.Contains(p.GestorId)));
+            }
+
+            if (!string.IsNullOrWhiteSpace(filtros.Buscar))
+            {
+                var patron = $"%{filtros.Buscar.Trim()}%";
+                query = query.Where(p =>
+                    EF.Functions.ILike(p.Codigo, patron) ||
+                    EF.Functions.ILike(p.Cliente!.NombreCompleto, patron) ||
+                    EF.Functions.ILike(p.Cliente!.NumeroDocumento, patron));
+            }
+
+            if (filtros.ClienteId.HasValue)
+                query = query.Where(p => p.ClienteId == filtros.ClienteId.Value);
+
+            if (filtros.EstadoId.HasValue)
+                query = query.Where(p => p.EstadoId == filtros.EstadoId.Value);
+
+            if (filtros.GestorId.HasValue)
+                query = query.Where(p => p.GestorId == filtros.GestorId.Value.ToString());
+
+            var pagina = Math.Max(1, filtros.Pagina);
+            var tamanoPagina = Math.Clamp(filtros.TamanoPagina, 1, 200);
+
+            var totalRegistros = await query.CountAsync(cancellationToken);
+            var items = await query
+                .OrderByDescending(p => p.CreatedAt)
+                .Skip((pagina - 1) * tamanoPagina)
+                .Take(tamanoPagina)
+                .ToListAsync(cancellationToken);
+
+            return new PrestamoListPagedDto
+            {
+                Items = items.Select(MapToListDto).ToList(),
+                Pagina = pagina,
+                TamanoPagina = tamanoPagina,
+                TotalRegistros = totalRegistros,
+                TotalPaginas = totalRegistros == 0 ? 1 : (int)Math.Ceiling(totalRegistros / (double)tamanoPagina),
+            };
+        }
+
         public async Task<SolicitudCreditoDto?> RefinanciarAsync(Guid prestamoId, CrearRefinanciacionRequest request, string userId, CancellationToken cancellationToken = default)
         {
             var prestamo = await _context.Prestamos

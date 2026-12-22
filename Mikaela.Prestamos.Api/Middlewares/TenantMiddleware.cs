@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using Mikaela.Prestamos.Core.Infrastructure.Interfaces;
 using Mikaela.Prestamos.Core.Infrastructure.Persistence;
+using Mikaela.Prestamos.Core.Infrastructure.Services;
+using System.Collections.Concurrent;
 using System.Security.Claims;
 
 namespace Mikaela.Prestamos.Api.Middlewares
@@ -8,6 +10,13 @@ namespace Mikaela.Prestamos.Api.Middlewares
     public class TenantMiddleware
     {
         private readonly RequestDelegate _next;
+
+        /// <summary>
+        /// Bases dedicadas ya migradas en esta instancia del proceso. Tras cada despliegue la
+        /// primera request de cada tenant aplica las migraciones pendientes a su base; las
+        /// siguientes no vuelven a intentarlo.
+        /// </summary>
+        private static readonly ConcurrentDictionary<Guid, byte> _basesMigradas = new();
 
         public TenantMiddleware(RequestDelegate next)
         {
@@ -18,6 +27,7 @@ namespace Mikaela.Prestamos.Api.Middlewares
             HttpContext context,
             ITenantContext tenantContext,
             ITenantConnectionResolver connectionResolver,
+            ITenantDatabaseMigrator databaseMigrator,
             ILogger<TenantMiddleware> logger)
         {
             if (context.User?.Identity?.IsAuthenticated == true)
@@ -39,7 +49,26 @@ namespace Mikaela.Prestamos.Api.Middlewares
 
                     // Antes de construir el DbContext: la fabrica elige la base segun la
                     // conexion que se deja cacheada para este tenant (dedicada o compartida).
-                    await WarmConnectionAsync(connectionResolver, tenantId, context.RequestAborted, logger);
+                    var conexionDedicada = await WarmConnectionAsync(connectionResolver, tenantId, context.RequestAborted, logger);
+
+                    // Las migraciones del pipeline solo tocan la base compartida: la dedicada
+                    // de un tenant que ya existia se queda atrás y las columnas nuevas hacen
+                    // fallar todo el tenant. Se migra una vez por tenant y por proceso.
+                    if (conexionDedicada is not null && _basesMigradas.TryAdd(tenantId, 0))
+                    {
+                        try
+                        {
+                            await databaseMigrator.MigrarAsync(conexionDedicada, tenantId, context.RequestAborted);
+                            logger.LogInformation("TenantMiddleware: migraciones al día para la BD dedicada del tenant {TenantId}", tenantId);
+                        }
+                        catch (Exception ex)
+                        {
+                            // Si la migración falla se libera el marcador para reintentar en
+                            // la próxima request en vez de dejar al tenant sin esquema.
+                            _basesMigradas.TryRemove(tenantId, out _);
+                            logger.LogError(ex, "TenantMiddleware: fallo al migrar la BD dedicada del tenant {TenantId}", tenantId);
+                        }
+                    }
 
                     var db = context.RequestServices.GetRequiredService<PrestamosDbContext>();
                     await EnsureTenantDefaultsAsync(db, tenantId, logger);
@@ -59,9 +88,10 @@ namespace Mikaela.Prestamos.Api.Middlewares
 
         /// <summary>
         /// Deja cacheada la conexion del tenant. El resolver nunca lanza: si Auth no responde
-        /// se sigue con la base compartida.
+        /// se sigue con la base compartida. Devuelve la conexion dedicada (o null si el
+        /// tenant no tiene) para que el llamador pueda migrarla.
         /// </summary>
-        private static async Task WarmConnectionAsync(
+        private static async Task<string?> WarmConnectionAsync(
             ITenantConnectionResolver connectionResolver,
             Guid tenantId,
             CancellationToken cancellationToken,
@@ -69,11 +99,12 @@ namespace Mikaela.Prestamos.Api.Middlewares
         {
             try
             {
-                await connectionResolver.GetDedicatedConnectionAsync(tenantId, cancellationToken);
+                return await connectionResolver.GetDedicatedConnectionAsync(tenantId, cancellationToken);
             }
             catch (Exception ex)
             {
                 logger.LogError(ex, "TenantMiddleware: fallo al resolver la conexion del tenant {TenantId}", tenantId);
+                return null;
             }
         }
 

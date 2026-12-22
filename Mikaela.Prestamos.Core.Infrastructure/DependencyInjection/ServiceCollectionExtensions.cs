@@ -25,6 +25,10 @@ namespace Mikaela.Prestamos.Core.Infrastructure.DependencyInjection
             // (async, en TenantMiddleware) y la lee la fabrica del DbContext.
             services.AddSingleton<TenantConnectionCache>();
 
+            // Migrador de bases dedicadas: TenantMiddleware lo invoca una vez por tenant y
+            // por proceso para aplicar migraciones pendientes tras cada despliegue.
+            services.AddSingleton<ITenantDatabaseMigrator, TenantDatabaseMigrator>();
+
             services.AddDbContext<PrestamosDbContext>((sp, options) =>
             {
                 // Esta fabrica corre cada vez que se construye el DbContext del scope, es decir

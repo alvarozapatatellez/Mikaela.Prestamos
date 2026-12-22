@@ -27,6 +27,27 @@ namespace Mikaela.Prestamos.Core.Application.DTOs
         public DateTime CreatedAt { get; set; }
     }
 
+    /// <summary>Filtros y paginación para el listado de préstamos.</summary>
+    public class PrestamoFiltrosDto
+    {
+        /// <summary>Coincide con código, nombre del cliente o documento del cliente.</summary>
+        public string? Buscar { get; set; }
+        public Guid? ClienteId { get; set; }
+        public Guid? EstadoId { get; set; }
+        public Guid? GestorId { get; set; }
+        public int Pagina { get; set; } = 1;
+        public int TamanoPagina { get; set; } = 20;
+    }
+
+    public class PrestamoListPagedDto
+    {
+        public List<PrestamoListDto> Items { get; set; } = [];
+        public int Pagina { get; set; }
+        public int TamanoPagina { get; set; }
+        public int TotalRegistros { get; set; }
+        public int TotalPaginas { get; set; }
+    }
+
     public class PrestamoDetalleDto
     {
         public Guid Id { get; set; }

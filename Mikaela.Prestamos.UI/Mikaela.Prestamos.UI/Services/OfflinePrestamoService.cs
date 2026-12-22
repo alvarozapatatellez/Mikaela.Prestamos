@@ -55,6 +55,13 @@ namespace Mikaela.Prestamos.UI.Services
             return await _api.GetAllAsync();
         }
 
+        public async Task<PrestamoListPagedDto?> GetAllPagedAsync(string? buscar = null, Guid? estadoId = null, int page = 1, int pageSize = 20)
+        {
+            if (!_connectivity.IsOnline)
+                throw new InvalidOperationException("Listar préstamos requiere conexión en este momento.");
+            return await _api.GetAllPagedAsync(buscar, estadoId, page, pageSize);
+        }
+
         public async Task<List<PrestamoListDto>> GetByClienteAsync(Guid clienteId)
         {
             if (!_connectivity.IsOnline)
