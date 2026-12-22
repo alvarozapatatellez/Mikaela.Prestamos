@@ -30,6 +30,36 @@ namespace Mikaela.Prestamos.Api.Controllers
             return Ok(ApiResponse<List<PrestamoListDto>>.Ok(prestamos));
         }
 
+        /// <summary>
+        /// Listado paginado y filtrado (búsqueda por código/cliente/documento, estado,
+        /// cliente o gestor). Es la variante que debe consumir la interfaz de listado;
+        /// GetAll sin paginación se conserva para compatibilidad.
+        /// </summary>
+        [HttpGet("paged")]
+        [Authorize(Policy = Permissions.Prestamos_Read)]
+        public async Task<IActionResult> GetAllPaged(
+            [FromQuery] string? buscar,
+            [FromQuery] Guid? clienteId,
+            [FromQuery] Guid? estadoId,
+            [FromQuery] Guid? gestorId,
+            [FromQuery] int page = 1,
+            [FromQuery] int pageSize = 20,
+            CancellationToken cancellationToken = default)
+        {
+            var filtros = new PrestamoFiltrosDto
+            {
+                Buscar = buscar,
+                ClienteId = clienteId,
+                EstadoId = estadoId,
+                GestorId = gestorId,
+                Pagina = page,
+                TamanoPagina = pageSize,
+            };
+
+            var resultado = await _prestamoService.GetAllPagedAsync(filtros, cancellationToken);
+            return Ok(ApiResponse<PrestamoListPagedDto>.Ok(resultado));
+        }
+
         [HttpGet("{id:guid}")]
         [Authorize(Policy = Permissions.Prestamos_Read)]
         public async Task<IActionResult> GetById(Guid id, CancellationToken cancellationToken)

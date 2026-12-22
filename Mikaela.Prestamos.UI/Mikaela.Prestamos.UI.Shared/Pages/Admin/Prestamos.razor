@@ -1,6 +1,7 @@
 @page "/prestamos"
 @attribute [Authorize(Policy = "Prestamos.Read")]
 @inject IPrestamoService PrestamoService
+@inject ICatalogoService CatalogoService
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 @inject NavigationManager Navigation
@@ -13,12 +14,24 @@
     <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Wrap="Wrap.Wrap">
         <MudTextField Value="_searchString"
                       ValueChanged="@((string? v) => OnSearchChanged(v))"
-                      Placeholder="Buscar..."
+                      Placeholder="Buscar por código, cliente o documento..."
                       Adornment="Adornment.Start"
                       AdornmentIcon="@Icons.Material.Filled.Search"
                       Immediate="true"
-                      DebounceInterval="300"
-                      Style="width: 100%; max-width: 300px;" />
+                      DebounceInterval="400"
+                      Style="width: 100%; max-width: 320px;" />
+        <MudSelect T="Guid?" Value="_estadoId"
+                   ValueChanged="@((Guid? v) => OnEstadoChanged(v))"
+                   Label="Estado"
+                   Clearable="true"
+                   Variant="Variant.Outlined"
+                   Dense="true"
+                   Style="width: 100%; max-width: 200px;">
+            @foreach (var estado in _estados)
+            {
+                <MudSelectItem T="Guid?" Value="(Guid?)estado.Id">@estado.Nombre</MudSelectItem>
+            }
+        </MudSelect>
         <MudTooltip Text="Refrescar">
             <MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="ReloadGrid" />
         </MudTooltip>
@@ -36,12 +49,11 @@
 </MudStack>
 
 <MudPaper Elevation="2" Class="mt-3 pt-2">
-    <MudDataGrid Items="@_filteredItems"
+    <MudDataGrid Items="@_items"
                  Hover="true"
                  Striped="true"
                  Dense="true"
                  Loading="@_isLoading"
-                 RowsPerPage="10"
                  @ref="_grid">
         <ToolBarContent>
             <MudText Typo="Typo.subtitle1"><strong>Préstamos</strong></MudText>
@@ -87,7 +99,15 @@
             <MudText Class="pa-4" Align="Align.Center">No se encontraron registros</MudText>
         </NoRecordsContent>
         <PagerContent>
-            <MudDataGridPager T="PrestamoListDto" />
+            <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="pa-2" Wrap="Wrap.Wrap">
+                <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                    @_totalRegistros préstamo(s) · página @_pagina de @_totalPaginas
+                </MudText>
+                <MudPagination Count="_totalPaginas"
+                               SelectedPage="_pagina"
+                               SelectedPageChanged="OnPageChanged"
+                               PageSize="@TamanoPagina" />
+            </MudStack>
         </PagerContent>
     </MudDataGrid>
 </MudPaper>
@@ -96,26 +116,64 @@
     private MudDataGrid<PrestamoListDto>? _grid;
     private List<PrestamoListDto> _items = new();
     private string? _searchString;
+    private Guid? _estadoId;
+    private List<CatalogoItemDto> _estados = new();
+    private int _pagina = 1;
+    private int _totalPaginas = 1;
+    private int _totalRegistros;
     private bool _isLoading;
 
-    private IEnumerable<PrestamoListDto> _filteredItems => string.IsNullOrEmpty(_searchString)
-        ? _items
-        : _items.Where(x =>
-            (x.Codigo?.Contains(_searchString, StringComparison.OrdinalIgnoreCase) ?? false) ||
-            (x.ClienteNombre?.Contains(_searchString, StringComparison.OrdinalIgnoreCase) ?? false) ||
-            (x.TipoPrestamoNombre?.Contains(_searchString, StringComparison.OrdinalIgnoreCase) ?? false) ||
-            (x.EstadoNombre?.Contains(_searchString, StringComparison.OrdinalIgnoreCase) ?? false));
+    private const int TamanoPagina = 20;
 
     protected override async Task OnInitializedAsync()
     {
+        try
+        {
+            _estados = await CatalogoService.GetEstadosPrestamoAsync();
+        }
+        catch
+        {
+            // Sin catálogo de estados, el filtro queda vacío y el listado sigue funcionando.
+        }
+
         await LoadData();
     }
 
+    /// <summary>Los filtros y la paginación se aplican en el servidor: cada cambio recarga la página actual.</summary>
     private async Task LoadData()
     {
         _isLoading = true;
-        _items = (await PrestamoService.GetAllAsync()).ToList();
-        _isLoading = false;
+        try
+        {
+            var resultado = await PrestamoService.GetAllPagedAsync(_searchString, _estadoId, _pagina, TamanoPagina);
+            if (resultado is not null)
+            {
+                _items = resultado.Items;
+                _totalRegistros = resultado.TotalRegistros;
+                _totalPaginas = Math.Max(1, resultado.TotalPaginas);
+
+                // Si la página pedida quedó fuera de rango (p. ej. al filtrar), vuelve a la última válida.
+                if (_pagina > _totalPaginas)
+                {
+                    _pagina = _totalPaginas;
+                    await LoadData();
+                }
+            }
+            else
+            {
+                _items = new();
+                _totalRegistros = 0;
+                _totalPaginas = 1;
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        finally
+        {
+            _isLoading = false;
+        }
     }
 
     private async Task ReloadGrid()
@@ -126,7 +184,21 @@
     private async Task OnSearchChanged(string? value)
     {
         _searchString = value;
-        StateHasChanged();
+        _pagina = 1;
+        await LoadData();
+    }
+
+    private async Task OnEstadoChanged(Guid? estadoId)
+    {
+        _estadoId = estadoId;
+        _pagina = 1;
+        await LoadData();
+    }
+
+    private async Task OnPageChanged(int page)
+    {
+        _pagina = page;
+        await LoadData();
     }
 
     private async Task OpenAssignGestorDialog(PrestamoListDto item)

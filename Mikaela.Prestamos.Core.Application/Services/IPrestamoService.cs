@@ -5,6 +5,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
     public interface IPrestamoService
     {
         Task<List<PrestamoListDto>> GetAllAsync(CancellationToken cancellationToken = default);
+        Task<PrestamoListPagedDto> GetAllPagedAsync(PrestamoFiltrosDto filtros, CancellationToken cancellationToken = default);
         Task<PrestamoDetalleDto?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
         Task<PrestamoDetalleDto?> GetDetalleResumenAsync(Guid id, CancellationToken cancellationToken = default);
         Task<List<PrestamoListDto>> GetByClienteAsync(Guid clienteId, CancellationToken cancellationToken = default);
