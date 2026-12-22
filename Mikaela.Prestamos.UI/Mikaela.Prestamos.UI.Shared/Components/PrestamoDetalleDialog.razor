@@ -125,6 +125,44 @@
                         </NoRecordsContent>
                     </MudDataGrid>
                 </MudTabPanel>
+                <MudTabPanel Text="Días que no se cobra" Icon="@Icons.Material.Filled.EventBusy">
+                    <MudStack Spacing="2" Class="mt-1">
+                        <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                            Las cuotas vencen solo en días de cobro y la ruta no se genera esos días.
+                            Recibir un pago no cambia: el cliente puede pagar cualquier día, con o sin ruta.
+                        </MudText>
+                        <MudSwitch T="bool" Value="_usarParametroGeneral"
+                                   ValueChanged="@((bool v) => { _usarParametroGeneral = v; StateHasChanged(); })"
+                                   Label="Usar el parámetro general (Cartera.DiasNoCobro)"
+                                   Color="Color.Primary" />
+                        @if (!_usarParametroGeneral)
+                        {
+                            <MudText Typo="Typo.caption" Class="mb-1">Días propios de este préstamo (toque para marcar o desmarcar):</MudText>
+                            <MudStack Row="true" Spacing="1" Class="mb-2 flex-wrap">
+                                @foreach (var (etiqueta, dia) in DiasSemana)
+                                {
+                                    var seleccionado = _diasSeleccionados.Contains(dia);
+                                    <MudButton Variant="Variant.Outlined" Size="Size.Small"
+                                               Color="@(seleccionado ? Color.Primary : Color.Default)"
+                                               OnClick="@( () => AlternarDia(dia) )">
+                                        @etiqueta@(seleccionado ? " ✓" : "")
+                                    </MudButton>
+                                }
+                            </MudStack>
+                        }
+                        <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
+                            <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                                @(string.IsNullOrEmpty(_dto.DiasExcluidosJson)
+                                    ? "Este préstamo sigue el parámetro general."
+                                    : "Este préstamo tiene su propia configuración de días.")
+                            </MudText>
+                            <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small"
+                                       OnClick="AplicarDiasNoCobroAsync" Disabled="_aplicandoDias">
+                                @(_aplicandoDias ? "Recalculando..." : "Aplicar y recalcular")
+                            </MudButton>
+                        </MudStack>
+                    </MudStack>
+                </MudTabPanel>
                 <MudTabPanel Text="Historial de Pagos" Icon="@Icons.Material.Filled.History">
                     @if (_cargandoHistorial)
                     {
@@ -256,12 +294,83 @@
                 _carteraEstado = CarteraEstadoService.Calcular(_dto);
                 if (_dto.PlanPagos is not null)
                     _planPagosHtml = GenerarTablaPlanPagosHtml(_dto.PlanPagos.OrderBy(p => p.NumeroCuota).ToList(), _dto);
+                CargarDiasNoCobro();
                 await CargarHistorialAsync();
             }
         }
         finally
         {
             _isLoading = false;
+        }
+    }
+
+    private static readonly (string Etiqueta, int Dia)[] DiasSemana = new[]
+    {
+        ("Lun", 1), ("Mar", 2), ("Mié", 3), ("Jue", 4), ("Vie", 5), ("Sáb", 6), ("Dom", 0),
+    };
+    private bool _usarParametroGeneral = true;
+    private HashSet<int> _diasSeleccionados = new();
+    private bool _aplicandoDias;
+
+    private void CargarDiasNoCobro()
+    {
+        if (_dto is null) return;
+        _usarParametroGeneral = string.IsNullOrEmpty(_dto.DiasExcluidosJson);
+        _diasSeleccionados = new HashSet<int>();
+        if (!_usarParametroGeneral && !string.IsNullOrWhiteSpace(_dto.DiasExcluidosJson))
+        {
+            try
+            {
+                var dias = System.Text.Json.JsonSerializer.Deserialize<List<int>>(_dto.DiasExcluidosJson);
+                if (dias is not null)
+                    _diasSeleccionados = new HashSet<int>(dias);
+            }
+            catch
+            {
+                // JSON inválido: se parte de ningún día marcado.
+            }
+        }
+    }
+
+    private void AlternarDia(int dia)
+    {
+        if (!_diasSeleccionados.Remove(dia))
+            _diasSeleccionados.Add(dia);
+    }
+
+    private async Task AplicarDiasNoCobroAsync()
+    {
+        if (_dto is null) return;
+
+        _aplicandoDias = true;
+        try
+        {
+            var actualizado = _usarParametroGeneral
+                ? await PrestamoService.RecalcularPlanPagoAsync(PrestamoId, null, usarParametroGeneral: true)
+                : await PrestamoService.RecalcularPlanPagoAsync(PrestamoId, _diasSeleccionados.OrderBy(d => d).ToList());
+
+            if (actualizado is null)
+            {
+                Snackbar.Add("No se pudo recalcular el plan de pago", Severity.Error);
+            }
+            else
+            {
+                _dto = actualizado;
+                _carteraEstado = CarteraEstadoService.Calcular(_dto);
+                if (_dto.PlanPagos is not null)
+                    _planPagosHtml = GenerarTablaPlanPagosHtml(_dto.PlanPagos.OrderBy(p => p.NumeroCuota).ToList(), _dto);
+                CargarDiasNoCobro();
+                Snackbar.Add($"Plan recalculado. Nueva fecha de fin: {_dto.FechaVencimiento:dd/MM/yyyy}", Severity.Success);
+                StateHasChanged();
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error al recalcular: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _aplicandoDias = false;
         }
     }
 

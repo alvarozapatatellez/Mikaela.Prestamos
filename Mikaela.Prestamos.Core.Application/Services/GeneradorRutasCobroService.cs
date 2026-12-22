@@ -31,8 +31,16 @@ namespace Mikaela.Prestamos.Core.Application.Services
             _zonaHoraria = zonaHoraria;
         }
 
-        public async Task<List<RutaCobroSugeridaDto>> ObtenerSugerenciasAsync(Guid tenantId, DateOnly fecha, CancellationToken cancellationToken = default)
+        /// <summary>Días que la empresa no cobra (Cartera.DiasNoCobro, 0=Domingo..6=Sábado). Vacío = se cobra todos los días.</summary>
+        private async Task<List<int>> LeerDiasNoCobroAsync(Guid tenantId, CancellationToken cancellationToken)
         {
+            var parametro = await _context.ParametrosGenerales
+                .AsNoTracking()
+                .FirstOrDefaultAsync(p => p.TenantId == tenantId && p.Clave == "Cartera.DiasNoCobro", cancellationToken);
+            return AmortizacionHelper.DeserializarDias(parametro?.Valor) ?? new List<int>();
+        }
+
+        public async Task<List<RutaCobroSugeridaDto>> ObtenerSugerenciasAsync(Guid tenantId, DateOnly fecha, CancellationToken cancellationToken = default)        {
             var candidatas = await ObtenerCandidatasAsync(tenantId, fecha, cancellationToken);
             var grupos = await AgruparAsync(tenantId, fecha, candidatas, cancellationToken);
             return grupos.Select(MapToSugerida).ToList();
@@ -40,6 +48,15 @@ namespace Mikaela.Prestamos.Core.Application.Services
 
         public async Task<List<RutaVisitaDto>> GenerarAsync(Guid tenantId, DateOnly fecha, string userId, CancellationToken cancellationToken = default)
         {
+            // Días en que la empresa no cobra (Cartera.DiasNoCobro): ese día no se genera
+            // ninguna ruta, ni siquiera para cuotas atrasadas. El gestor sigue pudiendo
+            // registrar un pago a mano desde la app; simplemente no hay ruta programada.
+            var diasNoCobro = await LeerDiasNoCobroAsync(tenantId, cancellationToken);
+            if (diasNoCobro.Contains((int)fecha.DayOfWeek))
+            {
+                return new List<RutaVisitaDto>();
+            }
+
             await CrearGestionesFaltantesAsync(tenantId, fecha, userId, cancellationToken);
 
             var candidatas = await ObtenerCandidatasAsync(tenantId, fecha, cancellationToken);
