@@ -1368,6 +1368,10 @@ else
             },
             options);
         await dialog.Result;
+
+        // Desde el diálogo se pueden recalcular fechas o registrar un pago: al cerrar,
+        // la tarjeta de la ruta se refresca con el plan y saldos vigentes.
+        await RecargarEstadoAsync(visita);
     }
 
     private async Task RegistrarPago(AgendaGestionDto visita)
