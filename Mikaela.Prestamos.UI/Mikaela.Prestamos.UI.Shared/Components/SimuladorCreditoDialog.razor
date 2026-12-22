@@ -19,30 +19,41 @@
                                  Min="1" />
             </MudItem>
             <MudItem xs="12" md="6">
-                <MudSelect T="TipoTasa" Value="_tipoTasa"
-                           ValueChanged="@((TipoTasa v) => OnTipoTasaChanged(v))"
-                           Label="Tipo de tasa"
-                           Variant="Variant.Outlined"
-                           HelperText="Define cómo se expresa la tasa de interés">
-                    <MudSelectItem T="TipoTasa" Value="TipoTasa.Anual">
-                        <MudStack Spacing="0">
-                            <MudText Typo="Typo.body2"><strong>Anual</strong></MudText>
-                            <MudText Typo="Typo.caption" Color="Color.Secondary">Tasa porcentual anual. Métodos: Francés, Alemán, Americano.</MudText>
-                        </MudStack>
-                    </MudSelectItem>
-                    <MudSelectItem T="TipoTasa" Value="TipoTasa.Flat">
-                        <MudStack Spacing="0">
-                            <MudText Typo="Typo.body2"><strong>Flat</strong></MudText>
-                            <MudText Typo="Typo.caption" Color="Color.Secondary">% fijo sobre el monto total. Ideal para préstamos informales. Método: Flat Fijo.</MudText>
-                        </MudStack>
-                    </MudSelectItem>
-                    <MudSelectItem T="TipoTasa" Value="TipoTasa.Periodica">
-                        <MudStack Spacing="0">
-                            <MudText Typo="Typo.body2"><strong>Periódica</strong></MudText>
-                            <MudText Typo="Typo.caption" Color="Color.Secondary">% por período de pago. Ideal para cobro recurrente sin amortizar. Método: Solo Interés.</MudText>
-                        </MudStack>
-                    </MudSelectItem>
-                </MudSelect>
+                @if (CalculoFijo)
+                {
+                    <MudTextField Value="@CalculadoraAvanzadaHelper.GetTasaLabel(_tipoTasa)"
+                                  Label="Tipo de tasa"
+                                  Variant="Variant.Outlined"
+                                  Disabled="true"
+                                  HelperText="Definido en parámetros generales" />
+                }
+                else
+                {
+                    <MudSelect T="TipoTasa" Value="_tipoTasa"
+                               ValueChanged="@((TipoTasa v) => OnTipoTasaChanged(v))"
+                               Label="Tipo de tasa"
+                               Variant="Variant.Outlined"
+                               HelperText="Define cómo se expresa la tasa de interés">
+                        <MudSelectItem T="TipoTasa" Value="TipoTasa.Anual">
+                            <MudStack Spacing="0">
+                                <MudText Typo="Typo.body2"><strong>Anual</strong></MudText>
+                                <MudText Typo="Typo.caption" Color="Color.Secondary">Tasa porcentual anual. Métodos: Francés, Alemán, Americano.</MudText>
+                            </MudStack>
+                        </MudSelectItem>
+                        <MudSelectItem T="TipoTasa" Value="TipoTasa.Flat">
+                            <MudStack Spacing="0">
+                                <MudText Typo="Typo.body2"><strong>Flat</strong></MudText>
+                                <MudText Typo="Typo.caption" Color="Color.Secondary">% fijo sobre el monto total. Ideal para préstamos informales. Método: Flat Fijo.</MudText>
+                            </MudStack>
+                        </MudSelectItem>
+                        <MudSelectItem T="TipoTasa" Value="TipoTasa.Periodica">
+                            <MudStack Spacing="0">
+                                <MudText Typo="Typo.body2"><strong>Periódica</strong></MudText>
+                                <MudText Typo="Typo.caption" Color="Color.Secondary">% por período de pago. Ideal para cobro recurrente sin amortizar. Método: Solo Interés.</MudText>
+                            </MudStack>
+                        </MudSelectItem>
+                    </MudSelect>
+                }
             </MudItem>
             <MudItem xs="12" md="6">
                 @if (TasasDisponibles.Count > 0)
@@ -92,21 +103,32 @@
                 </MudItem>
             }
             <MudItem xs="12" md="6">
-                <MudSelect T="MetodoInteres" Value="_metodo"
-                           ValueChanged="@((MetodoInteres v) => { _metodo = v; OnFieldChanged(); })"
-                           Label="Método de cálculo"
-                           Variant="Variant.Outlined"
-                           HelperText="Cómo se calcula el interés en cada cuota">
-                    @foreach (var metodo in _metodosDisponibles)
-                    {
-                        <MudSelectItem T="MetodoInteres" Value="metodo">
-                            <MudStack Spacing="0">
-                                <MudText Typo="Typo.body2"><strong>@GetMetodoNombre(metodo)</strong></MudText>
-                                <MudText Typo="Typo.caption" Color="Color.Secondary">@GetMetodoDescripcion(metodo)</MudText>
-                            </MudStack>
-                        </MudSelectItem>
-                    }
-                </MudSelect>
+                @if (CalculoFijo)
+                {
+                    <MudTextField Value="@GetMetodoNombre(_metodo)"
+                                  Label="Método de cálculo"
+                                  Variant="Variant.Outlined"
+                                  Disabled="true"
+                                  HelperText="Definido en parámetros generales" />
+                }
+                else
+                {
+                    <MudSelect T="MetodoInteres" Value="_metodo"
+                               ValueChanged="@((MetodoInteres v) => { _metodo = v; OnFieldChanged(); })"
+                               Label="Método de cálculo"
+                               Variant="Variant.Outlined"
+                               HelperText="Cómo se calcula el interés en cada cuota">
+                        @foreach (var metodo in _metodosDisponibles)
+                        {
+                            <MudSelectItem T="MetodoInteres" Value="metodo">
+                                <MudStack Spacing="0">
+                                    <MudText Typo="Typo.body2"><strong>@GetMetodoNombre(metodo)</strong></MudText>
+                                    <MudText Typo="Typo.caption" Color="Color.Secondary">@GetMetodoDescripcion(metodo)</MudText>
+                                </MudStack>
+                            </MudSelectItem>
+                        }
+                    </MudSelect>
+                }
             </MudItem>
             <MudItem xs="12" md="6">
                 <MudSelect T="FrecuenciaPago" Value="_frecuencia"
@@ -345,6 +367,8 @@
     [Parameter] public string SimboloMoneda { get; set; } = "C$";
     [Parameter] public TipoTasa TipoTasaInicial { get; set; } = TipoTasa.Anual;
     [Parameter] public MetodoInteres MetodoInicial { get; set; } = MetodoInteres.Frances;
+    /// <summary>Cuando los parámetros generales fijan modelo y tipo de tasa, los selectores no se dejan cambiar.</summary>
+    [Parameter] public bool CalculoFijo { get; set; }
     [Parameter] public FrecuenciaPago FrecuenciaInicial { get; set; } = FrecuenciaPago.Mensual;
     [Parameter] public List<DayOfWeek>? DiasExcluidosIniciales { get; set; }
     [Parameter] public List<int>? DiasEspecificosIniciales { get; set; }

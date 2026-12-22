@@ -297,6 +297,8 @@
     private int _tipoTasa = (int)TipoTasa.Anual;
     private int _metodo = (int)MetodoInteres.Frances;
     private int _frecuencia = (int)FrecuenciaPago.Mensual;
+    private bool _calculoFijo;
+    private bool _gpsObligatorio;
 
     private string _ubicacionGarantiaActual = "Casa";
     private bool _garantiaObligatoria = true;
@@ -568,7 +570,7 @@
                     @if (_tasasDisponibles.Count > 0)
                     {
                         <MudSelect Dense="true" Margin="Margin.Dense" T="decimal" @bind-Value="_model.TasaInteres"
-                                   Label="Tasa de interés *"
+                                   Label="@(_calculoFijo ? "Tasa de interés (% total del préstamo) *" : "Tasa de interés *")"
                                    Variant="Variant.Outlined"
                                    Required="true"
                                    RequiredError="Seleccione una tasa"
@@ -593,27 +595,49 @@
                 </MudItem>
 
                 <MudItem xs="12">
-                    <MudSelect Dense="true" Margin="Margin.Dense" T="int" Value="_tipoTasa"
-                               ValueChanged="OnTipoTasaChanged"
-                               Label="Tipo de tasa"
-                               Variant="Variant.Outlined"
-                               FullWidth="true">
-                        <MudSelectItem T="int" Value="@((int)TipoTasa.Anual)">@CalculadoraAvanzadaHelper.GetTasaLabel(TipoTasa.Anual)</MudSelectItem>
-                        <MudSelectItem T="int" Value="@((int)TipoTasa.Flat)">@CalculadoraAvanzadaHelper.GetTasaLabel(TipoTasa.Flat)</MudSelectItem>
-                        <MudSelectItem T="int" Value="@((int)TipoTasa.Periodica)">@CalculadoraAvanzadaHelper.GetTasaLabel(TipoTasa.Periodica)</MudSelectItem>
-                    </MudSelect>
+                    @if (_calculoFijo)
+                    {
+                        <MudTextField Dense="true" Margin="Margin.Dense" Value="@CalculadoraAvanzadaHelper.GetTasaLabel((TipoTasa)_tipoTasa)"
+                                      Label="Tipo de tasa"
+                                      Variant="Variant.Outlined"
+                                      Disabled="true"
+                                      HelperText="Definido en parámetros generales (modelo informal)" />
+                    }
+                    else
+                    {
+                        <MudSelect Dense="true" Margin="Margin.Dense" T="int" Value="_tipoTasa"
+                                   ValueChanged="OnTipoTasaChanged"
+                                   Label="Tipo de tasa"
+                                   Variant="Variant.Outlined"
+                                   FullWidth="true">
+                            <MudSelectItem T="int" Value="@((int)TipoTasa.Anual)">@CalculadoraAvanzadaHelper.GetTasaLabel(TipoTasa.Anual)</MudSelectItem>
+                            <MudSelectItem T="int" Value="@((int)TipoTasa.Flat)">@CalculadoraAvanzadaHelper.GetTasaLabel(TipoTasa.Flat)</MudSelectItem>
+                            <MudSelectItem T="int" Value="@((int)TipoTasa.Periodica)">@CalculadoraAvanzadaHelper.GetTasaLabel(TipoTasa.Periodica)</MudSelectItem>
+                        </MudSelect>
+                    }
                 </MudItem>
 
                 <MudItem xs="12" sm="6">
-                    <MudSelect Dense="true" Margin="Margin.Dense" T="int" @bind-Value="_metodo"
-                               Label="Método de interés"
-                               Variant="Variant.Outlined"
-                               FullWidth="true">
-                        @foreach (var m in CalculadoraAvanzadaHelper.MetodosPorTipoTasa((TipoTasa)_tipoTasa))
-                        {
-                            <MudSelectItem T="int" Value="@((int)m)">@GetMetodoDisplay(m)</MudSelectItem>
-                        }
-                    </MudSelect>
+                    @if (_calculoFijo)
+                    {
+                        <MudTextField Dense="true" Margin="Margin.Dense" Value="@GetMetodoDisplay((MetodoInteres)_metodo)"
+                                      Label="Método de interés"
+                                      Variant="Variant.Outlined"
+                                      Disabled="true"
+                                      HelperText="Definido en parámetros generales (modelo informal)" />
+                    }
+                    else
+                    {
+                        <MudSelect Dense="true" Margin="Margin.Dense" T="int" @bind-Value="_metodo"
+                                   Label="Método de interés"
+                                   Variant="Variant.Outlined"
+                                   FullWidth="true">
+                            @foreach (var m in CalculadoraAvanzadaHelper.MetodosPorTipoTasa((TipoTasa)_tipoTasa))
+                            {
+                                <MudSelectItem T="int" Value="@((int)m)">@GetMetodoDisplay(m)</MudSelectItem>
+                            }
+                        </MudSelect>
+                    }
                 </MudItem>
 
                 <MudItem xs="12" sm="6">
@@ -869,22 +893,31 @@
         </text>;
 
         private RenderFragment seccionUbicacion => @<text>
-            <MudAlert Severity="Severity.Info" Dense="true" Class="mb-2">
-                La ubicación queda vinculada al cliente cuando la solicitud se aprueba.
-            </MudAlert>
+            @if (_gpsObligatorio)
+            {
+                <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-2">
+                    La ubicación del solicitante es obligatoria. Use el GPS o digite la coordenada a mano.
+                </MudAlert>
+            }
+            else
+            {
+                <MudAlert Severity="Severity.Info" Dense="true" Class="mb-2">
+                    La ubicación queda vinculada al cliente cuando la solicitud se aprueba.
+                </MudAlert>
+            }
 
-            <MudText Typo="Typo.body2" Class="mb-1">Ubicación del solicitante</MudText>
+            <MudText Typo="Typo.body2" Class="mb-1">Ubicación del solicitante @if (_gpsObligatorio) { <span style="color: var(--mud-palette-error-color)">*</span> }</MudText>
             <MudGrid Spacing="1" Class="mb-2">
                 <MudItem xs="12" sm="6">
                     <MudTextField Dense="true" Margin="Margin.Dense" @bind-Value="_latitud"
-                                  Label="Latitud"
+                                  Label="@(_gpsObligatorio ? "Latitud *" : "Latitud")"
                                   Variant="Variant.Outlined"
                                   HelperText="Ej: 12.114993"
                                   InputType="InputType.Number" />
                 </MudItem>
                 <MudItem xs="12" sm="6">
                     <MudTextField Dense="true" Margin="Margin.Dense" @bind-Value="_longitud"
-                                  Label="Longitud"
+                                  Label="@(_gpsObligatorio ? "Longitud *" : "Longitud")"
                                   Variant="Variant.Outlined"
                                   HelperText="Ej: -86.236174"
                                   InputType="InputType.Number" />
@@ -1101,6 +1134,7 @@
 
         OnFrecuenciaChanged(_frecuencia);
         await CargarDefaultsCalculoAsync();
+        await CargarConfiguracionGpsAsync();
         await CargarConfiguracionGarantiasAsync();
         await CargarConfiguracionDocumentosAsync();
 
@@ -1284,26 +1318,58 @@
 
     private async Task CargarDefaultsCalculoAsync()
     {
+        // El modelo de cálculo manda: en "informal" el interés es fijo sobre el monto
+        // total, que es exactamente el método Flat fijo (4) con tasa Flat (2). En ese
+        // caso los selectores de tipo de tasa y método quedan fijos y no se dejan cambiar.
         try
         {
-            var tipoTasaParam = await ParametroService.GetByClaveAsync("Cartera.TipoTasa");
-            if (tipoTasaParam is not null && int.TryParse(tipoTasaParam.Valor, out var tt) && Enum.IsDefined(typeof(TipoTasa), tt))
+            var modeloParam = await ParametroService.GetByClaveAsync("Cartera.ModeloAmortizacion");
+            var modelo = modeloParam?.Valor?.Trim().ToLowerInvariant();
+            if (!string.IsNullOrEmpty(modelo) && modelo is not ("sistema" or "formal" or "sistematizado"))
             {
-                _tipoTasa = tt;
-                OnTipoTasaChanged(_tipoTasa);
+                _calculoFijo = true;
+                _tipoTasa = (int)TipoTasa.Flat;
+                _metodo = (int)MetodoInteres.FlatFijo;
             }
         }
         catch { }
 
+        if (!_calculoFijo)
+        {
+            try
+            {
+                var tipoTasaParam = await ParametroService.GetByClaveAsync("Cartera.TipoTasa");
+                if (tipoTasaParam is not null && int.TryParse(tipoTasaParam.Valor, out var tt) && Enum.IsDefined(typeof(TipoTasa), tt))
+                {
+                    _tipoTasa = tt;
+                    OnTipoTasaChanged(_tipoTasa);
+                }
+            }
+            catch { }
+
+            try
+            {
+                var metodoParam = await ParametroService.GetByClaveAsync("Cartera.MetodoInteres");
+                if (metodoParam is not null && int.TryParse(metodoParam.Valor, out var m) && Enum.IsDefined(typeof(MetodoInteres), m))
+                {
+                    var permitidos = CalculadoraAvanzadaHelper.MetodosPorTipoTasa((TipoTasa)_tipoTasa);
+                    if (permitidos.Contains((MetodoInteres)m))
+                        _metodo = m;
+                }
+            }
+            catch { }
+        }
+    }
+
+    private async Task CargarConfiguracionGpsAsync()
+    {
+        // Con el parámetro activo la APK exige la ubicación del solicitante (GPS o
+        // coordenada digitada a mano); la del negocio sigue siendo opcional.
         try
         {
-            var metodoParam = await ParametroService.GetByClaveAsync("Cartera.MetodoInteres");
-            if (metodoParam is not null && int.TryParse(metodoParam.Valor, out var m) && Enum.IsDefined(typeof(MetodoInteres), m))
-            {
-                var permitidos = CalculadoraAvanzadaHelper.MetodosPorTipoTasa((TipoTasa)_tipoTasa);
-                if (permitidos.Contains((MetodoInteres)m))
-                    _metodo = m;
-            }
+            var gpsParam = await ParametroService.GetByClaveAsync("Sistema.GpsObligatorio");
+            if (gpsParam is not null && bool.TryParse(gpsParam.Valor, out var obligatorio))
+                _gpsObligatorio = obligatorio;
         }
         catch { }
     }
@@ -1530,6 +1596,11 @@
         if (_model.TasaInteres <= 0)
         {
             Snackbar.Add("La tasa de interés debe ser mayor a cero", Severity.Warning);
+            return;
+        }
+        if (_gpsObligatorio && (ParseCoord(_latitud) is null || ParseCoord(_longitud) is null))
+        {
+            Snackbar.Add("La ubicación del solicitante es obligatoria: use el GPS o digite las coordenadas", Severity.Warning);
             return;
         }
         if (_tipoOperacion == "Renovacion" && (!_model.ClienteId.HasValue || !_model.PrestamoId.HasValue))

@@ -94,11 +94,11 @@ namespace Mikaela.Prestamos.Api.Controllers
 
         [HttpPost("{id:guid}/recalcular-plan")]
         [Authorize(Policy = Permissions.Prestamos_Update)]
-        public async Task<IActionResult> RecalcularPlan(Guid id, CancellationToken cancellationToken)
+        public async Task<IActionResult> RecalcularPlan(Guid id, [FromBody] RecalcularPlanRequest? request, CancellationToken cancellationToken)
         {
             try
             {
-                var prestamo = await _prestamoService.RecalcularPlanPagoAsync(id, cancellationToken);
+                var prestamo = await _prestamoService.RecalcularPlanPagoAsync(id, request?.DiasExcluidos, request is not null && request.LimpiarDiasPropios, cancellationToken);
                 if (prestamo is null)
                     return NotFound(ApiResponse.Failure("Préstamo no encontrado", HttpContext.TraceIdentifier));
                 return Ok(ApiResponse<PrestamoDetalleDto>.Ok(prestamo, "Plan de pago recalculado exitosamente"));

@@ -313,7 +313,8 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence
         {
             var parametros = new[]
             {
-                new ParametroGeneral { TenantId = tenantId, Clave = "Sistema.ZonaHoraria", Valor = "America/Costa_Rica", Descripcion = "Zona horaria (IANA) del negocio para métricas de dashboard como 'Pagos del Mes'", Modulo = "Sistema", CreatedBy = "seed" },
+                new ParametroGeneral { TenantId = tenantId, Clave = "Sistema.ZonaHoraria", Valor = "America/Managua", Descripcion = "Zona horaria (IANA) del negocio para métricas de dashboard como 'Pagos del Mes'", Modulo = "Sistema", CreatedBy = "seed" },
+                new ParametroGeneral { TenantId = tenantId, Clave = "Sistema.GpsObligatorio", Valor = "false", Descripcion = "Si es true, la app móvil (APK) exige la ubicación GPS del solicitante al crear la solicitud (se puede digitar a mano si el GPS no da posición). La web nunca la exige", Modulo = "Sistema", CreatedBy = "seed" },
             };
 
             foreach (var p in parametros)
@@ -321,11 +322,18 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence
                 if (!db.ParametrosGenerales.IgnoreQueryFilters().Any(x => x.TenantId == tenantId && x.Clave == p.Clave))
                     db.ParametrosGenerales.Add(p);
             }
+
+            // Migración de valor sembrado: el negocio es de Nicaragua, la zona por defecto
+            // era Costa Rica y se corrige solo si nadie la cambió a mano.
+            var zonaExistente = db.ParametrosGenerales.IgnoreQueryFilters()
+                .FirstOrDefault(x => x.TenantId == tenantId && x.Clave == "Sistema.ZonaHoraria");
+            if (zonaExistente is not null && zonaExistente.Valor == "America/Costa_Rica")
+                zonaExistente.Valor = "America/Managua";
         }
 
         private static void SeedReglasSolicitud(PrestamosDbContext db, Guid tenantId)
         {
-            var globalTasas = new ParametroGeneral { TenantId = tenantId, Clave = "Solicitud.TasasDisponibles", Valor = "[\"18.00\",\"21.00\",\"24.00\"]", Descripcion = "Tasas de interés disponibles por defecto (JSON array)", Modulo = "Solicitud", CreatedBy = "seed" };
+            var globalTasas = new ParametroGeneral { TenantId = tenantId, Clave = "Solicitud.TasasDisponibles", Valor = "[\"18.00\",\"21.00\",\"24.00\"]", Descripcion = "Tasas de interés disponibles por defecto (JSON array). Con modelo informal son % total del préstamo; con modelo sistema, % anual o por periodo según Cartera.TipoTasa", Modulo = "Solicitud", CreatedBy = "seed" };
             if (!db.ParametrosGenerales.IgnoreQueryFilters().Any(x => x.TenantId == tenantId && x.Clave == globalTasas.Clave))
                 db.ParametrosGenerales.Add(globalTasas);
 
@@ -425,15 +433,37 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence
         {
             var parametros = new[]
             {
-                new ParametroGeneral { TenantId = tenantId, Clave = "Cartera.ModeloAmortizacion", Valor = "informal", Descripcion = "Modelo de amortización para la carga de cartera: informal (interés simple: cuota = (capital + interés total) / nº pagos) o sistema", Modulo = "Cartera", CreatedBy = "seed" },
-                new ParametroGeneral { TenantId = tenantId, Clave = "Cartera.MetodoInteres", Valor = "1", Descripcion = "Método de interés del plan 'sistema': 1=Francés, 2=Alemán, 3=Americano, 4=Flat, 5=Solo Interés", Modulo = "Cartera", CreatedBy = "seed" },
-                new ParametroGeneral { TenantId = tenantId, Clave = "Cartera.TipoTasa", Valor = "1", Descripcion = "Tipo de tasa de interés: 1=Nominal anual (se divide por periodos), 2=Periódica directa", Modulo = "Cartera", CreatedBy = "seed" },
+                new ParametroGeneral { TenantId = tenantId, Clave = "Cartera.ModeloAmortizacion", Valor = "informal", Descripcion = "Modelo de cálculo de préstamos: informal (interés fijo sobre el monto total; equivale a Flat fijo con tasa flat) o sistema (plan por método y tipo de tasa)", Modulo = "Cartera", CreatedBy = "seed" },
+                new ParametroGeneral { TenantId = tenantId, Clave = "Cartera.MetodoInteres", Valor = "4", Descripcion = "Método de interés (modelo sistema): 1=Francés, 2=Alemán, 3=Americano, 4=Flat fijo (interés sobre monto total), 5=Solo Interés. Con modelo informal se usa 4 sin importar este valor", Modulo = "Cartera", CreatedBy = "seed" },
+                new ParametroGeneral { TenantId = tenantId, Clave = "Cartera.TipoTasa", Valor = "2", Descripcion = "Tipo de tasa (modelo sistema): 1=Anual (se divide por periodos), 2=Flat (% total del préstamo), 3=Periódica (% por periodo). Con modelo informal se usa 2 sin importar este valor", Modulo = "Cartera", CreatedBy = "seed" },
+                new ParametroGeneral { TenantId = tenantId, Clave = "Cartera.DiasNoCobro", Valor = "[]", Descripcion = "Días de la semana que no se cobra al generar el plan de pago (JSON de números: 0=Domingo, 1=Lunes, ..., 6=Sábado; ej: [0,6] excluye domingo y sábado). Vacío no excluye ningún día. Un préstamo con su propio valor configurado usa el suyo y no este", Modulo = "Cartera", CreatedBy = "seed" },
             };
 
             foreach (var p in parametros)
             {
                 if (!db.ParametrosGenerales.IgnoreQueryFilters().Any(x => x.TenantId == tenantId && x.Clave == p.Clave))
                     db.ParametrosGenerales.Add(p);
+            }
+
+            // Migración de valores sembrados: el modelo de negocio es el del prestamista
+            // informal (flat fijo + tasa flat). Solo se corrigen los valores antiguos del
+            // seed, nunca un valor que el administrador haya cambiado a mano. A la vez se
+            // refrescan las descripciones de los parámetros sembrados, porque el seed no
+            // vuelve a correr sobre filas existentes.
+            var carteraExistentes = db.ParametrosGenerales.IgnoreQueryFilters()
+                .Where(x => x.TenantId == tenantId && x.CreatedBy == "seed" && (
+                    x.Clave == "Cartera.ModeloAmortizacion" || x.Clave == "Cartera.MetodoInteres" || x.Clave == "Cartera.TipoTasa" || x.Clave == "Cartera.DiasNoCobro"))
+                .ToList();
+
+            foreach (var existente in carteraExistentes)
+            {
+                var sembrado = parametros.First(p => p.Clave == existente.Clave);
+                existente.Descripcion = sembrado.Descripcion;
+
+                if (existente.Clave == "Cartera.MetodoInteres" && existente.Valor == "1")
+                    existente.Valor = "4";
+                if (existente.Clave == "Cartera.TipoTasa" && existente.Valor == "1")
+                    existente.Valor = "2";
             }
         }
 

@@ -284,7 +284,7 @@
                                 @if (_tasasDisponibles.Count > 0 && !_soloLectura)
                                 {
                                     <MudSelect T="decimal" @bind-Value="_model.TasaInteres"
-                                               Label="Tasa de interés"
+                                               Label="@(_calculoFijo ? "Tasa de interés (% total del préstamo)" : "Tasa de interés")"
                                                Variant="Variant.Outlined"
                                                Required="true"
                                                ReadOnly="@_soloLectura"
@@ -582,6 +582,7 @@
     private string _simboloMoneda = "C$";
     private TipoTasa _ultimoTipoTasa = TipoTasa.Anual;
     private MetodoInteres _ultimoMetodo = MetodoInteres.Frances;
+    private bool _calculoFijo;
     private FrecuenciaPago _ultimaFrecuencia = FrecuenciaPago.Mensual;
 
     private string _ubicacionGarantiaActual = "Casa";
@@ -642,6 +643,29 @@
 
             await CargarTasasDisponiblesAsync(null);
         }
+
+        await CargarDefaultsCalculoAsync();
+    }
+
+    private async Task CargarDefaultsCalculoAsync()
+    {
+        // Igual que en la app móvil: el modelo de cálculo lo definen los parámetros
+        // generales. En "informal" el interés es fijo sobre el monto total (Flat fijo
+        // con tasa Flat) y el simulador no permite cambiarlo.
+        try
+        {
+            var modeloParam = await ParametroService.GetByClaveAsync("Cartera.ModeloAmortizacion");
+            var modelo = modeloParam?.Valor?.Trim().ToLowerInvariant();
+            if (!string.IsNullOrEmpty(modelo) && modelo is not ("sistema" or "formal" or "sistematizado"))
+            {
+                _calculoFijo = true;
+                _ultimoTipoTasa = TipoTasa.Flat;
+                _ultimoMetodo = MetodoInteres.FlatFijo;
+                _model.TipoTasa = (int)TipoTasa.Flat;
+                _model.MetodoInteres = (int)MetodoInteres.FlatFijo;
+            }
+        }
+        catch { }
     }
 
     private async Task CargarSolicitudExistenteAsync(SolicitudCreditoDto dto)
@@ -823,6 +847,7 @@
             ["SimboloMoneda"] = _simboloMoneda,
             ["TipoTasaInicial"] = _ultimoTipoTasa,
             ["MetodoInicial"] = _ultimoMetodo,
+            ["CalculoFijo"] = _calculoFijo,
             ["FrecuenciaInicial"] = _ultimaFrecuencia,
             ["DiasExcluidosIniciales"] = _diasExcluidosSolicitud.Count > 0 ? _diasExcluidosSolicitud : null,
             ["DiasEspecificosIniciales"] = _diasEspecificosSolicitud.Count > 0 ? _diasEspecificosSolicitud : null

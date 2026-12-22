@@ -2714,6 +2714,10 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("created_by");
 
+                    b.Property<string>("DiasExcluidosJson")
+                        .HasColumnType("text")
+                        .HasColumnName("dias_excluidos_json");
+
                     b.Property<Guid>("EstadoId")
                         .HasColumnType("uuid")
                         .HasColumnName("estado_id");

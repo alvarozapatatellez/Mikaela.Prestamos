@@ -185,11 +185,16 @@ namespace Mikaela.Prestamos.Core.Application.Services
             //    parametrizado por empresa (Cartera.MetodoInteres, Cartera.TipoTasa).
             var parametrosEmpresa = await _context.ParametrosGenerales
                 .AsNoTracking()
-                .Where(p => p.TenantId == tenantId && (p.Clave == "Cartera.ModeloAmortizacion" || p.Clave == "Cartera.MetodoInteres" || p.Clave == "Cartera.TipoTasa"))
+                .Where(p => p.TenantId == tenantId && (p.Clave == "Cartera.ModeloAmortizacion" || p.Clave == "Cartera.MetodoInteres" || p.Clave == "Cartera.TipoTasa" || p.Clave == "Cartera.DiasNoCobro"))
                 .ToListAsync(cancellationToken);
             var modelo = ValorParam(parametrosEmpresa, "Cartera.ModeloAmortizacion", "informal");
             var metodoInteres = ParseCarteraInt(parametrosEmpresa, "Cartera.MetodoInteres", 1);
             var tipoTasa = ParseCarteraIntNullable(parametrosEmpresa, "Cartera.TipoTasa");
+
+            // Días que la empresa no cobra (0=Domingo..6=Sábado). La cartera importada no
+            // pasa por la solicitud, así que su único valor posible es el parámetro general;
+            // cada préstamo puede sobrescribirlo después desde su detalle.
+            var diasNoCobro = AmortizacionHelper.DeserializarDias(ValorParam(parametrosEmpresa, "Cartera.DiasNoCobro", string.Empty));
 
             Dictionary<string, List<List<string?>>> hojas;
             try
@@ -447,8 +452,8 @@ namespace Mikaela.Prestamos.Core.Application.Services
 
                     // Plan de pagos (modelo simple "informal" o "sistema" con AmortizacionHelper).
                     var plan = modelo == "sistema" || modelo == "formal" || modelo == "sistematizado"
-                        ? GenerarPlanSistema(row, tipoCuota, prestamo.Id, tenantId, catalogoEstadoCuota, metodoInteres, tipoTasa, usuario)
-                        : GenerarPlanSimple(row, tipoCuota, prestamo.Id, tenantId, catalogoEstadoCuota, usuario);
+                        ? GenerarPlanSistema(row, tipoCuota, prestamo.Id, tenantId, catalogoEstadoCuota, metodoInteres, tipoTasa, diasNoCobro, usuario)
+                        : GenerarPlanSimple(row, tipoCuota, prestamo.Id, tenantId, catalogoEstadoCuota, diasNoCobro, usuario);
 
                     foreach (var cuota in plan)
                         cuota.Id = Guid.NewGuid();
@@ -890,7 +895,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
 
         private static List<PlanPago> GenerarPlanSimple(
             CarteraPrestamoRow row, TipoCuota tipoCuota, Guid prestamoId, Guid tenantId,
-            Dictionary<string, EstadoCuota> estadoCuota, string usuario)
+            Dictionary<string, EstadoCuota> estadoCuota, List<int>? diasExcluidos, string usuario)
         {
             var plan = new List<PlanPago>();
             var n = row.NumeroPagos;
@@ -925,6 +930,14 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 // La primera cuota vence un período después del desembolso, igual que el
                 // generador estándar de amortización.
                 fecha = AvanzarFecha(fecha, tipoCuota);
+
+                // Días que la empresa no cobra: en cuotas diarias se salta al siguiente día
+                // hábil, misma convención que AmortizacionHelper.CalcularFechas.
+                if (tipoCuota.DiasPeriodo == 1 && diasExcluidos is { Count: > 0 })
+                {
+                    while (diasExcluidos.Contains((int)fecha.DayOfWeek))
+                        fecha = fecha.AddDays(1);
+                }
 
                 var capital = i == n
                     ? Math.Round(row.MontoPrestado - capitalCuota * (n - 1), 2)
@@ -973,7 +986,8 @@ namespace Mikaela.Prestamos.Core.Application.Services
         /// </summary>
         private static List<PlanPago> GenerarPlanSistema(
             CarteraPrestamoRow row, TipoCuota tipoCuota, Guid prestamoId, Guid tenantId,
-            Dictionary<string, EstadoCuota> estadoCuota, int metodoInteres, int? tipoTasa, string usuario)
+            Dictionary<string, EstadoCuota> estadoCuota, int metodoInteres, int? tipoTasa,
+            List<int>? diasExcluidos, string usuario)
         {
             var diasPorPeriodo = tipoCuota.DiasPeriodo > 0 ? tipoCuota.DiasPeriodo : 1;
             var periodosPorAnio = tipoCuota.PeriodosPorAnio > 0 ? tipoCuota.PeriodosPorAnio : 12;
@@ -990,7 +1004,8 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 row.FechaDesembolso,
                 estadoPendienteId,
                 metodoInteres: metodoInteres,
-                tipoTasa: tipoTasa);
+                tipoTasa: tipoTasa,
+                diasExcluidos: diasExcluidos);
 
             foreach (var cuota in plan)
                 cuota.CreatedBy = usuario;

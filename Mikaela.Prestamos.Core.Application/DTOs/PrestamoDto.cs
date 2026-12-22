@@ -54,11 +54,27 @@ namespace Mikaela.Prestamos.Core.Application.DTOs
         public string MonedaCodigo { get; set; } = string.Empty;
         public string MonedaSimbolo { get; set; } = string.Empty;
         public string? GestorId { get; set; }
+        /// <summary>Días que no se cobra propios del préstamo (JSON ints); null usa el parámetro Cartera.DiasNoCobro.</summary>
+        public string? DiasExcluidosJson { get; set; }
         public ContratoDto? Contrato { get; set; }
         public List<PlanPagoDto> PlanPagos { get; set; } = [];
         public bool PlanPagosResumido { get; set; }
         public List<PagoDto> UltimosPagos { get; set; } = [];
         public DateTime CreatedAt { get; set; }
+    }
+
+    /// <summary>
+    /// Cuerpo opcional del recálculo del plan de pago.
+    /// - DiasExcluidos presente (aunque sea vacía): se guarda como valor propio del
+    ///   préstamo y recalcula con ella.
+    /// - LimpiarDiasPropios: borra el valor propio y recalcula con la precedencia
+    ///   solicitud → parámetro Cartera.DiasNoCobro.
+    /// - Nada: recalcula con la precedencia préstamo → solicitud → parámetro.
+    /// </summary>
+    public class RecalcularPlanRequest
+    {
+        public List<int>? DiasExcluidos { get; set; }
+        public bool LimpiarDiasPropios { get; set; }
     }
 
     public class ContratoDto

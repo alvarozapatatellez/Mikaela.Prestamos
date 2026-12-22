@@ -2,6 +2,7 @@
 @using System.Threading.Tasks
 @using Mikaela.Prestamos.UI.Shared.Services
 @inject IRutaVisitaService RutaService
+@inject IPrestamoService PrestamoApi
 
 <MudDialog Style="max-height: 100vh; height: auto;">
     <TitleContent>
@@ -147,6 +148,57 @@
                     </div>
                 }
 
+                @if (_prestamo.PlanPagos is { Count: > 0 } && TieneCuotasPendientes())
+                {
+                    <MudExpansionPanel Class="mt-1" Dense="true">
+                        <TitleContent>
+                            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
+                                <MudIcon Icon="@Icons.Material.Filled.EventBusy" Size="Size.Small" />
+                                <MudText Typo="Typo.subtitle2">Días que no se cobra</MudText>
+                            </MudStack>
+                        </TitleContent>
+                        <ChildContent>
+                            <MudText Typo="Typo.caption" Class="mb-1">
+                                Los cuotas vencen solo en días de cobro. No afecta recibir un pago: un cliente puede pagar cualquier día.
+                            </MudText>
+                            <MudSwitch T="bool" Value="_usarParametroGeneral"
+                                       ValueChanged="@((bool v) => { _usarParametroGeneral = v; })"
+                                       Label="Usar el parámetro general (Cartera.DiasNoCobro)"
+                                       Color="Color.Primary" />
+                            @if (!_usarParametroGeneral)
+                            {
+                                <MudText Typo="Typo.caption" Class="mb-1">Días propios de este préstamo (toque para marcar o desmarcar):</MudText>
+                                <MudStack Row="true" Spacing="1" Class="mb-2 flex-wrap">
+                                    @foreach (var (etiqueta, dia) in DiasSemana)
+                                    {
+                                        var seleccionado = _diasSeleccionados.Contains(dia);
+                                        <MudButton Variant="Variant.Outlined" Size="Size.Small"
+                                                   Color="@(seleccionado ? Color.Primary : Color.Default)"
+                                                   OnClick="@( () => AlternarDia(dia) )">
+                                            @etiqueta@(seleccionado ? " ✓" : "")
+                                        </MudButton>
+                                    }
+                                </MudStack>
+                            }
+                            <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
+                                <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                                    @(string.IsNullOrEmpty(_prestamo.DiasExcluidosJson)
+                                        ? "Este préstamo sigue el parámetro general."
+                                        : "Este préstamo tiene su propia configuración de días.")
+                                </MudText>
+                                <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small"
+                                           OnClick="AplicarDiasNoCobroAsync" Disabled="_aplicandoDias">
+                                    @(_aplicandoDias ? "Recalculando..." : "Aplicar y recalcular")
+                                </MudButton>
+                            </MudStack>
+                            @if (!string.IsNullOrEmpty(_planMensaje))
+                            {
+                                <MudAlert Severity="Severity.Info" Dense="true" Variant="Variant.Outlined" Class="mt-1">@_planMensaje</MudAlert>
+                            }
+                        </ChildContent>
+                    </MudExpansionPanel>
+                }
+
                 @if (_prestamo.PlanPagosResumido)
                 {
                     <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Class="mt-1">
@@ -184,6 +236,14 @@
     private string? _error;
     private string? _planMensaje;
     private bool _cargandoPlan;
+    private bool _usarParametroGeneral = true;
+    private HashSet<int> _diasSeleccionados = new();
+    private bool _aplicandoDias;
+
+    private static readonly (string Etiqueta, int Dia)[] DiasSemana = new[]
+    {
+        ("Lun", 1), ("Mar", 2), ("Mié", 3), ("Jue", 4), ("Vie", 5), ("Sáb", 6), ("Dom", 0),
+    };
 
     protected override Task OnInitializedAsync() => CargarAsync();
 
@@ -195,7 +255,10 @@
         {
             _prestamo = Prestamo ?? await RutaService.GetPrestamoDeVisitaAsync(AgendaId);
             if (_prestamo is not null)
+            {
                 _estado = CarteraEstadoService.Calcular(_prestamo);
+                CargarDiasNoCobro();
+            }
         }
         catch (Exception ex)
         {
@@ -215,6 +278,73 @@
         finally
         {
             _cargando = false;
+        }
+    }
+
+    private void CargarDiasNoCobro()
+    {
+        if (_prestamo is null) return;
+        _usarParametroGeneral = string.IsNullOrEmpty(_prestamo.DiasExcluidosJson);
+        _diasSeleccionados = new HashSet<int>();
+        if (!_usarParametroGeneral && !string.IsNullOrWhiteSpace(_prestamo.DiasExcluidosJson))
+        {
+            try
+            {
+                var dias = System.Text.Json.JsonSerializer.Deserialize<List<int>>(_prestamo.DiasExcluidosJson);
+                if (dias is not null)
+                    _diasSeleccionados = new HashSet<int>(dias);
+            }
+            catch
+            {
+                // JSON inválido: se parte de ningún día marcado.
+            }
+        }
+    }
+
+    private void AlternarDia(int dia)
+    {
+        if (!_diasSeleccionados.Remove(dia))
+            _diasSeleccionados.Add(dia);
+    }
+
+    private bool TieneCuotasPendientes() =>
+        _prestamo?.PlanPagos.Any(c => !string.Equals(c.EstadoCuotaNombre, "Pagada", StringComparison.OrdinalIgnoreCase)) == true;
+
+    private async Task AplicarDiasNoCobroAsync()
+    {
+        if (_prestamo is null) return;
+
+        _aplicandoDias = true;
+        _planMensaje = null;
+        try
+        {
+            var actualizado = _usarParametroGeneral
+                ? await PrestamoApi.RecalcularPlanPagoAsync(_prestamo.Id, null, usarParametroGeneral: true)
+                : await PrestamoApi.RecalcularPlanPagoAsync(_prestamo.Id, _diasSeleccionados.OrderBy(d => d).ToList());
+
+            if (actualizado is null)
+            {
+                _planMensaje = "No se pudo recalcular el plan.";
+                return;
+            }
+
+            _prestamo = actualizado;
+            _estado = CarteraEstadoService.Calcular(_prestamo);
+            CargarDiasNoCobro();
+            _planMensaje = $"Plan recalculado. Nueva fecha de fin: {_prestamo.FechaVencimiento:dd/MM/yyyy}.";
+        }
+        catch (Exception ex)
+        {
+            _planMensaje = ex switch
+            {
+                InvalidOperationException => ex.Message,
+                TaskCanceledException => "El servidor tardó demasiado. Revisa tu conexión e inténtalo de nuevo.",
+                _ => "No se pudo recalcular el plan. Revisa tu conexión e inténtalo de nuevo.",
+            };
+        }
+        finally
+        {
+            _aplicandoDias = false;
         }
     }
 
