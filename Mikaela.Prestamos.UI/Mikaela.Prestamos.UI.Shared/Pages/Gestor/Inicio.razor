@@ -129,6 +129,14 @@ else
                     </MudButton>
                 </MudItem>
             }
+            <AuthorizeView Policy="Pagos.Register">
+                <MudItem xs="6">
+                    <MudButton Variant="Variant.Filled" Color="Color.Error" FullWidth="true" Class="gestor-accion"
+                               StartIcon="@Icons.Material.Filled.Payments" OnClick="IrCobroDirecto">
+                        Cobro Directo
+                    </MudButton>
+                </MudItem>
+            </AuthorizeView>
         </MudGrid>
 
         @if (!_isMaui)
@@ -220,6 +228,8 @@ else
         if (_data?.RutaActivaId is Guid rutaId)
             Navigation.NavigateTo($"/rutas/{rutaId}/ejecutar");
     }
+
+    private void IrCobroDirecto() => Navigation.NavigateTo("/cobro-directo");
 
     private void IrMisRutas() => Navigation.NavigateTo("/mis-rutas");
     private void IrPagosRealizados() => Navigation.NavigateTo("/gestor/pagos-realizados");
