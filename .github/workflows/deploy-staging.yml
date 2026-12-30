@@ -8,8 +8,7 @@ on:
 jobs:
   deploy:
     name: Deploy to Staging
-    runs-on: ubuntu-latest 
-      # self-hosted
+    runs-on: self-hosted
 
     steps:
       - name: Checkout del código
