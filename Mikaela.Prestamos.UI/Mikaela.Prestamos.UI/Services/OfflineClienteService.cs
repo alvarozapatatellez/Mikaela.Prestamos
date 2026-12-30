@@ -126,6 +126,20 @@ namespace Mikaela.Prestamos.UI.Services
             return _api.GetAllPagedAsync(buscar, gestorId, activos, page, pageSize);
         }
 
+        public Task<ClienteRecuperacionPagedDto?> GetRecuperacionCarteraAsync(string? buscar = null, string? gestorId = null, bool? conSaldo = null, int page = 1, int pageSize = 20)
+        {
+            if (!_connectivity.IsOnline)
+                throw new InvalidOperationException("La recuperación de cartera requiere conexión en este momento.");
+            return _api.GetRecuperacionCarteraAsync(buscar, gestorId, conSaldo, page, pageSize);
+        }
+
+        public Task<bool> ReactivarAsync(Guid id)
+        {
+            if (!_connectivity.IsOnline)
+                throw new InvalidOperationException("Reactivar un cliente requiere conexión en este momento.");
+            return _api.ReactivarAsync(id);
+        }
+
         private async Task GuardarCacheAsync(List<ClienteDto> dtos)
         {
             await using var db = await _dbFactory.CreateDbContextAsync();

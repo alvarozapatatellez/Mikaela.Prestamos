@@ -21,6 +21,33 @@ namespace Mikaela.Prestamos.Core.Application.DTOs
         public int TotalPaginas { get; set; }
     }
 
+    /// <summary>Cliente inactivo para la sección de recuperación de cartera.</summary>
+    public class ClienteRecuperacionDto
+    {
+        public Guid Id { get; set; }
+        public string NombreCompleto { get; set; } = string.Empty;
+        public string NumeroDocumento { get; set; } = string.Empty;
+        public string? Telefono { get; set; }
+        public string? Direccion { get; set; }
+        public double? Latitud { get; set; }
+        public double? Longitud { get; set; }
+        public string? GestorId { get; set; }
+        public string? GestorNombre { get; set; }
+        /// <summary>Número de préstamos con saldo pendiente mayor a cero.</summary>
+        public int PrestamosConSaldo { get; set; }
+        /// <summary>Suma del saldo pendiente de los préstamos vigentes del cliente.</summary>
+        public decimal TotalSaldoPendiente { get; set; }
+    }
+
+    public class ClienteRecuperacionPagedDto
+    {
+        public List<ClienteRecuperacionDto> Items { get; set; } = [];
+        public int Pagina { get; set; }
+        public int TamanoPagina { get; set; }
+        public int TotalRegistros { get; set; }
+        public int TotalPaginas { get; set; }
+    }
+
     public class ClienteDto
     {
         public Guid Id { get; set; }

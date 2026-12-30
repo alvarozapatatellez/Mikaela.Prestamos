@@ -46,13 +46,20 @@
             <MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="ReloadGrid" />
         </MudTooltip>
     </MudStack>
-    <AuthorizeView Policy="Clientes.Create">
-        <MudButton Variant="Variant.Filled" Color="Color.Primary"
-                   StartIcon="@Icons.Material.Filled.Add"
-                   OnClick="OpenCreateDialog">
-            Nuevo Cliente
+    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Wrap="Wrap.Wrap">
+        <MudButton Variant="Variant.Outlined" Color="Color.Tertiary"
+                   StartIcon="@Icons.Material.Filled.Restore"
+                   OnClick="@( () => Navigation.NavigateTo("/clientes/recuperar") )">
+            Recuperar cartera
         </MudButton>
-    </AuthorizeView>
+        <AuthorizeView Policy="Clientes.Create">
+            <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                       StartIcon="@Icons.Material.Filled.Add"
+                       OnClick="OpenCreateDialog">
+                Nuevo Cliente
+            </MudButton>
+        </AuthorizeView>
+    </MudStack>
 </MudStack>
 
 <MudPaper Elevation="2" Class="mt-3 pt-2">

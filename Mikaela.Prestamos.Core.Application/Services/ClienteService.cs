@@ -196,6 +196,102 @@ namespace Mikaela.Prestamos.Core.Application.Services
             return true;
         }
 
+        public async Task<bool> ReactivarAsync(Guid id, CancellationToken cancellationToken = default)
+        {
+            var cliente = await _clienteRepository.GetByIdAsync(id, cancellationToken);
+            if (cliente is null) return false;
+
+            cliente.IsActive = true;
+            cliente.UpdatedAt = DateTime.UtcNow;
+            _clienteRepository.Update(cliente);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+            return true;
+        }
+
+        /// <summary>
+        /// Sección de recuperación de cartera: clientes inactivos con su saldo agregado.
+        /// Con saldo = préstamos vigentes por cobrar; sin saldo = cartera ya liquidada,
+        /// siguen visibles porque reactivarlos puede habilitar nuevos préstamos.
+        /// </summary>
+        public async Task<ClienteRecuperacionPagedDto> GetRecuperacionCarteraAsync(
+            string? buscar, Guid? gestorId, bool? conSaldo, int pagina, int tamanoPagina, CancellationToken cancellationToken = default)
+        {
+            var estadosExcluidos = new[] { "Cancelado", "Castigado", "Refinanciado" };
+
+            var query = _context.Clientes
+                .AsNoTracking()
+                .Where(c => !c.IsActive);
+
+            if (!_currentUser.Permissions.Contains("Clientes.ReadAll"))
+            {
+                var ids = await _supervisorRepo.GetAllSubordinateAuthUserIdsRecursiveAsync(_currentUser.UserId, cancellationToken);
+                query = query.Where(c => c.GestorId == _currentUser.UserId || (c.GestorId != null && ids.Contains(c.GestorId)));
+            }
+
+            if (!string.IsNullOrWhiteSpace(buscar))
+            {
+                var patron = $"%{buscar.Trim()}%";
+                query = query.Where(c =>
+                    EF.Functions.ILike(c.NombreCompleto, patron) ||
+                    EF.Functions.ILike(c.NumeroDocumento, patron) ||
+                    (c.Telefono != null && EF.Functions.ILike(c.Telefono, patron)));
+            }
+
+            if (gestorId.HasValue)
+                query = query.Where(c => c.GestorId == gestorId.Value.ToString());
+
+            var proyectados = query.Select(c => new ClienteRecuperacionDto
+            {
+                Id = c.Id,
+                NombreCompleto = c.NombreCompleto,
+                NumeroDocumento = c.NumeroDocumento,
+                Telefono = c.Telefono,
+                Direccion = c.Direccion,
+                GestorId = c.GestorId,
+                TotalSaldoPendiente = _context.Prestamos
+                    .Where(p => p.ClienteId == c.Id && !estadosExcluidos.Contains(p.Estado.Nombre))
+                    .Sum(p => (decimal?)p.SaldoPendiente) ?? 0m,
+                PrestamosConSaldo = _context.Prestamos
+                    .Count(p => p.ClienteId == c.Id && p.SaldoPendiente > 0 && !estadosExcluidos.Contains(p.Estado.Nombre)),
+            });
+
+            if (conSaldo.HasValue)
+            {
+                proyectados = conSaldo.Value
+                    ? proyectados.Where(r => r.TotalSaldoPendiente > 0m)
+                    : proyectados.Where(r => r.TotalSaldoPendiente == 0m);
+            }
+
+            var paginaReal = Math.Max(1, pagina);
+            var tamanoReal = Math.Clamp(tamanoPagina, 1, 200);
+
+            var totalRegistros = await proyectados.CountAsync(cancellationToken);
+            var items = await proyectados
+                .OrderByDescending(r => r.TotalSaldoPendiente)
+                .ThenBy(r => r.NombreCompleto)
+                .Skip((paginaReal - 1) * tamanoReal)
+                .Take(tamanoReal)
+                .ToListAsync(cancellationToken);
+
+            var gestores = await _gestorRepo.GetAllAsync(cancellationToken);
+            var gestorLookup = gestores.ToDictionary(g => g.AuthUserId, g => g.NombreCompleto, StringComparer.Ordinal);
+            foreach (var item in items)
+            {
+                item.GestorNombre = item.GestorId is not null && gestorLookup.TryGetValue(item.GestorId, out var nombre)
+                    ? nombre
+                    : null;
+            }
+
+            return new ClienteRecuperacionPagedDto
+            {
+                Items = items,
+                Pagina = paginaReal,
+                TamanoPagina = tamanoReal,
+                TotalRegistros = totalRegistros,
+                TotalPaginas = totalRegistros == 0 ? 1 : (int)Math.Ceiling(totalRegistros / (double)tamanoReal),
+            };
+        }
+
         public async Task<ClienteDto?> AssignGestorAsync(Guid id, string gestorId, CancellationToken cancellationToken = default)
         {
             var cliente = await _clienteRepository.GetByIdAsync(id, cancellationToken);
