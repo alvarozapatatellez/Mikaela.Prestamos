@@ -32,16 +32,20 @@
                 <MudSelectItem T="string?" Value="gestor.AuthUserId">@gestor.NombreCompleto</MudSelectItem>
             }
         </MudSelect>
-        <MudSelect T="bool?" Value="_activos"
-                   ValueChanged="@((bool? v) => OnEstadoChanged(v))"
-                   Label="Estado"
-                   Clearable="true"
-                   Variant="Variant.Outlined"
-                   Dense="true"
-                   Style="width: 100%; max-width: 180px;">
-            <MudSelectItem T="bool?" Value="true">Activos</MudSelectItem>
-            <MudSelectItem T="bool?" Value="false">Inactivos</MudSelectItem>
-        </MudSelect>
+        <MudStack Row="true" Spacing="1" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
+            <MudText Typo="Typo.caption" Class="mud-text-secondary">Estado:</MudText>
+            @foreach (var (texto, valor) in _estadosFiltro)
+            {
+                var seleccionado = _activos == valor;
+                <MudButton Variant="@(seleccionado ? Variant.Filled : Variant.Outlined)"
+                           Size="Size.Small"
+                           Color="@(seleccionado ? Color.Primary : Color.Default)"
+                           Rounded="true"
+                           OnClick="@( () => OnEstadoChanged(valor) )">
+                    @texto
+                </MudButton>
+            }
+        </MudStack>
         <MudTooltip Text="Refrescar">
             <MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="ReloadGrid" />
         </MudTooltip>
@@ -142,13 +146,20 @@
     private List<GestorCobranzaDto> _gestores = new();
     private string? _searchString;
     private string? _gestorId;
-    private bool? _activos;
+    private bool? _activos = true;
     private int _pagina = 1;
     private int _totalPaginas = 1;
     private int _totalRegistros;
     private bool _isLoading;
 
     private const int TamanoPagina = 20;
+
+    private static readonly (string Texto, bool? Valor)[] _estadosFiltro = new[]
+    {
+        ("Activos", (bool?)true),
+        ("Inactivos", (bool?)false),
+        ("Todos", (bool?)null),
+    };
 
     protected override async Task OnInitializedAsync()
     {

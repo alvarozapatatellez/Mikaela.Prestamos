@@ -300,6 +300,7 @@
     private DateTime? _fechaInicio = DateTime.Now.Date;
     private bool _calculoFijo;
     private bool _gpsObligatorio;
+    private bool _gpsAutoSolicitado;
 
     private string _ubicacionGarantiaActual = "Casa";
     private bool _garantiaObligatoria = true;
@@ -1155,6 +1156,29 @@
     {
         _isOnline = Sync.IsOnline;
         await InvokeAsync(StateHasChanged);
+    }
+
+    /// <summary>
+    /// Con el parámetro de GPS obligatorio activo y sin coordenadas, se pide la posición
+    /// automáticamente apenas se muestra la sección de Ubicación: "obligar a activarlo"
+    /// sin que el gestor tenga que buscar el botón. La toma va en segundo plano y, si el
+    /// GPS no da posición, siempre puede digitar la coordenada a mano.
+    /// </summary>
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_gpsObligatorio || _gpsAutoSolicitado || _buscandoUbicacion || _guardando)
+            return;
+
+        if (ParseCoord(_latitud) is not null && ParseCoord(_longitud) is not null)
+            return;
+
+        var secciones = SeccionesVisibles();
+        var indiceUbicacion = secciones.FindIndex(s => s.Titulo == "Ubicación");
+        if (indiceUbicacion < 0 || indiceUbicacion != _panelActivo)
+            return;
+
+        _gpsAutoSolicitado = true;
+        await ObtenerUbicacionSolicitante();
     }
 
     private void CambiarTipoOperacion(string op)
