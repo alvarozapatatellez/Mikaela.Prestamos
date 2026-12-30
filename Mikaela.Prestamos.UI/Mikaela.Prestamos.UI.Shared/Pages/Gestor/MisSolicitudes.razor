@@ -98,6 +98,12 @@ else
                                     }
                                 }
                             </MudStack>
+                            @if (item.EsLocal && !item.IsSynced && !string.IsNullOrWhiteSpace(item.ErrorSync))
+                            {
+                                <MudText Typo="Typo.caption" Style="color: var(--mud-palette-error-color);" Class="mt-1">
+                                    No se pudo enviar al servidor: @item.ErrorSync
+                                </MudText>
+                            }
                             <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-1">
                                 @item.Fecha.ToString("dd/MM/yyyy HH:mm")
                             </MudText>

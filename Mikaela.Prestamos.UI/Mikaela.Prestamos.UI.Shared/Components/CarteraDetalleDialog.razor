@@ -351,6 +351,27 @@
     {
         if (_prestamo is null) return;
 
+        // Único punto de recálculo del préstamo: aplicar los días y reconstruir el plan
+        // con ellos va siempre junto, para no tener dos botones que hagan cosas distintas.
+        var diasAplicados = _usarParametroGeneral
+            ? DiasSemanaHelper.Describir(_diasDelParametro)
+            : _diasSeleccionados.Count == 0
+                ? "ninguno (cobra todos los días)"
+                : string.Join(", ", _diasSeleccionados.OrderBy(d => d).Select(DiasSemanaHelper.Nombre));
+        var parameters = new DialogParameters<MudMessageBox>
+        {
+            { "Message", $"Se recalculará el plan de pago excluyendo: {diasAplicados}. " +
+                         "Los pagos registrados se conservan; las cuotas pagadas mantienen su fecha histórica." },
+            { "Title", "Aplicar y recalcular plan" },
+            { "YesText", "Recalcular" },
+            { "NoText", "Cancelar" }
+        };
+        var options = new DialogOptions { MaxWidth = MaxWidth.Small };
+        var dialog = await DialogService.ShowAsync<MudMessageBox>("Confirmar", parameters, options);
+        var result = await dialog.Result;
+        if (result is null || result.Canceled || result.Data is not bool confirmed || !confirmed)
+            return;
+
         _aplicandoDias = true;
         _planMensaje = null;
         try

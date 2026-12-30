@@ -108,6 +108,7 @@ namespace Mikaela.Prestamos.UI.Services
                 TipoTasa = request.TipoTasa,
                 MetodoInteres = request.MetodoInteres,
                 FrecuenciaPago = request.FrecuenciaPago,
+                FechaInicioEstimada = request.FechaInicioEstimada,
                 DiasExcluidosJson = request.DiasExcluidosJson,
                 DiasEspecificosJson = request.DiasEspecificosJson,
                 MonedaId = request.MonedaId,

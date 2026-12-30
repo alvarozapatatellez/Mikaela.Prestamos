@@ -66,6 +66,10 @@ namespace Mikaela.Prestamos.UI.Data.Entities
         public int? FrecuenciaPago { get; set; }
         public string? DiasExcluidosJson { get; set; }
         public string? DiasEspecificosJson { get; set; }
+
+        /// <summary>Fecha estimada del primer pago definida por el gestor (plan de referencia).</summary>
+        public DateTime? FechaInicioEstimada { get; set; }
+
         public Guid MonedaId { get; set; }
         public string? MonedaCodigo { get; set; }
         public string? MonedaSimbolo { get; set; }

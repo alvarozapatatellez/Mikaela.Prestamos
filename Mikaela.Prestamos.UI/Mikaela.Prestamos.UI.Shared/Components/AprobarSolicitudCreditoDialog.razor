@@ -83,7 +83,9 @@
             _model.TipoCuotaAprobadoId = Item.TipoCuotaId;
             _model.PlazoAprobado = Item.Plazo;
             _model.TasaInteresAprobada = Item.TasaInteres;
-            _model.FechaDesembolso = DateTime.Today;
+            // La fecha estimada del primer pago que definió el gestor en la solicitud
+            // preselecciona el desembolso; se puede ajustar al aprobar.
+            _model.FechaDesembolso = Item.FechaInicioEstimada?.ToLocalTime().Date ?? DateTime.Today;
         }
     }
 

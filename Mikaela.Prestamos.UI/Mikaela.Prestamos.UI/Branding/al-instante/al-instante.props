@@ -14,8 +14,8 @@
     <BrandingApplicationId>com.alinstante.app</BrandingApplicationId>
 
     <!-- Versiones del APK -->
-    <BrandingApplicationDisplayVersion>1.0.7</BrandingApplicationDisplayVersion>
-    <BrandingApplicationVersion>7</BrandingApplicationVersion>
+    <BrandingApplicationDisplayVersion>1.0.8</BrandingApplicationDisplayVersion>
+    <BrandingApplicationVersion>8</BrandingApplicationVersion>
 
     <!-- Copyright -->
     <BrandingCopyright>Alvaro Zapata Tellez</BrandingCopyright>

@@ -233,11 +233,6 @@
             <MudIcon Icon="@Icons.Material.Filled.PictureAsPdf" Class="mr-1" />
             Compartir PDF
         </MudButton>
-        <MudButton Variant="Variant.Filled" Color="Color.Warning"
-                   OnClick="RecalcularPlan">
-            <MudIcon Icon="@Icons.Material.Filled.Refresh" Class="mr-1" />
-            Recalcular
-        </MudButton>
         @if (_puedeRefinanciar)
         {
             <MudButton Variant="Variant.Filled" Color="Color.Primary"
@@ -366,6 +361,27 @@
     private async Task AplicarDiasNoCobroAsync()
     {
         if (_dto is null) return;
+
+        // Único punto de recálculo del préstamo: aplicar los días y reconstruir el plan
+        // con ellos va siempre junto, para no tener dos botones que hagan cosas distintas.
+        var diasAplicados = _usarParametroGeneral
+            ? DiasSemanaHelper.Describir(_diasDelParametro)
+            : _diasSeleccionados.Count == 0
+                ? "ninguno (cobra todos los días)"
+                : string.Join(", ", _diasSeleccionados.OrderBy(d => d).Select(DiasSemanaHelper.Nombre));
+        var parameters = new DialogParameters<MudMessageBox>
+        {
+            { "Message", $"Se recalculará el plan de pago excluyendo: {diasAplicados}. " +
+                         "Los pagos registrados se conservan; las cuotas pagadas mantienen su fecha histórica." },
+            { "Title", "Aplicar y recalcular plan" },
+            { "YesText", "Recalcular" },
+            { "NoText", "Cancelar" }
+        };
+        var options = new DialogOptions { MaxWidth = MaxWidth.Small };
+        var dialog = await DialogService.ShowAsync<MudMessageBox>("Confirmar", parameters, options);
+        var result = await dialog.Result;
+        if (result is null || result.Canceled || result.Data is not bool confirmed || !confirmed)
+            return;
 
         _aplicandoDias = true;
         try
@@ -515,50 +531,6 @@
             Snackbar.Add("Tu navegador no permite compartir archivos PDF.", Severity.Error);
         else if (estado == "error")
             Snackbar.Add("No se pudo generar el PDF para compartir.", Severity.Error);
-    }
-
-    private async Task RecalcularPlan()
-    {
-        if (_dto is null) return;
-
-        var parameters = new DialogParameters<MudMessageBox>
-        {
-            { "Message", $"¿Recalcular el plan de pago del préstamo {_dto.Codigo}? Se reemplazarán todas las cuotas y se regenerará el contrato. Los pagos existentes se conservarán." },
-            { "Title", "Recalcular plan de pago" },
-            { "YesText", "Recalcular" },
-            { "NoText", "Cancelar" }
-        };
-        var options = new DialogOptions { MaxWidth = MaxWidth.Small };
-        var dialog = await DialogService.ShowAsync<MudMessageBox>("Confirmar", parameters, options);
-        var result = await dialog.Result;
-        if (result is null || result.Canceled || result.Data is not bool confirmed || !confirmed)
-            return;
-
-        _isLoading = true;
-        try
-        {
-            _dto = await PrestamoService.RecalcularPlanPagoAsync(PrestamoId);
-            if (_dto is null)
-            {
-                Snackbar.Add("No se pudo recalcular el plan de pago", Severity.Error);
-            }
-            else
-            {
-                Snackbar.Add("Plan de pago recalculado exitosamente", Severity.Success);
-                _carteraEstado = CarteraEstadoService.Calcular(_dto);
-                if (_dto?.PlanPagos is not null)
-                    _planPagosHtml = GenerarTablaPlanPagosHtml(_dto.PlanPagos.OrderBy(p => p.NumeroCuota).ToList(), _dto);
-                StateHasChanged();
-            }
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add($"Error al recalcular: {ex.Message}", Severity.Error);
-        }
-        finally
-        {
-            _isLoading = false;
-        }
     }
 
     private async Task Refinanciar()

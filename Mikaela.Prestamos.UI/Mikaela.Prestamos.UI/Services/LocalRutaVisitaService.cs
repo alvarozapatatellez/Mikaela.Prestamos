@@ -421,21 +421,6 @@ namespace Mikaela.Prestamos.UI.Services
             await EnqueueAsync(db, "Visita", visita.Id, "Update", priority: 3);
         }
 
-        public async Task CancelarVisitaAsync(Guid visitaLocalId, string? notas, CancellationToken ct = default)
-        {
-            await using var db = await _dbFactory.CreateDbContextAsync(ct);
-            var visita = await db.Visitas.FindAsync(new object[] { visitaLocalId }, ct);
-            if (visita is null) throw new InvalidOperationException("Visita no encontrada");
-
-            visita.EstadoAgendaNombre = "Cancelada";
-            visita.Notas = notas;
-            visita.UpdatedAt = DateTime.UtcNow;
-            visita.IsSynced = false;
-
-            await db.SaveChangesAsync(ct);
-            await EnqueueAsync(db, "Visita", visita.Id, "Update", priority: 3);
-        }
-
         public async Task GuardarPagoAsync(Guid visitaLocalId, PagoLocal pago, CancellationToken ct = default)
         {
             await using var db = await _dbFactory.CreateDbContextAsync(ct);

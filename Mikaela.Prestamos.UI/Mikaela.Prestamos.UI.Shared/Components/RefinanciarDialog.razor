@@ -1,5 +1,6 @@
 @using Mikaela.Prestamos.UI.Shared.Models.DTOs
 @inject ICatalogoService CatalogoService
+@inject IParametroGeneralService ParametroService
 @inject ISnackbar Snackbar
 
 <MudDialog>
@@ -39,14 +40,32 @@
                              RequiredError="El plazo es requerido"
                              InputType="InputType.Number"
                              HelperText="Días o número de cuotas según el tipo" />
-                <MudTextField @bind-Value="_tasaInteres"
-                             Label="Tasa de Interés (%)"
-                             Variant="Variant.Outlined"
-                             Required="true"
-                             RequiredError="La tasa es requerida"
-                             InputType="InputType.Number"
-                             Adornment="Adornment.End"
-                             AdornmentText="%" />
+                @if (_tasasDisponibles.Count > 0)
+                {
+                    <MudSelect T="decimal" @bind-Value="_tasaInteres"
+                               Label="Tasa de Interés"
+                               Variant="Variant.Outlined"
+                               Required="true"
+                               RequiredError="Seleccione una tasa"
+                               HelperText="@(_calculoFijo ? "Con el modelo informal la tasa es % total del préstamo" : null)">
+                        @foreach (var tasa in _tasasDisponibles)
+                        {
+                            <MudSelectItem T="decimal" Value="tasa">@tasa.ToString("N2")%</MudSelectItem>
+                        }
+                    </MudSelect>
+                }
+                else
+                {
+                    <MudTextField @bind-Value="_tasaInteres"
+                                  Label="Tasa de Interés (%)"
+                                  Variant="Variant.Outlined"
+                                  Required="true"
+                                  RequiredError="La tasa es requerida"
+                                  InputType="InputType.Number"
+                                  Adornment="Adornment.End"
+                                  AdornmentText="%"
+                                  HelperText="No hay tasas configuradas — capture manualmente" />
+                }
                 <MudSelect @bind-Value="_tipoPrestamoId"
                            Label="Tipo de Préstamo"
                            Variant="Variant.Outlined"
@@ -58,16 +77,11 @@
                         <MudSelectItem Value="tp.Id">@tp.Nombre</MudSelectItem>
                     }
                 </MudSelect>
-                <MudSelect @bind-Value="_metodoInteres"
-                           Label="Método de Interés"
-                           Variant="Variant.Outlined"
-                           ToStringFunc="@GetMetodoInteresNombre">
-                    <MudSelectItem Value="1">Francés</MudSelectItem>
-                    <MudSelectItem Value="2">Alemán</MudSelectItem>
-                    <MudSelectItem Value="3">Americano</MudSelectItem>
-                    <MudSelectItem Value="4">Flat</MudSelectItem>
-                    <MudSelectItem Value="5">Solo Interés</MudSelectItem>
-                </MudSelect>
+                <MudTextField Value="@GetMetodoInteresNombre(_metodoResuelto)"
+                              Label="Método de Interés"
+                              Variant="Variant.Outlined"
+                              Disabled="true"
+                              HelperText="Definido en parámetros generales (modelo de cálculo de la empresa)" />
             </MudStack>
         </MudForm>
     </DialogContent>
@@ -98,6 +112,9 @@
     private decimal _tasaInteres;
     private Guid _tipoPrestamoId;
     private int? _metodoInteres;
+    private int _metodoResuelto = 1;
+    private List<decimal> _tasasDisponibles = new();
+    private bool _calculoFijo;
 
     protected override async Task OnInitializedAsync()
     {
@@ -116,6 +133,55 @@
         catch (Exception ex)
         {
             Snackbar.Add($"Error al cargar catálogos: {ex.Message}", Severity.Error);
+        }
+
+        await CargarParametrosCalculoAsync();
+    }
+
+    /// <summary>
+    /// Método y tasa los gobiernan los parámetros de la empresa, igual que en solicitudes
+    /// nuevas: el servidor resuelve el método/tipo de tasa al crear la refinanciación y
+    /// valida que la tasa esté en la lista disponible, así que aquí se muestran ya resueltos.
+    /// </summary>
+    private async Task CargarParametrosCalculoAsync()
+    {
+        try
+        {
+            var modeloParam = await ParametroService.GetByClaveAsync("Cartera.ModeloAmortizacion");
+            var modelo = modeloParam?.Valor?.Trim().ToLowerInvariant();
+            if (!string.IsNullOrEmpty(modelo) && modelo is not ("sistema" or "formal" or "sistematizado"))
+            {
+                // Modelo informal: interés fijo sobre el monto total = Flat fijo con tasa flat.
+                _calculoFijo = true;
+                _metodoResuelto = 4;
+            }
+            else
+            {
+                var metodoParam = await ParametroService.GetByClaveAsync("Cartera.MetodoInteres");
+                _metodoResuelto = metodoParam is not null && int.TryParse(metodoParam.Valor, out var m) && m is >= 1 and <= 5 ? m : 1;
+                if (_metodoResuelto == 4)
+                    _calculoFijo = true;
+            }
+
+            var tasasParam = await ParametroService.GetByClaveAsync("Solicitud.TasasDisponibles");
+            if (!string.IsNullOrWhiteSpace(tasasParam?.Valor))
+            {
+                var tasas = System.Text.Json.JsonSerializer.Deserialize<List<string>>(tasasParam.Valor)?
+                    .Where(s => decimal.TryParse(s, out _))
+                    .Select(s => decimal.Parse(s))
+                    .OrderBy(x => x)
+                    .ToList();
+                if (tasas is { Count: > 0 })
+                {
+                    _tasasDisponibles = tasas;
+                    if (!_tasasDisponibles.Contains(_tasaInteres))
+                        _tasaInteres = _tasasDisponibles.First();
+                }
+            }
+        }
+        catch
+        {
+            // Sin parámetros: queda el método del préstamo y la tasa libre.
         }
     }
 
@@ -144,7 +210,7 @@
                 TasaInteres = _tasaInteres,
                 MonedaId = Prestamo.MonedaId,
                 TipoPrestamoId = _tipoPrestamoId,
-                MetodoInteres = _metodoInteres,
+                MetodoInteres = _metodoResuelto,
             };
             MudDialog.Close(DialogResult.Ok(request));
         }

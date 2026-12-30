@@ -172,6 +172,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 TipoPrestamoId = request.TipoPrestamoId,
                 EstadoId = estadoBorrador.Id,
                 GestorId = request.GestorId ?? _currentUser.UserId,
+                FechaInicioEstimada = request.FechaInicioEstimada?.ToUniversalTime(),
                 FirmaBase64 = string.Empty,
                 CreatedBy = userId,
                 BienesGarantia = request.BienesGarantia.Select(b => new BienGarantia
@@ -366,6 +367,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
             if (request.TasaInteres.HasValue) solicitud.TasaInteres = request.TasaInteres.Value;
             if (request.TipoTasa.HasValue) solicitud.TipoTasa = request.TipoTasa.Value;
             if (request.MetodoInteres.HasValue) solicitud.MetodoInteres = request.MetodoInteres.Value;
+            if (request.FechaInicioEstimada.HasValue) solicitud.FechaInicioEstimada = request.FechaInicioEstimada.Value.ToUniversalTime();
             if (request.FrecuenciaPago.HasValue) solicitud.FrecuenciaPago = request.FrecuenciaPago.Value;
             if (request.DiasExcluidosJson is not null) solicitud.DiasExcluidosJson = request.DiasExcluidosJson;
             if (request.DiasEspecificosJson is not null) solicitud.DiasEspecificosJson = request.DiasEspecificosJson;
@@ -1450,6 +1452,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 TipoTasa = s.TipoTasa,
                 MetodoInteres = s.MetodoInteres,
                 FrecuenciaPago = s.FrecuenciaPago,
+                FechaInicioEstimada = s.FechaInicioEstimada,
                 DiasExcluidosJson = s.DiasExcluidosJson,
                 DiasEspecificosJson = s.DiasEspecificosJson,
                 MonedaId = s.MonedaId,

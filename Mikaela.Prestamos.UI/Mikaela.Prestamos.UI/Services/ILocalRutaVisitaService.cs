@@ -16,7 +16,8 @@ namespace Mikaela.Prestamos.UI.Services
         Task<VisitaLocal?> GetVisitaByIdAsync(Guid id, CancellationToken ct = default);
         Task IniciarVisitaAsync(Guid visitaLocalId, GeoPosition? position, CancellationToken ct = default);
         Task CompletarVisitaAsync(Guid visitaLocalId, CompletarVisitaLocalData data, CancellationToken ct = default);
-        Task CancelarVisitaAsync(Guid visitaLocalId, string? notas, CancellationToken ct = default);
+        // Nota: cancelar visitas no es una acción del gestor (el resultado de no atender
+        // se registra en la visita). Cancelar es una decisión administrativa de la web.
 
         Task GuardarPagoAsync(Guid visitaLocalId, PagoLocal pago, CancellationToken ct = default);
         Task GuardarPagoSincronizadoAsync(Guid visitaLocalId, Mikaela.Prestamos.UI.Shared.Models.DTOs.PagoDto pago, CancellationToken ct = default);

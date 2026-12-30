@@ -309,6 +309,13 @@
                                 }
                             </MudItem>
 
+                            <MudItem xs="12" md="6">
+                                <MudDatePicker @bind-Value="_model.FechaInicioEstimada"
+                                               Label="Fecha estimada del primer pago"
+                                               Variant="Variant.Outlined"
+                                               HelperText="El plan de referencia parte de esta fecha; el definitivo se calcula con el desembolso al aprobar" />
+                            </MudItem>
+
                             @if (_simulacionAplicada is not null)
                             {
                                 <MudItem xs="12">
@@ -697,6 +704,7 @@
             TipoTasa = dto.TipoTasa,
             MetodoInteres = dto.MetodoInteres,
             FrecuenciaPago = dto.FrecuenciaPago,
+            FechaInicioEstimada = dto.FechaInicioEstimada,
             DiasExcluidosJson = dto.DiasExcluidosJson,
             DiasEspecificosJson = dto.DiasEspecificosJson,
             MonedaId = dto.MonedaId,
@@ -845,6 +853,7 @@
             ["PlazoInicial"] = _model.Plazo > 0 ? _model.Plazo : 12,
             ["TasasDisponibles"] = _tasasDisponibles,
             ["SimboloMoneda"] = _simboloMoneda,
+            ["FechaInicioInicial"] = _model.FechaInicioEstimada,
             ["TipoTasaInicial"] = _ultimoTipoTasa,
             ["MetodoInicial"] = _ultimoMetodo,
             ["CalculoFijo"] = _calculoFijo,
@@ -1120,6 +1129,7 @@
                     TipoTasa = _model.TipoTasa,
                     MetodoInteres = _model.MetodoInteres,
                     FrecuenciaPago = _model.FrecuenciaPago,
+                    FechaInicioEstimada = _model.FechaInicioEstimada,
                     MonedaId = _model.MonedaId,
                     TipoPrestamoId = _model.TipoPrestamoId,
                     FirmaBase64 = _model.FirmaBase64,

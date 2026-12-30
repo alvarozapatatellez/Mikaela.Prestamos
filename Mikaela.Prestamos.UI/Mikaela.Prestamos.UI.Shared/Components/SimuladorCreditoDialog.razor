@@ -369,6 +369,8 @@
     [Parameter] public MetodoInteres MetodoInicial { get; set; } = MetodoInteres.Frances;
     /// <summary>Cuando los parámetros generales fijan modelo y tipo de tasa, los selectores no se dejan cambiar.</summary>
     [Parameter] public bool CalculoFijo { get; set; }
+    /// <summary>Fecha desde la que parte el plan de referencia (estimada del primer pago).</summary>
+    [Parameter] public DateTime? FechaInicioInicial { get; set; }
     [Parameter] public FrecuenciaPago FrecuenciaInicial { get; set; } = FrecuenciaPago.Mensual;
     [Parameter] public List<DayOfWeek>? DiasExcluidosIniciales { get; set; }
     [Parameter] public List<int>? DiasEspecificosIniciales { get; set; }
@@ -411,6 +413,7 @@
         _tipoTasa = TipoTasaInicial;
         _metodo = MetodoInicial;
         _frecuencia = FrecuenciaInicial;
+        _fechaInicio = FechaInicioInicial?.Date ?? DateTime.Today;
         if (DiasExcluidosIniciales is { Count: > 0 })
             _diasExcluidos = new List<DayOfWeek>(DiasExcluidosIniciales);
         if (DiasEspecificosIniciales is { Count: > 0 })
