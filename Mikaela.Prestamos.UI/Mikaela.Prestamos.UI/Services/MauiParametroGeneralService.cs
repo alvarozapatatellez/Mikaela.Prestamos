@@ -16,39 +16,46 @@ namespace Mikaela.Prestamos.UI.Services
         private readonly IDataServices _data;
         private readonly IDbContextFactory<LocalDbContext> _dbFactory;
         private readonly ParametroGeneralService _online;
+        private readonly IConnectivityMonitor _connectivity;
 
         public MauiParametroGeneralService(
             IDataServices data,
             IDbContextFactory<LocalDbContext> dbFactory,
-            ParametroGeneralService online)
+            ParametroGeneralService online,
+            IConnectivityMonitor connectivity)
         {
             _data = data;
             _dbFactory = dbFactory;
             _online = online;
+            _connectivity = connectivity;
         }
 
         public async Task<ParametroGeneralDto?> GetByClaveAsync(string clave)
         {
+            // Online primero: parámetros como Sistema.GpsObligatorio cambian del lado del
+            // servidor y la app debe obedecer el valor vigente; con caché local primero un
+            // valor viejo (p. ej. false) tapaba el cambio hasta vaciar el caché.
+            if (_connectivity.IsOnline)
+            {
+                try
+                {
+                    var online = await _online.GetByClaveAsync(clave);
+                    if (online is not null)
+                        await GuardarEnSqliteAsync(new[] { online });
+                    return online;
+                }
+                catch
+                {
+                    // Sin respuesta del servidor: se cae al caché local.
+                }
+            }
+
             var local = _data.GetParametros().FirstOrDefault(p =>
                 string.Equals(p.Clave, clave, StringComparison.OrdinalIgnoreCase));
             if (local is not null)
                 return local;
 
-            var sqlite = await GetFromSqliteAsync(clave);
-            if (sqlite is not null)
-                return sqlite;
-
-            try
-            {
-                var online = await _online.GetByClaveAsync(clave);
-                if (online is not null)
-                    await GuardarEnSqliteAsync(new[] { online });
-                return online;
-            }
-            catch
-            {
-                return null;
-            }
+            return await GetFromSqliteAsync(clave);
         }
 
         public async Task<List<ParametroGeneralDto>> GetAllAsync()
