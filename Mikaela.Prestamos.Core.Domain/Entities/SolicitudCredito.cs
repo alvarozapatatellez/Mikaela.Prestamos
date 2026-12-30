@@ -64,6 +64,14 @@ namespace Mikaela.Prestamos.Core.Domain.Entities
         public int? FrecuenciaPago { get; set; }
         public string? DiasExcluidosJson { get; set; }
         public string? DiasEspecificosJson { get; set; }
+
+        /// <summary>
+        /// Fecha estimada del primer pago que define el gestor al crear la solicitud: es la
+        /// referencia para el plan de pago previo y la preselección del desembolso al aprobar.
+        /// El plan definitivo se calcula con la fecha de desembolso elegida en la aprobación.
+        /// </summary>
+        public DateTime? FechaInicioEstimada { get; set; }
+
         public Guid MonedaId { get; set; }
         public Moneda Moneda { get; set; } = null!;
         public Guid TipoPrestamoId { get; set; }

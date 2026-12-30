@@ -3266,6 +3266,10 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("fecha_aprobacion");
 
+                    b.Property<DateTime?>("FechaInicioEstimada")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("fecha_inicio_estimada");
+
                     b.Property<string>("FirmaBase64")
                         .HasColumnType("text")
                         .HasColumnName("firma_base64");

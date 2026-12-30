@@ -55,6 +55,7 @@ namespace Mikaela.Prestamos.Core.Application.DTOs
         public int? FrecuenciaPago { get; set; }
         public string? DiasExcluidosJson { get; set; }
         public string? DiasEspecificosJson { get; set; }
+        public DateTime? FechaInicioEstimada { get; set; }
         public Guid MonedaId { get; set; }
         public string MonedaCodigo { get; set; } = string.Empty;
         public string MonedaSimbolo { get; set; } = string.Empty;
@@ -133,6 +134,7 @@ public class CreateSolicitudCreditoRequest
         public int? FrecuenciaPago { get; set; }
         public string? DiasExcluidosJson { get; set; }
         public string? DiasEspecificosJson { get; set; }
+        public DateTime? FechaInicioEstimada { get; set; }
         public Guid MonedaId { get; set; }
         public Guid TipoPrestamoId { get; set; }
 
@@ -189,6 +191,7 @@ public class CreateSolicitudCreditoRequest
         public int? FrecuenciaPago { get; set; }
         public string? DiasExcluidosJson { get; set; }
         public string? DiasEspecificosJson { get; set; }
+        public DateTime? FechaInicioEstimada { get; set; }
         public Guid? MonedaId { get; set; }
         public Guid? TipoPrestamoId { get; set; }
 

@@ -55,6 +55,7 @@ namespace Mikaela.Prestamos.UI.Shared.Models.DTOs
         public int? FrecuenciaPago { get; set; }
         public string? DiasExcluidosJson { get; set; }
         public string? DiasEspecificosJson { get; set; }
+        public DateTime? FechaInicioEstimada { get; set; }
         public Guid MonedaId { get; set; }
         public string MonedaCodigo { get; set; } = string.Empty;
         public string MonedaSimbolo { get; set; } = string.Empty;
@@ -129,6 +130,7 @@ namespace Mikaela.Prestamos.UI.Shared.Models.DTOs
         public int? FrecuenciaPago { get; set; }
         public string? DiasExcluidosJson { get; set; }
         public string? DiasEspecificosJson { get; set; }
+        public DateTime? FechaInicioEstimada { get; set; }
         public Guid MonedaId { get; set; }
         public Guid TipoPrestamoId { get; set; }
 
@@ -185,6 +187,7 @@ namespace Mikaela.Prestamos.UI.Shared.Models.DTOs
         public int? FrecuenciaPago { get; set; }
         public string? DiasExcluidosJson { get; set; }
         public string? DiasEspecificosJson { get; set; }
+        public DateTime? FechaInicioEstimada { get; set; }
         public Guid? MonedaId { get; set; }
         public Guid? TipoPrestamoId { get; set; }
 

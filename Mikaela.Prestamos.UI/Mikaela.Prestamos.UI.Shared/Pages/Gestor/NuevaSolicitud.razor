@@ -297,6 +297,7 @@
     private int _tipoTasa = (int)TipoTasa.Anual;
     private int _metodo = (int)MetodoInteres.Frances;
     private int _frecuencia = (int)FrecuenciaPago.Mensual;
+    private DateTime? _fechaInicio = DateTime.Now.Date;
     private bool _calculoFijo;
     private bool _gpsObligatorio;
 
@@ -653,6 +654,12 @@
                     </MudSelect>
                 </MudItem>
 
+                <MudItem xs="12" sm="6">
+                    <MudDatePicker Dense="true" Margin="Margin.Dense" @bind-Value="_fechaInicio"
+                                   Label="Fecha estimada del primer pago"
+                                   Variant="Variant.Outlined"
+                                   HelperText="El plan de referencia parte de esta fecha; el definitivo se calcula con el desembolso al aprobar" />
+                </MudItem>
                 <MudItem xs="12" sm="6">
                     <MudNumericField Dense="true" Margin="Margin.Dense" @bind-Value="_model.Plazo"
                                      Label="Plazo (cuotas) *"
@@ -1467,7 +1474,7 @@
                 _model.Plazo,
                 (MetodoInteres)_metodo,
                 (FrecuenciaPago)_frecuencia,
-                DateTime.Now.Date,
+                _fechaInicio ?? DateTime.Now.Date,
                 (TipoTasa)_tipoTasa);
             Snackbar.Add("Plan de pagos calculado", Severity.Success);
         }
@@ -1650,6 +1657,7 @@
             _model.MonedaId = _monedaId;
             _model.TipoTasa = _tipoTasa;
             _model.MetodoInteres = _metodo;
+            _model.FechaInicioEstimada = _fechaInicio;
             _model.FrecuenciaPago = _frecuencia;
             _model.Latitud = ParseCoord(_latitud);
             _model.Longitud = ParseCoord(_longitud);
