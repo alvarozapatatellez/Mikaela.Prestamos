@@ -190,22 +190,57 @@ namespace Mikaela.Prestamos.UI.Services
                     item.LastAttemptAt = DateTime.UtcNow;
                     result.Errores++;
 
-                    // Que el gestor vea en la lista local por qué su solicitud no sube.
-                    if (item.EntityType == "SolicitudCredito")
-                    {
-                        var solicitudLocal = await db.SolicitudesCreditoLocal.FindAsync(new object[] { item.EntityId }, ct);
-                        if (solicitudLocal is not null)
-                        {
-                            solicitudLocal.ErrorSync = ex.Message.Length > 500 ? ex.Message[..500] : ex.Message;
-                            solicitudLocal.UpdatedAt = DateTime.UtcNow;
-                        }
-                    }
+                    // La pieza local guarda el motivo para que la pantalla donde vive
+                    // (Mis Solicitudes, cierre diario, prospectos, trazabilidad) también
+                    // muestre por qué esa pieza no subió.
+                    await MarcarErrorLocalAsync(db, item.EntityType, item.EntityId, ex.Message, ct);
                 }
             }
 
             await db.SaveChangesAsync(ct);
             result.Success = result.Errores == 0;
             return result;
+        }
+
+        private static async Task MarcarErrorLocalAsync(LocalDbContext db, string entityType, Guid entityId, string mensaje, CancellationToken ct)
+        {
+            var texto = mensaje.Length > 500 ? mensaje[..500] : mensaje;
+
+            switch (entityType)
+            {
+                case "SolicitudCredito":
+                    var solicitud = await db.SolicitudesCreditoLocal.FindAsync(new object[] { entityId }, ct);
+                    if (solicitud is not null)
+                    {
+                        solicitud.ErrorSync = texto;
+                        solicitud.UpdatedAt = DateTime.UtcNow;
+                    }
+                    break;
+                case "RegistroGestion":
+                    var actividad = await db.ActividadesGestor.FindAsync(new object[] { entityId }, ct);
+                    if (actividad is not null)
+                    {
+                        actividad.ErrorSync = texto;
+                        actividad.UpdatedAt = DateTime.UtcNow;
+                    }
+                    break;
+                case "CierreDiario":
+                    var cierre = await db.CierresDiarios.FindAsync(new object[] { entityId }, ct);
+                    if (cierre is not null)
+                    {
+                        cierre.ErrorSync = texto;
+                        cierre.UpdatedAt = DateTime.UtcNow;
+                    }
+                    break;
+                case "ClienteProspecto":
+                    var prospecto = await db.ClientesProspecto.FindAsync(new object[] { entityId }, ct);
+                    if (prospecto is not null)
+                    {
+                        prospecto.ErrorSync = texto;
+                        prospecto.UpdatedAt = DateTime.UtcNow;
+                    }
+                    break;
+            }
         }
 
         private async Task GuardarRutaDesdeServidorAsync(RutaVisitaDto dto, CancellationToken ct)
@@ -271,8 +306,14 @@ namespace Mikaela.Prestamos.UI.Services
 
         private async Task SubirRutaAsync(LocalDbContext db, SyncQueueItem item, CancellationToken ct)
         {
-            var ruta = await db.Rutas.FindAsync(new object[] { item.EntityId }, ct);
-            if (ruta?.ServerRutaId is null) return;
+            // Si la pieza local no existe o no tiene Id del servidor no se puede subir:
+            // fallar mantiene el item en la cola con error visible; devolver sin hacer
+            // nada lo eliminaba contándolo como éxito y se perdía en silencio.
+            var ruta = await db.Rutas.FindAsync(new object[] { item.EntityId }, ct)
+                ?? throw new InvalidOperationException("La ruta local no existe; el item queda en la cola");
+
+            if (ruta.ServerRutaId is null)
+                throw new InvalidOperationException("La ruta local no tiene Id del servidor; el item queda en la cola");
 
             switch (ruta.EstadoRutaNombre)
             {
@@ -293,8 +334,11 @@ namespace Mikaela.Prestamos.UI.Services
 
         private async Task SubirVisitaAsync(LocalDbContext db, SyncQueueItem item, CancellationToken ct)
         {
-            var visita = await db.Visitas.FindAsync(new object[] { item.EntityId }, ct);
-            if (visita?.ServerVisitaId is null) return;
+            var visita = await db.Visitas.FindAsync(new object[] { item.EntityId }, ct)
+                ?? throw new InvalidOperationException("La visita local no existe; el item queda en la cola");
+
+            if (visita.ServerVisitaId is null)
+                throw new InvalidOperationException("La visita local no tiene Id del servidor; el item queda en la cola");
 
             if (visita.EstadoAgendaNombre == "Realizada")
             {
@@ -322,6 +366,13 @@ namespace Mikaela.Prestamos.UI.Services
                     Longitud = visita.LongitudInicio
                 });
             }
+            else
+            {
+                // Estados sin acción de subida (p. ej. Cancelada, que no tiene endpoint):
+                // fallar los mantiene visibles en la cola en lugar de descartar el cambio.
+                throw new InvalidOperationException(
+                    $"La visita está en estado '{visita.EstadoAgendaNombre}' y no tiene acción de sincronización; el item queda en la cola");
+            }
 
             visita.IsSynced = true;
             visita.UpdatedAt = DateTime.UtcNow;
@@ -329,11 +380,17 @@ namespace Mikaela.Prestamos.UI.Services
 
         private async Task SubirPagoAsync(LocalDbContext db, SyncQueueItem item, CancellationToken ct)
         {
-            var pago = await db.Pagos.FindAsync(new object[] { item.EntityId }, ct);
-            if (pago?.VisitaLocalId is null) return;
+            var pago = await db.Pagos.FindAsync(new object[] { item.EntityId }, ct)
+                ?? throw new InvalidOperationException("El pago local no existe; el item queda en la cola");
 
-            var visita = await db.Visitas.FindAsync(new object[] { pago.VisitaLocalId.Value }, ct);
-            if (visita?.ServerVisitaId is null) return;
+            if (pago.VisitaLocalId is null)
+                throw new InvalidOperationException("El pago local no tiene visita asociada; el item queda en la cola");
+
+            var visita = await db.Visitas.FindAsync(new object[] { pago.VisitaLocalId.Value }, ct)
+                ?? throw new InvalidOperationException("La visita del pago no existe en la base local; el item queda en la cola");
+
+            if (visita.ServerVisitaId is null)
+                throw new InvalidOperationException("La visita del pago no tiene Id del servidor; el item queda en la cola");
 
             var creado = await _rutaApi.RegistrarPagoVisitaAsync(visita.ServerVisitaId.Value, new CreatePagoRequest
             {
