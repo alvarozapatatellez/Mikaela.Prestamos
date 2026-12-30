@@ -118,6 +118,14 @@ namespace Mikaela.Prestamos.UI.Services
         public Task<bool> DeleteAsync(Guid id) => _api.DeleteAsync(id);
         public Task<bool> AssignGestorAsync(Guid id, AsignarGestorRequest request) => _api.AssignGestorAsync(id, request);
 
+        public Task<ClienteListPagedDto?> GetAllPagedAsync(string? buscar = null, string? gestorId = null, bool? activos = null, int page = 1, int pageSize = 20)
+        {
+            // Listado administrativo: siempre con conexión (igual que GetAllAsync de rutas).
+            if (!_connectivity.IsOnline)
+                throw new InvalidOperationException("Listar clientes requiere conexión en este momento.");
+            return _api.GetAllPagedAsync(buscar, gestorId, activos, page, pageSize);
+        }
+
         private async Task GuardarCacheAsync(List<ClienteDto> dtos)
         {
             await using var db = await _dbFactory.CreateDbContextAsync();
