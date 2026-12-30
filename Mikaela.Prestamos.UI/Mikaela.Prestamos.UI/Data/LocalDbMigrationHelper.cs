@@ -72,6 +72,16 @@ namespace Mikaela.Prestamos.UI.Data
                 version = 2;
             }
 
+            if (version < 3)
+            {
+                // Fecha estimada del primer pago de la solicitud (plan de referencia).
+                await RunSafeAsync(db, @"
+                    ALTER TABLE SolicitudesCreditoLocal ADD COLUMN FechaInicioEstimada TEXT NULL;
+                ", logger, ct);
+
+                version = 3;
+            }
+
             versionEntry = await db.Configs.FirstOrDefaultAsync(c => c.Key == VersionKey, ct);
             if (versionEntry is null)
             {

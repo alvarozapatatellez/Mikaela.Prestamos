@@ -247,7 +247,17 @@ else
             return;
         }
 
-        await Task.Run(() => Sync.RunSyncAsync(null));
+        await Sync.RunSyncAsync(null);
+
+        // Reportar el desenlace: si algo de la cola falla, el error concreto de la última
+        // pieza fallida se muestra en vez de quedar solo en el badge de pendientes.
+        if (Sync.PendingErrorCount > 0 && !string.IsNullOrWhiteSpace(Sync.LastErrorMessage))
+            Snackbar.Add($"Sincronización con errores: {Sync.LastErrorMessage}", Severity.Warning);
+        else if (Sync.PendingCount > 0)
+            Snackbar.Add("Sincronización completada; quedan pendientes por reintentar", Severity.Info);
+        else
+            Snackbar.Add("Sincronización completada", Severity.Success);
+
         _data = await DashboardService.GetDashboardAsync();
         await InvokeAsync(StateHasChanged);
     }
