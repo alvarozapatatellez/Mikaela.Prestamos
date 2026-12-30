@@ -524,7 +524,12 @@ namespace Mikaela.Prestamos.Core.Application.Services
                     && !estadosPrestamoTerminales.Contains(c.Prestamo.Estado.Nombre)
                     && (c.Prestamo.GestionCobranza == null
                         || c.Prestamo.GestionCobranza.Estado == null
-                        || c.Prestamo.GestionCobranza.Estado.Nombre != "PendienteDesembolso"))
+                        || c.Prestamo.GestionCobranza.Estado.Nombre != "PendienteDesembolso")
+                    // Clientes inactivos: solo se incluyen si el préstamo aún tiene saldo
+                    // (candidato a recuperar cartera). Inactivo sin saldo no genera ruta.
+                    && (c.Prestamo.Cliente == null
+                        || c.Prestamo.Cliente.IsActive
+                        || c.Prestamo.SaldoPendiente > 0))
                 .ToListAsync(cancellationToken);
         }
 
@@ -621,6 +626,8 @@ namespace Mikaela.Prestamos.Core.Application.Services
                         Notas = a.Notas,
                         ClienteNombre = a.GestionCobranza?.Prestamo?.Cliente?.NombreCompleto
                             ?? a.GestionCliente?.Cliente?.NombreCompleto,
+                        ClienteActivo = a.GestionCobranza?.Prestamo?.Cliente?.IsActive
+                            ?? a.GestionCliente?.Cliente?.IsActive,
                     };
                 }).ToList(),
             };

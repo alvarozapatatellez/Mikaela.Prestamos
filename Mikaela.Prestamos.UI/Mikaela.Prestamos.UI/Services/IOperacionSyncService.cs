@@ -11,6 +11,8 @@ namespace Mikaela.Prestamos.UI.Services
         public bool Success { get; set; }
         public int Descargadas { get; set; }
         public int Subidas { get; set; }
+        /// <summary>Items de cola cuya pieza local ya no existe (o quedó sin Id de servidor): nada que subir, se descartan.</summary>
+        public int Descartados { get; set; }
         public int Errores { get; set; }
         public string? ErrorMessage { get; set; }
     }

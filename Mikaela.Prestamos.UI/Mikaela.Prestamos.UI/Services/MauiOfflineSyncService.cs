@@ -154,6 +154,8 @@ namespace Mikaela.Prestamos.UI.Services
                 var push = await operaciones.SincronizarCambiosPendientesAsync(ct);
                 if (push.Subidas > 0)
                     Publish(progress,$"{push.Subidas} cambios subidos");
+                if (push.Descartados > 0)
+                    Publish(progress, $"{push.Descartados} cambios obsoletos descartados: la pieza local ya no existe porque el servidor la reemplazó al re-descargar las rutas");
 
                 // 2. Refrescar catálogos
                 await RunCatalogSyncAsync(scope, progress, ct);

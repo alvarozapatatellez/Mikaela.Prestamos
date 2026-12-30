@@ -30,10 +30,67 @@ namespace Mikaela.Prestamos.Api.Controllers
             return Ok(ApiResponse<List<ClienteDto>>.Ok(clientes));
         }
 
+        /// <summary>
+        /// Listado paginado y filtrado (búsqueda por nombre/documento/teléfono/correo,
+        /// gestor y estado activo/inactivo). Es la variante que debe consumir la interfaz
+        /// de listado; GetAll sin paginación se conserva para compatibilidad.
+        /// </summary>
+        [HttpGet("paged")]
+        [Authorize(Policy = Permissions.Clientes_Read)]
+        public async Task<IActionResult> GetAllPaged(
+            [FromQuery] string? buscar,
+            [FromQuery] Guid? gestorId,
+            [FromQuery] bool? activos,
+            [FromQuery] int page = 1,
+            [FromQuery] int pageSize = 20,
+            CancellationToken cancellationToken = default)
+        {
+            var filtros = new ClienteFiltrosDto
+            {
+                Buscar = buscar,
+                GestorId = gestorId,
+                Activos = activos,
+                Pagina = page,
+                TamanoPagina = pageSize,
+            };
+
+            var resultado = await _clienteService.GetAllPagedAsync(filtros, cancellationToken);
+            return Ok(ApiResponse<ClienteListPagedDto>.Ok(resultado));
+        }
+
+        /// <summary>
+        /// Sección de recuperación de cartera: clientes inactivos paginados con su saldo
+        /// agregado. conSaldo=true solo los que tienen cartera por cobrar; false los
+        /// liquidados; null todos.
+        /// </summary>
+        [HttpGet("recuperar-cartera")]
+        [Authorize(Policy = Permissions.Clientes_Read)]
+        public async Task<IActionResult> GetRecuperacionCartera(
+            [FromQuery] string? buscar,
+            [FromQuery] Guid? gestorId,
+            [FromQuery] bool? conSaldo,
+            [FromQuery] int page = 1,
+            [FromQuery] int pageSize = 20,
+            CancellationToken cancellationToken = default)
+        {
+            var resultado = await _clienteService.GetRecuperacionCarteraAsync(buscar, gestorId, conSaldo, page, pageSize, cancellationToken);
+            return Ok(ApiResponse<ClienteRecuperacionPagedDto>.Ok(resultado));
+        }
+
+        /// <summary>Reactiva un cliente inactivo: vuelve a estar disponible para préstamos y listados.</summary>
+        [HttpPost("{id:guid}/reactivar")]
+        [Authorize(Policy = Permissions.Clientes_Update)]
+        public async Task<IActionResult> Reactivar(Guid id, CancellationToken cancellationToken)
+        {
+            var reactivado = await _clienteService.ReactivarAsync(id, cancellationToken);
+            if (!reactivado)
+                return NotFound(ApiResponse.Failure("Cliente no encontrado", HttpContext.TraceIdentifier));
+            return Ok(ApiResponse.Ok("Cliente reactivado exitosamente"));
+        }
+
         [HttpGet("{id:guid}")]
         [Authorize(Policy = Permissions.Clientes_Read)]
-        public async Task<IActionResult> GetById(Guid id, CancellationToken cancellationToken)
-        {
+        public async Task<IActionResult> GetById(Guid id, CancellationToken cancellationToken)        {
             var cliente = await _clienteService.GetByIdAsync(id, cancellationToken);
             if (cliente is null)
                 return NotFound(ApiResponse.Failure("Cliente no encontrado", HttpContext.TraceIdentifier));

@@ -1,0 +1,223 @@
+@page "/gestor/recuperar-cartera"
+@attribute [Authorize(Policy = "Clientes.Read")]
+@inject IClienteService ClienteService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+@inject NavigationManager Navigation
+@inject IFormFactor FormFactor
+
+<PageTitle>Recuperar cartera</PageTitle>
+
+<MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="mb-2">
+    <MudIconButton Icon="@Icons.Material.Filled.ArrowBack" OnClick="Volver" />
+    <MudText Typo="Typo.h6">Recuperar cartera</MudText>
+    <div style="width: 40px;"></div>
+</MudStack>
+
+<MudText Typo="Typo.body2" Class="mud-text-secondary mb-3">
+    Clientes inactivos. <strong>Con saldo</strong>: cobrarles lo pendiente.
+    <strong>Sin saldo</strong>: cartera liquidada; reactivarlos habilita nuevos préstamos.
+</MudText>
+
+<MudTextField Value="_searchString"
+              ValueChanged="@((string? v) => OnSearchChanged(v))"
+              Placeholder="Buscar cliente..."
+              Adornment="Adornment.Start"
+              AdornmentIcon="@Icons.Material.Filled.Search"
+              Immediate="true"
+              DebounceInterval="400"
+              Variant="Variant.Outlined"
+              Class="mb-2" />
+
+<MudStack Row="true" Spacing="1" Class="mb-3 flex-wrap">
+    @foreach (var (texto, valor) in _carteras)
+    {
+        var seleccionado = _conSaldo == valor;
+        <MudButton Variant="@(seleccionado ? Variant.Filled : Variant.Outlined)" Size="Size.Small"
+                   Color="@(seleccionado ? Color.Primary : Color.Default)"
+                   OnClick="@( () => OnConSaldoChanged(valor) )">
+            @texto
+        </MudButton>
+    }
+</MudStack>
+
+@if (_isLoading)
+{
+    <div class="d-flex justify-center pa-4">
+        <MudProgressCircular Indeterminate="true" />
+    </div>
+}
+else if (_items.Count == 0)
+{
+    <MudAlert Severity="Severity.Info" Variant="Variant.Outlined">No hay clientes con estos filtros</MudAlert>
+}
+else
+{
+    @foreach (var cliente in _items)
+    {
+        <MudPaper Elevation="1" Class="pa-3 mb-2" Style="border-radius:8px; border:1px solid var(--mud-palette-lines-default);">
+            <MudStack Spacing="1">
+                <MudText Typo="Typo.subtitle2"><strong>@cliente.NombreCompleto</strong></MudText>
+                <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                    @if (!string.IsNullOrEmpty(cliente.NumeroDocumento))
+                    {
+                        <span>Doc: @cliente.NumeroDocumento</span>
+                    }
+                    @if (!string.IsNullOrEmpty(cliente.Telefono))
+                    {
+                        <span> · Tel: @cliente.Telefono</span>
+                    }
+                    @if (!string.IsNullOrEmpty(cliente.GestorNombre))
+                    {
+                        <span> · @cliente.GestorNombre</span>
+                    }
+                </MudText>
+                <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Wrap="Wrap.Wrap">
+                    <MudStack Spacing="0">
+                        @if (cliente.TotalSaldoPendiente > 0)
+                        {
+                            <MudChip T="string" Size="Size.Small" Color="Color.Warning" Style="width: fit-content;">
+                                C$ @cliente.TotalSaldoPendiente.ToString("N2") · @cliente.PrestamosConSaldo préstamo(s)
+                            </MudChip>
+                        }
+                        else
+                        {
+                            <MudChip T="string" Size="Size.Small" Color="Color.Default" Style="width: fit-content;">Sin saldo</MudChip>
+                        }
+                    </MudStack>
+                    <MudButton Variant="Variant.Filled" Size="Size.Small" Color="Color.Success"
+                               StartIcon="@Icons.Material.Filled.Restore"
+                               OnClick="@( () => ReactivarAsync(cliente) )">
+                        Reactivar
+                    </MudButton>
+                </MudStack>
+            </MudStack>
+        </MudPaper>
+    }
+
+    @if (_totalPaginas > 1)
+    {
+        <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.Center" Spacing="2" Class="pa-2">
+            <MudIconButton Icon="@Icons.Material.Filled.ChevronLeft" Size="Size.Small" Disabled="@(_pagina <= 1)" OnClick="@( () => CambiarPagina(_pagina - 1) )" />
+            <MudText Typo="Typo.caption">Página @_pagina de @_totalPaginas</MudText>
+            <MudIconButton Icon="@Icons.Material.Filled.ChevronRight" Size="Size.Small" Disabled="@(_pagina >= _totalPaginas)" OnClick="@( () => CambiarPagina(_pagina + 1) )" />
+        </MudStack>
+    }
+}
+
+@code {
+    private List<ClienteRecuperacionDto> _items = new();
+    private string? _searchString;
+    private bool? _conSaldo = true;
+    private int _pagina = 1;
+    private int _totalPaginas = 1;
+    private bool _isLoading;
+
+    private const int TamanoPagina = 20;
+
+    private static readonly (string Texto, bool? Valor)[] _carteras = new[]
+    {
+        ("Con saldo", (bool?)true),
+        ("Sin saldo", (bool?)false),
+        ("Todos", (bool?)null),
+    };
+
+    private bool _esMaui;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _esMaui = FormFactor.GetFormFactor() == "Maui";
+        await LoadData();
+    }
+
+    private void Volver() => Navigation.NavigateTo(_esMaui ? "/gestor" : "/clientes");
+
+    private async Task LoadData()
+    {
+        _isLoading = true;
+        try
+        {
+            var resultado = await ClienteService.GetRecuperacionCarteraAsync(_searchString, null, _conSaldo, _pagina, TamanoPagina);
+            if (resultado is not null)
+            {
+                _items = resultado.Items;
+                _totalPaginas = Math.Max(1, resultado.TotalPaginas);
+                if (_pagina > _totalPaginas)
+                {
+                    _pagina = _totalPaginas;
+                    await LoadData();
+                }
+            }
+            else
+            {
+                _items = new();
+                _totalPaginas = 1;
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private async Task OnSearchChanged(string? value)
+    {
+        _searchString = value;
+        _pagina = 1;
+        await LoadData();
+    }
+
+    private async Task OnConSaldoChanged(bool? conSaldo)
+    {
+        _conSaldo = conSaldo;
+        _pagina = 1;
+        await LoadData();
+    }
+
+    private async Task CambiarPagina(int page)
+    {
+        _pagina = page;
+        await LoadData();
+    }
+
+    private async Task ReactivarAsync(ClienteRecuperacionDto cliente)
+    {
+        var mensaje = cliente.TotalSaldoPendiente > 0
+            ? $"El cliente {cliente.NombreCompleto} tiene C$ {cliente.TotalSaldoPendiente:N2} por cobrar en {cliente.PrestamosConSaldo} préstamo(s)."
+            : $"El cliente {cliente.NombreCompleto} no tiene saldo pendiente.";
+        var parameters = new DialogParameters
+        {
+            { "Message", $"{mensaje} ¿Reactivarlo? Vuelve a estar activo y disponible para nuevos préstamos." },
+            { "Title", "Reactivar cliente" },
+            { "YesText", "Reactivar" },
+            { "NoText", "Cancelar" }
+        };
+        var options = new DialogOptions { MaxWidth = MaxWidth.Small };
+        var dialog = await DialogService.ShowAsync<MudMessageBox>("Confirmar", parameters, options);
+        var result = await dialog.Result;
+        if (result is null || result.Canceled || result.Data is not bool confirmed || !confirmed)
+            return;
+
+        try
+        {
+            var reactivado = await ClienteService.ReactivarAsync(cliente.Id);
+            if (reactivado)
+            {
+                Snackbar.Add("Cliente reactivado exitosamente", Severity.Success);
+                await LoadData();
+            }
+        }
+        catch (InvalidOperationException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Warning);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"No se pudo reactivar el cliente: {ex.Message}", Severity.Error);
+        }
+    }
+}
