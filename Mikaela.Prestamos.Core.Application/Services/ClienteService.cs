@@ -1,8 +1,10 @@
+using Microsoft.EntityFrameworkCore;
 using Mikaela.Prestamos.Core.Application.DTOs;
 using Mikaela.Prestamos.Core.Application.Helpers;
 using Mikaela.Prestamos.Core.Application.Interfaces;
 using Mikaela.Prestamos.Core.Domain.Entities;
 using Mikaela.Prestamos.Core.Infrastructure.Interfaces;
+using Mikaela.Prestamos.Core.Infrastructure.Persistence;
 using Mikaela.Prestamos.Core.Infrastructure.Repository;
 
 namespace Mikaela.Prestamos.Core.Application.Services
@@ -15,8 +17,9 @@ namespace Mikaela.Prestamos.Core.Application.Services
         private readonly ITenantContext _tenantContext;
         private readonly ICurrentUserContext _currentUser;
         private readonly IUserSupervisionAssignmentRepository _supervisorRepo;
+        private readonly PrestamosDbContext _context;
 
-        public ClienteService(IClienteRepository clienteRepository, IGestorCobranzaRepository gestorRepo, IUnitOfWork unitOfWork, ITenantContext tenantContext, ICurrentUserContext currentUser, IUserSupervisionAssignmentRepository supervisorRepo)
+        public ClienteService(IClienteRepository clienteRepository, IGestorCobranzaRepository gestorRepo, IUnitOfWork unitOfWork, ITenantContext tenantContext, ICurrentUserContext currentUser, IUserSupervisionAssignmentRepository supervisorRepo, PrestamosDbContext context)
         {
             _clienteRepository = clienteRepository;
             _gestorRepo = gestorRepo;
@@ -24,6 +27,69 @@ namespace Mikaela.Prestamos.Core.Application.Services
             _tenantContext = tenantContext;
             _currentUser = currentUser;
             _supervisorRepo = supervisorRepo;
+            _context = context;
+        }
+
+        /// <summary>
+        /// Listado paginado y filtrado para la interfaz de administración. La búsqueda
+        /// coincide con nombre, documento, teléfono o correo (ILIKE en base de datos, no
+        /// en memoria). El recorte por permisos es el mismo del listado completo. El
+        /// filtro de estado distingue activos de inactivos: "eliminar" un cliente no lo
+        /// borra, lo marca IsActive = false.
+        /// </summary>
+        public async Task<ClienteListPagedDto> GetAllPagedAsync(ClienteFiltrosDto filtros, CancellationToken cancellationToken = default)
+        {
+            var query = _context.Clientes
+                .Include(c => c.TipoDocumento)
+                .AsQueryable();
+
+            if (!_currentUser.Permissions.Contains("Clientes.ReadAll"))
+            {
+                var ids = await _supervisorRepo.GetAllSubordinateAuthUserIdsRecursiveAsync(_currentUser.UserId, cancellationToken);
+                query = query.Where(c => c.GestorId == _currentUser.UserId || (c.GestorId != null && ids.Contains(c.GestorId)));
+            }
+
+            if (!string.IsNullOrWhiteSpace(filtros.Buscar))
+            {
+                var patron = $"%{filtros.Buscar.Trim()}%";
+                query = query.Where(c =>
+                    EF.Functions.ILike(c.NombreCompleto, patron) ||
+                    EF.Functions.ILike(c.NumeroDocumento, patron) ||
+                    (c.Telefono != null && EF.Functions.ILike(c.Telefono, patron)) ||
+                    (c.Email != null && EF.Functions.ILike(c.Email, patron)));
+            }
+
+            if (filtros.GestorId.HasValue)
+                query = query.Where(c => c.GestorId == filtros.GestorId.Value.ToString());
+
+            if (filtros.Activos.HasValue)
+                query = query.Where(c => c.IsActive == filtros.Activos.Value);
+
+            var pagina = Math.Max(1, filtros.Pagina);
+            var tamanoPagina = Math.Clamp(filtros.TamanoPagina, 1, 200);
+
+            var totalRegistros = await query.CountAsync(cancellationToken);
+            var items = await query
+                .OrderByDescending(c => c.CreatedAt)
+                .Skip((pagina - 1) * tamanoPagina)
+                .Take(tamanoPagina)
+                .ToListAsync(cancellationToken);
+
+            var gestores = await _gestorRepo.GetAllAsync(cancellationToken);
+            var gestorLookup = gestores.ToDictionary(g => g.AuthUserId, g => g.NombreCompleto, StringComparer.Ordinal);
+
+            var dtos = new List<ClienteDto>();
+            foreach (var cliente in items)
+                dtos.Add(await MapToDtoAsync(cliente, gestorLookup, cancellationToken));
+
+            return new ClienteListPagedDto
+            {
+                Items = dtos,
+                Pagina = pagina,
+                TamanoPagina = tamanoPagina,
+                TotalRegistros = totalRegistros,
+                TotalPaginas = totalRegistros == 0 ? 1 : (int)Math.Ceiling(totalRegistros / (double)tamanoPagina),
+            };
         }
 
         public async Task<List<ClienteDto>> GetAllAsync(CancellationToken cancellationToken = default)

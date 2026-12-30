@@ -5,6 +5,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
     public interface IClienteService
     {
         Task<List<ClienteDto>> GetAllAsync(CancellationToken cancellationToken = default);
+        Task<ClienteListPagedDto> GetAllPagedAsync(ClienteFiltrosDto filtros, CancellationToken cancellationToken = default);
         Task<ClienteDto?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
         Task<ClienteDto?> FindByDocumentoAsync(Guid tipoDocumentoId, string numeroDocumento, CancellationToken cancellationToken = default);
         Task<ClienteDto> CreateAsync(CreateClienteRequest request, CancellationToken cancellationToken = default);

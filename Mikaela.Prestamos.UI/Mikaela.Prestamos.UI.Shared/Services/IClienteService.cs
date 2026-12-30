@@ -5,6 +5,7 @@ namespace Mikaela.Prestamos.UI.Shared.Services
     public interface IClienteService
     {
         Task<List<ClienteDto>> GetAllAsync();
+        Task<ClienteListPagedDto?> GetAllPagedAsync(string? buscar = null, string? gestorId = null, bool? activos = null, int page = 1, int pageSize = 20);
         Task<ClienteDto?> GetByIdAsync(Guid id);
         Task<ClienteDto?> CreateAsync(CreateClienteRequest request);
         Task<ClienteDto?> UpdateAsync(Guid id, UpdateClienteRequest request);

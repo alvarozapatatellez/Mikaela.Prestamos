@@ -1,5 +1,26 @@
 namespace Mikaela.Prestamos.UI.Shared.Models.DTOs
 {
+    /// <summary>Filtros y paginación para el listado de clientes.</summary>
+    public class ClienteFiltrosDto
+    {
+        /// <summary>Coincide con nombre, documento, teléfono o correo del cliente.</summary>
+        public string? Buscar { get; set; }
+        public Guid? GestorId { get; set; }
+        /// <summary>null = todos, true = activos, false = inactivos ("eliminados").</summary>
+        public bool? Activos { get; set; }
+        public int Pagina { get; set; } = 1;
+        public int TamanoPagina { get; set; } = 20;
+    }
+
+    public class ClienteListPagedDto
+    {
+        public List<ClienteDto> Items { get; set; } = new();
+        public int Pagina { get; set; }
+        public int TamanoPagina { get; set; }
+        public int TotalRegistros { get; set; }
+        public int TotalPaginas { get; set; }
+    }
+
     public class ClienteDto
     {
         public Guid Id { get; set; }

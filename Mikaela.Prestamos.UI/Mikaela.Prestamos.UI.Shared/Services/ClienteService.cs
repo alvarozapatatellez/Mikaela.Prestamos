@@ -9,6 +9,24 @@ namespace Mikaela.Prestamos.UI.Shared.Services
         public ClienteService(IApiService api) => _api = api;
 
         public Task<List<ClienteDto>> GetAllAsync() => _api.GetListAsync<ClienteDto>("clientes");
+
+        public async Task<ClienteListPagedDto?> GetAllPagedAsync(string? buscar = null, string? gestorId = null, bool? activos = null, int page = 1, int pageSize = 20)
+        {
+            var query = new List<string>
+            {
+                $"page={page}",
+                $"pageSize={pageSize}",
+            };
+            if (!string.IsNullOrWhiteSpace(buscar))
+                query.Add($"buscar={Uri.EscapeDataString(buscar.Trim())}");
+            if (!string.IsNullOrWhiteSpace(gestorId))
+                query.Add($"gestorId={gestorId}");
+            if (activos.HasValue)
+                query.Add($"activos={activos.Value.ToString().ToLowerInvariant()}");
+
+            return await _api.GetAsync<ClienteListPagedDto>($"clientes/paged?{string.Join("&", query)}");
+        }
+
         public Task<ClienteDto?> GetByIdAsync(Guid id) => _api.GetAsync<ClienteDto>($"clientes/{id}");
         public Task<ClienteDto?> CreateAsync(CreateClienteRequest request) => _api.PostAsync<ClienteDto>("clientes", request);
         public Task<ClienteDto?> UpdateAsync(Guid id, UpdateClienteRequest request) => _api.PutAsync<ClienteDto>($"clientes/{id}", request);
