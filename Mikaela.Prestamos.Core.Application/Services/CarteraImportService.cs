@@ -19,7 +19,7 @@ using System.Threading.Tasks;
 namespace Mikaela.Prestamos.Core.Application.Services
 {
     /// <summary>
-    /// Carga incremental de cartera (1 a 5 préstamos por archivo).
+    /// Carga incremental de cartera desde Excel, sin límite de préstamos por archivo.
     ///
     /// Reglas de vinculación estricta:
     ///  - El gestor debe existir previamente y estar vinculado a un usuario real de Auth.
@@ -32,9 +32,6 @@ namespace Mikaela.Prestamos.Core.Application.Services
     {
         /// <summary>Tolerancia monetaria para comparar sumas de cuotas y saldos.</summary>
         private const decimal Tolerancia = 0.05m;
-
-        /// <summary>Tope de préstamos por archivo para evitar recargar todo el histórico.</summary>
-        private const int MaximoPrestamosPorArchivo = 5;
 
         private const string MetodoPagoReconstruido = "Efectivo";
 
@@ -243,12 +240,6 @@ namespace Mikaela.Prestamos.Core.Application.Services
             if (filasPrestamo.Count == 0)
             {
                 preparacion.ErrorBloqueante = "El archivo no contiene préstamos para cargar. Llene la hoja 'Préstamos' y elimine la fila de ejemplo.";
-                return preparacion;
-            }
-
-            if (filasPrestamo.Count > MaximoPrestamosPorArchivo)
-            {
-                preparacion.ErrorBloqueante = $"El archivo contiene {filasPrestamo.Count} préstamos. El máximo por carga es {MaximoPrestamosPorArchivo}; divida la cartera en varios archivos.";
                 return preparacion;
             }
 

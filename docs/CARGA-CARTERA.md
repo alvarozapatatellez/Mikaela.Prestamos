@@ -1,8 +1,8 @@
 # Carga incremental de cartera (importación desde Excel)
 
-Herramienta web para cargar cartera de forma **incremental**: de **1 a 5 préstamos por archivo**,
-no todo el histórico de una vez. Sirve tanto para la carga inicial como para incorporar casos
-sueltos sin volver a cargar el resto de la cartera.
+Herramienta web para cargar cartera desde Excel **sin límite de préstamos por archivo**:
+sirve tanto para la carga inicial completa como para incorporar casos sueltos sin volver
+a cargar el resto de la cartera.
 
 La carga es **todo o nada**: primero valida el archivo completo (solo lectura) y solo escribe si
 todas las filas son correctas. Cualquier error en una fila detiene la importación completa.
