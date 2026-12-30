@@ -29,7 +29,18 @@
             <div style="max-height: min(60vh, 520px); overflow: auto;">
             <MudDataGrid Items="VisitasOrdenadas" Dense="true" Hover="true" Striped="true">
                 <Columns>
-                    <PropertyColumn Property="x => x.ClienteNombre" Title="Cliente" />
+                    <PropertyColumn Property="x => x.ClienteNombre" Title="Cliente">
+                        <CellTemplate>
+                            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
+                                <MudText Typo="Typo.body2">@context.Item.ClienteNombre</MudText>
+                                @if (context.Item.ClienteActivo == false)
+                                {
+                                    <MudChip T="string" Size="Size.Small" Color="Color.Tertiary" Style="width: fit-content;"
+                                             Title="Cliente inactivo: cobrarle saldo pendiente para recuperar la cartera">Inactivo</MudChip>
+                                }
+                            </MudStack>
+                        </CellTemplate>
+                    </PropertyColumn>
                     <PropertyColumn Property="x => x.FechaProgramada" Title="Programada">
                         <CellTemplate>
                             @context.Item.FechaProgramada.ToString("dd/MM/yyyy HH:mm")

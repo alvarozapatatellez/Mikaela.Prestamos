@@ -55,6 +55,8 @@ namespace Mikaela.Prestamos.UI.Shared.Models.DTOs
         public string? ClienteNombre { get; set; }
         public string? DireccionCliente { get; set; }
         public string? TelefonoCliente { get; set; }
+        /// <summary>Estado del cliente de la visita: null = desconocido, false = inactivo (candidato a recuperar cartera).</summary>
+        public bool? ClienteActivo { get; set; }
         public List<RegistroGestionDto>? Registros { get; set; }
         public PrestamoDetalleDto? Prestamo { get; set; }
     }

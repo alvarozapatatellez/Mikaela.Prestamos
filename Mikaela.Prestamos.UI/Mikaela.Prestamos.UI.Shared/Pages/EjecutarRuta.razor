@@ -344,6 +344,10 @@ else
                             {
                                 <MudChip T="string" Size="Size.Small" Color="@EstadoColor(estadoCartera.Estado)" Style="width: fit-content;">@estadoCartera.EstadoNombre</MudChip>
                             }
+                            @if (visita.ClienteActivo == false)
+                            {
+                                <MudChip T="string" Size="Size.Small" Color="Color.Tertiary" Style="width: fit-content;" Title="Cliente inactivo: cobrarle saldo pendiente para recuperar la cartera">Inactivo</MudChip>
+                            }
                             @if (visita.PrestamoId.HasValue)
                             {
                                 <MudIconButton Icon="@Icons.Material.Filled.Info" Size="Size.Small" Title="Ver detalle del préstamo"

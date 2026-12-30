@@ -948,6 +948,8 @@ namespace Mikaela.Prestamos.Core.Application.Services
                     ?? a.GestionCliente?.Cliente?.Direccion,
                 TelefonoCliente = a.GestionCobranza?.Prestamo?.Cliente?.Telefono
                     ?? a.GestionCliente?.Cliente?.Telefono,
+                ClienteActivo = a.GestionCobranza?.Prestamo?.Cliente?.IsActive
+                    ?? a.GestionCliente?.Cliente?.IsActive,
                 Registros = a.Registros?.Select(MapRegistroDto).ToList(),
                 Prestamo = incluirPrestamo ? MapPrestamoResumen(a) : null,
             };
