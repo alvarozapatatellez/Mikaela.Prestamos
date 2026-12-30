@@ -882,6 +882,7 @@ else
     private Guid? _objetivoId;
     private bool _gpsVerificado;
     private GpsEstado? _gpsEstado;
+    private bool _gpsObligatorio;
     private bool _conectado = true;
     private bool _mostrarLista = true;
     private bool _mostrarPanelFiltros;
@@ -1087,8 +1088,26 @@ else
             _ = CargarEstadosAsync();
 
             await VerificarConexionAsync();
+            await CargarParametroGpsAsync();
             _ = ObtenerGpsAsync();
             await RefrescarMapaAsync();
+        }
+    }
+
+    /// <summary>
+    /// Sistema.GpsObligatorio: con true, iniciar y finalizar una visita exige posición del
+    /// dispositivo. Se lee al abrir la ruta con el valor vigente del servidor.
+    /// </summary>
+    private async Task CargarParametroGpsAsync()
+    {
+        try
+        {
+            var gpsParam = await ParametroService.GetByClaveAsync("Sistema.GpsObligatorio");
+            _gpsObligatorio = bool.TryParse(gpsParam?.Valor, out var obligatorio) && obligatorio;
+        }
+        catch
+        {
+            // Sin lectura del parámetro no se obliga; es el mismo criterio del resto de la app.
         }
     }
 
@@ -1295,6 +1314,15 @@ else
         try
         {
             var gps = await ObtenerGpsAsync();
+
+            // Con GPS obligatorio, sin posición del dispositivo no se inicia la visita:
+            // la geocerca y el registro quedarian sin ubicacion.
+            if (_gpsObligatorio && !gps.PosicionObtenida)
+            {
+                Snackbar.Add("GPS obligatorio: no hay posición del dispositivo. Activa el GPS y espera la señal antes de iniciar la visita.", Severity.Warning);
+                return;
+            }
+
             var request = new IniciarVisitaRequest { Latitud = gps.Latitud, Longitud = gps.Longitud };
             var result = await RutaService.IniciarVisitaAsync(visita.Id, request);
             if (result is not null)
@@ -1462,6 +1490,23 @@ else
 
         if (result is { Canceled: false } && result.Data is CompletarVisitaRequest request)
         {
+            // Con GPS obligatorio el cierre también exige posición: se intenta una toma
+            // fresca y se valida antes de llamar al servidor.
+            if (_gpsObligatorio && request.LatitudFin is null)
+            {
+                var gpsCierre = await ObtenerGpsAsync();
+                if (gpsCierre.PosicionObtenida)
+                {
+                    request.LatitudFin = gpsCierre.Latitud;
+                    request.LongitudFin = gpsCierre.Longitud;
+                }
+                else
+                {
+                    Snackbar.Add("GPS obligatorio: no se obtuvo la posición de cierre de la visita. Revisa que el GPS esté activo e intenta de nuevo.", Severity.Warning);
+                    return;
+                }
+            }
+
             _accionEnProceso = true;
             try
             {
@@ -1541,6 +1586,14 @@ else
         _accionEnProceso = true;
         try
         {
+            // Posición fresca para el cierre; con GPS obligatorio es requisito.
+            var gpsCierre = await ObtenerGpsAsync();
+            if (_gpsObligatorio && !gpsCierre.PosicionObtenida)
+            {
+                Snackbar.Add("GPS obligatorio: no se obtuvo la posición de cierre de la visita. Revisa que el GPS esté activo e intenta de nuevo.", Severity.Warning);
+                return;
+            }
+
             var request = new CompletarVisitaRequest
             {
                 Resultado = await ObtenerResultadoAutomaticoAsync(),
