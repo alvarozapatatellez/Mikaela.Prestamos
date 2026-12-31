@@ -35,6 +35,8 @@ namespace Mikaela.Prestamos.UI.Shared.Services
         /// </summary>
         public Task<PrestamoDetalleDto?> RecalcularPlanPagoAsync(Guid id, List<int>? diasExcluidos = null, bool usarParametroGeneral = false)
             => _api.PostAsync<PrestamoDetalleDto>($"prestamos/{id}/recalcular-plan", new { diasExcluidos, limpiarDiasPropios = usarParametroGeneral });
+        public Task<PrestamoDetalleDto?> GenerarContratoAsync(Guid id)
+            => _api.PostAsync<PrestamoDetalleDto>($"prestamos/{id}/generar-contrato", new { });
         public Task<SolicitudCreditoDto?> RefinanciarAsync(Guid id, CrearRefinanciacionRequest request) => _api.PostAsync<SolicitudCreditoDto>($"prestamos/{id}/refinanciar", request);
     }
 }
