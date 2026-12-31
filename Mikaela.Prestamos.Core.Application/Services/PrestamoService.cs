@@ -686,8 +686,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
                         new NpgsqlParameter("@html", html),
                         new NpgsqlParameter("@ahora", DateTime.UtcNow),
                         new NpgsqlParameter("@usuario", (object?)_currentUser.UserId ?? "system"),
-                        new NpgsqlParameter("@id", prestamo.Contrato.Id),
-                        cancellationToken);
+                        new NpgsqlParameter("@id", prestamo.Contrato.Id));
 
                     // Fila fantasma (copias divergentes compartida/dedicada): se reinserta
                     // conservando su número de contrato.
@@ -795,8 +794,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
                     new NpgsqlParameter("@html", html),
                     new NpgsqlParameter("@ahora", DateTime.UtcNow),
                     new NpgsqlParameter("@usuario", (object?)_currentUser.UserId ?? "system"),
-                    new NpgsqlParameter("@id", contratoExistente.Id),
-                    cancellationToken);
+                    new NpgsqlParameter("@id", contratoExistente.Id));
 
                 // La fila desapareció entre la lectura y el update (copias divergentes de
                 // la base compartida/dedicada): se inserta de nuevo conservando el número
