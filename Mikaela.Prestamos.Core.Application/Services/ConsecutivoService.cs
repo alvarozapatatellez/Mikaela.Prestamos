@@ -66,6 +66,53 @@ namespace Mikaela.Prestamos.Core.Application.Services
             return await GenerarSiguienteAsync(consecutivo.Codigo, cancellationToken);
         }
 
+        public async Task<List<string>> GenerarSiguientesParaEntidadAsync(string entidad, int cantidad, CancellationToken cancellationToken = default)
+        {
+            if (cantidad <= 0)
+                return [];
+
+            var tenantId = _tenantContext.TenantId ?? throw new InvalidOperationException("Tenant no disponible");
+            var clave = $"Consecutivo.{entidad}";
+
+            // Override explícito mediante Parámetro General (casos avanzados).
+            var parametro = await _context.ParametrosGenerales
+                .AsNoTracking()
+                .FirstOrDefaultAsync(p => p.TenantId == tenantId && p.Clave == clave, cancellationToken);
+
+            if (parametro is not null)
+                return await GenerarSiguientesAsync(parametro.Valor, cantidad, cancellationToken);
+
+            var consecutivo = await _context.Consecutivos
+                .IgnoreQueryFilters()
+                .FirstOrDefaultAsync(c => c.TenantId == tenantId && c.Entidad == entidad, cancellationToken)
+                ?? throw new InvalidOperationException($"No hay un consecutivo configurado para la entidad '{entidad}'. Cree un consecutivo con Entidad='{entidad}' o defina el parámetro general '{clave}'.");
+
+            return await GenerarSiguientesAsync(consecutivo.Codigo, cantidad, cancellationToken);
+        }
+
+        /// <summary>
+        /// Asigna `cantidad` números en una única lectura y un único update del consecutivo.
+        /// </summary>
+        public async Task<List<string>> GenerarSiguientesAsync(string codigo, int cantidad, CancellationToken cancellationToken = default)
+        {
+            if (cantidad <= 0)
+                return [];
+
+            var tenantId = _tenantContext.TenantId ?? throw new InvalidOperationException("Tenant no disponible");
+            var consecutivo = await _repo.GetByCodigoAsync(tenantId, codigo, cancellationToken)
+                ?? throw new InvalidOperationException($"No existe el consecutivo con código '{codigo}' para este tenant. Configurelo en Administración > Consecutivos.");
+
+            var valorInicial = consecutivo.ValorActual + 1;
+            consecutivo.ValorActual += cantidad;
+            _repo.Update(consecutivo);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+            var numeros = new List<string>(cantidad);
+            for (var valor = valorInicial; valor < valorInicial + cantidad; valor++)
+                numeros.Add(Formatear(consecutivo, valor));
+            return numeros;
+        }
+
         public async Task<IEnumerable<ConsecutivoDto>> GetAllAsync(CancellationToken cancellationToken = default)
         {
             var items = await _repo.GetAllAsync(cancellationToken);
