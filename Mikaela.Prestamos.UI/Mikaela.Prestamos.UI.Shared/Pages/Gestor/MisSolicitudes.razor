@@ -112,19 +112,22 @@ else
                         <MudStack Spacing="0" AlignItems="AlignItems.End">
                             <MudText Typo="Typo.body2" Color="Color.Primary"><strong>@item.SimboloMoneda @item.Monto.ToString("N2")</strong></MudText>
                             <MudText Typo="Typo.caption" Color="Color.Secondary">@item.Plazo cuotas</MudText>
-                            <MudStack Row="true" Spacing="0" Class="mt-2">
+                            <MudStack Spacing="1" Class="mt-2" AlignItems="AlignItems.End">
                                 @if (item.PuedeEditar)
                                 {
-                                    <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" Color="Color.Primary"
-                                                   OnClick="() => EditarAsync(item)" Title="Editar" />
+                                    <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small" FullWidth="true"
+                                               StartIcon="@Icons.Material.Filled.Edit"
+                                               OnClick="@( () => EditarAsync(item) )">Editar</MudButton>
                                 }
                                 @if (item.PuedeEnviar)
                                 {
-                                    <MudIconButton Icon="@Icons.Material.Filled.Send" Size="Size.Small" Color="Color.Success"
-                                                   OnClick="() => EnviarARevisionAsync(item)" Title="Enviar a revisión" />
+                                    <MudButton Variant="Variant.Outlined" Color="Color.Success" Size="Size.Small" FullWidth="true"
+                                               StartIcon="@Icons.Material.Filled.Send"
+                                               OnClick="@( () => EnviarARevisionAsync(item) )">Enviar</MudButton>
                                 }
-                                <MudIconButton Icon="@Icons.Material.Filled.Visibility" Size="Size.Small" Color="Color.Default"
-                                               OnClick="() => Ver(item)" Title="Ver" />
+                                <MudButton Variant="Variant.Outlined" Color="Color.Default" Size="Size.Small" FullWidth="true"
+                                           StartIcon="@Icons.Material.Filled.Visibility"
+                                           OnClick="@( () => Ver(item) )">Ver</MudButton>
                             </MudStack>
                         </MudStack>
                     </MudStack>
@@ -227,6 +230,15 @@ else
 
     private async Task EditarAsync(SolicitudListaItem item)
     {
+        // En la app móvil, editar se hace con la pantalla de creación cargada con los
+        // datos de la solicitud; en web se mantiene el diálogo de edición.
+        if (FormFactor.GetFormFactor() == "Maui")
+        {
+            var origen = item.EsLocal ? "local" : "server";
+            Navigation.NavigateTo($"/gestor/nueva-solicitud?editar={item.Id}&origen={origen}");
+            return;
+        }
+
         var solicitud = await SolicitudService.GetByIdAsync(item.Id);
         if (solicitud is null)
         {

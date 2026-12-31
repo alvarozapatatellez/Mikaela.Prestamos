@@ -134,7 +134,10 @@ else
                         <MudItem xs="12" sm="6">
                             <MudText Typo="Typo.caption" Color="Color.Secondary">@doc.Tipo</MudText>
                             <div style="border:1px solid var(--mud-palette-lines-default);border-radius:8px;overflow:hidden;background:white;">
-                                <img src="@doc.Base64Contenido" alt="@doc.Tipo" style="width:100%;display:block;" />
+                                @* El contenido vive en file storage: se resuelve por ObjectKey
+                                   (API firmada) o por el base64 local; nunca por Base64Contenido,
+                                   que el servidor no devuelve al leer. *@
+                                <EvidenciaImagen ObjectKey="@doc.ObjectKey" ContenidoLocal="@doc.Base64Contenido" Alt="@doc.Tipo" />
                             </div>
                         </MudItem>
                     }
@@ -142,7 +145,7 @@ else
             </MudPaper>
         }
 
-        @if (!string.IsNullOrWhiteSpace(Solicitud.FirmaBase64))
+        @if (!string.IsNullOrWhiteSpace(Solicitud.FirmaBase64) || !string.IsNullOrWhiteSpace(Solicitud.FirmaObjectKey))
         {
             <MudPaper Elevation="1" Class="pa-3">
                 <MudText Typo="Typo.subtitle2" Class="mb-2">
@@ -150,7 +153,7 @@ else
                     Firma del solicitante
                 </MudText>
                 <div style="border:1px solid var(--mud-palette-lines-default);border-radius:8px;overflow:hidden;background:white;max-width:400px;">
-                    <img src="@Solicitud.FirmaBase64" alt="Firma" style="width:100%;display:block;" />
+                    <EvidenciaImagen ObjectKey="@Solicitud.FirmaObjectKey" ContenidoLocal="@Solicitud.FirmaBase64" EsFirma="true" Alt="Firma" />
                 </div>
             </MudPaper>
         }
