@@ -97,6 +97,13 @@ namespace Mikaela.Prestamos.UI.Services
             return _api.GenerarContratoAsync(id);
         }
 
+        public Task<RegenerarContratosResultado?> RegenerarContratosMasivoAsync()
+        {
+            if (!_connectivity.IsOnline)
+                throw new InvalidOperationException("Regenerar contratos requiere conexión en este momento.");
+            return _api.RegenerarContratosMasivoAsync();
+        }
+
         public Task<SolicitudCreditoDto?> RefinanciarAsync(Guid id, CrearRefinanciacionRequest request)
         {
             if (!_connectivity.IsOnline)

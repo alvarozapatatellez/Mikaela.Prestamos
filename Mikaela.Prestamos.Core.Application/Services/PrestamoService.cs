@@ -645,6 +645,92 @@ namespace Mikaela.Prestamos.Core.Application.Services
         }
 
         /// <summary>
+        /// Regenera los contratos de TODOS los préstamos con los parámetros vigentes:
+        /// actualiza el HTML de los que ya tienen contrato y crea el contrato (con su
+        /// número) de los que no. Los parámetros de contrato se leen una sola vez.
+        /// </summary>
+        public async Task<(int Actualizados, int Creados)> RegenerarContratosMasivoAsync(CancellationToken cancellationToken = default)
+        {
+            _context.ChangeTracker.Clear();
+            var valores = await _contratoHtmlService.CargarValoresAsync(cancellationToken);
+
+            var prestamos = await _context.Prestamos
+                .Include(p => p.PlanPagos)
+                .Include(p => p.Cliente)
+                .Include(p => p.TipoCuota)
+                .Include(p => p.TipoPrestamo)
+                .Include(p => p.Contrato)
+                .Include(p => p.Estado)
+                .Include(p => p.Moneda)
+                .Include(p => p.GestionCobranza)
+                    .ThenInclude(g => g!.Estado)
+                .Include(p => p.SolicitudCredito)
+                    .ThenInclude(s => s!.TipoPrestamo)
+                .Include(p => p.SolicitudCredito)
+                    .ThenInclude(s => s!.BienesGarantia)
+                .AsNoTracking()
+                .ToListAsync(cancellationToken);
+
+            var actualizados = 0;
+            var creados = 0;
+
+            foreach (var prestamo in prestamos)
+            {
+                var planPagos = prestamo.PlanPagos.OrderBy(c => c.NumeroCuota).ToList();
+                var html = await _contratoHtmlService.GenerarHtmlAsync(prestamo, planPagos, prestamo.SolicitudCredito, valores, cancellationToken);
+
+                if (prestamo.Contrato is not null)
+                {
+                    var filas = await _context.Database.ExecuteSqlRawAsync(
+                        "UPDATE prestamos.contratos SET contenido_html = @html, updated_at = @ahora, updated_by = @usuario WHERE id = @id",
+                        new NpgsqlParameter("@html", html),
+                        new NpgsqlParameter("@ahora", DateTime.UtcNow),
+                        new NpgsqlParameter("@usuario", (object?)_currentUser.UserId ?? "system"),
+                        new NpgsqlParameter("@id", prestamo.Contrato.Id),
+                        cancellationToken);
+
+                    // Fila fantasma (copias divergentes compartida/dedicada): se reinserta
+                    // conservando su número de contrato.
+                    if (filas > 0)
+                    {
+                        actualizados++;
+                        continue;
+                    }
+
+                    _context.Contratos.Add(new Contrato
+                    {
+                        Id = Guid.NewGuid(),
+                        TenantId = prestamo.TenantId,
+                        PrestamoId = prestamo.Id,
+                        NumeroContrato = prestamo.Contrato.NumeroContrato,
+                        FechaFirma = DateTime.UtcNow,
+                        ContenidoHtml = html,
+                        CreatedBy = _currentUser.UserId,
+                    });
+                    await _context.SaveChangesAsync(cancellationToken);
+                    creados++;
+                    continue;
+                }
+
+                var numeroContrato = await _consecutivoService.GenerarSiguienteParaEntidadAsync("Contrato", cancellationToken);
+                _context.Contratos.Add(new Contrato
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = prestamo.TenantId,
+                    PrestamoId = prestamo.Id,
+                    NumeroContrato = numeroContrato,
+                    FechaFirma = DateTime.UtcNow,
+                    ContenidoHtml = html,
+                    CreatedBy = _currentUser.UserId,
+                });
+                await _context.SaveChangesAsync(cancellationToken);
+                creados++;
+            }
+
+            return (actualizados, creados);
+        }
+
+        /// <summary>
         /// Genera (o regenera) el contrato del préstamo con la plantilla activa. Para
         /// préstamos de cartera importada, que nacen sin contrato, crea el registro con
         /// su número de contrato; si ya existe, actualiza el contenido HTML.

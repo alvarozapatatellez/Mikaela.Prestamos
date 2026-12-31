@@ -123,6 +123,26 @@ namespace Mikaela.Prestamos.Api.Controllers
         }
 
         /// <summary>Genera (o regenera) el contrato del préstamo con la plantilla activa.</summary>
+        /// <summary>
+        /// Regenera los contratos de todos los préstamos con los parámetros vigentes:
+        /// actualiza el HTML de los existentes y crea los que no tienen contrato.
+        /// </summary>
+        [HttpPost("regenerar-contratos")]
+        [Authorize(Policy = Permissions.Prestamos_Update)]
+        public async Task<IActionResult> RegenerarContratos(CancellationToken cancellationToken)
+        {
+            try
+            {
+                var (actualizados, creados) = await _prestamoService.RegenerarContratosMasivoAsync(cancellationToken);
+                return Ok(ApiResponse<object>.Ok(new { actualizados, creados },
+                    $"Contratos regenerados: {actualizados} actualizado(s), {creados} creado(s)"));
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(ApiResponse.Failure(ex.Message, HttpContext.TraceIdentifier));
+            }
+        }
+
         [HttpPost("{id:guid}/generar-contrato")]
         [Authorize(Policy = Permissions.Prestamos_Update)]
         public async Task<IActionResult> GenerarContrato(Guid id, CancellationToken cancellationToken)

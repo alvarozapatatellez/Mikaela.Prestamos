@@ -15,7 +15,24 @@ namespace Mikaela.Prestamos.Core.Application.Services
         /// garantías y con los valores por defecto.
         /// </summary>
         Task<string> GenerarHtmlAsync(Prestamo prestamo, List<PlanPago> planPagos, SolicitudCredito? solicitud, CancellationToken cancellationToken = default);
+
+        /// <summary>Variante con los parámetros precargados, para regeneraciones masivas.</summary>
+        Task<string> GenerarHtmlAsync(Prestamo prestamo, List<PlanPago> planPagos, SolicitudCredito? solicitud, ContratoValores valores, CancellationToken cancellationToken = default);
+
+        /// <summary>Lee una sola vez los parámetros de contrato, para regeneraciones masivas.</summary>
+        Task<ContratoValores> CargarValoresAsync(CancellationToken cancellationToken = default);
     }
+
+    /// <summary>Parámetros de contrato resueltos (módulo Contrato + Empresa.Nombre).</summary>
+    public record ContratoValores(
+        string? NombreEmpresa,
+        string? Slogan,
+        string? AcreedorRepresentante,
+        string? AcreedorCedula,
+        string? AcreedorDomicilio,
+        string? EstadoCivilDefault,
+        string? ProfesionDefault,
+        string? Ciudad);
 
     public class ContratoHtmlService : IContratoHtmlService
     {
@@ -28,22 +45,31 @@ namespace Mikaela.Prestamos.Core.Application.Services
             _reglaNegocioService = reglaNegocioService;
         }
 
-        public async Task<string> GenerarHtmlAsync(Prestamo prestamo, List<PlanPago> planPagos, SolicitudCredito? solicitud, CancellationToken cancellationToken = default)
+        public async Task<ContratoValores> CargarValoresAsync(CancellationToken cancellationToken = default)
         {
-            // Todo lo que antes estaba quemado en ContratoInfoHelper ahora vive en
-            // Parámetros Generales; los valores del helper quedan como respaldo cuando el
-            // parámetro no está configurado. El nombre de la empresa es identidad general
-            // (Empresa.Nombre) con compatibilidad hacia ReciboTicket.EmpresaNombre.
+            // El nombre de la empresa es identidad general (Empresa.Nombre) con
+            // compatibilidad hacia ReciboTicket.EmpresaNombre.
             var nombreEmpresa = await ObtenerParametroAsync("Empresa", "Nombre", cancellationToken)
                 ?? await ObtenerParametroAsync("ReciboTicket", "EmpresaNombre", cancellationToken);
-            var slogan = await ObtenerParametroAsync("Contrato", "EmpresaSlogan", cancellationToken);
-            var acreedorRepresentante = await ObtenerParametroAsync("Contrato", "AcreedorRepresentante", cancellationToken);
-            var acreedorCedula = await ObtenerParametroAsync("Contrato", "AcreedorCedula", cancellationToken);
-            var acreedorDomicilio = await ObtenerParametroAsync("Contrato", "AcreedorDomicilio", cancellationToken);
-            var estadoCivilDefault = await ObtenerParametroAsync("Contrato", "ClienteEstadoCivilDefault", cancellationToken);
-            var profesionDefault = await ObtenerParametroAsync("Contrato", "ClienteProfesionDefault", cancellationToken);
-            var ciudad = await ObtenerParametroAsync("Contrato", "Ciudad", cancellationToken);
 
+            return new ContratoValores(
+                NombreEmpresa: nombreEmpresa,
+                Slogan: await ObtenerParametroAsync("Contrato", "EmpresaSlogan", cancellationToken),
+                AcreedorRepresentante: await ObtenerParametroAsync("Contrato", "AcreedorRepresentante", cancellationToken),
+                AcreedorCedula: await ObtenerParametroAsync("Contrato", "AcreedorCedula", cancellationToken),
+                AcreedorDomicilio: await ObtenerParametroAsync("Contrato", "AcreedorDomicilio", cancellationToken),
+                EstadoCivilDefault: await ObtenerParametroAsync("Contrato", "ClienteEstadoCivilDefault", cancellationToken),
+                ProfesionDefault: await ObtenerParametroAsync("Contrato", "ClienteProfesionDefault", cancellationToken),
+                Ciudad: await ObtenerParametroAsync("Contrato", "Ciudad", cancellationToken));
+        }
+
+        public async Task<string> GenerarHtmlAsync(Prestamo prestamo, List<PlanPago> planPagos, SolicitudCredito? solicitud, CancellationToken cancellationToken = default)
+        {
+            return await GenerarHtmlAsync(prestamo, planPagos, solicitud, await CargarValoresAsync(cancellationToken));
+        }
+
+        public async Task<string> GenerarHtmlAsync(Prestamo prestamo, List<PlanPago> planPagos, SolicitudCredito? solicitud, ContratoValores valores, CancellationToken cancellationToken = default)
+        {
             var cliente = prestamo.Cliente;
             var tasaMoratoria = cliente is not null
                 ? await _reglaNegocioService.ObtenerValorAsync(cliente.ClasificacionId, "Prestamo", "TasaMoraDefault", 2.0m, cancellationToken)
@@ -52,19 +78,19 @@ namespace Mikaela.Prestamos.Core.Application.Services
             var bienes = solicitud?.BienesGarantia?.ToList() ?? [];
             var modelo = new ContratoModeloDto();
             ContratoInfoHelper.SetEmpresaDefaults(modelo);
-            if (!string.IsNullOrWhiteSpace(nombreEmpresa))
-                modelo.EmpresaNombre = nombreEmpresa.Trim();
-            if (!string.IsNullOrWhiteSpace(slogan))
-                modelo.EmpresaSlogan = slogan.Trim();
-            if (!string.IsNullOrWhiteSpace(acreedorRepresentante))
-                modelo.Acreedor.Representante = acreedorRepresentante.Trim();
-            if (!string.IsNullOrWhiteSpace(acreedorCedula))
-                modelo.Acreedor.Cedula = acreedorCedula.Trim();
-            if (!string.IsNullOrWhiteSpace(acreedorDomicilio))
-                modelo.Acreedor.Domicilio = acreedorDomicilio.Trim();
+            if (!string.IsNullOrWhiteSpace(valores.NombreEmpresa))
+                modelo.EmpresaNombre = valores.NombreEmpresa.Trim();
+            if (!string.IsNullOrWhiteSpace(valores.Slogan))
+                modelo.EmpresaSlogan = valores.Slogan.Trim();
+            if (!string.IsNullOrWhiteSpace(valores.AcreedorRepresentante))
+                modelo.Acreedor.Representante = valores.AcreedorRepresentante.Trim();
+            if (!string.IsNullOrWhiteSpace(valores.AcreedorCedula))
+                modelo.Acreedor.Cedula = valores.AcreedorCedula.Trim();
+            if (!string.IsNullOrWhiteSpace(valores.AcreedorDomicilio))
+                modelo.Acreedor.Domicilio = valores.AcreedorDomicilio.Trim();
             modelo.Cierre = new CierreContratoDto
             {
-                Ciudad = string.IsNullOrWhiteSpace(ciudad) ? ContratoInfoHelper.GetCiudadDefault() : ciudad.Trim(),
+                Ciudad = string.IsNullOrWhiteSpace(valores.Ciudad) ? ContratoInfoHelper.GetCiudadDefault() : valores.Ciudad.Trim(),
                 FechaContrato = DateTime.UtcNow,
             };
             modelo.EsRenovacion = false;
@@ -73,9 +99,9 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 NombreCompleto = cliente?.NombreCompleto ?? string.Empty,
                 NumeroDocumento = cliente?.NumeroDocumento ?? string.Empty,
             };
-            ContratoInfoHelper.SetClienteDefaults(modelo.Cliente, solicitud?.EstadoCivil ?? estadoCivilDefault, cliente?.Direccion);
-            if (!string.IsNullOrWhiteSpace(profesionDefault))
-                modelo.Cliente.ProfesionOficio = profesionDefault.Trim();
+            ContratoInfoHelper.SetClienteDefaults(modelo.Cliente, solicitud?.EstadoCivil ?? valores.EstadoCivilDefault, cliente?.Direccion);
+            if (!string.IsNullOrWhiteSpace(valores.ProfesionDefault))
+                modelo.Cliente.ProfesionOficio = valores.ProfesionDefault.Trim();
             modelo.Credito = new CreditoContratoDto
             {
                 MontoCordobas = prestamo.MontoAprobado,

@@ -37,6 +37,15 @@
         </MudTooltip>
     </MudStack>
     <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Wrap="Wrap.Wrap">
+        <AuthorizeView Policy="Prestamos.Update">
+            <MudTooltip Text="Regenerar los contratos de todos los préstamos con la configuración vigente (crea los que faltan)">
+                <MudButton Variant="Variant.Outlined" Color="Color.Tertiary"
+                           StartIcon="@Icons.Material.Filled.Restore"
+                           OnClick="RegenerarContratosAsync" Disabled="_regenerandoContratos">
+                    @(_regenerandoContratos ? "Regenerando..." : "Regenerar contratos")
+                </MudButton>
+            </MudTooltip>
+        </AuthorizeView>
         <AuthorizeView Policy="Cartera.Import">
             <MudTooltip Text="Carga incremental de cartera desde Excel">
                 <MudButton Variant="Variant.Filled" Color="Color.Primary"
@@ -199,6 +208,42 @@
     {
         _pagina = page;
         await LoadData();
+    }
+
+    private bool _regenerandoContratos;
+
+    private async Task RegenerarContratosAsync()
+    {
+        var parameters = new DialogParameters
+        {
+            { "Message", "Se regenerarán los contratos de TODOS los préstamos con la configuración vigente (Empresa, acreedor, ciudad, plantilla activa). Los que ya tienen contrato se actualizan y los que no tienen se crean con su número. ¿Continuar?" },
+            { "Title", "Regenerar contratos" },
+            { "YesText", "Regenerar" },
+            { "NoText", "Cancelar" }
+        };
+        var options = new DialogOptions { MaxWidth = MaxWidth.Small };
+        var dialog = await DialogService.ShowAsync<MudMessageBox>("Confirmar", parameters, options);
+        var result = await dialog.Result;
+        if (result is null || result.Canceled || result.Data is not bool confirmed || !confirmed)
+            return;
+
+        _regenerandoContratos = true;
+        StateHasChanged();
+        try
+        {
+            var resultado = await PrestamoService.RegenerarContratosMasivoAsync();
+            if (resultado is not null)
+                Snackbar.Add($"Contratos regenerados: {resultado.Actualizados} actualizado(s), {resultado.Creados} creado(s)", Severity.Success);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"No se pudieron regenerar los contratos: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _regenerandoContratos = false;
+            StateHasChanged();
+        }
     }
 
     private async Task OpenAssignGestorDialog(PrestamoListDto item)
