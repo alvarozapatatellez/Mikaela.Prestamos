@@ -698,8 +698,25 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 prestamo.Contrato.UpdatedAt = DateTime.UtcNow;
             }
 
-            prestamo.UpdatedAt = DateTime.UtcNow;
-            await _context.SaveChangesAsync(cancellationToken);
+            // El contrato no necesita tocar la fila del préstamo: sin ese UPDATE el lote
+            // queda como INSERT (o UPDATE del propio contrato), que es lo único requerido.
+            try
+            {
+                await _context.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateConcurrencyException ex)
+            {
+                // Diagnóstico: qué tabla, estado y clave falló, para no adivinar.
+                var detalle = string.Join("; ", ex.Entries.Select(e =>
+                {
+                    var tipo = e.Metadata.ClrType.Name;
+                    var estado = e.State;
+                    var claves = string.Join(", ", e.Properties.Where(p => p.Metadata.IsPrimaryKey()).Select(p => $"{p.Metadata.Name}={p.CurrentValue}"));
+                    return $"{tipo} [{estado}] ({claves})";
+                }));
+                throw new InvalidOperationException(
+                    $"No se pudo guardar el contrato: el lote tocó filas que ya no existen. Detalle: {detalle}", ex);
+            }
 
             return await GetByIdAsync(id, cancellationToken);
         }
