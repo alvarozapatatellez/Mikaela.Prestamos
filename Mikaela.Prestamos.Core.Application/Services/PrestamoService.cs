@@ -674,6 +674,18 @@ namespace Mikaela.Prestamos.Core.Application.Services
             var actualizados = 0;
             var creados = 0;
 
+            // Los números de contrato faltantes se asignan en UNA sola operación: llamar
+            // al generador por cada préstamo hace chocar las instancias rastreadas de la
+            // fila del consecutivo dentro del mismo DbContext.
+            var faltantes = prestamos.Count(p => p.Contrato is null);
+            List<string> numerosFaltantes = [];
+            if (faltantes > 0)
+            {
+                _context.ChangeTracker.Clear();
+                numerosFaltantes = await _consecutivoService.GenerarSiguientesParaEntidadAsync("Contrato", faltantes, cancellationToken);
+                _context.ChangeTracker.Clear();
+            }
+
             foreach (var prestamo in prestamos)
             {
                 var planPagos = prestamo.PlanPagos.OrderBy(c => c.NumeroCuota).ToList();
@@ -711,7 +723,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
                     continue;
                 }
 
-                var numeroContrato = await _consecutivoService.GenerarSiguienteParaEntidadAsync("Contrato", cancellationToken);
+                var numeroContrato = numerosFaltantes[creados];
                 _context.Contratos.Add(new Contrato
                 {
                     Id = Guid.NewGuid(),
