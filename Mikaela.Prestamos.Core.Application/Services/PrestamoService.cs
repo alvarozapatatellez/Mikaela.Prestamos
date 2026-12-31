@@ -8,6 +8,7 @@ using Mikaela.Prestamos.Core.Domain.Entities;
 using Mikaela.Prestamos.Core.Infrastructure.Interfaces;
 using Mikaela.Prestamos.Core.Infrastructure.Persistence;
 using Mikaela.Prestamos.Core.Infrastructure.Repository;
+using Npgsql;
 
 namespace Mikaela.Prestamos.Core.Application.Services
 {
@@ -647,13 +648,14 @@ namespace Mikaela.Prestamos.Core.Application.Services
         /// Genera (o regenera) el contrato del préstamo con la plantilla activa. Para
         /// préstamos de cartera importada, que nacen sin contrato, crea el registro con
         /// su número de contrato; si ya existe, actualiza el contenido HTML.
+        ///
+        /// Todo se hace sin tracking: la fila del préstamo no se modifica y el UPDATE del
+        /// contrato se hace por SQL directo con fallback a reinsertar. Con las bases
+        /// compartida/dedicada del tenant con copias divergentes, un UPDATE de EF sobre
+        /// una entidad rastreada puede fallar aunque la lectura la haya encontrado.
         /// </summary>
         public async Task<PrestamoDetalleDto?> GenerarContratoAsync(Guid id, CancellationToken cancellationToken = default)
         {
-            // La web es Blazor Server: el DbContext vive todo el circuito y arrastra
-            // entidades de operaciones anteriores (p. ej. cuotas marcadas eliminadas en un
-            // recálculo revertido). Al limpiar el tracker, SaveChanges solo toca lo de
-            // esta operación y no reintenta updates/deletes de filas que ya no existen.
             _context.ChangeTracker.Clear();
 
             var prestamo = await _context.Prestamos
@@ -661,11 +663,11 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 .Include(p => p.Cliente)
                 .Include(p => p.TipoCuota)
                 .Include(p => p.TipoPrestamo)
-                .Include(p => p.Contrato)
                 .Include(p => p.Estado)
                 .Include(p => p.Moneda)
                 .Include(p => p.GestionCobranza)
                     .ThenInclude(g => g!.Estado)
+                .AsNoTracking()
                 .FirstOrDefaultAsync(p => p.Id == id, cancellationToken);
             if (prestamo is null) return null;
 
@@ -679,43 +681,54 @@ namespace Mikaela.Prestamos.Core.Application.Services
             var planPagos = prestamo.PlanPagos.OrderBy(c => c.NumeroCuota).ToList();
             var html = await _contratoHtmlService.GenerarHtmlAsync(prestamo, planPagos, solicitud, cancellationToken);
 
-            if (prestamo.Contrato is null)
+            // Sin Include(Contrato): la existencia se consulta aparte para que el estado
+            // del change tracker no dependa de un join con la otra tabla.
+            var contratoExistente = await _context.Contratos
+                .AsNoTracking()
+                .FirstOrDefaultAsync(c => c.PrestamoId == id, cancellationToken);
+
+            if (contratoExistente is null)
             {
                 var numeroContrato = await _consecutivoService.GenerarSiguienteParaEntidadAsync("Contrato", cancellationToken);
-                prestamo.Contrato = new Contrato
+                _context.Contratos.Add(new Contrato
                 {
+                    Id = Guid.NewGuid(),
                     TenantId = prestamo.TenantId,
                     PrestamoId = prestamo.Id,
                     NumeroContrato = numeroContrato,
                     FechaFirma = DateTime.UtcNow,
                     ContenidoHtml = html,
                     CreatedBy = _currentUser.UserId,
-                };
+                });
+                await _context.SaveChangesAsync(cancellationToken);
             }
             else
             {
-                prestamo.Contrato.ContenidoHtml = html;
-                prestamo.Contrato.UpdatedAt = DateTime.UtcNow;
-            }
+                var filas = await _context.Database.ExecuteSqlRawAsync(
+                    "UPDATE prestamos.contratos SET contenido_html = @html, updated_at = @ahora, updated_by = @usuario WHERE id = @id",
+                    new NpgsqlParameter("@html", html),
+                    new NpgsqlParameter("@ahora", DateTime.UtcNow),
+                    new NpgsqlParameter("@usuario", (object?)_currentUser.UserId ?? "system"),
+                    new NpgsqlParameter("@id", contratoExistente.Id),
+                    cancellationToken);
 
-            // El contrato no necesita tocar la fila del préstamo: sin ese UPDATE el lote
-            // queda como INSERT (o UPDATE del propio contrato), que es lo único requerido.
-            try
-            {
-                await _context.SaveChangesAsync(cancellationToken);
-            }
-            catch (DbUpdateConcurrencyException ex)
-            {
-                // Diagnóstico: qué tabla, estado y clave falló, para no adivinar.
-                var detalle = string.Join("; ", ex.Entries.Select(e =>
+                // La fila desapareció entre la lectura y el update (copias divergentes de
+                // la base compartida/dedicada): se inserta de nuevo conservando el número
+                // de contrato para no desperdiciar el consecutivo.
+                if (filas == 0)
                 {
-                    var tipo = e.Metadata.ClrType.Name;
-                    var estado = e.State;
-                    var claves = string.Join(", ", e.Properties.Where(p => p.Metadata.IsPrimaryKey()).Select(p => $"{p.Metadata.Name}={p.CurrentValue}"));
-                    return $"{tipo} [{estado}] ({claves})";
-                }));
-                throw new InvalidOperationException(
-                    $"No se pudo guardar el contrato: el lote tocó filas que ya no existen. Detalle: {detalle}", ex);
+                    _context.Contratos.Add(new Contrato
+                    {
+                        Id = Guid.NewGuid(),
+                        TenantId = prestamo.TenantId,
+                        PrestamoId = prestamo.Id,
+                        NumeroContrato = contratoExistente.NumeroContrato,
+                        FechaFirma = DateTime.UtcNow,
+                        ContenidoHtml = html,
+                        CreatedBy = _currentUser.UserId,
+                    });
+                    await _context.SaveChangesAsync(cancellationToken);
+                }
             }
 
             return await GetByIdAsync(id, cancellationToken);
