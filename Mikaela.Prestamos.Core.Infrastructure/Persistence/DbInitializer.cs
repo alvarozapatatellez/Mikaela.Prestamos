@@ -485,7 +485,7 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence
         {
             var parametros = new[]
             {
-                new ParametroGeneral { TenantId = tenantId, Clave = "ReciboTicket.EmpresaNombre", Valor = "Alinstante", Descripcion = "Nombre de la empresa que se imprime en el encabezado del ticket de recibo de pago", Modulo = "ReciboTicket", CreatedBy = "seed" },
+                new ParametroGeneral { TenantId = tenantId, Clave = "ReciboTicket.EmpresaNombre", Valor = "Alinstante", Descripcion = "Nombre de la empresa que se imprime en el encabezado del ticket de recibo y en los contratos", Modulo = "ReciboTicket", CreatedBy = "seed" },
                 new ParametroGeneral { TenantId = tenantId, Clave = "ReciboTicket.EmpresaTelefono", Valor = "8255-4318", Descripcion = "Teléfono de la empresa que se imprime en el encabezado del ticket de recibo de pago", Modulo = "ReciboTicket", CreatedBy = "seed" },
                 new ParametroGeneral { TenantId = tenantId, Clave = "ReciboTicket.ConceptoAbono", Valor = "Abono de crédito", Descripcion = "Concepto por defecto en el ticket cuando el pago es un abono", Modulo = "ReciboTicket", CreatedBy = "seed" },
                 new ParametroGeneral { TenantId = tenantId, Clave = "ReciboTicket.ConceptoCancelacion", Valor = "Cancelación total", Descripcion = "Concepto en el ticket cuando el pago cancela el saldo completo del préstamo", Modulo = "ReciboTicket", CreatedBy = "seed" },

@@ -30,6 +30,11 @@ namespace Mikaela.Prestamos.Core.Application.Services
 
         public async Task<string> GenerarHtmlAsync(Prestamo prestamo, List<PlanPago> planPagos, SolicitudCredito? solicitud, CancellationToken cancellationToken = default)
         {
+            // El nombre de la empresa lo manda el parámetro general (el mismo que usa el
+            // encabezado del recibo); el valor quemado de SetEmpresaDefaults es solo el
+            // respaldo si el parámetro no está configurado.
+            var nombreEmpresa = await _reglaNegocioService.ObtenerValorAsync<string?>(null, "ReciboTicket", "EmpresaNombre", null, cancellationToken);
+
             var cliente = prestamo.Cliente;
             var tasaMoratoria = cliente is not null
                 ? await _reglaNegocioService.ObtenerValorAsync(cliente.ClasificacionId, "Prestamo", "TasaMoraDefault", 2.0m, cancellationToken)
@@ -38,6 +43,8 @@ namespace Mikaela.Prestamos.Core.Application.Services
             var bienes = solicitud?.BienesGarantia?.ToList() ?? [];
             var modelo = new ContratoModeloDto();
             ContratoInfoHelper.SetEmpresaDefaults(modelo);
+            if (!string.IsNullOrWhiteSpace(nombreEmpresa))
+                modelo.EmpresaNombre = nombreEmpresa.Trim();
             modelo.Cliente = new ClienteContratoDto
             {
                 NombreCompleto = cliente?.NombreCompleto ?? string.Empty,
