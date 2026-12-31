@@ -375,6 +375,11 @@ namespace Mikaela.Prestamos.Core.Application.Services
         /// </summary>
         public async Task<PrestamoDetalleDto?> RecalcularPlanPagoAsync(Guid id, List<int>? diasExcluidos = null, bool limpiarDiasPropios = false, CancellationToken cancellationToken = default)
         {
+            // Igual que en GenerarContratoAsync: el circuito de Blazor Server acumula
+            // entidades entre operaciones; un tracker sucio reintenta deletes de filas
+            // ya eliminadas y tira "expected 1 row(s), affected 0".
+            _context.ChangeTracker.Clear();
+
             var prestamo = await _context.Prestamos
                 .Include(p => p.PlanPagos)
                 .Include(p => p.Contrato)
@@ -645,6 +650,12 @@ namespace Mikaela.Prestamos.Core.Application.Services
         /// </summary>
         public async Task<PrestamoDetalleDto?> GenerarContratoAsync(Guid id, CancellationToken cancellationToken = default)
         {
+            // La web es Blazor Server: el DbContext vive todo el circuito y arrastra
+            // entidades de operaciones anteriores (p. ej. cuotas marcadas eliminadas en un
+            // recálculo revertido). Al limpiar el tracker, SaveChanges solo toca lo de
+            // esta operación y no reintenta updates/deletes de filas que ya no existen.
+            _context.ChangeTracker.Clear();
+
             var prestamo = await _context.Prestamos
                 .Include(p => p.PlanPagos)
                 .Include(p => p.Cliente)
