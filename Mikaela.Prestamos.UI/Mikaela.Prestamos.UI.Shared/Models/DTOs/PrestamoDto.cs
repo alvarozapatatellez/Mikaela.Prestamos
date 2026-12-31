@@ -1,5 +1,12 @@
 namespace Mikaela.Prestamos.UI.Shared.Models.DTOs
 {
+    /// <summary>Resultado de la regeneración masiva de contratos.</summary>
+    public class RegenerarContratosResultado
+    {
+        public int Actualizados { get; set; }
+        public int Creados { get; set; }
+    }
+
     public class PrestamoListDto
     {
         public Guid Id { get; set; }

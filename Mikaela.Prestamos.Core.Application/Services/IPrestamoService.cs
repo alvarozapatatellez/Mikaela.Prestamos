@@ -13,6 +13,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
         Task<bool> CancelAsync(Guid id, CancellationToken cancellationToken = default);
         Task<PrestamoDetalleDto?> RecalcularPlanPagoAsync(Guid id, List<int>? diasExcluidos = null, bool limpiarDiasPropios = false, CancellationToken cancellationToken = default);
         Task<PrestamoDetalleDto?> GenerarContratoAsync(Guid id, CancellationToken cancellationToken = default);
+        Task<(int Actualizados, int Creados)> RegenerarContratosMasivoAsync(CancellationToken cancellationToken = default);
         Task<SolicitudCreditoDto?> RefinanciarAsync(Guid prestamoId, CrearRefinanciacionRequest request, string userId, CancellationToken cancellationToken = default);
     }
 }
