@@ -44,10 +44,10 @@ namespace Mikaela.Prestamos.UI.Shared.Services
                     case "Empresa.Nombre":
                         // Identidad de la empresa: manda sobre el parámetro de recibo por
                         // compatibilidad, que solo los tenants viejos podrían tener puesto.
-                        empresaNombre = string.IsNullOrWhiteSpace(empresaNombre) ? p.Valor : empresaNombre;
+                        empresa = string.IsNullOrWhiteSpace(empresa) ? p.Valor : empresa;
                         break;
                     case "ReciboTicket.EmpresaNombre":
-                        empresaNombre ??= p.Valor;
+                        empresa ??= p.Valor;
                         break;
                     case "ReciboTicket.EmpresaTelefono": telefono = p.Valor; break;
                     case "ReciboTicket.ConceptoAbono": conceptoAbono = p.Valor; break;
