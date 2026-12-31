@@ -16,6 +16,9 @@ namespace Mikaela.Prestamos.Core.Application.Services
         /// </summary>
         Task<string> GenerarHtmlAsync(Prestamo prestamo, List<PlanPago> planPagos, SolicitudCredito? solicitud, CancellationToken cancellationToken = default);
 
+        /// <summary>Variante con los parámetros precargados, para regeneraciones masivas.</summary>
+        Task<string> GenerarHtmlAsync(Prestamo prestamo, List<PlanPago> planPagos, SolicitudCredito? solicitud, ContratoValores valores, CancellationToken cancellationToken = default);
+
         /// <summary>Lee una sola vez los parámetros de contrato, para regeneraciones masivas.</summary>
         Task<ContratoValores> CargarValoresAsync(CancellationToken cancellationToken = default);
     }
