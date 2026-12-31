@@ -84,7 +84,19 @@
                     }
                     else
                     {
-                        <MudText Class="pa-4" Align="Align.Center">No hay contenido HTML disponible para este contrato.</MudText>
+                        <MudStack Spacing="2" Class="pa-4" AlignItems="AlignItems.Center">
+                            <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Style="width: 100%;">
+                                Este préstamo no tiene contrato generado. Los préstamos cargados desde Excel
+                                nacen sin contrato: se genera aquí con la plantilla activa del tipo de préstamo.
+                            </MudAlert>
+                            <AuthorizeView Policy="Prestamos.Update">
+                                <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                                           StartIcon="@Icons.Material.Filled.Description"
+                                           OnClick="GenerarContratoAsync" Disabled="_generandoContrato">
+                                    @(_generandoContrato ? "Generando..." : "Generar contrato")
+                                </MudButton>
+                            </AuthorizeView>
+                        </MudStack>
                     }
                 </MudTabPanel>
                 <MudTabPanel Text="Plan de Pagos" Icon="@Icons.Material.Filled.CalendarMonth">
@@ -356,6 +368,36 @@
         if (!_diasSeleccionados.Remove(dia))
             _diasSeleccionados.Add(dia);
         StateHasChanged();
+    }
+
+    private bool _generandoContrato;
+
+    private async Task GenerarContratoAsync()
+    {
+        _generandoContrato = true;
+        try
+        {
+            var actualizado = await PrestamoService.GenerarContratoAsync(PrestamoId);
+            if (actualizado is null)
+            {
+                Snackbar.Add("No se pudo generar el contrato", Severity.Error);
+            }
+            else
+            {
+                _dto = actualizado;
+                _carteraEstado = CarteraEstadoService.Calcular(_dto);
+                Snackbar.Add($"Contrato generado: {_dto.Contrato?.NumeroContrato}", Severity.Success);
+                StateHasChanged();
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error al generar el contrato: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _generandoContrato = false;
+        }
     }
 
     private async Task AplicarDiasNoCobroAsync()

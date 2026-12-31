@@ -37,6 +37,7 @@ namespace Mikaela.Prestamos.Core.Application.DependencyInjection
             services.AddScoped<IGeneradorRutasCobroService, GeneradorRutasCobroService>();
             services.AddScoped<IZonaHorariaService, ZonaHorariaService>();
             services.AddScoped<IContratoTemplateService, ContratoTemplateService>();
+            services.AddScoped<IContratoHtmlService, ContratoHtmlService>();
             services.AddScoped<ISolicitudDocumentoService, SolicitudDocumentoService>();
             services.AddScoped<INotificacionService, NotificacionService>();
             services.AddScoped<IVisitaPagoService, VisitaPagoService>();

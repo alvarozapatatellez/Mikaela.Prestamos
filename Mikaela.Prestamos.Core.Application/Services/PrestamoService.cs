@@ -24,6 +24,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
         private readonly ITenantContext _tenantContext;
         private readonly IReglaNegocioService _reglaNegocioService;
         private readonly IConsecutivoService _consecutivoService;
+        private readonly IContratoHtmlService _contratoHtmlService;
         private readonly INotificacionService _notificacionService;
 
         public PrestamoService(
@@ -38,7 +39,8 @@ namespace Mikaela.Prestamos.Core.Application.Services
             ITenantContext tenantContext,
             IReglaNegocioService reglaNegocioService,
             IConsecutivoService consecutivoService,
-            INotificacionService notificacionService)
+            INotificacionService notificacionService,
+            IContratoHtmlService contratoHtmlService)
         {
             _context = context;
             _currentUser = currentUser;
@@ -52,6 +54,7 @@ namespace Mikaela.Prestamos.Core.Application.Services
             _reglaNegocioService = reglaNegocioService;
             _consecutivoService = consecutivoService;
             _notificacionService = notificacionService;
+            _contratoHtmlService = contratoHtmlService;
         }
 
         public async Task<List<PrestamoListDto>> GetAllAsync(CancellationToken cancellationToken = default)
@@ -426,6 +429,24 @@ namespace Mikaela.Prestamos.Core.Application.Services
                 if (solicitud is null)
                 {
                     RecalcularFechasPlanImportado(prestamo, diasPorPeriodo, diasNoCobro, estadoPagada.Id);
+
+                    // Los importados nacen sin contrato: al recalcular se genera con la
+                    // plantilla activa si aún no tiene uno.
+                    if (prestamo.Contrato is null)
+                    {
+                        var planImportado = prestamo.PlanPagos.OrderBy(c => c.NumeroCuota).ToList();
+                        var htmlImportado = await _contratoHtmlService.GenerarHtmlAsync(prestamo, planImportado, null, cancellationToken);
+                        var numeroContrato = await _consecutivoService.GenerarSiguienteParaEntidadAsync("Contrato", cancellationToken);
+                        prestamo.Contrato = new Contrato
+                        {
+                            TenantId = prestamo.TenantId,
+                            PrestamoId = prestamo.Id,
+                            NumeroContrato = numeroContrato,
+                            FechaFirma = DateTime.UtcNow,
+                            ContenidoHtml = htmlImportado,
+                            CreatedBy = _currentUser.UserId,
+                        };
+                    }
                 }
                 else
                 {
@@ -617,62 +638,64 @@ namespace Mikaela.Prestamos.Core.Application.Services
             return siguiente;
         }
 
+        /// <summary>
+        /// Genera (o regenera) el contrato del préstamo con la plantilla activa. Para
+        /// préstamos de cartera importada, que nacen sin contrato, crea el registro con
+        /// su número de contrato; si ya existe, actualiza el contenido HTML.
+        /// </summary>
+        public async Task<PrestamoDetalleDto?> GenerarContratoAsync(Guid id, CancellationToken cancellationToken = default)
+        {
+            var prestamo = await _context.Prestamos
+                .Include(p => p.PlanPagos)
+                .Include(p => p.Cliente)
+                .Include(p => p.TipoCuota)
+                .Include(p => p.TipoPrestamo)
+                .Include(p => p.Contrato)
+                .Include(p => p.Estado)
+                .Include(p => p.Moneda)
+                .Include(p => p.GestionCobranza)
+                    .ThenInclude(g => g!.Estado)
+                .FirstOrDefaultAsync(p => p.Id == id, cancellationToken);
+            if (prestamo is null) return null;
+
+            var solicitud = prestamo.SolicitudCreditoId.HasValue
+                ? await _context.SolicitudesCredito
+                    .Include(s => s.TipoPrestamo)
+                    .Include(s => s.BienesGarantia)
+                    .FirstOrDefaultAsync(s => s.Id == prestamo.SolicitudCreditoId, cancellationToken)
+                : null;
+
+            var planPagos = prestamo.PlanPagos.OrderBy(c => c.NumeroCuota).ToList();
+            var html = await _contratoHtmlService.GenerarHtmlAsync(prestamo, planPagos, solicitud, cancellationToken);
+
+            if (prestamo.Contrato is null)
+            {
+                var numeroContrato = await _consecutivoService.GenerarSiguienteParaEntidadAsync("Contrato", cancellationToken);
+                prestamo.Contrato = new Contrato
+                {
+                    TenantId = prestamo.TenantId,
+                    PrestamoId = prestamo.Id,
+                    NumeroContrato = numeroContrato,
+                    FechaFirma = DateTime.UtcNow,
+                    ContenidoHtml = html,
+                    CreatedBy = _currentUser.UserId,
+                };
+            }
+            else
+            {
+                prestamo.Contrato.ContenidoHtml = html;
+                prestamo.Contrato.UpdatedAt = DateTime.UtcNow;
+            }
+
+            prestamo.UpdatedAt = DateTime.UtcNow;
+            await _context.SaveChangesAsync(cancellationToken);
+
+            return await GetByIdAsync(id, cancellationToken);
+        }
+
         private async Task<string> GenerarContratoHtmlParaRecalculoAsync(SolicitudCredito solicitud, Prestamo prestamo, List<PlanPago> planPagos, CancellationToken cancellationToken)
         {
-            var cliente = prestamo.Cliente;
-            var tasaMoratoria = cliente is not null
-                ? await _reglaNegocioService.ObtenerValorAsync(cliente.ClasificacionId, "Prestamo", "TasaMoraDefault", 2.0m, cancellationToken)
-                : 2.0m;
-            var ultimaCuota = planPagos.LastOrDefault();
-            var bienes = solicitud.BienesGarantia?.ToList() ?? [];
-            var modelo = new ContratoModeloDto();
-            ContratoInfoHelper.SetEmpresaDefaults(modelo);
-            modelo.Cliente = new ClienteContratoDto
-            {
-                NombreCompleto = prestamo.Cliente?.NombreCompleto ?? string.Empty,
-                NumeroDocumento = prestamo.Cliente?.NumeroDocumento ?? string.Empty,
-            };
-            ContratoInfoHelper.SetClienteDefaults(modelo.Cliente, solicitud.EstadoCivil ?? "Soltero", prestamo.Cliente?.Direccion);
-            modelo.Credito = new CreditoContratoDto
-            {
-                MontoCordobas = prestamo.MontoAprobado,
-                TasaInteresMensual = prestamo.TasaInteres,
-                TasaMoratoria = tasaMoratoria,
-                MontoCuota = planPagos.FirstOrDefault()?.MontoCuota ?? 0,
-                PlazoDiasOSemanas = prestamo.PlazoMeses,
-                FechaInicio = prestamo.FechaDesembolso,
-                FechaFinalizacion = ultimaCuota?.FechaVencimiento ?? prestamo.FechaVencimiento,
-                TipoCuota = prestamo.TipoCuota?.Nombre ?? "Mensual",
-            };
-            modelo.Garantia = new GarantiaContratoDto
-            {
-                EsCasaHabitacion = bienes.Any(b => b.UbicacionGarantia == "Casa"),
-                EsNegocioLocal = bienes.Any(b => b.UbicacionGarantia == "Negocio"),
-                Items = bienes.Select(b => new GarantiaItemContratoDto
-                {
-                    ItemNumero = b.Item,
-                    Descripcion = b.Descripcion,
-                    MarcaModelo = b.MarcaModelo ?? "",
-                    ValorEstimado = b.ValorEstimado,
-                    EsNuevo = b.Condicion == "Nuevo",
-                    EsUsado = b.Condicion == "Usado",
-                }).ToList(),
-                SumaTotalEstimada = bienes.Sum(b => b.ValorEstimado),
-            };
-            modelo.Cierre = new CierreContratoDto
-            {
-                Ciudad = ContratoInfoHelper.GetCiudadDefault(),
-                FechaContrato = DateTime.UtcNow,
-            };
-            modelo.EsRenovacion = false;
-
-            var tipoPrestamoNombre = solicitud.TipoPrestamo?.Nombre ?? "CreditoPersonal";
-            var template = await _contratoTemplateRepo.GetActivaByTipoAsync(tipoPrestamoNombre, cancellationToken);
-
-            if (template is not null)
-                return ContratoHtmlGenerator.RenderizarPlantilla(template.ContenidoPlantilla, modelo);
-
-            return ContratoHtmlGenerator.Generar(modelo);
+            return await _contratoHtmlService.GenerarHtmlAsync(prestamo, planPagos, solicitud, cancellationToken);
         }
 
         private static PrestamoListDto MapToListDto(Prestamo p)

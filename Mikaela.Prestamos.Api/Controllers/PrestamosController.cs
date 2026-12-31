@@ -122,6 +122,24 @@ namespace Mikaela.Prestamos.Api.Controllers
             }
         }
 
+        /// <summary>Genera (o regenera) el contrato del préstamo con la plantilla activa.</summary>
+        [HttpPost("{id:guid}/generar-contrato")]
+        [Authorize(Policy = Permissions.Prestamos_Update)]
+        public async Task<IActionResult> GenerarContrato(Guid id, CancellationToken cancellationToken)
+        {
+            try
+            {
+                var prestamo = await _prestamoService.GenerarContratoAsync(id, cancellationToken);
+                if (prestamo is null)
+                    return NotFound(ApiResponse.Failure("Préstamo no encontrado", HttpContext.TraceIdentifier));
+                return Ok(ApiResponse<PrestamoDetalleDto>.Ok(prestamo, "Contrato generado exitosamente"));
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(ApiResponse.Failure(ex.Message, HttpContext.TraceIdentifier));
+            }
+        }
+
         [HttpPost("{id:guid}/recalcular-plan")]
         [Authorize(Policy = Permissions.Prestamos_Update)]
         public async Task<IActionResult> RecalcularPlan(Guid id, [FromBody] RecalcularPlanRequest? request, CancellationToken cancellationToken)
