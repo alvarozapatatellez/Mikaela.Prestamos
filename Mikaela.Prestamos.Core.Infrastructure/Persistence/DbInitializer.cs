@@ -50,6 +50,7 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence
             SeedParametrosCartera(db, tenantId);
             SeedParametrosReciboTicket(db, tenantId);
             SeedParametrosContrato(db, tenantId);
+            SeedParametrosEmpresa(db, tenantId);
             SeedParametrosReportes(db, tenantId);
             SeedParametrosReglaNegocio(db, tenantId);
             SeedParametrosSistema(db, tenantId);
@@ -486,10 +487,25 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence
         {
             var parametros = new[]
             {
-                new ParametroGeneral { TenantId = tenantId, Clave = "ReciboTicket.EmpresaNombre", Valor = "Alinstante", Descripcion = "Nombre de la empresa que se imprime en el encabezado del ticket de recibo y en los contratos", Modulo = "ReciboTicket", CreatedBy = "seed" },
+                new ParametroGeneral { TenantId = tenantId, Clave = "ReciboTicket.EmpresaNombre", Valor = "Alinstante", Descripcion = "Nombre de la empresa en el encabezado del ticket de recibo. Preferido: Empresa.Nombre (identidad general de la empresa)", Modulo = "ReciboTicket", CreatedBy = "seed" },
                 new ParametroGeneral { TenantId = tenantId, Clave = "ReciboTicket.EmpresaTelefono", Valor = "8255-4318", Descripcion = "Teléfono de la empresa que se imprime en el encabezado del ticket de recibo de pago", Modulo = "ReciboTicket", CreatedBy = "seed" },
                 new ParametroGeneral { TenantId = tenantId, Clave = "ReciboTicket.ConceptoAbono", Valor = "Abono de crédito", Descripcion = "Concepto por defecto en el ticket cuando el pago es un abono", Modulo = "ReciboTicket", CreatedBy = "seed" },
                 new ParametroGeneral { TenantId = tenantId, Clave = "ReciboTicket.ConceptoCancelacion", Valor = "Cancelación total", Descripcion = "Concepto en el ticket cuando el pago cancela el saldo completo del préstamo", Modulo = "ReciboTicket", CreatedBy = "seed" },
+            };
+
+            foreach (var p in parametros)
+            {
+                if (!db.ParametrosGenerales.IgnoreQueryFilters().Any(x => x.TenantId == tenantId && x.Clave == p.Clave))
+                    db.ParametrosGenerales.Add(p);
+            }
+        }
+
+        /// <summary>Identidad de la empresa: datos generales no ligados a un módulo.</summary>
+        private static void SeedParametrosEmpresa(PrestamosDbContext db, Guid tenantId)
+        {
+            var parametros = new[]
+            {
+                new ParametroGeneral { TenantId = tenantId, Clave = "Empresa.Nombre", Valor = "Alinstante", Descripcion = "Nombre de la empresa (identidad del negocio): se usa en documentos como recibos y contratos. Preferido sobre ReciboTicket.EmpresaNombre", Modulo = "Empresa", CreatedBy = "seed" },
             };
 
             foreach (var p in parametros)

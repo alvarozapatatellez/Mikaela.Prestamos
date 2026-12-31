@@ -31,10 +31,11 @@ namespace Mikaela.Prestamos.Core.Application.Services
         public async Task<string> GenerarHtmlAsync(Prestamo prestamo, List<PlanPago> planPagos, SolicitudCredito? solicitud, CancellationToken cancellationToken = default)
         {
             // Todo lo que antes estaba quemado en ContratoInfoHelper ahora vive en
-            // Parámetros Generales (módulo Contrato); los valores del helper quedan como
-            // respaldo cuando el parámetro no está configurado. El nombre de la empresa
-            // es el mismo parámetro que usa el encabezado del recibo.
-            var nombreEmpresa = await ObtenerParametroAsync("ReciboTicket", "EmpresaNombre", cancellationToken);
+            // Parámetros Generales; los valores del helper quedan como respaldo cuando el
+            // parámetro no está configurado. El nombre de la empresa es identidad general
+            // (Empresa.Nombre) con compatibilidad hacia ReciboTicket.EmpresaNombre.
+            var nombreEmpresa = await ObtenerParametroAsync("Empresa", "Nombre", cancellationToken)
+                ?? await ObtenerParametroAsync("ReciboTicket", "EmpresaNombre", cancellationToken);
             var slogan = await ObtenerParametroAsync("Contrato", "EmpresaSlogan", cancellationToken);
             var acreedorRepresentante = await ObtenerParametroAsync("Contrato", "AcreedorRepresentante", cancellationToken);
             var acreedorCedula = await ObtenerParametroAsync("Contrato", "AcreedorCedula", cancellationToken);
