@@ -13,6 +13,7 @@ namespace Mikaela.Prestamos.UI.Shared.Services
     {
         private static readonly string[] Claves =
         {
+            "Empresa.Nombre",
             "ReciboTicket.EmpresaNombre",
             "ReciboTicket.EmpresaTelefono",
             "ReciboTicket.ConceptoAbono",
@@ -40,7 +41,14 @@ namespace Mikaela.Prestamos.UI.Shared.Services
 
                 switch (clave)
                 {
-                    case "ReciboTicket.EmpresaNombre": empresa = p.Valor; break;
+                    case "Empresa.Nombre":
+                        // Identidad de la empresa: manda sobre el parámetro de recibo por
+                        // compatibilidad, que solo los tenants viejos podrían tener puesto.
+                        empresa = string.IsNullOrWhiteSpace(empresa) ? p.Valor : empresa;
+                        break;
+                    case "ReciboTicket.EmpresaNombre":
+                        empresa ??= p.Valor;
+                        break;
                     case "ReciboTicket.EmpresaTelefono": telefono = p.Valor; break;
                     case "ReciboTicket.ConceptoAbono": conceptoAbono = p.Valor; break;
                     case "ReciboTicket.ConceptoCancelacion": conceptoCancelacion = p.Valor; break;
