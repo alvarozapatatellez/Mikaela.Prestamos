@@ -49,6 +49,14 @@ namespace Mikaela.Prestamos.UI.Shared.Services
                 string.Equals(c.EstadoCuotaNombre, "Parcial", StringComparison.OrdinalIgnoreCase)
                     ? (c.SaldoRestante > 0 ? c.SaldoRestante : c.MontoCuota)
                     : c.MontoCuota);
+
+            // El total a pagar es lo que se cobra hoy: la cuota del día (si la hay, es la
+            // primera pendiente aún no vencida) más lo atrasado. Cuando todas las cuotas
+            // pendientes ya están vencidas no hay cuota del día y el total es el atrasado.
+            // Solo si no queda nada pendiente no se imprime la línea.
+            var totalAPagar = cuotasPendientes.Count > 0
+                ? (cuotaDelDia ?? 0m) + montoAtrasado
+                : (decimal?)null;
             var diasMora = cuotasVencidas.Count != 0
                 ? Math.Max(0, (hoy - cuotasVencidas.Min(c => c.FechaVencimiento.Date)).Days)
                 : 0;
@@ -83,7 +91,7 @@ namespace Mikaela.Prestamos.UI.Shared.Services
                 CuotaDelDia = cuotaDelDia,
                 MontoAtrasado = montoAtrasado != 0 ? montoAtrasado : null,
                 DiasMora = diasMora != 0 ? diasMora : null,
-                TotalAPagar = cuotaDelDia.HasValue ? cuotaDelDia.Value + montoAtrasado : null,
+                TotalAPagar = totalAPagar,
                 MontoCancelacion = saldoAnterior,
                 Concepto = string.IsNullOrWhiteSpace(concepto) ? "Abono de crédito" : concepto,
                 SaldoAnterior = saldoAnterior,

@@ -48,7 +48,10 @@ namespace Mikaela.Prestamos.UI.Shared.Services
             Agregar(false, $"Monto atrasado: {Moneda(r.MontoAtrasado)}");
             Agregar(false, $"Días mora: {(r.DiasMora ?? 0)}");
             AgregarSeparador('_');
-            Agregar(false, $"Total, a pagar: {Moneda(r.TotalAPagar)}", negrita: true);
+            // Solo cuando hay algo pendiente se imprime el total: en al día sin atraso
+            // la línea no aporta y un total nulo se vería como 0.
+            if (r.TotalAPagar.HasValue)
+                Agregar(false, $"Total, a pagar: {Moneda(r.TotalAPagar)}", negrita: true);
             AgregarSeparador('_');
             Agregar(false, $"Monto cancelación: {Moneda(r.MontoCancelacion)}", negrita: true);
             AgregarSeparador('_');
