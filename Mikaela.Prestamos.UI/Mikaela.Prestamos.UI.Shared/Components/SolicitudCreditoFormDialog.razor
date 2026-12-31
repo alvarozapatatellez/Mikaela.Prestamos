@@ -510,7 +510,9 @@
                                             @if (ObtenerDocumento(tipo.Tipo) is { } doc)
                                             {
                                                 <div class="mb-2" style="text-align: center;">
-                                                    <img src="@doc.Base64Contenido" alt="@tipo.Label" style="max-width: 100%; max-height: 150px; border: 1px solid #ddd; border-radius: 4px;" />
+                                                    @* Contenido en file storage: ObjectKey resuelto vía API firmada
+                                                       o base64 local recién tomado; Base64Contenido no viene al leer. *@
+                                                    <EvidenciaImagen ObjectKey="@doc.ObjectKey" ContenidoLocal="@doc.Base64Contenido" Alt="@tipo.Label" />
                                                 </div>
                                                 @if (!_soloLectura)
                                                 {

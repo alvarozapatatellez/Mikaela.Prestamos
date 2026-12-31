@@ -19,6 +19,7 @@
 @inject IAuthService AuthService
 @inject IJSRuntime JSRuntime
 @inject IDialogService DialogService
+@inject IArchivoService ArchivoService
 @implements IDisposable
 
 <PageTitle>Nueva Solicitud · Gestor</PageTitle>
@@ -1150,6 +1151,232 @@
         {
             await CargarTasasDisponiblesAsync(null);
         }
+
+        // Modo edición: la misma pantalla carga la solicitud existente y reemplaza los
+        // valores por defecto con los guardados.
+        if (Editar.HasValue)
+        {
+            await CargarSolicitudParaEdicionAsync();
+        }
+    }
+
+    [SupplyParameterFromQuery(Name = "editar")]
+    public Guid? Editar { get; set; }
+
+    [SupplyParameterFromQuery(Name = "origen")]
+    public string? Origen { get; set; }
+
+    private bool _modoEdicion;
+    private Guid _solicitudEdicionId;
+    private bool _edicionEsLocal;
+    private SolicitudCreditoDto? _solicitudEdicion;
+
+    /// <summary>
+    /// Carga la solicitud existente (servidor o local) y prefiere el formulario con sus
+    /// datos para que Android edite desde esta pantalla y no desde el diálogo de la web.
+    /// </summary>
+    private async Task CargarSolicitudParaEdicionAsync()
+    {
+        try
+        {
+            _edicionEsLocal = string.Equals(Origen, "local", StringComparison.OrdinalIgnoreCase);
+
+            if (_edicionEsLocal)
+            {
+                _solicitudEdicion = await SolicitudGestor.ObtenerLocalPorIdAsync(Editar!.Value);
+                if (_solicitudEdicion is null)
+                {
+                    // La pieza local puede haberse sincronizado ya: se intenta por servidor.
+                    _solicitudEdicion = _isOnline ? await SolicitudService.GetByIdAsync(Editar!.Value) : null;
+                }
+            }
+            else
+            {
+                _solicitudEdicion = await SolicitudService.GetByIdAsync(Editar!.Value);
+            }
+
+            if (_solicitudEdicion is null)
+            {
+                Snackbar.Add("No se pudo cargar la solicitud a editar", Severity.Error);
+                Navigation.NavigateTo("/gestor/mis-solicitudes");
+                return;
+            }
+
+            _modoEdicion = true;
+            _solicitudEdicionId = Editar!.Value;
+            await PrefillDesdeSolicitudAsync(_solicitudEdicion);
+            StateHasChanged();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error al cargar la solicitud: {ex.Message}", Severity.Error);
+            Navigation.NavigateTo("/gestor/mis-solicitudes");
+        }
+    }
+
+    private async Task PrefillDesdeSolicitudAsync(SolicitudCreditoDto dto)
+    {
+        _tipoOperacion = dto.TipoOperacion ?? "Nuevo";
+        _esClienteExistente = dto.ClienteId.HasValue;
+
+        _model.TipoOperacion = _tipoOperacion;
+        _model.ClienteId = dto.ClienteId;
+        _model.PrestamoId = dto.PrestamoId;
+        _model.NombreSolicitante = dto.NombreSolicitante ?? dto.ClienteNombre;
+        _model.TipoDocumentoId = dto.TipoDocumentoId;
+        _model.NumeroDocumento = dto.NumeroDocumento;
+        _model.Direccion = dto.Direccion;
+        _model.Telefono = dto.Telefono;
+        _model.Email = dto.Email;
+        _model.EstadoCivil = dto.EstadoCivil;
+        _model.TiempoResidencia = dto.TiempoResidencia;
+        _model.NombreConyugue = dto.NombreConyugue;
+        _model.TelefonoConyugue = dto.TelefonoConyugue;
+        _model.TieneNegocio = dto.TieneNegocio;
+        _model.NombreNegocio = dto.NombreNegocio;
+        _model.AntiguedadNegocioMeses = dto.AntiguedadNegocioMeses;
+        _model.DireccionNegocio = dto.DireccionNegocio;
+        _model.TelefonoNegocio = dto.TelefonoNegocio;
+        _model.EsAsalariado = dto.EsAsalariado;
+        _model.Empleador = dto.Empleador;
+        _model.Puesto = dto.Puesto;
+        _model.AntiguedadEmpleoMeses = dto.AntiguedadEmpleoMeses;
+        _model.SalarioMensual = dto.SalarioMensual;
+        _model.TelefonoEmpleo = dto.TelefonoEmpleo;
+        _model.DiaCobro = dto.DiaCobro;
+
+        _latitud = dto.Latitud?.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        _longitud = dto.Longitud?.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        _latitudNegocio = dto.LatitudNegocio?.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        _longitudNegocio = dto.LongitudNegocio?.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+        _model.MontoSolicitado = dto.MontoSolicitado;
+        _model.Plazo = dto.Plazo;
+        _model.TasaInteres = dto.TasaInteres;
+        _model.TipoTasa = dto.TipoTasa;
+        _model.MetodoInteres = dto.MetodoInteres;
+        _model.FrecuenciaPago = dto.FrecuenciaPago;
+        _model.FechaInicioEstimada = dto.FechaInicioEstimada;
+        _fechaInicio = dto.FechaInicioEstimada;
+
+        if (dto.TipoPrestamoId != Guid.Empty)
+        {
+            _tipoPrestamoId = dto.TipoPrestamoId;
+        }
+
+        if (dto.MonedaId != Guid.Empty)
+        {
+            _monedaId = dto.MonedaId;
+            var moneda = _monedas?.FirstOrDefault(m => m.Id == dto.MonedaId);
+            _simboloMoneda = moneda?.Simbolo ?? moneda?.Codigo ?? _simboloMoneda;
+        }
+
+        _tipoCuotaId = dto.TipoCuotaId;
+
+        if (dto.TipoTasa.HasValue)
+            _tipoTasa = dto.TipoTasa.Value;
+        if (dto.MetodoInteres.HasValue)
+            _metodo = dto.MetodoInteres.Value;
+        if (dto.FrecuenciaPago.HasValue)
+            _frecuencia = dto.FrecuenciaPago.Value;
+
+        _model.BienesGarantia = dto.BienesGarantia.Select(b => new BienGarantiaDto
+        {
+            Item = b.Item,
+            UbicacionGarantia = b.UbicacionGarantia,
+            Descripcion = b.Descripcion,
+            MarcaModelo = b.MarcaModelo,
+            ValorEstimado = b.ValorEstimado,
+            Condicion = b.Condicion,
+        }).ToList();
+
+        // Documentos existentes (con ObjectKey en file storage): el Guardar en modo
+        // edición los conserva; una foto re-tomada reemplaza la del mismo tipo.
+        _model.Documentos = dto.Documentos.Select(d => new SolicitudDocumentoDto
+        {
+            Id = d.Id,
+            SolicitudCreditoId = d.SolicitudCreditoId,
+            Tipo = d.Tipo,
+            NombreArchivo = d.NombreArchivo,
+            ContentType = d.ContentType,
+            ObjectKey = d.ObjectKey,
+            PublicUrl = d.PublicUrl,
+            Base64Contenido = d.Base64Contenido,
+            TamanioBytes = d.TamanioBytes,
+        }).ToList();
+
+        _cedulaFrontalRegistrada = _model.Documentos.Any(d => string.Equals(d.Tipo, "CedulaFrontal", StringComparison.OrdinalIgnoreCase));
+        _cedulaPosteriorRegistrada = _model.Documentos.Any(d => string.Equals(d.Tipo, "CedulaPosterior", StringComparison.OrdinalIgnoreCase));
+
+        // La firma: si el servidor guarda solo el ObjectKey, se trae el contenido firmado
+        // para que el SignaturePad muestre la firma existente (se puede volver a firmar).
+        if (string.IsNullOrWhiteSpace(dto.FirmaBase64) && !string.IsNullOrWhiteSpace(dto.FirmaObjectKey))
+        {
+            _ = CargarFirmaEdicionAsync(dto.FirmaObjectKey);
+        }
+        else
+        {
+            _model.FirmaBase64 = dto.FirmaBase64;
+        }
+
+        // Fotos de cédula: se trae el contenido de file storage al formulario para que el
+        // gestor las vea y pueda re-tomarlas; si alguna no se puede descargar, queda como
+        // "ya registrada" y el servidor conserva la existente.
+        await CargarFotosEdicionAsync(dto.Documentos);
+        StateHasChanged();
+    }
+
+    private async Task CargarFotosEdicionAsync(List<SolicitudDocumentoDto>? documentos)
+    {
+        foreach (var doc in documentos ?? new())
+        {
+            try
+            {
+                var contenido = string.IsNullOrWhiteSpace(doc.Base64Contenido) && !string.IsNullOrWhiteSpace(doc.ObjectKey)
+                    ? await ArchivoService.ObtenerDataUriAsync(doc.ObjectKey)
+                    : doc.Base64Contenido;
+
+                switch (doc.Tipo)
+                {
+                    case "CedulaFrontal":
+                        _fotoCedulaFrontal = contenido;
+                        _cedulaFrontalRegistrada = contenido is null;
+                        break;
+                    case "CedulaPosterior":
+                        _fotoCedulaPosterior = contenido;
+                        _cedulaPosteriorRegistrada = contenido is null;
+                        break;
+                    case "Selfie":
+                        _fotoSelfie = contenido;
+                        break;
+                }
+            }
+            catch
+            {
+                // Sin contenido descargable: queda como registrada, el servidor lo conserva.
+                if (string.Equals(doc.Tipo, "CedulaFrontal", StringComparison.OrdinalIgnoreCase))
+                    _cedulaFrontalRegistrada = true;
+                if (string.Equals(doc.Tipo, "CedulaPosterior", StringComparison.OrdinalIgnoreCase))
+                    _cedulaPosteriorRegistrada = true;
+            }
+        }
+    }
+
+    private async Task CargarFirmaEdicionAsync(string objectKey)
+    {
+        try
+        {
+            var firma = await ArchivoService.ObtenerDataUriAsync(objectKey);
+            if (!string.IsNullOrWhiteSpace(firma))
+            {
+                _model.FirmaBase64 = firma;
+                await InvokeAsync(StateHasChanged);
+            }
+        }
+        catch
+        {
+            // Sin firma descargable: el gestor vuelve a firmar.
+        }
     }
 
     private async void OnSyncStateChanged(object? sender, EventArgs e)
@@ -1699,6 +1926,12 @@
             foreach (var bien in _model.BienesGarantia)
                 bien.UbicacionGarantia = _ubicacionGarantiaActual;
 
+            if (_modoEdicion)
+            {
+                await GuardarEdicionAsync();
+                return;
+            }
+
             var result = await SolicitudGestor.CrearAsync(_model);
 
             if (result.EsOffline)
@@ -1726,6 +1959,97 @@
         finally
         {
             _guardando = false;
+        }
+    }
+
+    /// <summary>
+    /// Guardado en modo edición: servidor vía UpdateOwn (el servidor conserva los
+    /// documentos que no se re-envíen) o local vía ActualizarLocalAsync con re-encolado.
+    /// </summary>
+    private async Task GuardarEdicionAsync()
+    {
+        if (_edicionEsLocal)
+        {
+            var actualizada = await SolicitudGestor.ActualizarLocalAsync(_solicitudEdicionId, _model);
+            if (actualizada)
+            {
+                Snackbar.Add("Solicitud actualizada en el dispositivo. Se sincronizará cuando haya conexión.", Severity.Info);
+                Navigation.NavigateTo("/gestor/mis-solicitudes");
+            }
+            else
+            {
+                Snackbar.Add("No se encontró la solicitud local a editar", Severity.Error);
+            }
+            return;
+        }
+
+        try
+        {
+            var request = new UpdateSolicitudCreditoRequest
+            {
+                TipoOperacion = _tipoOperacion,
+                ClienteId = _model.ClienteId,
+                PrestamoId = _model.PrestamoId,
+                NombreSolicitante = _model.NombreSolicitante,
+                TipoDocumentoId = _model.TipoDocumentoId,
+                NumeroDocumento = _model.NumeroDocumento,
+                Direccion = _model.Direccion,
+                Telefono = _model.Telefono,
+                Email = _model.Email,
+                EstadoCivil = _model.EstadoCivil,
+                TiempoResidencia = _model.TiempoResidencia,
+                Latitud = ParseCoord(_latitud),
+                Longitud = ParseCoord(_longitud),
+                NombreConyugue = _model.NombreConyugue,
+                TelefonoConyugue = _model.TelefonoConyugue,
+                TieneNegocio = _model.TieneNegocio,
+                NombreNegocio = _model.NombreNegocio,
+                AntiguedadNegocioMeses = _model.AntiguedadNegocioMeses,
+                DireccionNegocio = _model.DireccionNegocio,
+                TelefonoNegocio = _model.TelefonoNegocio,
+                LatitudNegocio = ParseCoord(_latitudNegocio),
+                LongitudNegocio = ParseCoord(_longitudNegocio),
+                EsAsalariado = _model.EsAsalariado,
+                Empleador = _model.Empleador,
+                Puesto = _model.Puesto,
+                AntiguedadEmpleoMeses = _model.AntiguedadEmpleoMeses,
+                SalarioMensual = _model.SalarioMensual,
+                TelefonoEmpleo = _model.TelefonoEmpleo,
+                DiaCobro = _model.DiaCobro,
+                MontoSolicitado = _model.MontoSolicitado,
+                TipoCuotaId = _tipoCuotaId,
+                Plazo = _model.Plazo,
+                TasaInteres = _model.TasaInteres,
+                TipoTasa = _tipoTasa,
+                MetodoInteres = _metodo,
+                FrecuenciaPago = _frecuencia,
+                FechaInicioEstimada = _fechaInicio,
+                MonedaId = _monedaId,
+                TipoPrestamoId = _tipoPrestamoId,
+                GestorId = _model.GestorId,
+                FirmaBase64 = _model.FirmaBase64,
+                BienesGarantia = _model.BienesGarantia.ToList(),
+                Documentos = _model.Documentos.ToList(),
+            };
+
+            var actualizada = await SolicitudService.UpdateOwnAsync(_solicitudEdicionId, request);
+            if (actualizada is not null)
+            {
+                Snackbar.Add($"Solicitud {actualizada.CodigoSolicitud} actualizada correctamente", Severity.Success);
+                Navigation.NavigateTo("/gestor/mis-solicitudes");
+            }
+            else
+            {
+                Snackbar.Add("No se pudo actualizar la solicitud", Severity.Error);
+            }
+        }
+        catch (InvalidOperationException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error al actualizar la solicitud: {ex.Message}", Severity.Error);
         }
     }
 

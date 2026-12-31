@@ -32,6 +32,12 @@ namespace Mikaela.Prestamos.UI.Shared.Services
         Task<List<SolicitudCreditoLocalResumenDto>> ObtenerLocalesAsync();
         Task<SolicitudCreditoLocalDetalleDto?> ObtenerLocalPorIdAsync(Guid id);
 
+        /// <summary>
+        /// Actualiza una solicitud local (pendiente de sincronizar) con los datos del
+        /// formulario y la vuelve a encolar. Solo aplica en MAUI; la web devuelve false.
+        /// </summary>
+        Task<bool> ActualizarLocalAsync(Guid id, CreateSolicitudCreditoRequest request);
+
         /// <summary>Exporta las solicitudes locales a un archivo JSON y lo comparte (MAUI).</summary>
         Task<string> ExportarLocalesAsync();
 

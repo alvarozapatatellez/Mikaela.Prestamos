@@ -33,6 +33,9 @@ namespace Mikaela.Prestamos.UI.Shared.Services
         public Task<SolicitudCreditoLocalDetalleDto?> ObtenerLocalPorIdAsync(Guid id)
             => Task.FromResult<SolicitudCreditoLocalDetalleDto?>(null);
 
+        public Task<bool> ActualizarLocalAsync(Guid id, CreateSolicitudCreditoRequest request)
+            => Task.FromResult(false);
+
         public Task<string> ExportarLocalesAsync()
             => Task.FromResult("La exportación de backup solo está disponible en la app móvil.");
 

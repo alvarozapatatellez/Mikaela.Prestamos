@@ -36,8 +36,7 @@ namespace Mikaela.Prestamos.UI.Services
         }
 
         public async Task<SolicitudGestorResult> CrearAsync(CreateSolicitudCreditoRequest request)
-        {
-            if (_connectivity.IsOnline)
+        {            if (_connectivity.IsOnline)
             {
                 try
                 {
@@ -144,6 +143,94 @@ namespace Mikaela.Prestamos.UI.Services
                 EsOffline = true,
                 ErrorServidor = errorServidor,
             };
+        }
+
+        /// <summary>
+        /// Actualiza una solicitud local pendiente de sincronizar con los datos del
+        /// formulario y la vuelve a encolar para reintentar la subida.
+        /// </summary>
+        public async Task<bool> ActualizarLocalAsync(Guid id, CreateSolicitudCreditoRequest request)
+        {
+            var user = await _auth.GetCurrentUserAsync();
+
+            await using var db = await _dbFactory.CreateDbContextAsync();
+            var solicitud = await db.SolicitudesCreditoLocal.FirstOrDefaultAsync(s => s.Id == id);
+            if (solicitud is null)
+                return false;
+
+            solicitud.TipoOperacion = request.TipoOperacion ?? solicitud.TipoOperacion;
+            solicitud.ClienteId = request.ClienteId;
+            solicitud.PrestamoId = request.PrestamoId;
+            solicitud.NombreSolicitante = request.NombreSolicitante;
+            solicitud.TipoDocumentoId = request.TipoDocumentoId;
+            solicitud.NumeroDocumento = request.NumeroDocumento;
+            solicitud.Direccion = request.Direccion;
+            solicitud.Telefono = request.Telefono;
+            solicitud.Email = request.Email;
+            solicitud.EstadoCivil = request.EstadoCivil;
+            solicitud.TiempoResidencia = request.TiempoResidencia;
+            solicitud.Latitud = request.Latitud;
+            solicitud.Longitud = request.Longitud;
+            solicitud.NombreConyugue = request.NombreConyugue;
+            solicitud.TelefonoConyugue = request.TelefonoConyugue;
+            solicitud.TieneNegocio = request.TieneNegocio;
+            solicitud.NombreNegocio = request.NombreNegocio;
+            solicitud.AntiguedadNegocioMeses = request.AntiguedadNegocioMeses;
+            solicitud.DireccionNegocio = request.DireccionNegocio;
+            solicitud.TelefonoNegocio = request.TelefonoNegocio;
+            solicitud.LatitudNegocio = request.LatitudNegocio;
+            solicitud.LongitudNegocio = request.LongitudNegocio;
+            solicitud.EsAsalariado = request.EsAsalariado;
+            solicitud.Empleador = request.Empleador;
+            solicitud.Puesto = request.Puesto;
+            solicitud.AntiguedadEmpleoMeses = request.AntiguedadEmpleoMeses;
+            solicitud.SalarioMensual = request.SalarioMensual;
+            solicitud.TelefonoEmpleo = request.TelefonoEmpleo;
+            solicitud.DiaCobro = request.DiaCobro;
+            solicitud.MontoSolicitado = request.MontoSolicitado;
+            solicitud.TipoCuotaId = request.TipoCuotaId;
+            solicitud.Plazo = request.Plazo;
+            solicitud.TasaInteres = request.TasaInteres;
+            solicitud.TipoTasa = request.TipoTasa;
+            solicitud.MetodoInteres = request.MetodoInteres;
+            solicitud.FrecuenciaPago = request.FrecuenciaPago;
+            solicitud.FechaInicioEstimada = request.FechaInicioEstimada;
+            solicitud.DiasExcluidosJson = request.DiasExcluidosJson;
+            solicitud.DiasEspecificosJson = request.DiasEspecificosJson;
+            solicitud.MonedaId = request.MonedaId;
+            solicitud.TipoPrestamoId = request.TipoPrestamoId;
+            solicitud.GestorId = request.GestorId ?? solicitud.GestorId ?? user?.UserId.ToString();
+            solicitud.FirmaBase64 = request.FirmaBase64;
+            solicitud.BienesGarantiaJson = request.BienesGarantia.Count > 0 ? JsonSerializer.Serialize(request.BienesGarantia) : null;
+            solicitud.DocumentosJson = request.Documentos.Count > 0 ? JsonSerializer.Serialize(request.Documentos) : null;
+
+            // Vuelve a estar pendiente: el item de cola existente se reactiva (o se crea).
+            solicitud.Estado = "Pendiente";
+            solicitud.IsSynced = false;
+            solicitud.ErrorSync = null;
+            solicitud.UpdatedAt = DateTime.UtcNow;
+
+            var enCola = await db.SyncQueue.FirstOrDefaultAsync(q => q.EntityType == "SolicitudCredito" && q.EntityId == id);
+            if (enCola is not null)
+            {
+                enCola.LastAttemptAt = null;
+                enCola.ErrorMessage = null;
+            }
+            else
+            {
+                db.SyncQueue.Add(new SyncQueueItem
+                {
+                    Id = Guid.NewGuid(),
+                    EntityType = "SolicitudCredito",
+                    EntityId = id,
+                    Operation = "Create",
+                    PayloadJson = string.Empty,
+                    Priority = 2,
+                });
+            }
+
+            await db.SaveChangesAsync();
+            return true;
         }
 
         private async Task RegistrarTrazaAsync(CreateSolicitudCreditoRequest request, string? codigo)
