@@ -49,6 +49,7 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence
             SeedParametrosRutaCobro(db, tenantId);
             SeedParametrosCartera(db, tenantId);
             SeedParametrosReciboTicket(db, tenantId);
+            SeedParametrosContrato(db, tenantId);
             SeedParametrosReportes(db, tenantId);
             SeedParametrosReglaNegocio(db, tenantId);
             SeedParametrosSistema(db, tenantId);
@@ -489,6 +490,28 @@ namespace Mikaela.Prestamos.Core.Infrastructure.Persistence
                 new ParametroGeneral { TenantId = tenantId, Clave = "ReciboTicket.EmpresaTelefono", Valor = "8255-4318", Descripcion = "Teléfono de la empresa que se imprime en el encabezado del ticket de recibo de pago", Modulo = "ReciboTicket", CreatedBy = "seed" },
                 new ParametroGeneral { TenantId = tenantId, Clave = "ReciboTicket.ConceptoAbono", Valor = "Abono de crédito", Descripcion = "Concepto por defecto en el ticket cuando el pago es un abono", Modulo = "ReciboTicket", CreatedBy = "seed" },
                 new ParametroGeneral { TenantId = tenantId, Clave = "ReciboTicket.ConceptoCancelacion", Valor = "Cancelación total", Descripcion = "Concepto en el ticket cuando el pago cancela el saldo completo del préstamo", Modulo = "ReciboTicket", CreatedBy = "seed" },
+            };
+
+            foreach (var p in parametros)
+            {
+                if (!db.ParametrosGenerales.IgnoreQueryFilters().Any(x => x.TenantId == tenantId && x.Clave == p.Clave))
+                    db.ParametrosGenerales.Add(p);
+            }
+        }
+
+        private static void SeedParametrosContrato(PrestamosDbContext db, Guid tenantId)
+        {
+            // Valores que antes estaban quemados en ContratoInfoHelper: cada empresa los
+            // ajusta en Parámetros Generales, módulo Contrato.
+            var parametros = new[]
+            {
+                new ParametroGeneral { TenantId = tenantId, Clave = "Contrato.EmpresaSlogan", Valor = "Soluciones Financieras", Descripcion = "Slogan de la empresa en el contrato", Modulo = "Contrato", CreatedBy = "seed" },
+                new ParametroGeneral { TenantId = tenantId, Clave = "Contrato.AcreedorRepresentante", Valor = "Representante Legal AL INSTANTE", Descripcion = "Nombre del representante legal del acreedor en el contrato", Modulo = "Contrato", CreatedBy = "seed" },
+                new ParametroGeneral { TenantId = tenantId, Clave = "Contrato.AcreedorCedula", Valor = "000-000000-0000X", Descripcion = "Cédula del representante legal del acreedor en el contrato", Modulo = "Contrato", CreatedBy = "seed" },
+                new ParametroGeneral { TenantId = tenantId, Clave = "Contrato.AcreedorDomicilio", Valor = "Chinandega, Nicaragua", Descripcion = "Domicilio del acreedor en el contrato", Modulo = "Contrato", CreatedBy = "seed" },
+                new ParametroGeneral { TenantId = tenantId, Clave = "Contrato.ClienteEstadoCivilDefault", Valor = "Soltero", Descripcion = "Estado civil por defecto del cliente en el contrato cuando la solicitud no lo indica", Modulo = "Contrato", CreatedBy = "seed" },
+                new ParametroGeneral { TenantId = tenantId, Clave = "Contrato.ClienteProfesionDefault", Valor = "Comerciante", Descripcion = "Profesión u oficio por defecto del cliente en el contrato cuando la solicitud no la indica", Modulo = "Contrato", CreatedBy = "seed" },
+                new ParametroGeneral { TenantId = tenantId, Clave = "Contrato.Ciudad", Valor = "Chinandega", Descripcion = "Ciudad del contrato (lugar de firma)", Modulo = "Contrato", CreatedBy = "seed" },
             };
 
             foreach (var p in parametros)
